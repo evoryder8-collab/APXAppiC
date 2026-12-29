@@ -583,7 +583,7 @@ final class NutritionDayTests: XCTestCase {
         }
         let card = try source("NextStepCard.swift")
         XCTAssertTrue(
-            card.contains("session.togglePlannedMeal(prescription,on:date,operation:operation)"),
+            card.contains("letoffer=session.offer(of:step,on:day)"),
             "The tap reads the card's day, so it must write that day"
         )
         XCTAssertTrue(card.contains("guard!isBusy,isToday,letoperation=session.accountOperationLease()"))

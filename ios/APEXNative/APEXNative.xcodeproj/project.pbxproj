@@ -214,6 +214,7 @@
 		7844717B06A0968147BE2154 /* APEXApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9FBDEA4D4FF01D5982D51AE /* APEXApp.swift */; };
 		3269E47D4E331758A6D5FE08 /* ReminderRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3029A5BBABA7546C39E91B6 /* ReminderRouter.swift */; };
 		25A1B6C0E00E1698AEB36CDF /* DayMoment.swift in Sources */ = {isa = PBXBuildFile; fileRef = DCB506AA0EFBA9C65F8BED48 /* DayMoment.swift */; };
+		535A9C12487E52C0AAC284E7 /* NextStepWords.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05F33BB43121DCB9FFD635F5 /* NextStepWords.swift */; };
 		7B839CED35AC899C4670311A /* JewelBackdrop.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92640F4E6CC6ACF928E89B7A /* JewelBackdrop.swift */; };
 		7C14EBF159D9800725C5253C /* WatchAssets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 871FD3F7BC1B35E965F42BA9 /* WatchAssets.xcassets */; };
 		7C2F567D46B89C0AB7996E5E /* WatchAmount.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 7CB8A64AA612AB7662D5FCFD /* WatchAmount.xcstrings */; };
@@ -266,6 +267,7 @@
 		9D19D5CC5A3E3B9A185071CD /* MealMemory.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6A1160480AC757FD1D1C9DE /* MealMemory.swift */; };
 		861E9DEE668506ECA3BF4B28 /* UsualMeal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F7F42A6C1FA623DBAA93C2F /* UsualMeal.swift */; };
 		C0A18956E8D6058A34E877B3 /* NextStep.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8C5CA7D8237C78E5168BBA1 /* NextStep.swift */; };
+		AA79431F6CB0C741F9B76849 /* NextStepDay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2523FCE0DCDC49F344E6CC27 /* NextStepDay.swift */; };
 		28A67F5CA3C4154E50E87965 /* Tips.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CD978C6C7B209DDEE1B2A48 /* Tips.swift */; };
 		8CF59E9AFB2916CE3CD1860C /* PopUps.swift in Sources */ = {isa = PBXBuildFile; fileRef = E14D4144B2AE9B206EDC3B2D /* PopUps.swift */; };
 		3B29FBBCFCDF795FEC9FF6FF /* PlanReveal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41E04654E26E55417551604B /* PlanReveal.swift */; };
@@ -806,6 +808,7 @@
 		D9FBDEA4D4FF01D5982D51AE /* APEXApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APEXApp.swift; sourceTree = "<group>"; };
 		C3029A5BBABA7546C39E91B6 /* ReminderRouter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReminderRouter.swift; sourceTree = "<group>"; };
 		DCB506AA0EFBA9C65F8BED48 /* DayMoment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayMoment.swift; sourceTree = "<group>"; };
+		05F33BB43121DCB9FFD635F5 /* NextStepWords.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NextStepWords.swift; sourceTree = "<group>"; };
 		DBB7EE3ABDE73808B220DEA4 /* OrbitPrivacyArchive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitPrivacyArchive.swift; sourceTree = "<group>"; };
 		DD00052F78F047AEB50F6204 /* supabase-payload-contract.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "supabase-payload-contract.json"; sourceTree = "<group>"; };
 		DF3229376BCA95C5375794DC /* movement-timing.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "movement-timing.json"; sourceTree = "<group>"; };
@@ -818,6 +821,7 @@
 		E6A1160480AC757FD1D1C9DE /* MealMemory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealMemory.swift; sourceTree = "<group>"; };
 		0F7F42A6C1FA623DBAA93C2F /* UsualMeal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsualMeal.swift; sourceTree = "<group>"; };
 		E8C5CA7D8237C78E5168BBA1 /* NextStep.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NextStep.swift; sourceTree = "<group>"; };
+		2523FCE0DCDC49F344E6CC27 /* NextStepDay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NextStepDay.swift; sourceTree = "<group>"; };
 		6CD978C6C7B209DDEE1B2A48 /* Tips.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Tips.swift; sourceTree = "<group>"; };
 		E14D4144B2AE9B206EDC3B2D /* PopUps.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PopUps.swift; sourceTree = "<group>"; };
 		41E04654E26E55417551604B /* PlanReveal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanReveal.swift; sourceTree = "<group>"; };
@@ -1440,6 +1444,7 @@
 				E6A1160480AC757FD1D1C9DE /* MealMemory.swift */,
 				0F7F42A6C1FA623DBAA93C2F /* UsualMeal.swift */,
 				E8C5CA7D8237C78E5168BBA1 /* NextStep.swift */,
+				2523FCE0DCDC49F344E6CC27 /* NextStepDay.swift */,
 				6CD978C6C7B209DDEE1B2A48 /* Tips.swift */,
 				E14D4144B2AE9B206EDC3B2D /* PopUps.swift */,
 				41E04654E26E55417551604B /* PlanReveal.swift */,
@@ -1504,6 +1509,7 @@
 				D9FBDEA4D4FF01D5982D51AE /* APEXApp.swift */,
 				C3029A5BBABA7546C39E91B6 /* ReminderRouter.swift */,
 				DCB506AA0EFBA9C65F8BED48 /* DayMoment.swift */,
+				05F33BB43121DCB9FFD635F5 /* NextStepWords.swift */,
 				1AA785FB8ED5CCCEA551C98B /* APEXDebugFixture.swift */,
 				7AA83E6B4F7D92AE8F9390D4 /* CelebrationGallery.swift */,
 				89435B73F6AC050CFACAA99E /* TrophyGallery.swift */,
@@ -1821,6 +1827,7 @@
 				7844717B06A0968147BE2154 /* APEXApp.swift in Sources */,
 				3269E47D4E331758A6D5FE08 /* ReminderRouter.swift in Sources */,
 				25A1B6C0E00E1698AEB36CDF /* DayMoment.swift in Sources */,
+				535A9C12487E52C0AAC284E7 /* NextStepWords.swift in Sources */,
 				B9308BBF59D1E8E81559AA3D /* APEXConfiguration.swift in Sources */,
 				DB36DC6830D491E7D91EC4CB /* APEXDebugFixture.swift in Sources */,
 				A70BAB8183F502F329AA0886 /* CelebrationGallery.swift in Sources */,
@@ -1926,6 +1933,7 @@
 				9D19D5CC5A3E3B9A185071CD /* MealMemory.swift in Sources */,
 				861E9DEE668506ECA3BF4B28 /* UsualMeal.swift in Sources */,
 				C0A18956E8D6058A34E877B3 /* NextStep.swift in Sources */,
+				AA79431F6CB0C741F9B76849 /* NextStepDay.swift in Sources */,
 				28A67F5CA3C4154E50E87965 /* Tips.swift in Sources */,
 				8CF59E9AFB2916CE3CD1860C /* PopUps.swift in Sources */,
 				3B29FBBCFCDF795FEC9FF6FF /* PlanReveal.swift in Sources */,

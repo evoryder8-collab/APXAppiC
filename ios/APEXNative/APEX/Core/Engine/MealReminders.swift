@@ -112,8 +112,8 @@ extension MealReminders {
     }
 }
 
-/// What a notification was about, read back when the person answers it. The app may have been started only for that,
-/// so it carries everything the answer needs.
+/// What a notification, the Next card, Siri or the Watch offers, read back when the person answers it. The app may have
+/// been started only for that, so it carries everything the answer needs.
 struct ReminderTopic: Codable, Equatable, Sendable {
     /// What the person read: these foods with these calories, whichever day they were last logged on.
     struct Offer: Codable, Equatable, Sendable {
@@ -125,10 +125,19 @@ struct ReminderTopic: Codable, Equatable, Sendable {
         case meal(day: String, kind: String, usual: Offer?)
         /// `slot` is the reminder's key, for "Later".
         case supplements(day: String, slot: String, ids: [UUID])
+        /// Never in a reminder: the Next card, Siri and the Watch offer these two.
+        case plannedMeal(day: String, kind: String, id: UUID)
+        /// `id` becomes the drink's own, so the same offer answered twice is one glass.
+        case water(day: String, amountML: Int, id: UUID)
         case evening(DailyNudges.Kind)
         /// The receipts of a one-tap answer, for "Undo". `version` changes with every edit of the meal.
         case savedMeal(day: String, kind: String, id: UUID, version: String)
         case takenSupplements(day: String, slot: String, ids: [UUID])
+        case savedPlannedMeal(day: String, kind: String, id: UUID)
+        case savedWater(day: String, id: UUID)
+
+        /// The answer that says yes to an offer.
+        var yes: ReminderAction { if case .supplements = self { .taken } else { .log } }
     }
 
     let ownerID: UUID
@@ -161,6 +170,10 @@ struct ReminderTopic: Codable, Equatable, Sendable {
         case .savedMeal(let day, let kind, _, _): Self.receipt + MealReminders.Slot.mealKey(day: day, kind: kind)
         case .supplements(_, let slot, _): Self.warning + slot
         case .takenSupplements(_, let slot, _): Self.receipt + slot
+        case .plannedMeal(let day, let kind, _): Self.warning + MealReminders.Slot.mealKey(day: day, kind: kind)
+        case .savedPlannedMeal(let day, let kind, _): Self.receipt + MealReminders.Slot.mealKey(day: day, kind: kind)
+        case .water(let day, _, _): Self.warning + MealReminders.Slot.mealKey(day: day, kind: "water")
+        case .savedWater(let day, _): Self.receipt + MealReminders.Slot.mealKey(day: day, kind: "water")
         case .evening(let kind): Self.warning + kind.rawValue
         }
     }
@@ -186,7 +199,8 @@ struct ReminderTopic: Codable, Equatable, Sendable {
             let offered = UsualMeal.suggestions(block: kind, on: day, ownerID: ownerID, data: data)
             return .meal(day: day, kind: kind, usual: offered.first { $0.offer == usual }
                 ?? MealReminders.usualMeal(kind: kind, on: day, ownerID: ownerID, data: data))
-        case .savedMeal(let day, _, _, _): return .day(day)
+        case .savedMeal(let day, _, _, _), .plannedMeal(let day, _, _), .savedPlannedMeal(let day, _, _),
+             .water(let day, _, _), .savedWater(let day, _): return .day(day)
         case .supplements(let day, _, _), .takenSupplements(let day, _, _): return .supplements(day: day)
         case .evening(.creatineMissed): return .supplements(day: data.accountDay())
         case .evening(.proteinShort): return .reminders

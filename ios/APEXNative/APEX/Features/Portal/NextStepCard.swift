@@ -2,12 +2,6 @@ import SwiftUI
 
 /// Offers the one step that is due now. The person says yes with one tap, changes it, or puts it off.
 struct NextStepCard: View {
-    private struct Workout {
-        let day: ProgramDay
-        let exercises: [Exercise]
-        let isStarted: Bool
-    }
-
     enum Opening {
         case meal(MealComposerRequest)
         case supplements
@@ -21,7 +15,7 @@ struct NextStepCard: View {
     private struct Receipt {
         let id = UUID()
         let what: String
-        let undo: (AccountOperationLease) async throws -> Void
+        let topic: ReminderTopic
     }
 
     /// One line under the card that saves this meal a tap or a wrong hour.
@@ -34,13 +28,9 @@ struct NextStepCard: View {
 
     private struct Face {
         var welcome: String?
-        var eyebrow: String
-        var icon: String
-        var color: Color
-        var title: String
-        var detail: String?
-        var primary: String?
-        var secondary: String?
+        let words: StepWords
+        let icon: String
+        let color: Color
     }
 
     private struct Inputs: Equatable {
@@ -55,7 +45,7 @@ struct NextStepCard: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var language = LanguageState.shared
     @State private var outcome: NextStep.Outcome?
-    @State private var workout: Workout?
+    @State private var workout: StepWorkout?
     @State private var receipt: Receipt?
     @State private var failure: String?
     @State private var isBusy = false
@@ -70,7 +60,6 @@ struct NextStepCard: View {
 
     private var day: String { date.apexDateKey }
     private var isToday: Bool { day == session.data.accountDay() }
-    private var glassML: Int { session.waterGlass?.amountML ?? 250 }
 
     /// The day's moment, once nothing of this page keeps it from being seen.
     private var ready: Celebration.Moment? {
@@ -216,15 +205,15 @@ struct NextStepCard: View {
             }
             StackingRow(alignment: .firstTextBaseline, spacing: 8) {
                 Image(systemName: face.icon).foregroundStyle(face.color).accessibilityHidden(true)
-                Text(face.eyebrow).foregroundStyle(APEXColor.secondaryInk)
+                Text(face.words.eyebrow).foregroundStyle(APEXColor.secondaryInk)
             }
             .font(APEXFont.body(13, weight: .semibold))
-            Text(face.title)
+            Text(face.words.title)
                 .font(APEXFont.display(21, cap: 37))
                 .foregroundStyle(APEXColor.ink)
                 // The names of foods end after two lines. The last face says one whole sentence.
                 .lineLimit(textSize.isAccessibilitySize || outcome == .allDone ? nil : 2)
-            if let detail = face.detail {
+            if let detail = face.words.detail {
                 Text(detail)
                     .font(APEXFont.body(14, weight: .semibold))
                     .foregroundStyle(APEXColor.secondaryInk)
@@ -239,7 +228,7 @@ struct NextStepCard: View {
 
     @ViewBuilder
     private func buttons(_ step: NextStep.Step, _ face: Face, isStacked: Bool) -> some View {
-        if let primary = face.primary {
+        if let primary = face.words.primary {
             let button = Button(primary) { accept(step) }.accessibilityIdentifier("next-card-yes")
             // The colour says "now". A step that is still to come can be taken early, but does not ask for it.
             if step.isDue {
@@ -248,7 +237,7 @@ struct NextStepCard: View {
                 button.buttonStyle(QuietButtonStyle())
             }
         }
-        if let secondary = face.secondary {
+        if let secondary = face.words.secondary {
             Button(secondary) { change(step) }
                 .buttonStyle(QuietButtonStyle())
                 .fixedSize(horizontal: !isStacked, vertical: false)
@@ -288,8 +277,9 @@ struct NextStepCard: View {
 
     private var done: some View {
         StackingRow(spacing: 12, from: .xxxLarge) {
-            words(Face(eyebrow: language.text("Routine complete"), icon: "checkmark.circle.fill", color: APEXColor.green,
-                       title: language.text("Everything essential is logged")))
+            words(Face(words: StepWords(eyebrow: language.text("Routine complete"),
+                                        title: language.text("Everything essential is logged")),
+                       icon: "checkmark.circle.fill", color: APEXColor.green))
             Button(language.text("View progress")) { open(.progress) }
                 .buttonStyle(QuietButtonStyle())
                 .fixedSize(horizontal: textSize < .xxxLarge, vertical: false)
@@ -315,82 +305,15 @@ struct NextStepCard: View {
     // MARK: - What the card says
 
     private func face(of step: NextStep.Step) -> Face {
-        var face: Face
-        switch step.kind {
-        case .meal(let block, let offer): face = meal(block, offer)
-        case .supplements(let label, let open):
-            face = Face(
-                eyebrow: "\(language.text("Supplements")) · \(language.text(label))", icon: "sparkles", color: APEXColor.violet,
-                title: list(open.map { language.text($0.name) }),
-                detail: open.count == 1 ? SupplementCatalogue.localizedDose(open[0].dose, language: language)
-                    : language.format("%d supplements", open.count),
-                primary: language.text("Taken"), secondary: language.text("Open")
-            )
-        case .workout:
-            let exercises = workout?.exercises ?? []
-            let minutes = workout.map { $0.day.estimatedMinutes > 0 ? $0.day.estimatedMinutes : SimpleHomeLogic.estimatedMinutes($0.exercises) } ?? 0
-            face = Face(
-                eyebrow: language.text("Today’s workout"), icon: "figure.strengthtraining.traditional", color: APEXColor.teal,
-                title: language.text(workout?.day.name ?? "Training"),
-                detail: [
-                    exercises.count == 1 ? language.format("~%d min · 1 exercise", minutes)
-                        : exercises.isEmpty ? language.format("~%d min", minutes)
-                        : language.format("~%d min · %d exercises", minutes, exercises.count),
-                    exercises.map { language.text($0.name) }.joined(separator: ", "),
-                ].filter { !$0.isEmpty }.joined(separator: "\n"),
-                primary: language.text(workout?.isStarted == true ? "Continue" : "Start"), secondary: language.text("Preview training")
-            )
-        case .water(let evenML):
-            let intake = Double(session.hydrationIntakeML(on: date)) / 1_000
-            let target = Double(session.hydrationTargetResolution(on: date).targetML) / 1_000
-            face = Face(
-                eyebrow: language.text(evenML == nil ? "Water" : "Time for some water"), icon: "drop.fill", color: APEXColor.cyan,
-                title: language.format("%.2f of %.2f L", intake, target),
-                detail: evenML.map { language.format("Spread evenly over the day, it would be %.2f L by now.", Double($0) / 1_000) },
-                primary: "+ " + language.format("%d ml", glassML).unbroken, secondary: language.text("Custom amount")
-            )
+        let (icon, color) = switch step.kind {
+        case .meal: ("fork.knife", APEXColor.amber)
+        case .supplements: ("sparkles", APEXColor.violet)
+        case .workout: ("figure.strengthtraining.traditional", APEXColor.teal)
+        case .water: ("drop.fill", APEXColor.cyan)
         }
-        if !step.isDue {
-            let clock = String(format: "%02d:%02d", step.minute / 60, step.minute % 60)
-            face.eyebrow = "\(language.format("Next at %@", clock)) · \(face.eyebrow)"
-        }
-        if isFirstStep {
-            face.welcome = PersonName.given(session.data.profile?.displayName)
-                .map { language.format("Welcome, %@. Start with this.", $0) } ?? language.text("Welcome. Start with this.")
-        }
-        return face
-    }
-
-    private func meal(_ block: MealBlocks.Block, _ offer: NextStep.MealOffer) -> Face {
-        let name = language.text(block.label)
-        var face = Face(eyebrow: name, icon: "fork.knife", color: APEXColor.amber, title: name)
-        switch offer {
-        case .usual(let suggestion):
-            face.eyebrow = if case .usual = suggestion.basis { language.text(block.usualTitle) }
-                else { "\(name) · \(suggestion.reason(on: day, language: language))" }
-            face.title = list(suggestion.items.foodNames(in: session.data.foods, language: language.language))
-            face.detail = language.format("%d kcal", Int(suggestion.kcal.rounded()))
-        case .planned(let meal):
-            face.eyebrow = "\(language.text("Planned meal")) · \(name)"
-            face.title = language.text(meal.source.foods.isEmpty ? meal.source.name : meal.source.foods)
-            face.detail = language.format("%d kcal", meal.kcal)
-            // A plan names its meal in words, without foods that could be changed.
-            face.primary = language.text("Yes, log it")
-            face.secondary = language.text("Log something else")
-            return face
-        case .unknown:
-            face.eyebrow = language.text("Next meal")
-            face.detail = language.text("Log it once and next time it takes one tap.")
-            face.primary = language.text(block.logTitle)
-            return face
-        }
-        face.primary = language.text("Yes, log it")
-        face.secondary = language.text("Change")
-        return face
-    }
-
-    private func list(_ names: [String]) -> String {
-        names.formatted(.list(type: .and).locale(language.language.locale))
+        let welcome = !isFirstStep ? nil : PersonName.given(session.data.profile?.displayName)
+            .map { language.format("Welcome, %@. Start with this.", $0) } ?? language.text("Welcome. Start with this.")
+        return Face(welcome: welcome, words: session.words(for: step, on: day, workout: workout), icon: icon, color: color)
     }
 
     // MARK: - What the buttons do
@@ -406,13 +329,8 @@ struct NextStepCard: View {
             return
         }
         let next = NextStep.current(input)
-        var shown: Workout?
-        if case .step(let step) = next, case .workout(let id) = step.kind {
-            shown = session.dailyTrainingSessions(on: day).first { $0.id == id }.map {
-                Workout(day: $0.day, exercises: session.workoutExercises(for: id, lite: $0.resumeLite ?? false, on: day),
-                        isStarted: $0.resumeLite != nil)
-            }
-        }
+        var shown: StepWorkout?
+        if case .step(let step) = next { shown = session.stepWorkout(step, on: day) }
         if stepID(next) != stepID(outcome) { failure = nil }
         if next != .allDone {
             // The day is open again: its moment belongs to the save that completes it.
@@ -529,19 +447,25 @@ struct NextStepCard: View {
 
     private func save(_ step: NextStep.Step) {
         // The day the card shows may have ended since it was drawn.
-        guard !isBusy, isToday, let operation = session.accountOperationLease() else { return refresh() }
+        guard !isBusy, isToday, let operation = session.accountOperationLease(), let offer = session.offer(of: step, on: day)
+        else { return refresh() }
         isBusy = true
         failure = nil
+        let topic = ReminderTopic(ownerID: operation.ownerID, subject: offer), what = session.summary(of: step)
         Task {
             do {
-                let result = try await session.countingTheDay { try await write(step, operation: operation) }
+                let saved = try await session.countingTheDay {
+                    try await session.saveReminderAnswer(topic, with: offer.yes, body: what, operation: operation)
+                }
                 guard session.accountOperationIsCurrent(operation) else { return }
                 isBusy = false
-                animate { receipt = result }
+                // Logged elsewhere a moment ago: nothing was added, so there is nothing to take back.
+                guard let saved, saved.subject != offer else { return refresh() }
+                animate { receipt = Receipt(what: what, topic: ReminderTopic(ownerID: operation.ownerID, subject: saved.subject)) }
                 refresh()
                 let isDrink = if case .water = step.kind { true } else { false }
                 if !isDrink || session.confirmsDrinks { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
-                UIAccessibility.post(notification: .announcement, argument: "\(language.text("Logged")). \(result.what)")
+                UIAccessibility.post(notification: .announcement, argument: "\(language.text("Logged")). \(what)")
             } catch {
                 guard session.accountOperationIsCurrent(operation) else { return }
                 fail("That could not be saved. Please try again.")
@@ -555,7 +479,7 @@ struct NextStepCard: View {
         failure = nil
         Task {
             do {
-                try await receipt.undo(operation)
+                _ = try await session.saveReminderAnswer(receipt.topic, with: .undo, body: "", operation: operation)
                 guard session.accountOperationIsCurrent(operation) else { return }
                 isBusy = false
                 animate { self.receipt = nil }
@@ -576,72 +500,9 @@ struct NextStepCard: View {
         UINotificationFeedbackGenerator().notificationOccurred(.error)
         UIAccessibility.post(notification: .announcement, argument: message)
     }
-
-    /// Saves the step and returns what was saved. Nothing that is already there is written or cleared.
-    private func write(_ step: NextStep.Step, operation: AccountOperationLease) async throws -> Receipt {
-        let (session, date, day) = (session, date, day)
-        switch step.kind {
-        case .meal(let block, .usual(let suggestion)):
-            guard let saved = try await session.logUsualMeal(suggestion, on: day, operation: operation) else {
-                throw CancellationError()
-            }
-            return Receipt(what: summary(block, kcal: Int(suggestion.kcal.rounded()))) { operation in
-                guard let meal = session.data.loggedMeals.first(where: { $0.id == saved.id }) else { return }
-                try await session.deleteLoggedMeal(meal, operation: operation)
-            }
-        case .meal(let block, .planned(let prescription)):
-            func isLogged() -> Bool {
-                session.data.mealLogs.contains { $0.date == day && $0.mealID == prescription.id }
-                    || session.data.loggedMeals.contains { $0.localDate == day && $0.sourcePlannedMealID == prescription.id }
-            }
-            if !isLogged() { try await session.togglePlannedMeal(prescription, on: date, operation: operation) }
-            return Receipt(what: summary(block, kcal: prescription.kcal)) { operation in
-                if isLogged() { try await session.togglePlannedMeal(prescription, on: date, operation: operation) }
-            }
-        case .supplements(_, let supplements):
-            let ticked = try await session.setSupplements(supplements.map(\.id), taken: true, on: day, operation: operation)
-            return Receipt(what: list(supplements.map { language.text($0.name) })) { operation in
-                try await session.setSupplements(ticked, taken: false, on: day, operation: operation)
-            }
-        case .water:
-            let (id, amount) = (UUID(), glassML)
-            try await session.logHydration(
-                amountML: amount, paletteToken: session.waterGlass?.paletteToken ?? "aqua", iconToken: session.waterGlass?.iconToken ?? "drop.fill",
-                on: date, eventID: id, operation: operation
-            )
-            return Receipt(what: "\(language.text("Water")) · \(language.format("%d ml", amount).unbroken)") { operation in
-                guard let event = session.data.hydrationEvents?.first(where: { $0.id == id }) else { return }
-                try await session.deleteHydrationEvent(event, on: date, operation: operation)
-            }
-        case .meal(_, .unknown), .workout: throw CancellationError()
-        }
-    }
-
-    private func summary(_ block: MealBlocks.Block, kcal: Int) -> String {
-        "\(language.text(block.label)) · \(language.format("%d kcal", kcal).unbroken)"
-    }
 }
 
 private extension MealBlocks.Block {
-    var usualTitle: String {
-        switch kind {
-        case "breakfast": "Your usual breakfast"
-        case "lunch": "Your usual lunch"
-        case "dinner": "Your usual dinner"
-        case "snack": "Your usual snack"
-        default: "Your usual evening recovery"
-        }
-    }
-
-    var logTitle: String {
-        switch kind {
-        case "breakfast": "Log breakfast"
-        case "lunch": "Log lunch"
-        case "dinner": "Log dinner"
-        default: "Log meal"
-        }
-    }
-
     func sentence(for tip: Tip) -> String {
         let moves = tip == .mealTime
         return switch kind {

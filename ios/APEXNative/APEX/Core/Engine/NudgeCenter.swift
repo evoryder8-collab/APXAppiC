@@ -476,6 +476,7 @@ extension NudgeCenter {
     private static let stackAgainCategory = "apex.stack.again"
     private static let mealReceiptCategory = "apex.receipt.meal"
     private static let stackReceiptCategory = "apex.receipt.stack"
+    private static let waterReceiptCategory = "apex.receipt.water"
 
     /// The reminders for meals and supplements iOS was given, kept across launches so they can be withdrawn without
     /// asking iOS first which ones it has.
@@ -596,6 +597,7 @@ extension NudgeCenter {
             category(Self.stackAgainCategory, [taken], hidden: "Supplement reminder"),
             category(Self.mealReceiptCategory, [undo], hidden: "Meal reminder"),
             category(Self.stackReceiptCategory, [undo], hidden: "Supplement reminder"),
+            category(Self.waterReceiptCategory, [undo], hidden: "Water"),
         ])
     }
 
@@ -622,10 +624,11 @@ extension NudgeCenter {
     func post(title: String, body: String, topic: ReminderTopic, after delay: TimeInterval? = nil) async {
         let category: String, quiet: Bool
         switch topic.subject {
-        case .savedMeal: (category, quiet) = (Self.mealReceiptCategory, true)
+        case .savedMeal, .savedPlannedMeal: (category, quiet) = (Self.mealReceiptCategory, true)
         case .takenSupplements: (category, quiet) = (Self.stackReceiptCategory, true)
-        case .supplements: (category, quiet) = ("", false)
-        case .meal, .evening: (category, quiet) = (Self.emptyMealCategory, false)
+        case .savedWater: (category, quiet) = (Self.waterReceiptCategory, true)
+        case .supplements, .water: (category, quiet) = ("", false)
+        case .meal, .plannedMeal, .evening: (category, quiet) = (Self.emptyMealCategory, false)
         }
         let identifier = Self.notificationIdentifier(ownerID: topic.ownerID, name: topic.noteName)
         setRegistered(registered(for: topic.ownerID).union([identifier]), for: topic.ownerID)

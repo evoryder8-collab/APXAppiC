@@ -491,6 +491,60 @@ final class MealRemindersTests: XCTestCase {
         XCTAssertEqual(session.data.loggedMeals.count, 3, "the earlier mornings stay")
     }
 
+    /// The Next card, Siri and the Watch offer these two as well, and each may send its answer twice.
+    func testAPlannedMealAndAGlassAreSavedOnceAndTakenBack() async throws {
+        let fixture = APEXDebugFixture.dashboard(userID: owner)
+        let (session, operation) = try signedIn(fixture)
+        let day = session.data.accountDay()
+        session.data.loggedMeals.removeAll { $0.localDate == day }
+        session.data.mealLogs.removeAll { $0.date == day }
+        let planned = try XCTUnwrap(session.plannedMeals(on: day).first)
+        let kind = MealBlocks.kind(for: planned.source)
+        let glass = UUID(), before = session.hydrationIntakeML(on: session.data.accountCalendarDate())
+        func meals() -> Int { session.data.loggedMeals.filter { $0.localDate == day && $0.sourcePlannedMealID == planned.id }.count }
+        func drunk() -> Int { session.hydrationIntakeML(on: session.data.accountCalendarDate()) - before }
+
+        for (offer, count, saved) in [
+            (.plannedMeal(day: day, kind: kind, id: planned.id), meals, 1),
+            (.water(day: day, amountML: 250, id: glass), drunk, 250),
+        ] as [(ReminderTopic.Subject, () -> Int, Int)] {
+            let topic = ReminderTopic(ownerID: owner, subject: offer)
+            let answer = try await session.saveReminderAnswer(topic, with: offer.yes, body: "", operation: operation)
+            let receipt = try XCTUnwrap(answer)
+            XCTAssertEqual(count(), saved)
+            let second = try await session.saveReminderAnswer(topic, with: offer.yes, body: "", operation: operation)
+            XCTAssertEqual(second?.subject, offer, "Nothing was added, so there is nothing to take back")
+            XCTAssertEqual(count(), saved)
+            let undo = ReminderTopic(ownerID: owner, subject: receipt.subject)
+            for _ in 0..<2 {
+                let left = try await session.saveReminderAnswer(undo, with: .undo, body: "", operation: operation)
+                XCTAssertNil(left)
+                XCTAssertEqual(count(), 0, "A second Undo must not log it again")
+            }
+        }
+    }
+
+    func testTheDayForOutsideNamesTheUsualMealAndCarriesItsAnswer() async throws {
+        let day = Date.now.formatted(Date.ISO8601FormatStyle(timeZone: TimeZone(identifier: "Europe/Zurich")!).year().month().day())
+        var data = account()
+        habit(in: &data, before: day)
+        let (session, operation) = try signedIn(data)
+        let eight = try XCTUnwrap(session.data.accountCalendar.date(bySettingHour: 8, minute: 0, second: 0, of: .now))
+        let rest = try XCTUnwrap(session.nextStepDay(now: eight))
+        let now = try XCTUnwrap(rest.moment(at: eight))
+        XCTAssertEqual(now.kind, .meal)
+        XCTAssertEqual(now.eyebrow, "Your usual breakfast")
+        XCTAssertEqual(now.detail, "310 kcal")
+        XCTAssertNil(rest.moment(at: rest.until), "Yesterday's step must not stand there in the morning")
+        let topic = try JSONDecoder().decode(ReminderTopic.self, from: try XCTUnwrap(now.offer))
+        let answer = try await session.saveReminderAnswer(topic, with: topic.subject.yes, body: "", operation: operation)
+        XCTAssertEqual(answer?.body, "Logged, 310 kcal")
+        XCTAssertEqual(session.nextStepDay(now: eight)?.moment(at: eight)?.isDue, false, "Breakfast is answered, lunch is still to come")
+
+        session.data.settings?.addons["simple_show_next_card"] = .bool(false)
+        XCTAssertNil(session.nextStepDay(now: eight))
+    }
+
     /// Opened too early, the meal page would invite saving the breakfast a second time.
     func testATapWaitsForAnAnswerThatIsStillSavingButNotForever() async throws {
         let (session, _) = try signedIn(account())

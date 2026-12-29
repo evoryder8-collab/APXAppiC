@@ -67,6 +67,30 @@ final class NextStepTests: XCTestCase {
         ))
     }
 
+    /// The Watch shows the rest of the day without asking again, so each minute must say what the card would.
+    func testTheRestOfTheDaySaysWhatTheCardWouldSayAtEveryMinute() {
+        var data = habits(["breakfast", "lunch", "dinner"])
+        data.supplements = [supplement("Creatine", group: "Morning", clock: "08:30"), supplement("Magnesium", group: "Evening")]
+        // In the third the person falls behind on water in the middle of the afternoon, when nothing else is due.
+        for (minute, intake, skipped) in [
+            (0, 0, []), (430, 500, []), (700, 1_200, ["meal:lunch"]), (1_100, 500, ["water"]),
+        ] as [(Int, Int, Set<String>)] {
+            let water = NextStep.Water(intakeML: intake, targetML: 2_500, glassML: 250)
+            var input = NextStep.Input(data: data, ownerID: owner, day: today, minute: minute, workouts: [UUID()], water: water, skipped: skipped)
+            let rest = NextStep.restOfDay(input)
+            XCTAssertGreaterThan(rest.count, 1)
+            XCTAssertLessThan(rest.count, 20)
+            func name(_ outcome: NextStep.Outcome?) -> String {
+                if case .step(let step) = outcome { "\(step.id) \(step.isDue)" } else { "\(String(describing: outcome))" }
+            }
+            for later in minute..<1_440 {
+                input.minute = later
+                XCTAssertEqual(name(rest.last { $0.minute <= later }?.outcome), name(NextStep.current(input)), "minute \(later) from \(minute)")
+            }
+            if minute == 700 { XCTAssertTrue(rest.contains { name($0.outcome) == "water true" && $0.minute > 780 }) }
+        }
+    }
+
     private struct NoStep: Error {}
 
     private func step(_ outcome: NextStep.Outcome?) throws -> NextStep.Step {

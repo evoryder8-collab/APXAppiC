@@ -89,6 +89,10 @@ extension AppSession {
     ) async throws -> (body: String, subject: ReminderTopic.Subject)? {
         guard operation.ownerID == topic.ownerID, accountOperationIsCurrent(operation) else { throw CancellationError() }
         let language = LanguageState.shared
+        func date(_ day: String) throws -> Date {
+            guard let date = ISO8601DateFormatter.apexDateOnly.date(from: day) else { throw CancellationError() }
+            return date
+        }
         switch (action, topic.subject) {
         case (.log, .meal(let day, let kind, let usual?)):
             // The website or another device may have logged this meal since.
@@ -107,6 +111,35 @@ extension AppSession {
             let ticked = try await setSupplements(ids, taken: true, on: day, operation: operation)
             guard !ticked.isEmpty else { return (language.text("Already logged. Nothing was added."), topic.subject) }
             return (language.format("Taken: %@", body), .takenSupplements(day: day, slot: slot, ids: ticked))
+        case (.log, .plannedMeal(let day, let kind, let id)):
+            guard !MealBlocks.answered(on: day, ownerID: operation.ownerID, data: data).contains(kind) else {
+                return (language.text("Already logged. Nothing was added."), topic.subject)
+            }
+            guard let planned = plannedMeals(on: day).first(where: { $0.id == id }) else { throw CancellationError() }
+            try await togglePlannedMeal(planned, on: date(day), operation: operation)
+            return (language.format("Logged, %d kcal", planned.kcal), .savedPlannedMeal(day: day, kind: kind, id: id))
+        case (.log, .water(let day, let amountML, let id)):
+            guard !(data.hydrationEvents ?? []).contains(where: { $0.id == id }) else {
+                return (language.text("Already logged. Nothing was added."), topic.subject)
+            }
+            try await logHydration(
+                amountML: amountML, paletteToken: waterGlass?.paletteToken ?? "aqua", iconToken: waterGlass?.iconToken ?? "drop.fill",
+                on: date(day), eventID: id, operation: operation
+            )
+            return (language.format("%d ml", amountML), .savedWater(day: day, id: id))
+        case (.undo, .savedPlannedMeal(let day, _, let id)):
+            // The switch of a planned meal would log it again if it was taken back elsewhere.
+            guard data.mealLogs.contains(where: { $0.userID == operation.ownerID && $0.date == day && $0.mealID == id })
+                || data.loggedMeals.contains(where: { $0.userID == operation.ownerID && $0.localDate == day && $0.sourcePlannedMealID == id })
+            else { return nil }
+            guard let planned = plannedMeals(on: day).first(where: { $0.id == id }) else { throw CancellationError() }
+            try await togglePlannedMeal(planned, on: date(day), operation: operation)
+            return nil
+        case (.undo, .savedWater(let day, let id)):
+            if let drink = data.hydrationEvents?.first(where: { $0.id == id }) {
+                try await deleteHydrationEvent(drink, on: date(day), operation: operation)
+            }
+            return nil
         case (.undo, .savedMeal(_, _, let id, let version)):
             if let meal = data.loggedMeals.first(where: { $0.id == id && $0.userID == operation.ownerID }) {
                 // Changed since, on any device. Undo would take away what the person added later.

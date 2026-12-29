@@ -41,7 +41,7 @@ enum NextStep {
         let data: DashboardData
         let ownerID: UUID
         let day: String
-        let minute: Int
+        var minute: Int
         var planned: [AdaptiveMeal] = []
         /// The day's unfinished workouts in their order.
         var workouts: [UUID] = []
@@ -85,13 +85,33 @@ enum NextStep {
     }
 
     /// The step to show, "all done", or nil when what is left was missed or put off.
-    static func current(_ input: Input) -> Outcome? {
+    static func current(_ input: Input) -> Outcome? { current(input, open: open(input)) }
+
+    /// What the card says from this minute until midnight if nothing is logged, each with the minute it begins.
+    static func restOfDay(_ input: Input) -> [(minute: Int, outcome: Outcome?)] {
+        let open = open(input)
+        var changes = Set(open.flatMap { [$0.minute, $0.until] })
+        if let water = input.water, water.intakeML < water.targetML {
+            var later = input
+            changes.formUnion((input.minute..<1_440).first { later.minute = $0; return evenWater(water, later) != nil }.map { [$0] } ?? [])
+        }
+        var rest: [(minute: Int, outcome: Outcome?)] = [(input.minute, current(input, open: open))]
+        for minute in changes.sorted() where minute > input.minute && minute < 1_440 {
+            var later = input
+            later.minute = minute
+            rest.append((minute, current(later, open: open)))
+        }
+        return rest
+    }
+
+    private static func open(_ input: Input) -> [Candidate] { meals(input) + supplements(input) + workouts(input) }
+
+    private static func current(_ input: Input, open: [Candidate]) -> Outcome? {
         let waterOpen = input.water.map { $0.intakeML < $0.targetML } ?? false
         // The first thing a new person logs takes one tap, and nobody is behind on the day they arrive.
         if isFirstStep(input), waterOpen, !input.skipped.contains("water") {
             return .step(Step(id: "water", minute: input.minute, isDue: true, kind: .water(evenML: nil)))
         }
-        let open = meals(input) + supplements(input) + workouts(input)
         let offered = open.filter { input.minute < $0.until && !input.skipped.contains($0.id) }
         func step(_ candidate: Candidate) -> Outcome {
             .step(Step(id: candidate.id, minute: candidate.minute, isDue: candidate.minute <= input.minute, kind: candidate.kind))
