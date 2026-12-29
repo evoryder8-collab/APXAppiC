@@ -132,7 +132,7 @@ extension AppSession {
         }
         do {
             let operation = try await operationForReminder(ownerID: topic.ownerID)
-            // A phone without room to save throws nothing here. It only leaves its message.
+            // A glass that a full phone cannot take back, and a change the server refuses for good, only leave a message.
             let message = alertMessage
             alertMessage = nil
             defer { if alertMessage == nil { alertMessage = message } }

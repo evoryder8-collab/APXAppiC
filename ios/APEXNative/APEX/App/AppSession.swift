@@ -4967,9 +4967,14 @@ final class AppSession {
         guard watchAnswersInFlight.insert(mutation.id).inserted else { return }
         defer { watchAnswersInFlight.remove(mutation.id) }
         await Self.withBackgroundTime {
-            guard let operation = try? await self.operationForReminder(ownerID: mutation.ownerID),
-                  operation.ownerID == mutation.ownerID else { return }
-            try? await self.saveWatchAnswer(mutation, operation: operation)
+            let operation = await ReminderRouter.shared.inTurn { earlier -> AccountOperationLease? in
+                await earlier?.wait(atMost: 10)
+                guard let operation = try? await self.operationForReminder(ownerID: mutation.ownerID),
+                      operation.ownerID == mutation.ownerID else { return nil }
+                try? await self.saveWatchAnswer(mutation, operation: operation)
+                return operation
+            }
+            guard let operation else { return }
             self.publishHydrationState()
             // Right after a start another round of sending is on. Without this the app can be stopped before the meal goes out.
             await self.flushPendingChanges(for: operation.ownerID, waitForActiveDrain: true)

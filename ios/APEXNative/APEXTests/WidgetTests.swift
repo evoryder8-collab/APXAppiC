@@ -116,6 +116,29 @@ final class WidgetTests: XCTestCase {
         XCTAssertEqual(try topic(face(file)?.moment?.offer), offer, "The step is back")
     }
 
+    /// Each of them alone looks first whether the meal is there. At the same moment none of them would find it.
+    func testAYesFromTheWidgetTheWatchAndSiriAtTheSameMomentSavesOneMeal() async throws {
+        for order in 0..<3 {
+            let (session, file) = try await outside("usual")
+            let moment = try XCTUnwrap(face(file)?.moment), offer = try topic(moment.offer), day = session.data.accountDay()
+            guard case .meal(_, let kind, _) = offer.subject else { return XCTFail("The card offers the usual meal") }
+            addTeardownBlock { [owner] in UserDefaults.standard.removeObject(forKey: WatchMealKeys.journal(ownerID: owner)) }
+            let wrist = WatchMealMutation(
+                ownerID: owner, day: day, block: kind, addedAt: .now, items: [],
+                answer: WatchMealAnswer(offer: try XCTUnwrap(moment.offer), title: "", detail: nil)
+            )
+            let router = ReminderRouter.shared
+            let answers: [@MainActor () async -> Void] = [
+                { await router.inTurn { await session.answerWidget(offer, undo: false, after: $0) } },
+                { await session.handleWatchMealMutation(wrist) },
+                { _ = await router.inTurn(.meal(kind)) { await session.answer(.meal(kind), language: LanguageState(.english)) } },
+            ]
+            let running = (0..<3).map { place in Task { await answers[(place + order) % 3]() } }
+            for answer in running { await answer.value }
+            XCTAssertEqual(session.data.loggedMeals.filter { $0.localDate == day }.count, 1, "The first was number \(order)")
+        }
+    }
+
     func testASecondPressOnTheSameGlassAddsNothingAndTheNextGlassIsANewOne() async throws {
         let (session, file) = try await outside("water")
         func drunk() -> Int { session.hydrationIntakeML(on: session.data.accountCalendarDate()) }
@@ -165,8 +188,9 @@ final class WidgetTests: XCTestCase {
             session.debugReplayOverride = { _ in }
             session.route = .portal
             session.widgets = WidgetWriter(file: file, reload: {})
-            let offer = try topic(step == "water" ? face(file)?.water.offer : face(file)?.moment?.offer)
+            let offer = try topic(step == "water" ? face(file)?.water.offer : face(file)?.moment?.offer), drunk = face(file)?.water.drunkML
             await session.answerWidget(offer, undo: false)
+            XCTAssertEqual(face(file)?.water.drunkML, drunk, "A glass that is not saved is not counted")
             let answer = try XCTUnwrap(face(file)?.answer, step)
             XCTAssertFalse(answer.isSaved, step)
             XCTAssertNil(answer.undo, step)
@@ -174,6 +198,15 @@ final class WidgetTests: XCTestCase {
             XCTAssertEqual(session.reminderVisit, offer, "The app opens at the place where it can be finished")
         }
         try FileManager.default.removeItem(at: root)
+    }
+
+    /// The step got new fields for the Watch. A file from before them stays readable.
+    func testAFileWithoutTheFieldsOfTheWatchStaysReadable() throws {
+        let moment = #"{"from":0,"kind":"meal","isDue":true,"eyebrow":"Breakfast","title":"Your usual breakfast","yes":"Yes","offer":"e30="}"#
+        let read = try JSONDecoder().decode(NextStepDay.Moment.self, from: Data(moment.utf8))
+        XCTAssertEqual(read.title, "Your usual breakfast")
+        XCTAssertNil(read.early)
+        XCTAssertNil(read.supplementIDs)
     }
 
     func testAnAccountThatEndsLeavesNothingOutside() async throws {

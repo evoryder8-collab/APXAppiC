@@ -19,7 +19,7 @@ final class ReminderRouter: NSObject, UNUserNotificationCenterDelegate {
         session.widgets = WidgetWriter()
         WidgetAnswer.save = { topic, undo in
             guard let topic = try? JSONDecoder().decode(ReminderTopic.self, from: topic) else { return }
-            await self.inTurn { await $0?.answerWidget(topic, undo: undo, after: $1) }
+            await self.inTurn { [weak session] in await session?.answerWidget(topic, undo: undo, after: $0) }
         }
     }
 
@@ -46,14 +46,16 @@ final class ReminderRouter: NSObject, UNUserNotificationCenterDelegate {
     }
 
     private func answer(_ topic: ReminderTopic, with action: ReminderAction?, title: String, body: String) async {
-        await inTurn { await $0?.answerReminder(topic, with: action, title: title, body: body, after: $1) }
+        await inTurn { [session] in await session?.answerReminder(topic, with: action, title: title, body: body, after: $0) }
     }
 
-    private func inTurn(_ answer: @escaping @MainActor (AppSession?, _ earlier: Task<Void, Never>?) async -> Void) async {
+    /// The one queue for every yes from outside: notifications, widgets, orders and the Watch. Two at once would both find
+    /// the meal missing. Each waits for the earlier one itself, because a notification sets its warning before that.
+    func inTurn<Answer: Sendable>(_ answer: @escaping @MainActor (_ earlier: Task<Void, Never>?) async -> Answer) async -> Answer {
         let earlier = answering
-        let mine = Task<Void, Never> { await answer(session, earlier) }
-        answering = mine
-        await mine.value
+        let mine = Task { await answer(earlier) }
+        answering = Task { _ = await mine.value }
+        return await mine.value
     }
 
     func carryOut(_ order: StepOrder) async -> StepAnswer {
@@ -63,18 +65,17 @@ final class ReminderRouter: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
-    /// Orders and answered reminders run one after the other. An order that comes again while it is still being carried
-    /// out is a double press and gets the first one's answer.
+    /// An order that comes again while it is still being carried out is a double press and gets the first one's answer.
     func inTurn(_ order: StepOrder, _ answer: @escaping @MainActor () async -> StepAnswer) async -> StepAnswer {
         if let same = orders[order] { return await same.value }
-        let earlier = answering
-        let mine = Task<StepAnswer, Never> {
-            await earlier?.wait(atMost: 10)
+        let mine = Task {
             defer { orders[order] = nil }
-            return await answer()
+            return await inTurn { earlier in
+                await earlier?.wait(atMost: 10)
+                return await answer()
+            }
         }
         orders[order] = mine
-        answering = Task { _ = await mine.value }
         return await mine.value
     }
 }
