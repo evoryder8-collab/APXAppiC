@@ -787,8 +787,13 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(scrollUntilVisible(name, in: app))
         func type(_ text: String) {
             name.tap()
-            name.press(forDuration: 1.2)
-            if app.menuItems["Select All"].waitForExistence(timeout: 2) { app.menuItems["Select All"].tap() }
+            // iOS sometimes leaves the menu out. Typed behind the old name, the new one would be too long.
+            let all = app.menuItems["Select All"]
+            for _ in 0..<3 where !all.exists {
+                name.press(forDuration: 1.2)
+                _ = all.waitForExistence(timeout: 4)
+            }
+            all.tap()
             name.typeText(text + "\n")
         }
         let long = "Maximiliane Alexandra von Hohenstein-Bly"
@@ -4029,14 +4034,14 @@ final class APEXSmokeUITests: XCTestCase {
         openForm()
         delete()
         openForm()
-        // Typed, and not confirmed: it comes back as it was left.
+        // Typed, and not confirmed: it comes back as it was left. No plan suggests 37, on any day of the week.
         let reps = app.textFields["exercise-fact-reps"]
         reps.tap()
-        app.typeText("19")
+        app.typeText("37")
         sleep(2)
         app.terminate()
         openForm()
-        XCTAssertEqual(reps.value as? String, "19", "A closed app must not lose a typed number.")
+        XCTAssertEqual(reps.value as? String, "37", "A closed app must not lose a typed number.")
         tapDone(in: app)
         XCTAssertEqual(setLine("1-1", in: app).value as? String, "Done")
         sleep(1)
@@ -4047,7 +4052,7 @@ final class APEXSmokeUITests: XCTestCase {
         delete()
         openForm()
         XCTAssertFalse(setLine("1-1", in: app).exists)
-        XCTAssertNotEqual(reps.value as? String, "19")
+        XCTAssertNotEqual(reps.value as? String, "37")
     }
 
     func testANumberTypedIntoAFieldThatShowsZeroIsThatNumberWhereverItIsTapped() {

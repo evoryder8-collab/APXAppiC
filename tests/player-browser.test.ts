@@ -100,13 +100,18 @@ test('guided player in local mode', async t => {
     // The buttons of the next set lie where Skip was, so the second tap of a double tap must not reach them.
     await page.evaluate(() => new Promise<void>(done => {
       const button = (name: string) => [...document.querySelectorAll('button')].find(b => b.textContent === name)
+      const first = performance.now()
       button('Skip')!.click()
       const second = setInterval(() => {
         const next = button('Next')
         if (!next) return
         clearInterval(second)
+        // A busy machine can need longer than a double tap to draw the set, so the time of the second tap is given.
+        const now = performance.now
+        performance.now = () => first + 300
         button('Pause')!.click()
         next.click()
+        performance.now = now
         done()
       }, 10)
     }))
