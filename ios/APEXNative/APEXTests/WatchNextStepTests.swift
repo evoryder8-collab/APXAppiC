@@ -117,7 +117,7 @@ final class WatchNextStepTests: XCTestCase {
         var wrist = try Wrist(session, owner: owner, at: eight)
         XCTAssertEqual(wrist.step(at: eight)?.moment.title, session.nextStepDay(now: eight)?.moment(at: eight)?.title)
 
-        let tapped = Date.now.addingTimeInterval(-90)
+        let tapped = min(eight, .now.addingTimeInterval(-90))
         let yes = try wrist.sayYes(at: eight, tapped: tapped)
         XCTAssertNil(wrist.meals.answer(WatchMealAnswer(offer: Data(), title: "", detail: nil), block: "breakfast", day: day), "Two taps are one yes")
         XCTAssertEqual(wrist.meals.waitingAnswer(day: day, block: "breakfast")?.detail, "310 kcal")
@@ -130,7 +130,9 @@ final class WatchNextStepTests: XCTestCase {
 
         for _ in 0..<2 { try await session.saveWatchAnswer(yes, operation: operation) }
         XCTAssertEqual(breakfasts(session).map(\.totalKcal), [310])
-        XCTAssertEqual(breakfasts(session).first?.loggedAt, tapped.ISO8601Format(), "Eaten when the yes was given, not when it arrived")
+        // Before four in the morning breakfast is more than three hours away, and it is written down at its own time.
+        let eaten = MealBlocks.finishTime(of: "breakfast", on: day, now: tapped, data: session.data)
+        XCTAssertEqual(breakfasts(session).first?.loggedAt, eaten.ISO8601Format(), "Eaten when the yes was given, not when it arrived")
 
         try wrist.receive(from: session, owner: owner, at: eight)
         XCTAssertTrue(wrist.meals.pending.isEmpty)

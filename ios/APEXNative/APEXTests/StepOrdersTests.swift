@@ -38,7 +38,8 @@ final class StepOrdersTests: XCTestCase {
         data.supplements = supplements
         (data.loggedMeals, data.loggedFoodEntries, data.mealLogs, data.supplementLogs, data.meals) = ([], [], [], [], [])
         (data.workoutSessions, data.workoutLogs, data.hydrationEvents) = ([], [], [])
-        if !trains { data.programDays = [] }
+        // The example plan trains on the phone's day, which can be another one than the account's.
+        data.programDays = !trains ? [] : data.programDays.map { var day = $0; day.weekday = APEXDateMath.isoWeekday(today); return day }
         data.profile?.trainingTime = "08:00"
         data.dailyLogs = []
         if habit { for ago in 1...3 { eat("breakfast", daysAgo: ago, in: &data) } }
