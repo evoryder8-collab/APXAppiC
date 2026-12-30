@@ -139,9 +139,9 @@ function questions() {
   for (const diet of ['everything', 'no_pork', 'pescatarian', 'vegetarian', 'vegan']) ask(`who eats what: ${diet}`, 'mayEat', { dishes: some, answers: who({ diet }), hidden: [] })
   ask('several allergens left out at once', 'mayEat', { dishes: some, answers: who({ leaveOut: ['gluten', 'milk', 'soy', 'mustard'] }), hidden: [] })
   ask('a hidden food', 'mayEat', { dishes: some, answers: who(), hidden: ['tomato'] })
-  ask('a dish that needs an oven', 'canCook', { dishes: ['ME06', 'TH08'], answers: { kitchen: ['kettle', 'hob'] } }, 'oven')
-  ask('a hot pan does what a grill does, a microwave does not', 'canCook', { dishes: ['PU043'], answers: { kitchen: ['kettle', 'microwave', 'hob'] } })
-  ask('nothing hot enough to grill', 'canCook', { dishes: ['PU043'], answers: { kitchen: ['kettle', 'microwave'] } })
+  ask('a dish that needs an oven', 'canCook', { dishes: ['ME06', 'TH08'], answers: { appliances: ['kettle', 'hob'] } }, 'oven')
+  ask('a hot pan does what a grill does, a microwave does not', 'canCook', { dishes: ['PU043'], answers: { appliances: ['kettle', 'microwave', 'hob'] } })
+  ask('nothing hot enough to grill', 'canCook', { dishes: ['PU043'], answers: { appliances: ['kettle', 'microwave'] } })
   books.oven = { dishes: { ME06: { needs: ['kettle'] }, TH08: { needs: ['hob', 'oven'] } } }
   ask('what lies next to a dish', 'sidesFor', { dish: 'ME06', answers: who(), hidden: ['banana'] })
   ask('what lies next to a breakfast for a vegan', 'sidesFor', { dish: 'AR178', answers: who({ diet: 'vegan' }), hidden: [] })
@@ -150,7 +150,7 @@ function questions() {
   const salty = newPlan(MAN)
   for (const day of D) salty.days[day] = { lunch: plate('ME06', [...COUSCOUS, ['soy_sauce', 40]]), dinner: plate('ME06', COUSCOUS) }
   ask('a week that breaks a lot', 'brokenWeek', { plan: salty, last: D[3], facts: facts(MAN) })
-  ask('what would help', 'helpsFor', { limits: ['protein', 'kcal', 'variety', 'no_dish'], plan: newPlan(MAN, { stop: 0, kitchens: ['pure'], way: 'original', kitchen: ['kettle'] }), facts: { goal: MAN, lowest: 1500, meals: mealsOf('dinner'), hidden: ['egg'] } })
+  ask('what would help', 'helpsFor', { limits: ['protein', 'kcal', 'variety', 'no_dish'], plan: newPlan(MAN, { stop: 0, kitchens: ['pure'], way: 'original', appliances: ['kettle'] }), facts: { goal: MAN, lowest: 1500, meals: mealsOf('dinner'), hidden: ['egg'] } })
 
   const rice = newPlan(MAN), log = []
   for (const day of D) { rice.days[day] = { dinner: plate('TH08', [['rice_cooked', 200], ['chicken_breast_raw', 150]]) }; log.push(ate(day, 'dinner', [['rice_cooked', 140], ['chicken_breast_raw', 150]])) }

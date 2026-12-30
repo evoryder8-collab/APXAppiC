@@ -157,13 +157,13 @@ final class PlanRecordTests: XCTestCase {
 
     func testADashboardSavedByAnOlderAppStillOpens() throws {
         var data = APEXDebugFixture.dashboard()
-        data.mealPlan = FoundMealPlan(row: PlanRow(id: UUID(), revision: 1, plan: filled(shared.start)))
+        data.foundMealPlan = FoundMealPlan(row: PlanRow(id: UUID(), revision: 1, plan: filled(shared.start)))
         let written = try JSONEncoder().encode(data)
-        XCTAssertEqual(try JSONDecoder().decode(DashboardData.self, from: written).mealPlan, data.mealPlan)
+        XCTAssertEqual(try JSONDecoder().decode(DashboardData.self, from: written).foundMealPlan, data.foundMealPlan)
         var old = try XCTUnwrap(JSONSerialization.jsonObject(with: written) as? [String: Any])
-        XCTAssertNotNil(old.removeValue(forKey: "mealPlan"))
+        XCTAssertNotNil(old.removeValue(forKey: "foundMealPlan"))
         let opened = try JSONDecoder().decode(DashboardData.self, from: JSONSerialization.data(withJSONObject: old))
-        XCTAssertNil(opened.mealPlan)
+        XCTAssertNil(opened.foundMealPlan)
         XCTAssertEqual(opened.workoutSessions.count, data.workoutSessions.count)
     }
 }

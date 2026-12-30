@@ -167,7 +167,7 @@ enum PlanDay {
             plates[dish.id] = made
             return made
         }
-        let moods: [String] = (kind == .main ? ["soup", "fresh", "grill", "hearty"] : ["sweet", "savoury"]).filter { mood in
+        let moods = (kind == .main ? Cookbook.moods.main : Cookbook.moods.light).filter { mood in
             all.contains { $0.mood == mood && weigh($0).hit != .cannot }
         }
 

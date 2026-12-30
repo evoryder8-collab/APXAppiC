@@ -2,12 +2,15 @@
 
 export type Stop = 0 | 1 | 2 | 3 // almost none, quick, normal, I like cooking
 export type FoodKind = 'protein' | 'starch' | 'pulse' | 'fat' | 'veg' | 'taste' | 'other'
-export type Allergen =
-  | 'gluten' | 'crustacean' | 'egg' | 'fish' | 'peanut' | 'soy' | 'milk' | 'nuts' | 'celery' | 'mustard'
-  | 'sesame' | 'sulphite' | 'lupin' | 'mollusc'
+export const ALLERGENS = ['gluten', 'crustacean', 'egg', 'fish', 'peanut', 'soy', 'milk', 'nuts', 'celery', 'mustard',
+  'sesame', 'sulphite', 'lupin', 'mollusc'] as const
+export type Allergen = (typeof ALLERGENS)[number]
 export type Diet = 'everything' | 'no_pork' | 'pescatarian' | 'vegetarian' | 'vegan'
-export type Appliance = 'kettle' | 'microwave' | 'hob' | 'oven' | 'grill' | 'air_fryer' | 'rice_cooker' | 'blender'
-export type Mood = 'soup' | 'fresh' | 'grill' | 'hearty' | 'sweet' | 'savoury'
+export const APPLIANCES = ['kettle', 'microwave', 'hob', 'oven', 'grill', 'air_fryer', 'rice_cooker', 'blender'] as const
+export type Appliance = (typeof APPLIANCES)[number]
+/** What someone can feel like, for lunch and dinner and for breakfast and snacks. */
+export const MOODS = { main: ['soup', 'fresh', 'grill', 'hearty'], light: ['sweet', 'savoury'] } as const
+export type Mood = (typeof MOODS)[keyof typeof MOODS][number]
 export type PlanMeal = 'breakfast' | 'lunch' | 'dinner' | 'snack' | 'post_workout'
 
 /** Amounts are per 100 g of the food in the state it is weighed in. */
@@ -113,7 +116,7 @@ export type PlanAnswers = {
   stop: Stop
   kitchens: string[] // the first counts most
   way: Way
-  kitchen: Appliance[]
+  appliances: Appliance[]
   guests: Guest[]
 }
 

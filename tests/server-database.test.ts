@@ -185,7 +185,7 @@ describe('server database', { skip: !postgresAvailable }, () => {
     }
     const dinner = (id: string) => ({ dish: id, foods: dishes.find((dish) => dish.id === id)!.foods as [string, number][], way: 'original' as const })
     const start: MealPlan = {
-      v: 1, answers: { diet: 'everything', leaveOut: [], stop: 2, kitchens: ['brazilian'], way: 'original', kitchen: ['hob'], guests: [] },
+      v: 1, answers: { diet: 'everything', leaveOut: [], stop: 2, kitchens: ['brazilian'], way: 'original', appliances: ['hob'], guests: [] },
       madeFor: { kcal: 2000, protein: 130, carbs: 210, fat: 65 }, seed: 1, days: { '2026-12-30': { dinner: dinner('BR117') } }, swaps: [], recipes: [], bought: {},
     }
     const phone = device(), old = device()

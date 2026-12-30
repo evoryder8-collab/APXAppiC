@@ -530,7 +530,7 @@ actor SupabaseService {
         async let hydrationPreferences: [HydrationAccountPreferences] = optionalSchemaRows {
             try await client.from("hydration_preferences").select().limit(1).execute().value
         }
-        async let mealPlan = findMealPlan(client: client, ownerID: ownerID)
+        async let foundMealPlan = findMealPlan(client: client, ownerID: ownerID)
         async let events: [EventRecord] = client.from("events").select().order("start_date", ascending: false).limit(180).execute().value
         async let recentFoods: [Food] = client.from("foods").select().order("updated_at", ascending: false).order("id").limit(250).execute().value
         async let foodPreferences: [FoodPreference] = loadOwnedRows(client: client, table: "food_preferences", ownerID: ownerID)
@@ -617,7 +617,7 @@ actor SupabaseService {
             hydrationEvents: hydrationEvents,
             hydrationPresets: hydrationPresets,
             hydrationPreferences: hydrationPreferences.first,
-            mealPlan: mealPlan,
+            foundMealPlan: foundMealPlan,
             events: events,
             foods: foods,
             foodPreferences: preferences,
