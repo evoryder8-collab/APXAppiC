@@ -40,7 +40,9 @@ export function dishAt(table: Table, day: string, meal: PlanMeal, stop: Stop): S
   for (const kitchens of [...chosen.map((kitchen) => [kitchen]), region, others]) {
     const found = here.filter((dish) => kitchens.some((kitchen) => table.isOf(dish, kitchen))), photos = found.filter((dish) => dish.photo)
     // Dishes of other kitchens are Pure as well, but Pure has photos of its own.
-    const own = photos.filter((dish) => kitchens.includes(dish.kitchen)), first = own.length ? own : photos
+    const own = photos.filter((dish) => kitchens.includes(dish.kitchen)), any = own.length ? own : photos
+    // thai-1v is for whoever cannot eat thai-1.
+    const first = any.filter(({ photo }) => !photo!.endsWith('v') || !any.some((each) => each.photo === photo!.slice(0, -1)))
     const dish = first.length === 1 ? first[0] : bestOf(first.length ? first : found, goal, table)
     if (dish) return kitchens[0] === chosen[0] ? { dish } : { dish, from: dish.kitchen }
   }

@@ -29,6 +29,13 @@ test('every kitchen shows its own photographed dinner at every stop', () => {
   }
 })
 
+test('the second photographed dinner of a place is only for whoever cannot eat the first', () => {
+  const first = dinner(), second = { ...first, id: '!', photo: `${first.photo}v`, contains: [] } // sorts first and fits as well
+  const shown = (dishes: typeof book.dishes) => dishAt(setTable(newPlan(goal, { appliances: APPLIANCES, kitchens: ['mediterranean'] }), facts, { ...book, dishes }), DAY, 'dinner', 0)!.dish.id
+  assert.equal(shown([second, ...book.dishes]), first.id)
+  assert.equal(shown([second, ...book.dishes.filter(({ id }) => id !== first.id)]), '!')
+})
+
 test('a diet the photos do not suit gets a dish without one, and says when it comes from another kitchen', () => {
   let elsewhere = 0
   for (const { id } of book.kitchens) for (const stop of [0, 1, 2, 3] as const) {
