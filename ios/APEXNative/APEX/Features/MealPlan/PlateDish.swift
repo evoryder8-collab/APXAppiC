@@ -202,7 +202,7 @@ struct PlateCautions: View {
         VStack(alignment: .leading, spacing: 6) {
             ForEach(texts, id: \.self) { text in
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(PlateColor.careful).accessibilityHidden(true)
+                    Image(systemName: "exclamationmark.triangle").accessibilityHidden(true)
                     Text(text).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
                 }
                 .accessibilityElement(children: .combine)
@@ -210,8 +210,8 @@ struct PlateCautions: View {
                 .transition(.opacity)
             }
         }
-        .font(APEXFont.body(14, weight: .medium, cap: 32))
-        .foregroundStyle(PlateColor.words)
+        .font(APEXFont.body(13.5, weight: .medium, cap: 30))
+        .foregroundStyle(PlateColor.soft)
     }
 }
 

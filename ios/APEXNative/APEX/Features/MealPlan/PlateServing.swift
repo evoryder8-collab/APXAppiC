@@ -202,14 +202,6 @@ extension PlanTable {
     }
 }
 
-// shortcut: stands in for the function of this name that comes with the words of the cautions, and only knows broad beans.
-// It goes at that merge.
-extension Cookbook {
-    func cautions(of foods: [String]) -> [String] {
-        foods.contains { self.foods[$0]?.tags.contains("favism") == true } ? ["broad_beans"] : []
-    }
-}
-
 extension PlanPlate.OtherFood {
     /// A food from the search or a scan, as something a dish can be weighed with. Nil when its label is not complete.
     init?(_ row: Food) {

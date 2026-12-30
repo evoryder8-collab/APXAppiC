@@ -40,13 +40,13 @@ final class PlateServingTests: XCTestCase {
     }
 
     func testADishWithAPhotoOfItsOwnComesAfterTheMainDinnerAndBeforeAllOthers() throws {
+        // Only the main dinner and one other dish have a photo here.
         let whole = try XCTUnwrap(book), plan = MealPlan(answers: .init(kitchens: ["thai"]), madeFor: Self.facts.goal, seed: 1), table = PlanTable(plan, Self.facts, whole)
         let main = try XCTUnwrap(whole.dishes.first { $0.photo == "thai-1" }), foods = main.foods.map(\.food)
-        func shown(_ meal: String, with photo: Cookbook.Dish, _ facts: PlanFacts = Self.facts) -> String? {
+        func shown(_ meal: String, with photo: Cookbook.Dish? = nil, _ facts: PlanFacts = Self.facts) -> String? {
             let some = whole.dishes.map { dish in
                 var next = dish
-                if dish.photo == "thai-1v" { next.photo = nil }
-                if dish.id == photo.id { next.photo = dish.id.lowercased() }
+                next.photo = dish.id == main.id ? main.photo : dish.id == photo?.id ? dish.id.lowercased() : nil
                 return next
             }
             return PlanTable(plan, facts, Cookbook(foods: whole.foods, dishes: some, kitchens: whole.kitchens, steps: whole.steps)).dish(at: 1, Self.day, meal)?.dish.id
@@ -60,7 +60,7 @@ final class PlateServingTests: XCTestCase {
         facts.hidden = [try XCTUnwrap(foods.first { !dinner.foods.map(\.food).contains($0) })]
         XCTAssertEqual(shown("dinner", with: dinner, facts), dinner.id)
 
-        let breakfast = try XCTUnwrap(table.more(at: 1, not: nil).last { $0.kitchen == "thai" && $0.meal == "breakfast" && $0.id != table.dish(at: 1, Self.day, "breakfast")?.dish.id })
+        let usual = shown("breakfast"), breakfast = try XCTUnwrap(table.more(at: 1, not: nil).last { $0.kitchen == "thai" && $0.meal == "breakfast" && $0.id != usual })
         XCTAssertEqual(shown("breakfast", with: breakfast), breakfast.id)
     }
 
