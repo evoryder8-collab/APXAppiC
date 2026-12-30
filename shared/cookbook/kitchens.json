@@ -1,4 +1,5 @@
 [
+{"id":"pure","region":"pure","light":["#86dc6a","#f3c13f"],"sides":["rice_cooked","quinoa","banana","apple","orange","greek2","walnut","almond","edamame","chickpeas_tin"]},
 {"id":"thai","region":"asian","light":["#c9ec5a","#ff6a3d"],"sides":["rice_cooked","rice_pouch","baguette","banana","apple","orange","greek2","walnut","almond","edamame","tofu_smoked","soy_yog"]},
 {"id":"indonesian","region":"asian","light":["#ffb347","#c8502a"],"sides":["rice_cooked","rice_pouch","banana","apple","orange","greek2","walnut","almond","edamame","tofu_smoked","soy_yog"]},
 {"id":"japanese","region":"asian","light":["#ff9d8c","#e0405e"],"sides":["rice_cooked","banana","apple","orange","greek2","walnut","almond","edamame","tofu_smoked","soy_yog"]},
