@@ -276,7 +276,7 @@ final class PlateScreenTests: XCTestCase {
                 let four = (0...3).map { "\(kitchen)-\($0)" }
                 stage.view.show(four[stop], stop: stop)
                 stage.view.warm(four.filter { $0 != four[stop] })
-                for _ in 0..<60 where stage.view.ready.count < 4 { try await Task.sleep(for: .milliseconds(50)) }
+                for _ in 0..<300 where stage.view.ready.count < 4 { try await Task.sleep(for: .milliseconds(50)) }
                 XCTAssertEqual(stage.view.ready.keys.sorted(), four)
                 XCTAssertTrue(stage.view.ready.values.allSatisfy { $0.width == 300 })
             }

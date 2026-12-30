@@ -33,7 +33,7 @@ struct PlateView: View {
     @State private var sheet: Sheet?
     @State private var tip = 0
     @State private var advantage = 0
-    /// Nothing may lie over the slider, so the way on shows itself once the page has moved a little.
+    /// Nothing may lie over the slider, so the way out of a running plan shows itself once the page has moved a little.
     @State private var isSliderClear = false
     @State private var isPlateGone = false
     @State private var language = LanguageState.shared
@@ -53,7 +53,8 @@ struct PlateView: View {
     var body: some View {
         GeometryReader { room in
             // On a short phone the plate gives way, so the slider that changes it is in sight.
-            let size = min(room.size.width * 0.9, room.size.height * 0.36, max(168, room.size.height - 420), 420)
+            // In the setup the button is always there, and the plate leaves it room above the first kitchens.
+            let size = min(room.size.width * 0.9, room.size.height * 0.36, max(168, room.size.height - (purpose == .setUp ? 520 : 420)), 420)
             ScrollViewReader { page in
                 ScrollView {
                     VStack(spacing: 0) {
@@ -92,7 +93,7 @@ struct PlateView: View {
             }
         }
         .overlay(alignment: .bottom) {
-            if isSliderClear {
+            if isSliderClear || purpose == .setUp {
                 PlateFooter(text: purpose == .setUp ? "Make my week" : "Done", done: finish)
                     .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
