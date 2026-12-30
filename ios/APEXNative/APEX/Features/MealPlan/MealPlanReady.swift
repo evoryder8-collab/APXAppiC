@@ -32,6 +32,7 @@ struct MealPlanReady: View {
             .frame(maxWidth: .infinity)
         }
         .scrollIndicators(.hidden)
+        .mealPlanFade()
         .safeAreaInset(edge: .bottom, spacing: 0) {
             MealPlanFooter {
                 Button(language.text("Show me how it works"), action: showCards)

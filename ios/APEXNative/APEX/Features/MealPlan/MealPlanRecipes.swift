@@ -121,7 +121,7 @@ struct MealPlanRecipeEditor: View {
     var body: some View {
         MealPlanPage(title: language.text(isNew ? "Add a recipe" : "Your recipe")) {
             VStack(alignment: .leading, spacing: 16) {
-                TextField(language.text("What is it called?"), text: Binding(get: { name }, set: { name = String($0.prefix(80)) }))
+                TextField(language.text("What is it called?"), text: Binding(get: { name }, set: { name = String($0.prefix(80)) }), prompt: .mealPlanHint("What is it called?"))
                     .font(APEXFont.body(18, weight: .semibold, cap: 34))
                     .submitLabel(.done)
                     .mealPlanField()
@@ -238,7 +238,7 @@ struct MealPlanRecipeEditor: View {
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
                 Image(systemName: "magnifyingglass").foregroundStyle(PlateColor.soft).accessibilityHidden(true)
-                TextField(language.text("Add a food"), text: $query)
+                TextField(language.text("Add a food"), text: $query, prompt: .mealPlanHint("Add a food"))
                     .font(APEXFont.body(17, cap: 34))
                     .autocorrectionDisabled()
                     .submitLabel(.search)

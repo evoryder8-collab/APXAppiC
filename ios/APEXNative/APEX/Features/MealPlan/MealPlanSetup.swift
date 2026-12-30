@@ -30,13 +30,7 @@ struct MealPlanSetup: View {
                 }
             }
             .frame(maxHeight: .infinity)
-            // What scrolls fades out under the header instead of ending in a hard line.
-            .mask {
-                VStack(spacing: 0) {
-                    LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 14)
-                    Color.black.ignoresSafeArea()
-                }
-            }
+            .mealPlanFade()
             .id(step)
             .transition(.opacity)
         }
@@ -264,7 +258,8 @@ struct MealPlanGuestQuestion: View {
     private func form(_ guest: Binding<MealPlan.Guest>) -> some View {
         let unit = WeightUnit.current(session.data.settings)
         return VStack(alignment: .leading, spacing: 18) {
-            TextField(language.text("Name, if you like"), text: Binding(get: { guest.wrappedValue.name }, set: { guest.wrappedValue.name = String($0.prefix(40)) }))
+            TextField(language.text("Name, if you like"), text: Binding(get: { guest.wrappedValue.name }, set: { guest.wrappedValue.name = String($0.prefix(40)) }),
+                      prompt: .mealPlanHint("Name, if you like"))
                 .font(APEXFont.body(17, cap: 34))
                 .textContentType(.givenName)
                 .submitLabel(.done)

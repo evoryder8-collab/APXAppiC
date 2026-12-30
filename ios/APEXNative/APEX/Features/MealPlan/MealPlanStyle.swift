@@ -28,6 +28,7 @@ struct MealPlanPage<Content: View, Footer: View>: View {
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom, spacing: 0) { footer }
+        .mealPlanFade(below: 14)
         .background { PlateBackdrop(light: light) }
         .foregroundStyle(PlateColor.text)
         .modifier(PlateRoomLight(light: light))
@@ -101,6 +102,24 @@ extension View {
     func mealPlanGlass(padding: CGFloat = 18) -> some View {
         frame(maxWidth: .infinity, alignment: .leading).padding(padding).modifier(PlateGlass())
     }
+
+    /// What scrolls fades out under a header, the clock or the grip of a sheet, instead of running behind it.
+    func mealPlanFade(below gap: CGFloat = 0) -> some View {
+        mask {
+            VStack(spacing: 0) {
+                LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 14)
+                Color.black.ignoresSafeArea()
+            }
+            .padding(.top, gap)
+        }
+    }
+}
+
+extension Text {
+    /// The words of an empty field. The grey the system takes cannot be read in the dark room.
+    @MainActor static func mealPlanHint(_ key: String) -> Text {
+        Text(LanguageState.shared.text(key)).foregroundStyle(PlateColor.soft)
+    }
 }
 
 /// One plain line that says what the plan just did. Where the guide has a page about it, a tap opens that page.
@@ -168,11 +187,11 @@ struct MealPlanRow: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 14) {
+            HStack(spacing: 12) {
                 Image(systemName: symbol)
                     .font(APEXFont.body(18, weight: .semibold, cap: 28))
                     .foregroundStyle(light.glow)
-                    .frame(minWidth: 28)
+                    .frame(width: 32) // the same for every symbol, so that the titles stand in one line
                     .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(title).font(APEXFont.body(17, weight: .semibold, cap: 34)).foregroundStyle(PlateColor.text)

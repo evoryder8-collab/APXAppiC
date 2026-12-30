@@ -53,6 +53,7 @@ struct MealPlanWeek: View {
             .frame(maxWidth: .infinity)
         }
         .scrollIndicators(.hidden)
+        .mealPlanFade()
         .accessibilityIdentifier("meal-plan-week-page")
         .opacity(desk.isPlanning ? 0 : 1)
         .accessibilityHidden(desk.isPlanning)
