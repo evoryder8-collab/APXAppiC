@@ -201,3 +201,31 @@ tips stand in `shared/cookbook/advantage/<lang>.json`. Placeholders in braces: `
 Reached from Settings, from the plan, and from every line that explains something.
 
 Six chapters: your meal plan, it thinks along, in the kitchen, what it never does, every day, training.
+
+## How the iPhone screens fit together
+
+Two people build them at the same time, so this is fixed.
+
+```swift
+/// Features/MealPlan/PlateView.swift. Values in, callbacks out: it never touches the session, the network or the server.
+struct PlateView: View {
+    enum Purpose: Equatable {
+        case setUp                             // last screen before the first plan, the button says "Make my week"
+        case change                            // the answers of a running plan
+        case single(day: String, meal: String) // one meal of the plan, "Tonight only"
+    }
+    let purpose: Purpose
+    let plan: MealPlan                         // a draft (`MealPlan.draft`) or the running one
+    let facts: PlanFacts
+    let book: Cookbook
+    let words: Cookbook.Words
+    let save: (MealPlan) -> Void               // after every choice of the person, the plan with the choice in it
+    let log: ([MealPlan.Portion], _ meal: String) -> Void // "Add all 9 foods to dinner"
+    let done: () -> Void
+}
+```
+
+- `PlateView` builds the dinner of today, `IngredientSheet` and the dish picture `DishPhoto(dish:book:size:)`. The week uses `DishPhoto` and `IngredientSheet` too, so both stay in files of their own.
+- The flow owns `MealPlanHome`, the one door every other screen opens: it shows the setup without a plan and the week with one. `save` ends in `session.changeMealPlan`, `log` in the way a planned meal is logged today.
+- After `save` in `setUp` or `change` the flow fills the week (`PlanWeek.fillPlan`) away from the main actor.
+- Until both parts are merged, the flow works with a plain stand-in of `PlateView` in a file `PlateStandIn.swift`, which goes at the merge.

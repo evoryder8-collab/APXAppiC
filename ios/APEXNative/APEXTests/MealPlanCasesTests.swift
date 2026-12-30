@@ -1,0 +1,287 @@
+import XCTest
+@testable import APEX
+
+/// shared/cookbook/cases.json holds the engines of the website and of the iPhone to the same answers, gram for gram. The website
+/// writes it (tools/cookbook/cases.mjs) and checks it in tests/meal-plan-cases.test.ts.
+final class MealPlanCasesTests: XCTestCase {
+    private struct File: Decodable {
+        let books: [String: JSONValue]
+        let cases: [Case]
+    }
+
+    private struct Case: Decodable {
+        let name: String
+        let call: String
+        let book: String?
+        let given: JSONValue
+        let out: JSONValue
+
+        enum CodingKeys: String, CodingKey { case name, call, book, given = "in", out }
+    }
+
+    func testEveryCaseGivesWhatTheWebsiteGives() throws {
+        let file = try JSONDecoder().decode(File.self, from: Self.data("cases"))
+        let shared = try SharedBook(), whole = try shared.book(with: nil), books = try file.books.mapValues { try shared.book(with: $0) }
+        XCTAssertGreaterThan(file.cases.count, 50)
+        for each in file.cases {
+            let book = try each.book.map { try XCTUnwrap(books[$0], each.name) } ?? whole
+            let given = Given(fields: each.given.objectValue ?? [:])
+            let got = try XCTUnwrap(Self.run(each.call, given, book), "\(each.call) has no Swift side")
+            if let difference = Self.difference(each.out, got) { XCTFail("\(each.name) (\(each.call)): \(difference)") }
+        }
+    }
+
+    // MARK: - The functions of the engine
+
+    private static func run(_ call: String, _ given: Given, _ book: Cookbook) throws -> JSONValue? {
+        func dish(_ id: String) throws -> Cookbook.Dish { try XCTUnwrap(book.dishes.first { $0.id == id }, id) }
+        func dishes() throws -> [Cookbook.Dish] { try given.read("dishes", [String].self).map(dish) }
+        switch call {
+        case "dice":
+            let dice = try PlanNumbers.Dice(seed: given.read("seed")), sides: Int = try given.read("sides")
+            return try json((0..<given.read("times", Int.self)).map { _ in dice.roll(sides) })
+        case "addDays":
+            let day: String = try given.read("day")
+            return try json(given.read("by", [Int].self).map { PlanNumbers.addDays(day, $0) })
+        case "daysBetween":
+            let from: String = try given.read("from")
+            return try json(given.read("to", [String].self).map { PlanNumbers.daysBetween(from, $0) })
+        case "round": return try json(given.read("values", [Double].self).map(PlanNumbers.round))
+        case "mealGoal": return try json(PlanGoal.mealGoal(given.read("day"), given.read("meal"), given.read("enabled")))
+        case "goalOf": return try json(PlanGoal.goalOf(given.read("day"), given.read("meal"), given.facts()))
+        case "stillToCome":
+            let day: String = try given.read("day"), facts = try given.facts()
+            return try json(facts.enabled.filter { PlanGoal.stillToCome(day, $0, facts) })
+        case "totals": return try json(PlanPlate.totals(given.read("foods"), book))
+        case "verdict":
+            let goal: MealPlan.DayGoal = try given.read("goal")
+            return try json(given.read("plates", [MealPlan.DayGoal].self).map {
+                PlanPlate.verdict(.init(kcal: $0.kcal, protein: $0.protein, carbs: $0.carbs, fat: $0.fat), goal).rawValue
+            })
+        case "servePlate":
+            return try json(PlanPlate.servePlate(
+                dish(given.read("dish")), given.read("goal"), way: given.read("way"), sides: given.read("sides"),
+                fixed: given.has("fixed") ? given.read("fixed") : [:], book: book
+            ))
+        case "refitPlate":
+            let planned: MealPlan.Dish = try given.read("planned")
+            return try json(PlanPlate.refitPlate(planned, dish(planned.dish), given.read("goal"), sides: given.read("sides"), book: book))
+        case "sharePlate":
+            let (pot, shares) = try PlanPlate.sharePlate(
+                dish(given.read("dish")), given.read("goals"), way: given.read("way"), sides: given.read("sides"), book: book
+            )
+            guard case .object(var fields) = try json(pot) else { return nil }
+            fields["shares"] = try .array(shares.map {
+                try .object(["part": .number($0.part), "foods": json($0.foods), "totals": json($0.totals), "hit": json($0.hit.rawValue)])
+            })
+            return .object(fields)
+        case "replaceFood":
+            let other: Other = try given.read("other")
+            let label = other.food.map {
+                PlanPlate.OtherFood(kcal: $0.kcal, protein: $0.protein, carbs: $0.carbs, fat: $0.fat, salt: $0.salt, fibre: $0.fibre, source: $0.source)
+            }
+            let next = try PlanPlate.replaceFood(dish(given.read("dish")), given.read("food"), with: other.key, label: label, book: book)
+            XCTAssertNotNil(next.book.foods[other.key], "The dish can be weighed with the book that came back")
+            return try recipe(next.dish)
+        case "measure":
+            return try .array(given.read("amounts", [MealPlan.Portion].self).map { each in
+                guard let found = try PlanPlate.measure(XCTUnwrap(book.foods[each.food]), each.grams) else { return .null }
+                return .object(["count": .number(found.count), "unit": .string(found.unit)])
+            })
+        case "dishFor": return try recipe(PlanEater.dishFor(dish(given.read("dish")), given.answers(), book))
+        case "isPure": return try json(dishes().map { PlanEater.isPure($0, book) })
+        case "mayEat":
+            let answers = try given.answers(), hidden = try Set(given.read("hidden", [String].self))
+            return try json(dishes().map { PlanEater.mayEat(PlanEater.dishFor($0, answers, book), answers, hidden: hidden, book) })
+        case "canCook":
+            let answers = try given.answers()
+            return try json(dishes().map { PlanEater.canCook($0, answers) })
+        case "sidesFor":
+            let answers = try given.answers(), mine = try PlanEater.dishFor(dish(given.read("dish")), answers, book)
+            return try json(PlanEater.sidesFor(mine, answers, hidden: Set(given.read("hidden", [String].self)), book))
+        case "countPlate": return try json(PlanLimits.countPlate(given.read("foods"), book))
+        case "brokenWeek":
+            return try .array(PlanLimits.brokenWeek(given.read("plan"), given.read("last"), given.facts(), book).map(json))
+        case "helpsFor":
+            let plan: MealPlan = try given.read("plan"), facts = try given.facts()
+            return try json(given.read("limits", [String].self).map { limit in
+                try PlanLimits.helpsFor(XCTUnwrap(PlanLimits.Limit(rawValue: limit), limit), plan, facts).map(\.rawValue)
+            })
+        case "learnHand": return try json(PlanLearn.learnHand(given.history(), given.read("plan")))
+        case "learnSwaps":
+            let swaps = try PlanLearn.learnSwaps(given.read("plan"))
+            return try json(["foods": swaps.foods, "dishes": swaps.dishes])
+        case "habit": return try json(PlanLearn.habit(given.history(), given.read("meal")))
+        case "openPacks":
+            return try .array(PlanShopping.openPacks(given.read("plan"), given.read("day"), book).map {
+                .object(["food": .string($0.food), "grams": .number($0.grams), "day": .string($0.day)])
+            })
+        case "shoppingList":
+            return try .array(PlanShopping.shoppingList(given.read("plan"), from: given.read("from"), days: given.read("days"), book).map {
+                .object(["food": .string($0.food), "aisle": .string($0.aisle.rawValue), "need": .number($0.need), "buy": .number($0.buy),
+                         "packs": $0.packs.map(JSONValue.number) ?? .null])
+            })
+        case "keeps": return try json(dishes().map { PlanEater.keeps($0, book) })
+        case "dayMinutes":
+            let plan: MealPlan = try given.read("plan")
+            return try json(given.read("days", [String].self).map { PlanWeek.dayMinutes(plan, $0, book) })
+        case "clearPlan": return try json(PlanWeek.clearPlan(given.read("plan"), from: given.read("from")).days)
+        case "fillPlan":
+            let done = try PlanWeek.fillPlan(given.read("plan"), from: given.read("from"), days: given.read("days"), given.facts(), book)
+            return try .object(["madeFor": json(done.plan.madeFor), "days": json(done.plan.days), "gaveWay": .array(done.gaveWay.map(json))])
+        case "bend":
+            let day: String = try given.read("day"), eaten = try given.read("eaten", [Ate].self).map(\.meal)
+            return try json(PlanDay.bend(given.read("plan"), day, eaten: eaten, given.facts(), book).days[day])
+        case "tonight":
+            return try json(PlanDay.tonight(
+                given.read("plan"), given.read("day"), given.read("meal"), stop: given.read("stop"), given.facts(), book,
+                because: given.has("because") ? given.read("because") : .init(kind: .tonightOnly)
+            ))
+        case "alternatives":
+            let offers = try PlanDay.alternatives(given.read("plan"), given.read("day"), given.read("meal"), given.facts(), book)
+            return try .array(offers.prefix(given.read("first")).map(json))
+        case "recommend":
+            let found = try PlanDay.recommend(
+                given.read("plan"), given.read("day"), given.read("meal"), mood: given.has("mood") ? given.read("mood") : nil,
+                seen: given.read("seen"), given.facts(), book
+            )
+            return try .object(["moods": json(found.moods), "pick": json(found.pick)])
+        default: return nil
+        }
+    }
+
+    // MARK: - Reading the questions
+
+    private struct Given {
+        let fields: [String: JSONValue]
+
+        func has(_ key: String) -> Bool { fields[key] != nil }
+
+        func read<Value: Decodable>(_ key: String, _ type: Value.Type = Value.self) throws -> Value {
+            try JSONDecoder().decode(type, from: JSONEncoder().encode(XCTUnwrap(fields[key], key)))
+        }
+
+        func facts() throws -> PlanFacts { try read("facts", Facts.self).facts }
+        func history() throws -> [PlanFacts.Eaten] { try read("history", [Ate].self).map(\.meal) }
+
+        /// A question only names the answers that matter to it.
+        func answers() throws -> MealPlan.Answers {
+            var all = try XCTUnwrap(json(MealPlan.Answers()).objectValue)
+            all.merge(fields["answers"]?.objectValue ?? [:]) { $1 }
+            return try JSONDecoder().decode(MealPlan.Answers.self, from: JSONEncoder().encode(all))
+        }
+    }
+
+    private struct Ate: Decodable {
+        let day: String, meal_: String?
+        let kcal: Double, protein: Double, carbs: Double, fat: Double
+        let foods: [MealPlan.Portion]
+
+        enum CodingKeys: String, CodingKey { case day, meal_ = "meal", kcal, protein, carbs, fat, foods }
+
+        var meal: PlanFacts.Eaten {
+            .init(day: day, meal: meal_, sum: .init(kcal: kcal, protein: protein, carbs: carbs, fat: fat), foods: foods)
+        }
+    }
+
+    private struct Facts: Decodable {
+        struct Meal: Decodable { let meal: String; let time: String }
+
+        let goal: MealPlan.DayGoal, lowest: Double, meals: [Meal]
+        let goals: [String: MealPlan.DayGoal]?, training: [String: String]?, now: String?, hidden: [String]?, eaten: [Ate]?
+
+        var facts: PlanFacts {
+            PlanFacts(goal: goal, goals: goals ?? [:], lowest: lowest, meals: meals.map { .init(meal: $0.meal, time: $0.time) },
+                      training: training ?? [:], now: now, hidden: hidden ?? [], eaten: eaten?.map(\.meal) ?? [])
+        }
+    }
+
+    private struct Other: Decodable {
+        struct Food: Decodable { let kcal: Double, protein: Double, carbs: Double, fat: Double, salt: Double, fibre: Double, source: String }
+
+        let key: String
+        let food: Food?
+    }
+
+    private static func data(_ name: String) throws -> Data {
+        try Data(contentsOf: XCTUnwrap(Bundle.main.url(forResource: name, withExtension: "json", subdirectory: "cookbook")))
+    }
+
+    /// The cookbook that ships with the app, and the same with a few things set, the way `bookOf` in cases.mjs does it.
+    private struct SharedBook {
+        typealias Fields = [String: Any]
+        let foods: [String: Fields], dishes: [Fields], kitchens: [Fields]
+
+        init() throws {
+            func read<Value>(_ name: String, _ type: Value.Type) throws -> Value {
+                try XCTUnwrap(JSONSerialization.jsonObject(with: data(name)) as? Value)
+            }
+            (foods, dishes, kitchens) = try (read("foods", [String: Fields].self), read("dishes", [Fields].self), read("kitchens", [Fields].self))
+        }
+
+        func book(with set: JSONValue?) throws -> Cookbook {
+            let set = try set.map { try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode($0)) as? Fields) } ?? [:]
+            let only = set["only"] as? [String], first = set["kitchens"] as? [Fields] ?? []
+            var foods = foods
+            for (key, fields) in set["foods"] as? [String: Fields] ?? [:] { foods[key]?.merge(fields) { $1 } }
+            let mine = dishes.compactMap { dish -> Fields? in
+                guard let id = dish["id"] as? String, only?.contains(id) ?? true else { return nil }
+                return dish.merging((set["dishes"] as? [String: Fields])?[id] ?? [:]) { $1 }
+            }
+            let rest = kitchens.filter { kitchen in !first.contains { $0["id"] as? String == kitchen["id"] as? String } }
+            func decoded<Value: Decodable>(_ value: Any) throws -> Value {
+                try JSONDecoder().decode(Value.self, from: JSONSerialization.data(withJSONObject: value))
+            }
+            return try Cookbook(foods: decoded(foods), dishes: decoded(mine), kitchens: decoded(first + rest), steps: [:])
+        }
+    }
+
+    // MARK: - Comparing the answers
+
+    private static func json<Value: Encodable>(_ value: Value) throws -> JSONValue {
+        try JSONDecoder().decode([JSONValue].self, from: JSONEncoder().encode([value]))[0]
+    }
+
+    private static func json(_ sum: PlanPlate.Totals) -> JSONValue {
+        .object(["kcal": .number(sum.kcal), "protein": .number(sum.protein), "carbs": .number(sum.carbs), "fat": .number(sum.fat),
+                 "salt": .number(sum.salt), "fibre": .number(sum.fibre), "saturated": .number(sum.saturated), "sugar": .number(sum.sugar)])
+    }
+
+    private static func json(_ sum: PlanLimits.Count) -> JSONValue {
+        .object(["kcal": .number(sum.kcal), "protein": .number(sum.protein), "fibre": .number(sum.fibre), "salt": .number(sum.salt),
+                 "saturated": .number(sum.saturated), "freeSugar": .number(sum.freeSugar), "greens": .number(sum.greens), "red": .number(sum.red),
+                 "processed": .number(sum.processed), "whole": .number(sum.whole), "refined": .number(sum.refined), "oily": .number(sum.oily),
+                 "ultra": .number(sum.ultra)])
+    }
+
+    private static func json(_ plate: PlanPlate.Plate) throws -> JSONValue {
+        try .object(["foods": json(plate.foods), "sides": json(plate.sides), "totals": json(plate.totals), "hit": json(plate.hit.rawValue)])
+    }
+
+    private static func json(_ offer: PlanDay.Offer?) throws -> JSONValue {
+        guard let offer else { return .null }
+        return try .object(["planned": json(offer.planned), "stop": json(offer.stop), "totals": json(offer.totals), "hit": json(offer.hit.rawValue)])
+    }
+
+    private static func json(_ gave: PlanLimits.GaveWay) throws -> JSONValue {
+        try .object(["limit": .string(gave.limit.rawValue), "day": json(gave.day), "meal": json(gave.meal), "is": .number(gave.amount),
+                     "aim": .number(gave.aim), "helps": json(gave.helps.map(\.rawValue))])
+    }
+
+    private static func recipe(_ dish: Cookbook.Dish) throws -> JSONValue {
+        try .object(["foods": json(dish.foods), "contains": json(dish.contains)])
+    }
+
+    /// Where the two differ first. What one side leaves out is null on the other.
+    private static func difference(_ web: JSONValue?, _ phone: JSONValue?, _ place: String = "") -> String? {
+        switch (web ?? .null, phone ?? .null) {
+        case let (.number(web), .number(phone)) where abs(web - phone) <= 0.001: return nil
+        case let (.array(web), .array(phone)) where web.count == phone.count:
+            return zip(web, phone).enumerated().lazy.compactMap { difference($1.0, $1.1, "\(place)[\($0)]") }.first
+        case let (.object(web), .object(phone)):
+            return Set(web.keys).union(phone.keys).sorted().lazy.compactMap { difference(web[$0], phone[$0], "\(place).\($0)") }.first
+        case let (web, phone):
+            return web == phone ? nil : "\(place) is \(phone), on the website \(web)"
+        }
+    }
+}

@@ -16,27 +16,27 @@ struct Cookbook: Sendable {
         let fat: Double
         let salt: Double
         let fibre: Double
-        let sugar: Double?
-        let saturated: Double?
+        var sugar: Double?
+        var saturated: Double?
         let step: Double
-        let max: Double
-        let unit: String?
-        let unitGrams: Double?
+        var max: Double
+        var unit: String?
+        var unitGrams: Double?
         /// Comes in whole pieces: an egg, a slice.
-        let whole: Bool?
+        var whole: Bool?
         /// Cooked grams from one gram.
-        let cooked: Double?
+        var cooked: Double?
         let tags: [String]
-        let animal: Bool?
+        var animal: Bool?
         /// Only stands beside a dish without animal food.
-        let plain: Bool?
+        var plain: Bool?
         /// Bread or cooked rice that lies next to the food anyway.
-        let free: Bool?
-        let family: String?
+        var free: Bool?
+        var family: String?
         /// One thing with nothing added, see "Pure" in docs/MEAL-PLAN.md.
-        let pure: Bool?
+        var pure: Bool?
         /// What the shop sells, and how many days it keeps once open.
-        let pack: Pack?
+        var pack: Pack?
         let source: String
     }
 
@@ -53,25 +53,25 @@ struct Cookbook: Sendable {
         let serves: Int
         let meal: String
         /// One portion.
-        let foods: [MealPlan.Portion]
-        let contains: [String]
-        let diet: String?
-        let rennet: Bool?
-        let broadBeans: Bool?
-        let alcohol: Bool?
+        var foods: [MealPlan.Portion]
+        var contains: [String]
+        var diet: String?
+        var rennet: Bool?
+        var broadBeans: Bool?
+        var alcohol: Bool?
         /// What it feels like: soup, fresh, grill, hearty; for breakfast and snacks sweet or savoury.
-        let mood: String?
-        let needs: [String]?
+        var mood: String?
+        var needs: [String]?
         /// Meant to be eaten raw: ceviche, sashimi, tartare.
-        let raw: Bool?
+        var raw: Bool?
         /// Something soaks or rests overnight, so it starts the evening before.
-        let ahead: Bool?
-        let photo: String?
-        let own: String?
-        let latin: String?
-        let place: String?
-        let source: String?
-        let note: String?
+        var ahead: Bool?
+        var photo: String?
+        var own: String?
+        var latin: String?
+        var place: String?
+        var source: String?
+        var note: String?
     }
 
     /// `[action, foods, minutes?, degrees?]` in the file. The words of an action stand in names/<lang>.json.
@@ -108,19 +108,47 @@ struct Cookbook: Sendable {
         let actions: [String: String]
         /// Singular, then plural.
         let units: [String: [String]]
+
+        /// These words, and those of another language where one is missing.
+        fileprivate func filled(from other: Words) -> Words {
+            func all<Value>(_ part: KeyPath<Words, [String: Value]>) -> [String: Value] {
+                other[keyPath: part].merging(self[keyPath: part]) { $1 }
+            }
+            return Words(foods: all(\.foods), dishes: all(\.dishes), how: all(\.how), kitchens: all(\.kitchens), regions: all(\.regions),
+                         tips: all(\.tips), actions: all(\.actions), units: all(\.units))
+        }
     }
 
-    let foods: [String: Ingredient]
+    var foods: [String: Ingredient]
     let dishes: [Dish]
     let kitchens: [Kitchen]
     /// By dish id, in cooking order.
     let steps: [String: [Step]]
 
-    /// Read once, on first use. Warm it off the main actor before a screen needs it.
+    /// Read once, on first use. That takes a moment, so a screen asks `open` first.
     static let shared = load()
 
+    /// The cookbook and its words in one language, read away from the main actor and kept. Call it early, so that both are
+    /// there when a screen needs them.
+    static func open(in language: AppLanguage) async -> (book: Cookbook, words: Words)? { await Reader.shared.open(language) }
+
+    private actor Reader {
+        static let shared = Reader()
+        private var kept: (language: AppLanguage, words: Words)?
+
+        func open(_ language: AppLanguage) -> (book: Cookbook, words: Words)? {
+            guard let book = Cookbook.shared else { return nil }
+            if let kept, kept.language == language { return (book, kept.words) }
+            guard let words = Cookbook.words(language) else { return nil }
+            kept = (language, words)
+            return (book, words)
+        }
+    }
+
+    /// English stands in for a name a language does not have yet, and German for Swiss German.
     static func words(_ language: AppLanguage) -> Words? {
-        read("names/\(language.rawValue)") ?? read("names/en")
+        let files = language == .swissGerman ? ["de-CH", "de", "en"] : language == .english ? ["en"] : [language.rawValue, "en"]
+        return files.compactMap { read("names/\($0)") }.reduce(nil) { (words: Words?, next: Words) in words?.filled(from: next) ?? next }
     }
 
     private static func load() -> Cookbook? {

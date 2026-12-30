@@ -8,6 +8,17 @@ enum Tip: String, Sendable {
     case mealReminder = "meal-reminder"
     case favourite
 
+    /// The page of the guide with the whole story behind the hint.
+    var topic: String? {
+        switch self {
+        case .usualMeal: "usual_meal"
+        case .waterButton: "water_buttons"
+        case .mealReminder: "meal_reminders"
+        case .favourite: "favourites"
+        case .mealTime: nil
+        }
+    }
+
     /// True on the day this hint took, until it is closed, and before that while the day is still free.
     static func mayShow(_ tip: Tip, on day: String, ownerID: UUID, defaults: UserDefaults = .standard) -> Bool {
         let memory = memory(ownerID, defaults)
