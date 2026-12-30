@@ -4,9 +4,12 @@ import Foundation
 struct MealPlanFoodFinder: Sendable {
     private struct Entry: Sendable {
         let key: String
-        /// The words before a comma or a bracket: "rice" of "Rice, dry".
+        /// What stands before a comma or a bracket, "rice" of "Rice, dry", as it is written and in words.
+        let name: String
         let core: [String]
         let rest: [String]
+        /// The "10" of "Greek yoghurt 10 %".
+        let percent: String?
         let order: Int
         /// Dishes of the cookbook that use it.
         let uses: Int
@@ -26,7 +29,7 @@ struct MealPlanFoodFinder: Sendable {
         entries = book.foods.map { key, food in
             let name = words.foods[key] ?? key, cut = name.firstIndex { ",（(".contains($0) } ?? name.endIndex
             let grams = (portions[key] ?? []).sorted()
-            return Entry(key: key, core: Self.words(name[..<cut]), rest: Self.words(name[cut...]), order: states.firstIndex(of: food.state) ?? states.count,
+            return Entry(key: key, name: Self.whole(name[..<cut]), core: Self.words(name[..<cut]), rest: Self.words(name[cut...]), percent: Self.percent(name), order: states.firstIndex(of: food.state) ?? states.count,
                          uses: grams.count, usual: grams.isEmpty ? food.unitGrams ?? 50 : grams[grams.count / 2])
         }
     }
@@ -39,6 +42,7 @@ struct MealPlanFoodFinder: Sendable {
         return entries.compactMap { each -> (entry: Entry, place: Int)? in
             let all = each.core + each.rest
             guard typed.allSatisfy({ word in all.contains { $0.hasPrefix(word) || Self.isSame($0, word) } }) else { return nil }
+            if each.core == typed { return (each, 0) }
             return (each, each.core.first.map { $0.hasPrefix(typed[0]) || Self.isSame($0, typed[0]) } == true ? each.core.count : 10 + each.core.count)
         }.sorted {
             if $0.place != $1.place { return $0.place < $1.place }
@@ -80,7 +84,7 @@ struct MealPlanFoodFinder: Sendable {
                 continue
             }
             let food = food(in: amount.rest, isTin: amount.unit == "tin")
-            if food == nil, amount.count == nil { continue }
+            if food == nil, amount.count == nil || Self.water.contains(Self.whole(amount.rest)) { continue }
             let grams = food.flatMap { key in amount.count.flatMap { self.grams($0, amount.unit, of: key) } }
             let usual = entries.first { $0.key == food }.map { $0.usual * max(1, serves) } ?? 0
             reading.lines.append(Line(id: id, text: line, food: food, grams: (grams ?? usual).rounded(), isGuess: grams == nil))
@@ -91,18 +95,27 @@ struct MealPlanFoodFinder: Sendable {
     /// The food whose whole name stands in the line, the longest first: "tinned chopped tomatoes" are tinned tomatoes. Without one,
     /// a food that has every word of the line, "flour" is wheat flour.
     private func food(in line: String, isTin: Bool) -> String? {
-        let said = Self.words(line)
-        guard !said.isEmpty else { return nil }
+        // "Onion, chopped as fine as the celery" is an onion.
+        let head = line.prefix { !",（(".contains($0) }
+        return food(named: String(head), in: line, isTin: isTin) ?? food(named: line, in: line, isTin: isTin)
+    }
+
+    private func food(named part: String, in line: String, isTin: Bool) -> String? {
+        let said = Self.words(part), name = Self.whole(part), all = Self.words(line), percent = Self.percent(line)
+        guard !name.isEmpty else { return nil }
         func isSaid(_ word: String) -> Bool { said.contains { Self.isSame($0, word) } }
-        let whole = entries.filter { !$0.core.isEmpty && $0.core.allSatisfy(isSaid) }
+        // Japanese and Thai write no spaces, and the same name is not always cut into the same words.
+        let whole = entries.filter { $0.name == name || !$0.core.isEmpty && $0.core.allSatisfy(isSaid) }
         if !whole.isEmpty {
-            let best = whole.max { a, b in
-                let (long, longer) = (a.core.joined().count, b.core.joined().count), (more, most) = (a.rest.count(where: isSaid), b.rest.count(where: isSaid))
-                if long != longer { return long < longer }
-                if more != most { return more < most }
-                if a.order != b.order { return a.order > b.order }
-                return a.uses == b.uses ? a.key > b.key : a.uses < b.uses
-            }?.key
+            // How well a name fits, the first difference decides: the letters of the line it covers, what stands behind its comma, the
+            // words to the letter ("salt" is no salami), and raw before cooked.
+            func fit(_ each: Entry) -> [Int] {
+                let more = each.rest.count { word in all.contains { Self.isSame($0, word) } }
+                let covered = each.name == name ? said : said.filter { word in each.core.contains { Self.isSame($0, word) } }
+                return [covered.joined().count, more, more - each.rest.count,
+                        each.percent == percent ? 1 : 0, each.core.count(where: said.contains), -each.order, each.uses]
+            }
+            let best = whole.map { ($0.key, fit: fit($0)) }.max { $0.fit == $1.fit ? $0.0 > $1.0 : $0.fit.lexicographicallyPrecedes($1.fit) }?.0
             // "1 tin chopped tomatoes" are no fresh ones, though the name says only tomatoes.
             guard isTin, let best, book.foods[best]?.pack == nil else { return best }
             let tins = entries.filter { book.foods[$0.key]?.unit == "tin" }.map { ($0, hits: $0.core.count(where: isSaid)) }.filter { $0.hits > 0 }
@@ -111,8 +124,11 @@ struct MealPlanFoodFinder: Sendable {
                 return a.0.core.count == b.0.core.count ? a.0.key > b.0.key : a.0.core.count > b.0.core.count
             }?.0.key ?? best
         }
-        return entries.filter { each in said.allSatisfy { word in each.core.contains { Self.isSame($0, word) } } }
-            .max { $0.uses == $1.uses ? $0.key > $1.key : $0.uses < $1.uses }?.key
+        // Water is no tuna in water and no water spinach. German writes the kind and the food as one word: "Mehl" is in "Weizenmehl", "Öl" in "Olivenöl".
+        return said.isEmpty || Self.water.contains(name) ? nil : entries.filter { each in
+            let kind = each.core.prefix { !Self.joins.contains($0) }
+            return said.allSatisfy { word in kind.contains { Self.isSame($0, word) || (word.count >= 4 || word == "ol") && $0.hasSuffix(word) } }
+        }.max { $0.uses == $1.uses ? $0.key > $1.key : $0.uses < $1.uses }?.key
     }
 
     private func grams(_ count: Double, _ unit: String?, of key: String) -> Double? {
@@ -130,6 +146,11 @@ struct MealPlanFoodFinder: Sendable {
     }
 
     // MARK: - Words
+
+    /// What follows one of these is only what the food lies in or comes with.
+    private static let joins: Set = ["in", "with", "from", "mit", "aus", "con", "en", "em", "com", "cu"]
+
+    private static let water: Set = ["water", "wasser", "acqua", "agua", "apa", "水", "น้ำ"]
 
     private static let weights = ["g": 1.0, "kg": 1000, "ml": 1, "cl": 10, "dl": 100, "l": 1000, "oz": 28.35, "lb": 453.6]
 
@@ -159,6 +180,8 @@ struct MealPlanFoodFinder: Sendable {
         for (sign, value) in ["½": ".5", "¼": ".25", "¾": ".75", "⅓": ".33", "⅔": ".67"] {
             text = text.replacing(try! Regex("(\\d)\\s*\(sign)")) { "\($0.output[1].substring ?? "")\(value)" }.replacing(sign, with: "0\(value)")
         }
+        // "3 Knoblauchzehen" are 3 cloves of garlic.
+        text = text.replacing(/(\p{L}{4,})(zehen?)\b/) { found -> String in "\(found.2) \(found.1)" }
         // Japanese writes the spoon before its number.
         let spoon = text.firstMatch(of: /(大さじ|小さじ)\s*(\d+(?:[.,]\d+)?)/)
         if let spoon, let count = Double(spoon.2.replacing(",", with: ".")) {
@@ -175,6 +198,12 @@ struct MealPlanFoodFinder: Sendable {
         let word = found.4.map(String.init), unit = word.flatMap { unitOf[fold($0)] }
         text.replaceSubrange(found.range, with: unit == nil ? " \(word ?? "") " : " ")
         return (count > 0 ? count : nil, unit, text)
+    }
+
+    private static func whole(_ text: some StringProtocol) -> String { fold(text.trimmingCharacters(in: .whitespaces)) }
+
+    private static func percent(_ text: String) -> String? {
+        text.firstMatch(of: /(\d+(?:[.,]\d+)?)\s*%/).map { String($0.1).replacing(",", with: ".") }
     }
 
     private static func fold(_ word: String) -> String {
@@ -194,7 +223,8 @@ struct MealPlanFoodFinder: Sendable {
     /// The same word in one and many: tomato and tomatoes, Zwiebel and Zwiebeln, cipolla and cipolle.
     private static func isSame(_ a: String, _ b: String) -> Bool {
         if a == b { return true }
-        let short = min(a.count, b.count), shared = zip(a, b).prefix { $0 == $1 }.count
-        return short >= 3 && abs(a.count - b.count) <= 2 && shared >= max(3, short - 1)
+        let (short, long) = a.count < b.count ? (a, b) : (b, a), shared = zip(short, long).prefix { $0 == $1 }.count
+        guard short.count >= 3, long.count - short.count <= 2 else { return false }
+        return shared >= (short.count == long.count ? max(3, short.count - 1) : min(short.count, max(4, short.count - 1)))
     }
 }

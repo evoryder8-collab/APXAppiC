@@ -354,6 +354,20 @@ final class MealPlanFlowTests: XCTestCase {
         XCTAssertEqual(grams(german, "rice"), 250)
         XCTAssertEqual(grams(german, "chicken"), 500)
         XCTAssertGreaterThan(try XCTUnwrap(grams(german, "egg")), 90)
+        // The nearest name is the right one: salt is no salami, and what an onion is cut like is no food.
+        for (line, language, food) in [
+            ("1 onion, chopped as fine as the celery", .english, "onion"), ("1 Zwiebel", .german, "onion"), ("2 Zwiebeln", .german, "onion"), ("3 Knoblauchzehen", .german, "garlic"),
+            ("200 g Mehl", .german, "flour"), ("2 EL Öl", .german, "oil"), ("1 cebolla", .spanish, "onion"), ("100 g Greek yoghurt 10 %", .english, "greek10"),
+        ] as [(String, AppLanguage, String)] {
+            XCTAssertEqual(try read(line, language).lines.map(\.food), [food], line)
+        }
+        XCTAssertEqual(try read("200 ml water\n200 ml Wasser", .german).lines.map(\.text), ["200 ml water"], "Water has nothing to weigh")
+        for language in AppLanguage.allCases {
+            let words = try XCTUnwrap(Cookbook.words(language))
+            for food in ["salt", "butter", "egg", "milk", "mango", "pear", "celery", "lime_juice", "feta", "honey", "melon", "peanut", "beef_mince_raw"] {
+                XCTAssertEqual(try read("100 g " + XCTUnwrap(words.foods[food]), language).lines.map(\.food), [food], "\(language)")
+            }
+        }
         let unknown = try read("300 g dragon scales", .english)
         XCTAssertEqual(unknown.lines.map(\.food), [nil], "What nobody knows is shown, not dropped")
     }
