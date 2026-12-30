@@ -164,8 +164,9 @@ test('the sentences keep their numbers together and tell the truth about the goa
   assert.equal(verdictLine(now, 'self', false, en), en.right.self)
   const heavy = [1, 2, 3, 4, 5, 6, 7, 8].reduce((each) => setByHand(each, now.foods[0][0], 1) ?? each, now)
   assert.equal(verdictLine(heavy, 'self', false, en), en.tooMuch)
-  assert.equal(stepLine(['boil', ['egg'], 8, null], (key) => key === 'egg' ? 'Eggs' : null, words, en)?.startsWith('Eggs: '), true)
-  assert.equal(stepLine(['boil', ['egg'], 8, null], () => null, words, en), null)
+  assert.equal(stepLine(['boil', ['egg'], 8, null], 1, (key) => key === 'egg' ? 'Eggs' : null, words, en)?.startsWith('Eggs: '), true)
+  assert.equal(stepLine(['boil', ['egg'], 8, null], 1, () => null, words, en), null)
+  assert.match(stepLine(['add_water', ['grits_dry'], 200], 1.2, () => 'Grits, dry', words, en)!, /, 240\u00a0ml$/, 'water is an amount, and a larger plate takes more of it')
 })
 
 test('a reason is a whole sentence with a page of the guide behind it', () => {

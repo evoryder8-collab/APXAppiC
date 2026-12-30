@@ -46,12 +46,14 @@ export type PlateProps = {
   planned?: { dish: PlannedDish; isTonight: boolean; onChange: (dish: PlannedDish) => void }
   /** The way on from here. It gets the stop, which the plan only hears of once the slider has rested. */
   footer?: (stop: Stop) => ReactNode
+  /** The last question before the first plan is only how simple, and which kitchens. */
+  isSetUp?: boolean
 }
 
 type Sheet = 'dishes' | 'eater' | 'moods' | 'equipment' | 'advantage' | null
 type Picked = { dish: CookbookDish; because: PlanReason[]; mood?: Mood; seen: string[] }
 
-export function Plate({ kit, plan, facts, wants, day, meal, find, onAnswers, onAdd, onTakeOut, isLogged, planned, footer }: PlateProps) {
+export function Plate({ kit, plan, facts, wants, day, meal, find, onAnswers, onAdd, onTakeOut, isLogged, planned, footer, isSetUp }: PlateProps) {
   const { book, names, language } = kit, words = PLATE_WORDS[language], { answers } = plan
   const [stop, setStop] = useState<Stop>(answers.stop)
   const [eats, setEats] = useState<Eats>('self'), [sheet, setSheet] = useState<Sheet>(null)
@@ -171,7 +173,7 @@ export function Plate({ kit, plan, facts, wants, day, meal, find, onAnswers, onA
           </AnimatePresence>
           {noneLeft && <p className="reason">{words.noneLeft}</p>}
         </div>
-        <div className="dish-ends">
+        {!isSetUp && <><div className="dish-ends">
           {isOther && serving && <button type="button" className="main-button" onClick={() => takeTonight(forTonight(serving, planned.isTonight))}>{planned.isTonight ? words.tonight : words.takeIt}</button>}
           <button type="button" className={isOther ? 'main-button quiet' : 'main-button'} aria-haspopup="dialog" disabled={!dish} onClick={() => serving && setOpen({ at: Date.now(), start: serving, meal })}>{words.ingredients}</button>
           {!planned && recommendMe}
@@ -179,7 +181,7 @@ export function Plate({ kit, plan, facts, wants, day, meal, find, onAnswers, onA
         <div className="dish-links">
           {planned && recommendMe}
           {more.length > 0 && <button type="button" className="quiet-link" aria-haspopup="dialog" onClick={() => setSheet('dishes')}>{words.more(more.length, stop)}<ChevronRightIcon className="link-arrow" /></button>}
-        </div>
+        </div></>}
       </section>
       <section className="plate-side">
         <div className="glassy">
@@ -188,10 +190,10 @@ export function Plate({ kit, plan, facts, wants, day, meal, find, onAnswers, onA
             <div><b><Rolling value={MINUTES[stop]} unit={words.aDay} /></b><span>{words.than[stop]}</span></div>
           </div>
           <SimpleSlider stop={stop} onStop={moveTo} words={words} />
-          <button type="button" className="for-whom" aria-haspopup="dialog" onClick={() => setSheet('eater')}>
+          {!isSetUp && <button type="button" className="for-whom" aria-haspopup="dialog" onClick={() => setSheet('eater')}>
             <svg viewBox="0 0 20 20" aria-hidden><circle cx="10" cy="10" r="10" fill="#38d39a" /><path d="m5.6 10.3 3 3 5.8-6.2" fill="none" stroke="#06281b" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
             <span>{before}<u>{who}</u>{after}, {words.ways[answers.way].toLocaleLowerCase(language)}</span>
-          </button>
+          </button>}
         </div>
         <Kitchens kitchens={book.kitchens} chosen={answers.kitchens} onChoose={chooseKitchens} names={names} words={words} />
         {tips.length > 0 && <button type="button" className="tip" onClick={() => setTipAt(tipAt + 1)}>{tips[tipAt % tips.length]}<span className="sr-only">. {words.nextTip}</span></button>}

@@ -70,7 +70,7 @@ export function PlanSetup({ desk, onMake }: { desk: PlanDesk; onMake: (plan: Mea
         </Room>
       )}
       {step === 'plate' && (
-        <Plate kit={kit!} plan={draft} facts={known!.facts} wants={known!.wants} day={known!.today} meal={meal} find={desk.find} onAnswers={change}
+        <Plate isSetUp kit={kit!} plan={draft} facts={known!.facts} wants={known!.wants} day={known!.today} meal={meal} find={desk.find} onAnswers={change}
           onAdd={(dish) => desk.log(dish, known!.today)} onTakeOut={(id) => food.deleteMeal(id)} isLogged={(id) => food.meals.some((each) => each.id === id)}
           footer={(stop: Stop) => <div className="flow-ends"><button type="button" className="main-button" onClick={() => onMake({ ...draft, answers: { ...draft.answers, stop } }, at)}>{words.make}</button></div>} />
       )}
