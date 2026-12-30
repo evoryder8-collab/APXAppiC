@@ -6964,6 +6964,7 @@
 "This one is eaten raw. Buy it very fresh, and made for that." = "Se come crudo. Cómpralo muy fresco y apto para comer en crudo.";
 "Recipe from %@" = "Receta de %@";
 "Added. You can still change every amount in your day." = "Añadido. En tu día aún puedes cambiar cada cantidad.";
+"The plan does not know this food, so it only goes into your day." = "El plan no conoce este alimento, así que solo entra en tu día.";
 "Add all %d foods to breakfast" = "Añadir los %d alimentos al desayuno";
 "Add all %d foods to lunch" = "Añadir los %d alimentos a la comida";
 "Add all %d foods to dinner" = "Añadir los %d alimentos a la cena";

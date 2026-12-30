@@ -24,6 +24,7 @@ struct IngredientPage: View {
     var take: ((MealPlan.Dish) -> Void)?
     var isTonight = true
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.openURL) private var openURL
     @State private var language = LanguageState.shared
     @State private var now: PlateServing
@@ -52,6 +53,7 @@ struct IngredientPage: View {
 
     /// A pot for two and a plate that is in the day already show their grams and keep them.
     private var isFixed: Bool { isAdded || now.pot != nil }
+    private var isOutside: Bool { !now.isPlannable(table.book) }
 
     var body: some View {
         PlatePage(title: say.dish(start.dish, recipes: recipes), kicker: say.meal(meal, for: eats)) {
@@ -67,7 +69,7 @@ struct IngredientPage: View {
         } footer: { ends }
         .disabled(isAdding)
         .navigationDestination(item: $missing) { gone in
-            IngredientMissing(name: name(gone.food), standIns: table.standIns(for: gone.food, in: now), book: table.book, say: say) { found in
+            IngredientMissing(name: name(gone.food), standIns: table.standIns(for: gone.food, in: now), table: table, say: say) { found in
                 missing = nil
                 replace(gone.food, with: found)
             }
@@ -80,7 +82,7 @@ struct IngredientPage: View {
     private var tools: some View {
         if let missing = dish.missing, let have, !isTakenAnyway, !isAdded {
             NoToolCard(missing: missing, anyway: {
-                if let take, others.isEmpty { take(now.chosen(isTonight: isTonight)) } else { withAnimation(APEXMotion.calm) { isTakenAnyway = true } }
+                if let take, !isOutside { take(now.chosen(isTonight: isTonight)) } else { withAnimation(APEXMotion.calm) { isTakenAnyway = true } }
             }, have: { new in
                 let answers = table.plan.answers, all = Cookbook.appliances.filter { answers.appliances.contains($0) || new.contains($0) }
                 if let known = table.book.dishes.first(where: { $0.id == dish.id }) {
@@ -236,10 +238,19 @@ struct IngredientPage: View {
             }
             .accessibilityIdentifier("ingredients-add")
         }
-        if let take, others.isEmpty {
-            Button(language.text(isTonight ? "Take this one tonight" : "Take this one")) { take(now.chosen(isTonight: isTonight)) }
-                .buttonStyle(PlateButton(isMain: false, isWide: true))
-                .accessibilityIdentifier("ingredients-take")
+        if !isAdded, take != nil || changed != nil {
+            if isOutside {
+                Text(language.text("The plan does not know this food, so it only goes into your day."))
+                    .font(APEXFont.body(14, weight: .medium, cap: 30))
+                    .foregroundStyle(PlateColor.words)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("ingredients-only-day")
+            } else if let take {
+                Button(language.text(isTonight ? "Take this one tonight" : "Take this one")) { take(now.chosen(isTonight: isTonight)) }
+                    .buttonStyle(PlateButton(isMain: false, isWide: true))
+                    .accessibilityIdentifier("ingredients-take")
+            }
         }
     }
 
@@ -248,7 +259,7 @@ struct IngredientPage: View {
     private func name(_ key: String) -> String { others[key]?.localizedName(language.language) ?? say.words.foods[key] ?? key }
 
     private func change(_ next: PlateServing, isFitted: Bool = false) {
-        withAnimation(.snappy(duration: 0.4)) { (now, self.isFitted) = (next, isFitted) }
+        withAnimation(reduceMotion ? nil : .snappy(duration: 0.4)) { (now, self.isFitted) = (next, isFitted) }
         changed?(next)
     }
 
@@ -298,6 +309,7 @@ private struct IngredientGoals: View {
 }
 
 private struct IngredientGoal: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.plateLight) private var light
     @State private var language = LanguageState.shared
     let name: String
@@ -314,7 +326,7 @@ private struct IngredientGoal: View {
             Text(language.format(unit, Int(now.rounded())).unbroken)
                 .font(APEXFont.display(20, cap: 34))
                 .monospacedDigit()
-                .contentTransition(.numericText(value: now))
+                .contentTransition(reduceMotion ? .identity : .numericText(value: now))
                 .foregroundStyle(PlateColor.text)
                 .fixedSize()
             GeometryReader { bar in

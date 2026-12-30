@@ -198,7 +198,8 @@ The names are the same in both languages; Swift puts them into enums `PlanPlate`
 **What a person changes.** The same on both platforms, whatever the screen looks like:
 - Slider, kitchens, diet, leave-outs, one appliance less: `clearPlan`, then `fillPlan`. `fillPlan` alone only fills empty meals.
 - One appliance more, or someone else at dinner: the week stays as it is.
-- Only the way, tailored or original: the same dishes, weighed again. No new week.
+- Only the way, tailored or original: the same dishes, weighed again. No new week. Chosen on one meal of the week, it is for this
+  meal only, and the meal stays as one the person chose (`mine`).
 - Another food in a dish ("I don't have sardines"): the meal remembers it in `instead`, old food to new food. From then on the
   new food is part of the dish. A bigger lunch, a new target or the other way weigh it like any other; the old one never returns.
 - Grams set by hand and foods taken off stand in `hand`. A key in `hand` that is missing from `foods` was taken off.
@@ -209,8 +210,8 @@ The names are the same in both languages; Swift puts them into enums `PlanPlate`
   them, and nobody buys for them every evening. "Someone eats with me" takes the mark away. A plan from before has none, so its
   person counts.
 - A plan with a dish or a food this version does not know stays as it is: not weighed, not replaced, not thrown away.
-- A food from the search or a scan goes into the meal that is logged, and into own recipes, as the lowercase `id` of its row in
-  `foods`. A planned dish keeps to the foods of the cookbook.
+- A food from the server's search or a scan goes into the meal that is logged, and into own recipes, as the lowercase `id` of its row in
+  `foods`. A planned dish keeps to the foods of the cookbook, and the page says so when it cannot take a change over.
 
 **Shopping** (`shopping.ts`)
 - `shoppingList(plan, from, days, book)`: every food once, summed, in packs the shop sells, by aisle. A food with `buyAs` is bought

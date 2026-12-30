@@ -265,6 +265,47 @@ final class PlateScreenTests: XCTestCase {
         XCTAssertNotNil(scanned.grams("4000000000000"))
         IngredientSheet.put(scanned, Self.day, "dinner", into: &plan, Self.facts, book)
         XCTAssertEqual(plan, kept)
+        XCTAssertFalse(scanned.isPlannable(book))
+        let gone = scanned.without("4000000000000", table)
+        XCTAssertFalse(gone.isPlannable(book), "Taken off again it is still named as what stood in for the other one")
+        IngredientSheet.put(gone, Self.day, "dinner", into: &plan, Self.facts, book)
+        XCTAssertEqual(plan, kept)
+    }
+
+    /// "Original recipe" on one meal: this meal only, and no new week takes it away.
+    func testTheRecipeAsWrittenIsForOneMealAndStays() throws {
+        let table = PlanTable(MealPlan(answers: .init(kitchens: ["mediterranean"]), madeFor: Self.facts.goal, seed: 1), Self.facts, book), meal = "dinner"
+        var plan = PlanWeek.fillPlan(table.plan, from: Self.day, days: 7, Self.facts, book).plan
+        let planned = try XCTUnwrap(plan.days[Self.day]?[meal]), before = plan
+        XCTAssertEqual(planned.way, .tailored)
+        let written = try XCTUnwrap(table.serving(planned, Self.day, meal)).fitted(table, way: .original)
+        IngredientSheet.put(written, Self.day, meal, into: &plan, Self.facts, book)
+        XCTAssertEqual(plan.answers, before.answers)
+        XCTAssertEqual(plan.days[Self.day]?[meal]?.foods, written.foods)
+        XCTAssertEqual(plan.days[Self.day]?[meal]?.way, .original)
+        XCTAssertEqual(plan.days.filter { $0.key != Self.day }, before.days.filter { $0.key != Self.day })
+        var answers = plan.answers
+        answers.kitchens = ["thai"]
+        let next = MealPlanFlow.answered(plan, answers, today: Self.day, Self.facts, book).plan
+        XCTAssertEqual(next.days[Self.day]?[meal]?.dish, planned.dish)
+        XCTAssertEqual(next.days[Self.day]?[meal]?.way, .original)
+    }
+
+    /// Something else out of the cookbook stays in the plan, and nobody is offered what the plan would throw out again.
+    func testAFoodSearchedInTheCookbookStaysInThePlan() throws {
+        func table(_ diet: MealPlan.Diet) -> PlanTable {
+            PlanTable(MealPlan(answers: .init(diet: diet, kitchens: ["mediterranean"]), madeFor: Self.facts.goal, seed: 1), Self.facts, book)
+        }
+        let words = try XCTUnwrap(Cookbook.words(.english)), finder = MealPlanFoodFinder(book, words), eatsAll = table(.everything)
+        var plan = PlanWeek.fillPlan(eatsAll.plan, from: Self.day, days: 3, Self.facts, book).plan
+        let planned = try XCTUnwrap(plan.days[Self.day]?["dinner"]), serving = try XCTUnwrap(eatsAll.serving(planned, Self.day, "dinner"))
+        let old = try XCTUnwrap(serving.foods.first { book.foods[$0.food]?.kind == .protein }).food
+        let found = try XCTUnwrap(finder.search("turkey").first { eatsAll.mayHold($0) && serving.grams($0) == nil })
+        IngredientSheet.put(serving.taking(found, for: old, eatsAll), Self.day, "dinner", into: &plan, Self.facts, book)
+        let tended = MealPlanFlow.tended(plan, today: Self.day, Self.facts, book).plan
+        XCTAssertTrue(tended.days[Self.day]?["dinner"]?.foods.contains { $0.food == found } == true)
+        XCTAssertFalse(table(.vegan).mayHold(found))
+        XCTAssertTrue(table(.vegan).mayHold("chickpeas_tin"))
     }
 
     // MARK: - Photographs
