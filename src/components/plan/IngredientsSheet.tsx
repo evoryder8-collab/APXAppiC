@@ -24,7 +24,8 @@ export function IngredientsSheet({ kit, words, table, start, day, meal, eats, gu
   isAdded: boolean; onAdd: (dish: LoggedDish, serving: OpenedServing) => Promise<void>; onTakeOut: () => Promise<void>; isTonight?: boolean; onTake?: (dish: PlannedDish) => void
   /** More tools at home than the person said. Only for a dish that is not in the plan yet. */
   onTools?: (has: Appliance[]) => void
-  onWay: (way: Way) => void; onReason?: (topic: string) => void; onClose: () => void
+  /** The way the plan goes on with. Not asked for a meal that is planned already. */
+  onWay?: (way: Way) => void; onReason?: (topic: string) => void; onClose: () => void
 }) {
   const { names, language } = kit, { dish } = start
   // With "I have one now" the same dish is cooked another way.
@@ -51,7 +52,7 @@ export function IngredientsSheet({ kit, words, table, start, day, meal, eats, gu
   }
   const pickWay = (way: Way) => {
     if (way === now.way) return
-    onWay(way)
+    onWay?.(way)
     if (now.pot) return change(serve({ ...table, plan: { ...table.plan, answers: { ...table.plan.answers, way } } }, dish, day, meal, guest))
     change(fitAgain(now, table, way))
   }
