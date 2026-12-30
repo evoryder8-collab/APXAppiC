@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import APEX
 
@@ -138,5 +139,22 @@ final class GuideTests: XCTestCase {
         XCTAssertEqual(guide.new(for: UUID(), defaults: defaults), [], "Each account has its own visits.")
         guide.visited(by: owner, defaults: defaults)
         XCTAssertEqual(guide.new(for: owner, defaults: defaults), [])
+    }
+
+    // MARK: - Where it leads
+
+    /// A finger needs 44 points, and at the largest letters a line may grow but never be cut.
+    @MainActor
+    func testTheReasonLineIsHighEnoughForAFinger() {
+        let session = AppSession(developerSandboxRole: .coach)
+        defer { session.invalidateDeveloperSandbox() }
+        func height(_ reason: MealPlan.Reason, _ width: CGFloat) -> CGFloat {
+            let line = PlanReasonLine(reason: reason, names: names).environment(session)
+            return UIHostingController(rootView: line).sizeThatFits(in: CGSize(width: width, height: 2_000)).height
+        }
+        for kind in MealPlan.Reason.Kind.allCases {
+            XCTAssertGreaterThanOrEqual(height(reason(kind, part: "before"), 700), 44, kind.rawValue)
+        }
+        XCTAssertGreaterThan(height(reason(.leftover), 200), height(reason(.leftover), 700) + 15)
     }
 }

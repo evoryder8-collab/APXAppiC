@@ -392,6 +392,7 @@
 		E26EF9F3303A85464243B2CF /* AdaptiveMealPlanEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3155391EAD03EBC5E9C93E63 /* AdaptiveMealPlanEngine.swift */; };
 		E56AE4DFDCB1970EE8214CFE /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E95C814C0119931140528180 /* SettingsView.swift */; };
 		799BC95B214FA8111C37F532 /* GuideView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72466AF6A879E4D5B07C13F4 /* GuideView.swift */; };
+		05EAE76B253188D7D1DFF0D1 /* PlanReasonLine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65A391B0788F3C3ABF97735D /* PlanReasonLine.swift */; };
 		E94460FC8F8E257F80BBF2D7 /* APEXWatchWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = BC8F8BACCB5750C03A6A431F /* APEXWatchWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		EA0AE539E600E7BCE242BC5B /* ProgressionEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05CB1AA98B9C36622C166748 /* ProgressionEngineTests.swift */; };
 		EAFA91F57435A9F15CE0B6C3 /* WorkoutInsights.swift in Sources */ = {isa = PBXBuildFile; fileRef = E720093C6B25710EDC8C094C /* WorkoutInsights.swift */; };
@@ -920,6 +921,7 @@
 		E8FA24DAE259E669A2244F79 /* EnergyEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnergyEngineTests.swift; sourceTree = "<group>"; };
 		E95C814C0119931140528180 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		72466AF6A879E4D5B07C13F4 /* GuideView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuideView.swift; sourceTree = "<group>"; };
+		65A391B0788F3C3ABF97735D /* PlanReasonLine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanReasonLine.swift; sourceTree = "<group>"; };
 		E9A4CAE0CFB875168841DC32 /* WorkoutReceiptTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutReceiptTests.swift; sourceTree = "<group>"; };
 		EB5D8AA815BA80C2E2033B31 /* WorkoutReceiptSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutReceiptSheet.swift; sourceTree = "<group>"; };
 		ECFA90DC6BE4F2F611BBFF90 /* APEXPopover.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APEXPopover.swift; sourceTree = "<group>"; };
@@ -1421,6 +1423,7 @@
 			isa = PBXGroup;
 			children = (
 				72466AF6A879E4D5B07C13F4 /* GuideView.swift */,
+				65A391B0788F3C3ABF97735D /* PlanReasonLine.swift */,
 			);
 			path = Guide;
 			sourceTree = "<group>";
@@ -2200,6 +2203,7 @@
 				FF6E7B8235214E585BC86A80 /* SessionBriefingSheet.swift in Sources */,
 				E56AE4DFDCB1970EE8214CFE /* SettingsView.swift in Sources */,
 				799BC95B214FA8111C37F532 /* GuideView.swift in Sources */,
+				05EAE76B253188D7D1DFF0D1 /* PlanReasonLine.swift in Sources */,
 				4E8109D8E62DD0784BBFDF3A /* SimpleHomeView.swift in Sources */,
 				48622402B3EE23FB01493A6F /* NextStepCard.swift in Sources */,
 				14406EBDAB20261108000007 /* TrainingProfile90.swift in Sources */,
