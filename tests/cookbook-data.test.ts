@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import type { CookbookDish, CookbookFood } from '../src/lib/cookbook/types.ts'
+import { cookbookFoodsSQL, foodsSQL, target } from '../tools/cookbook/foods-sql.mjs'
 
 const read = <T,>(name: string): T => JSON.parse(readFileSync(new URL(`../shared/cookbook/${name}.json`, import.meta.url), 'utf8'))
 const foods = read<Record<string, CookbookFood>>('foods')
@@ -91,4 +92,23 @@ test('a pack is a shop size with the days it keeps', () => {
   assert.deepEqual(wrongFoods(food => (food.unit === 'tin' || food.unit === 'pouch' && food.pack !== undefined) && food.pack?.grams !== food.unitGrams), [])
   for (const key of ['chickpeas_tin', 'yog', 'feta', 'cream', 'coconut_milk', 'parsley', 'cabbage']) assert.ok(foods[key].pack, `${key} comes in a pack`)
   for (const key of ['rice_dry', 'oil', 'salt', 'pepper_black']) assert.equal(foods[key].pack, undefined)
+})
+
+test('the server rows are written from the foods and names of today', () => {
+  const { sql, rows, unnamed } = cookbookFoodsSQL()
+  assert.deepEqual(unnamed, [], 'every food has an English name')
+  assert.equal(rows, Object.keys(foods).length)
+  assert.equal(new Set(Object.values(foods).map(food => food.id)).size, rows)
+  assert.ok(readFileSync(target, 'utf8') === sql, 'foods.json or a name changed: run node tools/cookbook/foods-sql.mjs')
+  const names = Object.values(read<{ foods: Record<string, string> }>('names/en').foods).map(name => name.toLowerCase())
+  assert.equal(new Set(names).size, names.length, 'two foods share a name')
+})
+
+test('a server row keeps its quotes, its unit and its gaps', () => {
+  const egg = { ...foods.egg, sugar: undefined, source: "Table: it's 1" }
+  const { sql, unnamed } = foodsSQL({ egg, spoon: { ...egg, unit: 'tablespoon', unitGrams: 15 }, new: egg }, { en: { egg: "Hen's egg", spoon: 'Spoon' }, de: { egg: 'Ei' } })
+  assert.ok(sql.includes(`'Hen''s egg', '{"en":"Hen''s egg","de":"Ei"}'`))
+  assert.match(sql, /9\.8, 0, null, 2\.6, 0\.4, null, 55, 'Table: it''s 1'\)/)
+  assert.match(sql, /'spoon', .*, 15, null, 'Table/)
+  assert.deepEqual(unnamed, ['new'])
 })
