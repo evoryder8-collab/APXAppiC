@@ -14,7 +14,8 @@ const SHUFFLES = 16
 const POT_TWICE = 3 // at most so many lunches of a week are yesterday's dinner
 const AGAIN = -1
 const HARD = 6, STEEP = 60 // of a broken limit, and per hundred percent it is broken by
-/** What nobody can reach, a whole day in one meal, must not cost the person the food they love. */
+/** A goal nobody can reach, a whole day in one meal, must not cost the person the food they love. A ceiling can always be
+ * held, so going over one never gets cheaper. */
 const FAR_OFF = 0.12, FLAT = 8
 
 /** `again` marks the lunches that finish yesterday's pot. */
@@ -54,7 +55,8 @@ export function findWeek(slots: Slot[], shelf: Shelf, first: string, table: Tabl
     let cost = 0, again = 0, waste = 0
     let salt = 0, saturated = 0, kcalWeek = 0, shareWeek = 0, red = 0, processed = 0, fibreWeek = 0, greensWeek = 0
     let whole = 0, refined = 0, oily = 0, ultra = 0
-    const over = (by: number, weight = 1) => { if (by > 1e-9) cost += weight * (HARD + STEEP * Math.min(by, FAR_OFF) + FLAT * Math.max(0, by - FAR_OFF)) }
+    const over = (by: number) => { if (by > 1e-9) cost += HARD + STEEP * by }
+    const short = (by: number, weight = 1) => { if (by > 1e-9) cost += weight * (HARD + STEEP * Math.min(by, FAR_OFF) + FLAT * Math.max(0, by - FAR_OFF)) }
     uses.fill(0)
     fresh.fill(0)
     left.fill(0)
@@ -72,7 +74,7 @@ export function findWeek(slots: Slot[], shelf: Shelf, first: string, table: Tabl
         whole += count.whole; refined += count.refined; ultra += count.ultra
         if (count.oily >= 60) oily++
         if (slot.main) {
-          over((LIMITS.mealProtein - count.protein) / LIMITS.mealProtein)
+          short((LIMITS.mealProtein - count.protein) / LIMITS.mealProtein)
           if (hero === now.hero) cost += 0.15
           hero = now.hero
         }
@@ -98,13 +100,13 @@ export function findWeek(slots: Slot[], shelf: Shelf, first: string, table: Tabl
       if (!share) continue
       const goal = dayGoal(day, facts), aim = goal.kcal * share, lowest = Math.min(facts.lowest, goal.kcal) * share
       if (kcal < lowest) cost += 3 * (HARD + STEEP * (lowest - kcal) / aim)
-      over(Math.abs(kcal - aim) / aim - LIMITS.kcalOff, 3) // before calories, protein gives way
+      short(Math.abs(kcal - aim) / aim - LIMITS.kcalOff, 3) // before calories, protein gives way
       cost += Math.abs(kcal - aim) / aim
-      over((goal.protein * share - protein) / (goal.protein * share))
+      short((goal.protein * share - protein) / (goal.protein * share))
       over(sugar * 4 / Math.max(1, kcal) - LIMITS.freeSugar)
       if (share >= 0.5) {
-        over((LIMITS.fibre * share - fibre) / LIMITS.fibre)
-        over((LIMITS.greens * share - greens) / LIMITS.greens)
+        short((LIMITS.fibre * share - fibre) / LIMITS.fibre)
+        short((LIMITS.greens * share - greens) / LIMITS.greens)
         over((saltDay - LIMITS.saltDay * share) / LIMITS.saltDay)
       }
       salt += saltDay; kcalWeek += kcal; shareWeek += share; fibreWeek += fibre; greensWeek += greens

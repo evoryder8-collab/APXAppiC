@@ -162,6 +162,18 @@ test('a dish that is gone, or that holds what the person now leaves out, is repl
   for (const { foods } of planned(careful)) for (const [key] of foods) assert.ok(!book.foods[key].tags.some((tag) => tag === 'milk' || tag === 'gluten'), key)
 })
 
+test('a day that does not fit in one meal is said, and loosens no ceiling', () => {
+  for (const [who, kitchen, seed] of [
+    [{ sex: 'man', kg: 69, cm: 174, age: 34, level: 'sedentary', goal: 'build' }, 'british', 104],
+    [{ sex: 'man', kg: 69, cm: 171, age: 48, level: 'sedentary', goal: 'stay' }, 'mexican', 68],
+  ] as const) {
+    const { goal, lowest } = dayOf(who), facts: PlanFacts = { goal, lowest, meals: mealsOf('dinner') }
+    const limits = fillPlan(newPlan(goal, { stop: 3, kitchens: [kitchen] }, seed), first, 7, facts, book).gaveWay.map(({ limit }) => limit)
+    assert.ok(limits.includes('protein'))
+    assert.deepEqual(limits.filter((limit) => ['red_meat', 'processed_meat', 'salt_week', 'lowest'].includes(limit)), [], kitchen)
+  }
+})
+
 test('a food that was hidden since leaves the meals nobody touched', () => {
   const { plan, facts } = week(man, { stop: 1, kitchens: ['italian'] }), holds = (each: PlannedDish) => each.foods.some(([key]) => key === 'tomato')
   const [mine, other] = planned(plan).filter((each) => holds(each) && !each.from)
