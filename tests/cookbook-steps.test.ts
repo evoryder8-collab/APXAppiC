@@ -66,9 +66,12 @@ test('dry beans boil and roots that are poisonous raw are cooked', () => {
   for (const { dish, steps } of cooked) {
     const done = isCooked(steps)
     const boiled = touched(steps, ([action]) => action === 'boil')
+    const soaked = touched(steps, ([action]) => action === 'soak_overnight')
     for (const [food] of dish.foods) {
+      // Sattu is roasted already. Split moong soaked overnight is the one pulse that is eaten uncooked (kosambari).
+      if (food === 'sattu' || (food === 'moong_dal_dry' && soaked.has(food))) continue
       if (/^(kidney|pinto|black_beans|white_beans|butter_beans|beans).*_dry$/.test(food)) assert.ok(boiled.has(food), `${dish.id}: boil ${food}`)
-      else if (foods[food].kind === 'pulse' && foods[food].state === 'dry' && food !== 'sattu') assert.ok(done.has(food), `${dish.id}: cook ${food}`)
+      else if (foods[food].kind === 'pulse' && foods[food].state === 'dry') assert.ok(done.has(food), `${dish.id}: cook ${food}`)
       if (/^(cassava|taro_raw|yam_raw|potato_raw)$/.test(food)) assert.ok(done.has(food), `${dish.id}: cook ${food}`)
     }
   }
