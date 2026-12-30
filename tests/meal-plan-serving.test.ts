@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { dayOf, mealsOf, newPlan } from '../tools/cookbook/people.mjs'
 import { PLATE_WORDS } from '../src/components/plan/words.ts'
-import { describe, facts as factsLine, stepLine, verdictLine } from '../src/components/plan/say.ts'
+import { amount, describe, facts as factsLine, stepLine, verdictLine } from '../src/components/plan/say.ts'
 import type { FoodRecord } from '../src/lib/food.ts'
 import type { PlanFacts } from '../src/lib/cookbook/goal.ts'
 import { setTable } from '../src/lib/cookbook/table.ts'
@@ -20,6 +20,11 @@ const { goal, lowest } = dayOf({ sex: 'man', kg: 80, cm: 180, age: 32, level: 'm
 const facts: PlanFacts = { goal, lowest, meals: mealsOf('breakfast', 'lunch', 'dinner', 'snack') }
 const tableOf = (answers: Partial<PlanAnswers> = {}) => setTable(newPlan(goal, { appliances: APPLIANCES, kitchens: ['mediterranean'], ...answers }), facts, book)
 const table = tableOf(), dinner = (stop: Stop = 0) => dishAt(table, DAY, 'dinner', stop)!.dish, near = (is: number, aim: number, by: number) => Math.abs(is - aim) <= by
+
+test('a pinch is shown in tenths, so no food of a dish has 0 g', () => {
+  for (const { id, foods } of book.dishes) for (const [key, grams] of foods) assert.notEqual(amount(grams, 'en'), '0', `${id} ${key}`)
+  assert.deepEqual([0.1, 0.25, 0.4, 0.5, 2.5, 9.6, 12.4].map((grams) => amount(grams, 'en')), ['0.1', '0.3', '0.4', '0.5', '2.5', '9.5', '12'])
+})
 
 test('every kitchen shows its own photographed dinner at every stop', () => {
   for (const { id } of book.kitchens) for (const stop of [0, 1, 2, 3] as const) {

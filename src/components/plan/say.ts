@@ -8,9 +8,11 @@ import type { Eats, PlateWords } from './words.ts'
 /** Turns what the engine worked out into the sentences a person reads. */
 
 const NUMBER: Record<IntroLanguage, string> = { en: 'en-GB', ro: 'ro-RO', th: 'th-TH' }
-/** Half a gram counts for salt and spices, and nothing finer does. */
-export const amount = (grams: number, language: IntroLanguage): string =>
-  new Intl.NumberFormat(NUMBER[language], { maximumFractionDigits: 1 }).format(grams < 10 ? Math.round(grams * 2) / 2 : Math.round(grams))
+/** Half a gram counts for salt and spices. The engine weighs a pinch below that in tenths, so nothing on a plate has 0 g. */
+export const amount = (grams: number, language: IntroLanguage): string => {
+  const parts = grams < 0.5 ? 10 : grams < 10 ? 2 : 1
+  return new Intl.NumberFormat(NUMBER[language], { maximumFractionDigits: 1 }).format(Math.round(grams * parts) / parts)
+}
 
 const PART: Record<number, string> = { 0: '', 0.25: '¼', 0.5: '½', 0.75: '¾' }
 export const pieces = (count: number): string => `${Math.floor(count) || ''}${PART[count % 1]}`
