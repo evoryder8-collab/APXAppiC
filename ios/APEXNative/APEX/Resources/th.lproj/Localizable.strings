@@ -5561,7 +5561,8 @@
 "The macro floors do not fit this calorie target." = "ค่าขั้นต่ำของสารอาหารหลักไม่สอดคล้องกับเป้าหมายแคลอรีนี้";
 "This account is outside autonomous adult calorie guidance." = "บัญชีนี้อยู่นอกขอบเขตคำแนะนำแคลอรีอัตโนมัติสำหรับผู้ใหญ่";
 "The birthdate must be corrected before calorie guidance." = "ต้องแก้ไขวันเกิดก่อนรับคำแนะนำแคลอรี";
-"This calorie target is unusually low and should be reviewed." = "เป้าหมายแคลอรีนี้ต่ำผิดปกติและควรได้รับการตรวจสอบ";
+"This is the lowest we go for you, so your body still gets what it needs." = "นี่คือค่าต่ำสุดที่เราให้คุณ เพื่อให้ร่างกายยังได้รับสิ่งที่จำเป็น";
+"Your protein stops at about a third of your calories, so there is room for vegetables, fruit and grains." = "โปรตีนของคุณหยุดที่ประมาณหนึ่งในสามของแคลอรี เพื่อให้มีที่สำหรับผัก ผลไม้ และธัญพืช";
 "Saved as indirect calorimetry" = "บันทึกเป็นค่าจากการวัดความร้อนทางอ้อมแล้ว";
 "Returned to calculated resting energy" = "กลับไปใช้พลังงานขณะพักที่คำนวณแล้ว";
 "Enter a resting-energy value from 800 to 4000 kcal/day." = "กรอกค่าพลังงานขณะพักระหว่าง 800 ถึง 4000 กิโลแคลอรีต่อวัน";

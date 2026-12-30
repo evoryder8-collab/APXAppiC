@@ -551,12 +551,14 @@ private struct DailyTargetsCard: View {
                         .foregroundStyle(APEXColor.secondaryInk)
                 }
 
-                if targets.requiresReview {
+                if !targets.reviewReasons.isEmpty {
                     VStack(alignment: .leading, spacing: 6) {
-                        Label(language.text("This target needs review before use."), systemImage: "exclamationmark.triangle.fill")
-                            .font(APEXFont.body(13, weight: .bold))
+                        if targets.requiresReview {
+                            Label(language.text("This target needs review before use."), systemImage: "exclamationmark.triangle.fill")
+                                .font(APEXFont.body(13, weight: .bold))
+                        }
                         ForEach(targets.reviewReasons.sorted { $0.rawValue < $1.rawValue }, id: \.self) { reason in
-                            Text("• \(language.text(reason.message))")
+                            Text("\(targets.requiresReview ? "• " : "")\(language.text(reason.message))")
                                 .font(APEXFont.body(12, weight: .medium, cap: 27))
                         }
                     }
@@ -603,7 +605,7 @@ private struct DailyTargetsCard: View {
                 NutritionGoalPresetPicker(
                     presets: NutritionGoalPolicy.presets(
                         context: NutritionGoalPolicy.context(from: session.data.settings)
-                    ).map { $0.applied(to: session.data.weighedProfile()) },
+                    ).map { $0.applied(to: session.data.weighedProfile(), settings: session.data.settings) },
                     selected: session.profile?.goal,
                     onSelect: { goal in
                         guard let operation = session.accountOperationLease() else { return }

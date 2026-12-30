@@ -21,13 +21,14 @@ export const TARGET_REVIEW_REASON_LABELS: Record<TargetReviewReason, string> = {
   legacy_bmr_needs_review: 'Confirm that this earlier resting-energy value came from indirect calorimetry, or clear it to use the calculated formula.',
   macro_infeasible: 'This calorie target cannot fit the protected protein and fat minimums. Review the inputs before using it.',
   low_body_weight: 'Your weight is low for your height. This target keeps your weight instead of lowering it.',
-  low_calorie_target: 'This calorie target is unusually low and should be reviewed.',
+  low_calorie_target: 'This is the lowest we go for you, so your body still gets what it needs.',
+  protein_limit: 'Your protein stops at about a third of your calories, so there is room for vegetables, fruit and grains.',
 }
 
 /** What belongs directly under the calorie number, on whichever card shows it. */
 export function calorieTargetNotes(targets: Pick<Targets, 'isPublishable' | 'reviewReasons'> | null): string[] {
   if (!targets?.isPublishable) return []
-  return (['low_body_weight', 'low_calorie_target'] as const)
+  return (['low_body_weight', 'low_calorie_target', 'protein_limit'] as const)
     .filter((reason) => targets.reviewReasons.includes(reason))
     .map((reason) => TARGET_REVIEW_REASON_LABELS[reason])
 }

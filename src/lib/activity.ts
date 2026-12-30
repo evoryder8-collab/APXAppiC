@@ -2,12 +2,12 @@ import type { ActivityLevel, ActivityLog, Goal, Profile } from './types'
 import { differenceInCalendarDays } from 'date-fns'
 import {
   ACTIVITY_MULTIPLIERS,
+  allowedEnergy,
   GOALS,
   computeMacroTargets,
   energyGoalOf,
   isSupportedActivityLevel,
   isSupportedNutritionGoal,
-  isUnderweight,
   type Targets,
 } from './nutrition.ts'
 import { bodyFatIsEnergyEligible } from './profilePolicy.ts'
@@ -353,6 +353,14 @@ export function activityBmr(
   return mifflin + (profile.sex === 'male' ? 5 : -161)
 }
 
+/** What this person burns on a usual day; 0 while the profile cannot say. */
+export function usualBurn(profile: Parameters<typeof activityBmr>[0] & Pick<Profile, 'activity_level'>, at?: Date): number {
+  const bmr = activityBmr(profile, at)
+  return isSupportedActivityLevel(profile.activity_level) && bmr >= 800 && bmr <= 4_000
+    ? bmr * ACTIVITY_MULTIPLIERS[profile.activity_level].factor
+    : 0
+}
+
 export function activityLevelForPal(pal: number): ActivityLevel {
   if (pal < 1.4) return 'sedentary'
   if (pal < 1.55) return 'light'
@@ -460,8 +468,8 @@ export function estimateActivityDay(
   const tdee = floorKcal + adjustedBlockKcal
   const pal = tdee / bmr
   const habitualTdee = bmr * ACTIVITY_MULTIPLIERS[habitualLevel].factor
-  const energyFactor = goalFactor < 1 && isUnderweight(profile) ? 1 : goalFactor
-  const proposedTarget = habitualTdee * energyFactor
+  const allowed = allowedEnergy(goalFactor, profile, habitualTdee)
+  const proposedTarget = habitualTdee * allowed.factor
   const baseTargetKcal = Math.round(proposedTarget)
   const habitualActiveEnergy = Math.max(0, habitualTdee - floorKcal)
   const positiveActiveEnergyExcess = Math.max(0, adjustedBlockKcal - habitualActiveEnergy)
@@ -473,7 +481,7 @@ export function estimateActivityDay(
     : 0
   const roundedTargetKcal = baseTargetKcal + prescriptionAdjustmentKcal
   const level = activityLevelForPal(pal)
-  const macros = computeMacroTargets(profile.weight_kg, habitualLevel, energyGoalOf(energyFactor), roundedTargetKcal)
+  const macros = computeMacroTargets(profile.weight_kg, habitualLevel, energyGoalOf(allowed), roundedTargetKcal)
   if (
     ![floorKcal, rawBlockKcal, adjustedBlockKcal, tdee, pal, habitualTdee, roundedTargetKcal,
       macros.protein_g, macros.fat_g, macros.carbs_g].every(Number.isFinite)

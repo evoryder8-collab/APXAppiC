@@ -39,7 +39,8 @@ const authoredStatusCopy = [
   'Confirm that this earlier resting-energy value came from indirect calorimetry, or clear it to use the calculated formula.',
   'This calorie target cannot fit the protected protein and fat minimums. Review the inputs before using it.',
   'Your weight is low for your height. This target keeps your weight instead of lowering it.',
-  'This calorie target is unusually low and should be reviewed.',
+  'This is the lowest we go for you, so your body still gets what it needs.',
+  'Your protein stops at about a third of your calories, so there is room for vegetables, fruit and grains.',
 ] as const
 
 test('target provenance and every review reason have an explicit presentation', async () => {
@@ -63,6 +64,7 @@ test('target provenance and every review reason have an explicit presentation', 
     'macro_infeasible',
     'low_body_weight',
     'low_calorie_target',
+    'protein_limit',
   ])
   assert.deepEqual(new Set(Object.keys(presentation.TARGET_REVIEW_REASON_LABELS)), expectedReasons)
 })
@@ -262,17 +264,28 @@ test('the Avatar grades a past day against the water goal the screens show for i
 })
 
 const lowWeight = 'Your weight is low for your height. This target keeps your weight instead of lowering it.'
-const lowCalories = 'This calorie target is unusually low and should be reviewed.'
+const lowestCalories = 'This is the lowest we go for you, so your body still gets what it needs.'
+const proteinStops = 'Your protein stops at about a third of your calories, so there is room for vegetables, fruit and grains.'
 
-test('a low calorie target and an underweight hold are said directly under the calorie number', async () => {
-  const cut = { training_induction: { goal: 'fat_loss', plan_weeks: 12 } }
+test('every limit on the target is said directly under the calorie number', async () => {
+  const cut = { training_induction: { goal: 'fat_loss', plan_weeks: 4 } }
   const born = (age: number) => `${Number(today.slice(0, 4)) - age}-01-01`
   const small = account('maintain', cut)
-  small.profile = { ...small.profile!, sex: 'female', weight_kg: 50, height_cm: 150, birthdate: born(75), activity_level: 'sedentary' }
+  small.profile = { ...small.profile!, goal: 'recomp', sex: 'female', weight_kg: 45, height_cm: 150, birthdate: born(40), activity_level: 'sedentary' }
   const smallTargets = todaysNutrition(small, today)!
-  assert.equal(smallTargets.targets.kcal, 952)
-  assert.deepEqual(calorieTargetNotes(smallTargets.targets), [lowCalories])
+  assert.deepEqual([smallTargets.targets.tdee, smallTargets.targets.kcal, smallTargets.targets.reviewState], [1232, 1200, 'ready'], '985 kcal before')
+  assert.deepEqual(calorieTargetNotes(smallTargets.targets), [lowestCalories])
+  // The picker promises the same number: 3 % below what she burns, whichever cut she picks.
+  assert.deepEqual(smallTargets.presets.map(({ factor, explanation }) => [Math.round(1232 * factor), explanation]), Array(3).fill([1200, lowestCalories]))
   assert.equal(smallTargets.energyGoal, 'recomp')
+  small.profile = { ...small.profile!, birthdate: born(75) }
+  assert.equal(todaysNutrition(small, today)!.energyGoal, 'maintain', 'the stop is above what she burns, which is no muscle gain')
+
+  const large = account('maintain', cut)
+  large.profile = { ...large.profile!, goal: 'recomp', sex: 'female', weight_kg: 95, height_cm: 165, birthdate: born(60), activity_level: 'sedentary' }
+  const largeTargets = todaysNutrition(large, today)!.targets
+  assert.deepEqual([largeTargets.kcal, largeTargets.protein_g, largeTargets.fat_g, largeTargets.carbs_g, largeTargets.reviewState], [1459, 128, 67, 86, 'ready'], '171 g protein and 43 g carbs before')
+  assert.deepEqual(calorieTargetNotes(largeTargets), [proteinStops])
 
   const thin = account('maintain', cut)
   thin.profile = { ...thin.profile!, sex: 'female', weight_kg: 45, height_cm: 175, birthdate: born(30) }
@@ -290,6 +303,10 @@ test('a low calorie target and an underweight hold are said directly under the c
     score_goal_history: { past: [{ until: today, goals: stored(computeTargets(person('recomp'), undefined, { asOf })) }] },
   })), past, today)
   assert.deepEqual([calorieTargetNotes(yesterday), yesterday.reviewState], [[], 'ready'])
+  // The day before the lowest energy came keeps its 985 kcal, and says nothing about today's.
+  const before = targetsOnDay(smallTargets.targets, scoreGoalHistory(account('maintain', { score_goal_history: { past: [
+    { until: today, goals: stored({ ...smallTargets.targets, kcal: 985, fat_g: 31, carbs_g: 95 }) }] } })), past, today)
+  assert.deepEqual([before.kcal, calorieTargetNotes(before)], [985, []])
 
   const vite = await createServer({ configFile: false, appType: 'custom', logLevel: 'silent', server: { middlewareMode: true, hmr: false, ws: false },
     optimizeDeps: { noDiscovery: true }, root: fileURLToPath(new URL('..', import.meta.url)) })
@@ -300,7 +317,13 @@ test('a low calorie target and an underweight hold are said directly under the c
     const page = renderToStaticMarkup(createElement(LanguageProvider, null, createElement(NutritionGlance, { target: { kcal, protein_g, carbs_g, fat_g },
       targetNotes: calorieTargetNotes(smallTargets.targets), consumed: { kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0 },
       burnedKcal: 0, activityLevel: 'sedentary', status: 'PRIVATE' })))
-    assert.ok(page.indexOf('952 kcal') < page.indexOf(lowCalories) && page.indexOf(lowCalories) < page.indexOf('Protein'), page)
+    assert.ok(page.indexOf('1200 kcal') > 0 && page.indexOf('1200 kcal') < page.indexOf(lowestCalories) && page.indexOf(lowestCalories) < page.indexOf('Protein'), page)
+
+    // The card in Settings says it too, without asking for a review.
+    const { NutritionTargetStatus } = await vite.ssrLoadModule('/src/components/nutrition/NutritionTargetStatus.tsx')
+    const card = (targets: Targets) => renderToStaticMarkup(createElement(NutritionTargetStatus, { targets, translate: (value: string) => value }))
+    assert.ok(card(largeTargets).includes(proteinStops) && !card(largeTargets).includes('Review recommended'))
+    assert.ok(card(held.targets).includes(lowWeight) && card(held.targets).includes('Review recommended'))
   } finally {
     await vite.close()
   }

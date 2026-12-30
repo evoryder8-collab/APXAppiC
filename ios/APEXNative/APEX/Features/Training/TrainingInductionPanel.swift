@@ -1085,7 +1085,7 @@ struct PlanBriefingDeck: View {
                         .foregroundStyle(APEXColor.violet)
                     TileRow(spacing: 7) {
                         let person = session.data.weighedProfile()
-                        ForEach(slide.energyPresets.map { $0.applied(to: person) }, id: \.goal) { preset in
+                        ForEach(slide.energyPresets.map { $0.applied(to: person, settings: session.data.settings) }, id: \.goal) { preset in
                             let recommended = preset.goal == slide.recommendedGoal
                             let selected = session.data.profile?.goal == preset.goal
                             let percent = Int(((preset.factor - 1) * 100).rounded())

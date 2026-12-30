@@ -5582,7 +5582,8 @@
 "The macro floors do not fit this calorie target." = "Die Makro-Untergrenzen passen nicht zu diesem Kalorienziel.";
 "This account is outside autonomous adult calorie guidance." = "Dieses Konto liegt außerhalb der automatischen Kalorienempfehlungen für Erwachsene.";
 "The birthdate must be corrected before calorie guidance." = "Das Geburtsdatum muss vor der Kalorienempfehlung korrigiert werden.";
-"This calorie target is unusually low and should be reviewed." = "Dieses Kalorienziel ist ungewöhnlich niedrig und sollte geprüft werden.";
+"This is the lowest we go for you, so your body still gets what it needs." = "Tiefer gehen wir bei dir nicht, damit dein Körper weiterhin bekommt, was er braucht.";
+"Your protein stops at about a third of your calories, so there is room for vegetables, fruit and grains." = "Dein Protein hört bei etwa einem Drittel deiner Kalorien auf, damit Platz für Gemüse, Obst und Getreide bleibt.";
 "Saved as indirect calorimetry" = "Als indirekte Kalorimetrie gespeichert";
 "Returned to calculated resting energy" = "Zur berechneten Ruheenergie zurückgekehrt";
 "Enter a resting-energy value from 800 to 4000 kcal/day." = "Gib einen Ruheenergie-Wert zwischen 800 und 4000 kcal/Tag ein.";
