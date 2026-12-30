@@ -67,8 +67,9 @@ export function foodFinder({ foods, dishes }: Pick<Cookbook, 'foods' | 'dishes'>
   const usual = (key: string): number => entries.find((each) => each.key === key)?.usual ?? 100
 
   function search(query: string, limit = 6): string[] {
-    const typed = wordsOf(query), starts = (word: string, start: string) => word.startsWith(start) || isSame(word, start)
-      || language === 'th' && word.endsWith(start) // อกไก่, the breast of a chicken, is one word there
+    const typed = wordsOf(query), starts = (word: string, start: string) => word.startsWith(start)
+      // Thai has one form of a word, and อกไก่, the breast of a chicken, is one word there. ขนม, bread and cakes, only looks like milk.
+      || (language === 'th' ? word.endsWith(start) && word !== 'ขนม' : isSame(word, start))
     if (!typed.length) return []
     return entries.filter(({ core, rest }) => typed.every((start) => [...core, ...rest].some((word) => starts(word, start))))
       .map(({ key, core, uses }) => ({ key, uses, place: core.length === typed.length && core.every((word, index) => isSame(word, typed[index])) ? 0 : core.some((word) => starts(word, typed[0])) ? 1 : 2 }))
