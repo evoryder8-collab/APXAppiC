@@ -85,6 +85,9 @@ so far.
 dish as it stands here, so it grows and shrinks with them, and it is left out of every sum of minutes. Water that is
 poured away afterwards (pasta, potatoes, dumplings) has no such step, nor has `cook_rice`, which says how much itself.
 
+`soak_overnight` and `marinate_overnight` have no minutes, and `wait` leaves the night out. A dish with one of them, or
+with any step of five hours and more, carries `ahead: true`, so the evening before can say so.
+
 Every raw animal food must be in a step that cooks it through. The few dishes eaten raw carry `raw: true`, and the
 app says so. Foods that only need opening have no step of their own.
 

@@ -11,7 +11,7 @@
 "ID104": [["microwave_through", ["greenbeans"], 4], ["slice", ["shallot", "lemongrass", "chile", "cucumber"]], ["shred", ["rot_breast"]], ["dress", ["shallot", "lemongrass", "chile", "lime_juice", "oil", "salt"]], ["mix", ["rot_breast", "shallot"]], ["microwave", ["rice_pouch"], 2], ["side", ["greenbeans", "cucumber", "rice_pouch"]]],
 "ID06": [["toast", ["toast"]], ["peel", ["egg_boiled"]], ["cut", ["papaya"]], ["side", ["toast", "egg_boiled", "salt", "papaya", "milk"]]],
 "ID148": [["add_water", ["egg"], 200], ["whisk", ["egg", "soy_sauce_low"]], ["microwave_through", ["egg"], 5], ["microwave", ["rice_pouch"], 2], ["slice", ["spring_onion"]], ["top", ["egg", "spring_onion", "shallot_fried", "sesame_oil"]], ["side", ["rice_pouch"]]],
-"ID144": [["mix", ["oats", "milk", "yog_low"]], ["cut", ["banana"]], ["top", ["banana", "peanut_butter"]]],
+"ID144": [["mix", ["oats", "milk", "yog_low"]], ["chill", [], 480], ["cut", ["banana"]], ["top", ["banana", "peanut_butter"]]],
 "ID143": [["add_water", ["oats"], 250], ["mix", ["oats", "salt"]], ["microwave", ["oats"], 3], ["shred", ["rot_breast"]], ["cut", ["egg_boiled", "spring_onion", "celery"]], ["top", ["rot_breast", "egg_boiled", "spring_onion", "celery", "kecap_manis", "shallot_fried"]]],
 "ID05": [["peel", ["egg_boiled"]], ["cut", ["tofu", "egg_boiled"]], ["chop", ["shallot", "garlic", "chile"]], ["mix", ["tofu", "egg_boiled", "kecap_manis", "oil", "shallot", "garlic", "chile", "salt"]], ["microwave", ["tofu", "egg_boiled", "rice_cooked"], 3], ["slice", ["cucumber", "tomato"]], ["side", ["cucumber", "tomato"]]],
 "ID24": [["microwave_through", ["edamame"], 5], ["season", ["salt"]]],

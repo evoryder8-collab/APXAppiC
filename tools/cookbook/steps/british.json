@@ -28,7 +28,7 @@
 "GB222": [["mix", ["oats", "milk"]], ["microwave", ["oats", "milk"], 4], ["slice", ["banana"]], ["top", ["banana", "sunflower_seed", "greek0"]]],
 "GB221": [["grate", ["apple"]], ["mix", ["oats", "milk", "greek0", "apple"]], ["chill", [], 480], ["top", ["blackberry", "almond"]]],
 "GB242": [["slice", ["strawberry", "malt_loaf"]], ["side", ["malt_loaf", "greek0", "strawberry"]]],
-"GB248": [["marinate", ["egg_boiled", "vinegar"]], ["cut", ["celery", "apple"]], ["side", ["celery", "apple"]]],
+"GB248": [["drain", ["egg_boiled"]], ["cut", ["celery", "apple"]], ["side", ["celery", "apple"]]],
 "GB250": [["toast", ["crumpet"]], ["top", ["peanut_butter_ns"]], ["peel", ["mandarin"]], ["side", ["mandarin"]]],
 "GB251": [["toast", ["bread_whole"]], ["microwave", ["shrimp_cooked", "butter"], 1], ["top", ["shrimp_cooked", "lemon_juice"]], ["slice", ["cucumber"]], ["side", ["cucumber"]]],
 "GB241": [["slice", ["apple", "cheddar_light"]], ["layer", ["oatcake", "cheddar_light", "apple"]]],

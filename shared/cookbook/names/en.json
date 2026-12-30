@@ -4033,7 +4033,8 @@
 "grill": "Grill until cooked through",
 "microwave": "Heat in the microwave",
 "microwave_through": "Cook in the microwave, covered",
-"toast": "Toast"
+"toast": "Toast",
+"marinate_overnight": "Mix and leave in the fridge overnight"
 },
 "units": {
 "egg": ["egg", "eggs"],

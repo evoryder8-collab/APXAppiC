@@ -41,7 +41,7 @@ function touched(steps: CookbookStep[], fits: (step: CookbookStep) => boolean) {
 }
 /** The number of add_water is millilitres, every other one is minutes. */
 const minutesOf = ([action, , number]: CookbookStep) => (action === 'add_water' ? 0 : number ?? 0)
-const isCooked = (steps: CookbookStep[]) => touched(steps, ([action]) => actions[action].cooks === true)
+const isCooked = (steps: CookbookStep[]) => touched(steps, ([action, , minutes]) => actions[action].cooks === true && minutes != null)
 
 test('a dish lists every allergen that its name promises', () => {
   const names = read('names/en').dishes as Record<string, string>
@@ -113,6 +113,21 @@ test('dry beans boil and roots that are poisonous raw are cooked', () => {
       else if (foods[food].kind === 'pulse' && foods[food].state === 'dry') assert.ok(done.has(food) || fried.has(food), `${dish.id}: cook ${food}`)
       if (/^(cassava|taro_raw|yam_raw|potato_raw)$/.test(food)) assert.ok(done.has(food), `${dish.id}: cook ${food}`)
     }
+  }
+})
+
+test('dry beans soak overnight, marinades say how long, and a dish says when it starts the evening before', () => {
+  const split = ['fava_dry', 'blackeye_dry']
+  for (const { dish, steps } of cooked) {
+    const night = steps.some(([action, , minutes]) => action.endsWith('_overnight') || (action !== 'add_water' && (minutes ?? 0) >= 300))
+    assert.equal(dish.ahead === true, night, `${dish.id}: started the evening before`)
+    const soaked = touched(steps, ([action]) => action === 'soak_overnight')
+    for (const [food] of dish.foods) {
+      if (/bean|chickpea_dry|chana_dry|(kidney|pinto|borlotti|fava|blackeye)_dry/.test(food) && foods[food].state === 'dry' && !split.includes(food)) {
+        assert.ok(soaked.has(food), `${dish.id}: soak ${food}`)
+      }
+    }
+    for (const [action, , minutes] of steps) if (action === 'marinate') assert.ok(minutes, `${dish.id}: marinate for how long`)
   }
 })
 
