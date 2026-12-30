@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { sameFoods, usualMeals, usualReason } from '../src/lib/usualMeal.ts'
+import { aroundThePlan, sameFoods, usualMeals, usualReason } from '../src/lib/usualMeal.ts'
 import type { FoodPreference, FoodRecord, LoggedFoodEntry, LoggedMeal } from '../src/lib/food.ts'
 import type { MealBlockKind } from '../src/lib/mealBlocks.ts'
 
@@ -24,7 +24,11 @@ function diary() {
     kind, date: TODAY, owner: OWNER, meals, entries, weekly: extra.weekly, preferences: extra.preferences ?? [],
     foods: new Map((extra.foods ?? []).map(food => [food.id, food])),
   })
-  return { add, offered }
+  const around = (began: string) => {
+    const { before, after } = aroundThePlan(began, { kind: 'breakfast', date: TODAY, owner: OWNER, meals, entries, preferences: [], foods: new Map() })
+    return [firstFoods(before), firstFoods(after)]
+  }
+  return { add, offered, around }
 }
 const firstFoods = (list: ReturnType<typeof usualMeals>) => list.map(meal => meal.items[0].food.id)
 
@@ -39,6 +43,17 @@ test('the meal that repeats is offered with the amounts of the last time', () =>
   assert.equal(first.kcal, 310)
   assert.deepEqual(offered('lunch').map(meal => [meal.days, meal.day]), [[1, '2026-12-27']])
   assert.deepEqual(offered('dinner'), [])
+})
+
+test('three days with the same foods since the plan began come before the plan, older habits after it', () => {
+  const { add, around } = diary()
+  for (const ago of [8, 9, 10, 11, 12]) add([['toast', 80]], ago)
+  add([['skyr', 200]], 2); add([['skyr', 200]], 1)
+  assert.deepEqual(around(day(7)), [[], ['skyr', 'toast']])
+  add([['skyr', 250]], 3)
+  assert.deepEqual(around(day(7)), [['skyr'], ['toast']])
+  assert.deepEqual(around(day(1)), [[], ['skyr', 'toast']])
+  assert.deepEqual(around('9999'), [[], ['skyr', 'toast']])
 })
 
 test('a new habit replaces an old one within a week', () => {

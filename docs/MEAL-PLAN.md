@@ -11,7 +11,8 @@ This is the reference for the iPhone app and the website. Both read the same fil
 2. **Nothing clever happens silently.** Every automatic act carries a `PlanReason`. One plain line on the spot
    says why, and a tap on it opens the matching guide page. A test fails when a reason has no page.
 3. **Real dishes, real photographs.** No invented mixes. A dish without a photo shows none, never a drawing.
-   Where a kitchen has two photographed dinners at one stop, the plate shows the one without `v` to everyone who may eat it.
+   The plate shows the first of these the person may eat: the main dinner of the place (`photo` is `<kitchen>-<stop>`), its
+   second one (`<kitchen>-<stop>v`), any other dish with a photo (`photo` is the dish id in small letters), any dish.
 4. **What the person set by hand stands.** The app moves the other foods, never that one.
 5. **An unknown allergen counts as "contains".** So a food nobody knows, a scanned one for example, stays in a planned meal
    only while nothing is left out and the diet is everything. A food without a salt value cannot be in a plan.
@@ -27,10 +28,10 @@ This is the reference for the iPhone app and the website. Both read the same fil
 | `shared/cookbook/steps.json` | dish id to its cooking steps (`CookbookStep[]`), joined from `tools/cookbook/steps/<kitchen>.json` |
 | `shared/cookbook/kitchens.json` | thirty kitchens and Pure, their region, light and what lies next to a dish |
 | `shared/cookbook/actions.json` | cooking actions: id to the appliance they need and whether they cook food through |
-| `shared/cookbook/names/<lang>.json` | names of foods, dishes, kitchens, regions, actions, units, `how`, tips |
+| `shared/cookbook/names/<lang>.json` | names of foods, dishes, kitchens, regions, actions, units, `how`, tips, `cautions` |
 | `shared/cookbook/cases.json` | inputs and expected results, written by the TypeScript engine, checked by Swift |
 | `shared/guide/topics.json`, `shared/guide/<lang>.json` | the guide: order, chapter, reasons, then the words |
-| `public/meal-photos/` | dinners (`<kitchen>-<stop>.avif`, and `<kitchen>-<stop>v.avif` for whoever cannot eat the first), their stencils, the plate, `layers.json` |
+| `public/meal-photos/` | dinners (`<kitchen>-<stop>.avif`, and `<kitchen>-<stop>v.avif` for whoever cannot eat the first), the plate |
 | `src/lib/cookbook/` | types and engine of the website |
 | `ios/APEXNative/APEX/Core/Engine/MealPlan.swift`, `Cookbook.swift`, `Plan*.swift` | types and engine of the iPhone |
 
@@ -43,6 +44,18 @@ Allergens: `gluten crustacean egg fish peanut soy milk nuts celery mustard sesam
 `meat beef pork fish veg fruit honey alcohol rennet favism`. For the limits: `red` (beef, pork, lamb, goat, veal), `processed`
 (ham, sausage, salami, dried meat, sliced turkey), `whole` (whole grain), `oily` (oily fish), `sweet` (its sugar is added or free
 sugar), `ultra` (highly processed). `veg` and `fruit` count towards the 400 g; potatoes, pulses and juice do not.
+
+A shop food carries every allergen, and pork or beef, that about one product in ten of its kind holds; for peanut and nuts
+fewer are enough. Where the safe kind is easy to buy, the name asks for that kind instead: vegetarian refried beans, wheat
+tortilla and shortcrust pastry without lard, corn tortilla, only corn. Everyday bread counts as flour, water, yeast and salt.
+Some loaves also hold milk, soy or sesame, so the guide page `allergies` names bread when it says to read the label. The same
+page says that cheese in a vegetarian dish may be made with calf rennet; the tag `rennet` takes no dish away from anyone.
+
+The name of a dish is true for everyone who gets it. A dish with roast chicken never says that the chicken is bought, because
+some people get plain cooked breast in it, with the reason `plain_chicken`.
+
+`cautions` in the names files are warnings that no answer filters out, one sentence in every language. The screens show
+`broad_beans` at every dish with `broadBeans` and at every plate that holds a food tagged `favism`, also after a swap.
 
 `pack`: grams the shop sells and the days it keeps once open, only for foods bought in a pack that is often left half full:
 tins, yoghurt, cheese, cream, coconut milk, fresh herbs, a cabbage. Not for rice, oil, spices.
@@ -219,8 +232,15 @@ with one tap. At the top of the Predefined List stands "From your plan". A habit
 before the plan.
 
 Look: dark frosted glass, luminous gradient in the light of the chosen kitchen, thin crisp edges, never flat, never
-jelly. No halo rings. The light behind the plate gets warmer the more is cooked. The foods of the photo leave and
-arrive one by one. Each stop gives one small tap in the hand. Reduce Motion: a calm fade.
+jelly. No halo rings. The light behind the plate gets warmer the more is cooked. Each stop gives one small tap in the hand.
+
+A photo is only ever seen whole, never a cut piece of one, not even in motion. When the dinner changes, the new photo comes in
+over the old one through one soft edge, 40 % of the plate wide, in 450 ms. It travels the way the slider moved, and to the right for another
+kitchen or "Another one". Both photos show the same plate in the same place, so the plate stands still. Reduce Motion: a fade of 260 ms.
+The last dinner asked for wins, nothing queues. A dish without a photo shows its foods in large words.
+
+A warning stands under the foods wherever a dish can be cooked from: the plate, the ready screen, the open meal of the week and the
+ingredients. It follows the foods on the plate now (`cautions` of the table), so a swap brings it or takes it away. No tap hides it.
 
 ## Guide
 

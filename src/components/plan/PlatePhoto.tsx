@@ -1,29 +1,35 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { photoAddress, type PhotoLayers } from '../../lib/cookbook/load'
+import { photoAddress } from '../../lib/cookbook/load'
 import { createSwap } from './swap'
 
 export type PlateLine = { key: string; name: string; amount: string }
 
 /** The dinner. A dish without a photo says in large letters what is on it, because drawn food would be a promise nobody keeps. */
-export function PlatePhoto({ dish, photo, title, lines, layers, near }: {
-  dish: string; photo?: string; title: string; lines: PlateLine[]; layers: PhotoLayers
+export function PlatePhoto({ dish, photo, title, lines, near, stop = 0 }: {
+  dish: string; photo?: string; title: string; lines: PlateLine[]
   /** Photos one step of the slider away. */
   near: string[]
+  /** Where the slider stands. The new dinner comes in the way it moved. */
+  stop?: number
 }) {
   const place = useRef<HTMLDivElement>(null), swap = useRef<ReturnType<typeof createSwap> | null>(null)
   useLayoutEffect(() => {
-    const made = createSwap(place.current!, layers, photoAddress)
+    const made = createSwap(place.current!, photoAddress)
     swap.current = made
     return () => made.remove()
-  }, [layers])
+  }, [])
   const [broken, setBroken] = useState<string>(), shows = photo && photo !== broken
-  useEffect(() => { void swap.current?.show(photo ?? null).then((ok) => { if (!ok) setBroken(photo) }) }, [photo, layers])
+  const last = useRef(stop)
+  useEffect(() => {
+    void swap.current?.show(photo ?? null, stop < last.current).then((ok) => { if (!ok) setBroken(photo) })
+    last.current = stop
+  }, [photo, stop])
   const soon = near.join()
   useEffect(() => {
     const timer = window.setTimeout(() => swap.current?.warm(soon ? soon.split(',') : []), 900)
     return () => window.clearTimeout(timer)
-  }, [soon, layers])
+  }, [soon])
   return (
     <div className="plate" data-photo={shows ? '' : undefined} role="img" aria-label={title}>
       <img className="plate-whole plate-empty" src={photoAddress('plate.webp')} alt="" draggable={false} />
