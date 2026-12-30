@@ -93,7 +93,10 @@ enum UsualMeal {
             var habit = habits[foods] ?? Habit(newest: meal, days: [], weight: 0)
             if habit.days.insert(meal.localDate).inserted {
                 habit.weight += pow(0.5, Double(age) / halfLife)
-                if meal.localDate >= habitsFrom, plan?.foods(kind, on: meal.localDate) != foods { habit.insteadOfPlan += 1 }
+                // On a day of a break nothing was planned that this could stand in for.
+                if meal.localDate >= habitsFrom, let plan, plan.has(kind, on: meal.localDate), plan.foods(kind, on: meal.localDate) != foods {
+                    habit.insteadOfPlan += 1
+                }
             }
             habits[foods] = habit
         }

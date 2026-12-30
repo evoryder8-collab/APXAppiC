@@ -18,9 +18,12 @@ extension AppSession {
     /// Nil until the phone has read its copy.
     var mealPlan: StoredPlan? { mealPlanMemory?.shown }
 
-    /// The meals of the plan for one tap. Nil without a plan, and until the phone has read the plan and the cookbook.
+    /// The meals of the plan for one tap. Nil until the phone has read the plan and the cookbook, and wherever the plan's card is
+    /// not shown either. While the plan is closed for this account, the days after today are too.
     var planMenu: PlanMenu? {
-        guard let plan = mealPlan?.plan, let planBook else { return nil }
+        guard let stored = mealPlan, var plan = stored.plan, let planBook, coachClientPolicy.canUseNutrition,
+              data.nutritionTargets(on: data.accountDay())?.isPublishable == true else { return nil }
+        if !stored.allowed { plan.days = plan.days.filter { $0.key <= data.accountDay() } }
         return PlanMenu(plan: plan, book: planBook.book, words: planBook.words, others: planFoods, nameless: LanguageState.shared.text("Your recipe"))
     }
 
@@ -61,7 +64,8 @@ extension AppSession {
             try? await Task.sleep(for: .seconds(1))
             guard let self else { return }
             planTending = nil
-            await tendMealPlanNow()
+            // The app may have left the screen meanwhile.
+            if hasServerCopy { await tendMealPlanNow() }
         }
     }
 

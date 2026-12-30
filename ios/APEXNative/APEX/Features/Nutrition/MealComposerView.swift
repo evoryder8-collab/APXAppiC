@@ -737,8 +737,8 @@ struct MealComposerView: View {
                     } else {
                         // A programme written for this person comes first.
                         let planned = planned, isWritten = session.data.profile?.bespokePersona != nil
-                        if let planned, !isWritten {
-                            planList(planned)
+                        if let planned, !isWritten, let words = session.planBook?.words {
+                            planList(planned, PlateSay(words: words))
                             Divider()
                         }
                         ForEach(Array(guideSections.enumerated()), id: \.offset) { _, section in
@@ -768,9 +768,9 @@ struct MealComposerView: View {
                                 .background(.white.opacity(0.72), in: RoundedRectangle(cornerRadius: 16))
                             }
                         }
-                        if let planned, isWritten {
+                        if let planned, isWritten, let words = session.planBook?.words {
                             Divider()
-                            planList(planned)
+                            planList(planned, PlateSay(words: words))
                         }
                     }
                 }
@@ -795,7 +795,7 @@ struct MealComposerView: View {
 
     /// Each food goes in with the grams of the plan.
     @ViewBuilder
-    private func planList(_ meal: UsualMeal.Suggestion) -> some View {
+    private func planList(_ meal: UsualMeal.Suggestion, _ say: PlateSay) -> some View {
         guideTitle("From your plan")
         Text(meal.name)
             .font(APEXFont.body(15, weight: .bold, cap: 30))
@@ -804,7 +804,7 @@ struct MealComposerView: View {
             .accessibilityIdentifier("meal-guide-plan")
         ForEach(Array(meal.items.enumerated()), id: \.offset) { _, item in
             let isIn = draft.items.contains { $0.foodID == item.foodID }
-            let line = "\(language.format("%d g", Int(item.equivalentAmount.rounded())).unbroken) \(item.name)"
+            let line = "\(say.amount(item)) \(item.name)"
             HStack(spacing: 10) {
                 Text(line)
                     .font(APEXFont.body(14, weight: .bold, cap: 25))

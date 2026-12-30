@@ -216,8 +216,9 @@ struct ReminderTopic: Codable, Equatable, Sendable {
                 return MealBlocks.planned(kind, ownerID: ownerID, data: data) == nil
                     ? .meal(day: day, kind: kind, usual: nil) : .day(day)
             }
-            return .meal(day: day, kind: kind, usual: UsualMeal.offered(usual, block: kind, on: day, ownerID: ownerID, data: data, plan: plan)
-                ?? MealReminders.usualMeal(kind: kind, on: day, ownerID: ownerID, data: data, plan: plan))
+            // A dish of the plan opens as the plan has it now. The note may be older than a swap, or than an answer about an allergy.
+            let read = usual.planned == nil ? UsualMeal.offered(usual, block: kind, on: day, ownerID: ownerID, data: data, plan: plan) : nil
+            return .meal(day: day, kind: kind, usual: read ?? MealReminders.usualMeal(kind: kind, on: day, ownerID: ownerID, data: data, plan: plan))
         case .savedMeal(let day, _, _, _), .plannedMeal(let day, _, _), .savedPlannedMeal(let day, _, _),
              .water(let day, _, _), .savedWater(let day, _): return .day(day)
         case .supplements(let day, _, _), .takenSupplements(let day, _, _): return .supplements(day: day)
