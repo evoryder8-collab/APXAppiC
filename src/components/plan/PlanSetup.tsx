@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { draftPlan } from '../../lib/cookbook/facts'
 import { nextMain } from '../../lib/cookbook/flow'
 import { lastTools } from '../../lib/cookbook/planStore'
-import type { Allergen, Diet, Guest, MealPlan, PlanAnswers, Stop } from '../../lib/cookbook/types'
+import { ALLERGENS, type Allergen, type Diet, type Guest, type MealPlan, type PlanAnswers, type Stop } from '../../lib/cookbook/types'
 import { supabase } from '../../lib/supabase'
 import { ChevronLeftIcon } from '../Icons'
 import { GuestForm } from './EaterSheet'
@@ -94,7 +94,7 @@ export function DietQuestion({ words, answers: { diet, leaveOut }, onChange }: {
       {choosing && (
         <ul className="ticks">
           {(Object.entries(words.hides) as [Allergen, [string, string]][]).map(([each, [name, where]]) => (
-            <li key={each}><label><input type="checkbox" checked={leaveOut.includes(each)} onChange={({ target }) => onChange({ leaveOut: target.checked ? [...leaveOut, each] : leaveOut.filter((one) => one !== each) })} /><span><b>{name}</b> <span>{where}</span></span></label></li>
+            <li key={each}><label><input type="checkbox" checked={leaveOut.includes(each)} onChange={({ target }) => onChange({ leaveOut: ALLERGENS.filter((one) => one === each ? target.checked : leaveOut.includes(one)) })} /><span><b>{name}</b> <span>{where}</span></span></label></li>
           ))}
         </ul>
       )}

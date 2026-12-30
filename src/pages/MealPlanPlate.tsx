@@ -23,11 +23,11 @@ export function MealPlanPlate() {
   const [tonight, setTonight] = useState<PlanAnswers | null>(null)
   const plan = useMemo(() => planned ? { ...running!, answers: tonight ?? { ...running!.answers, stop: kit?.book.dishes.find(({ id }) => id === planned.dish)?.stop ?? running!.answers.stop } }
     : running ? { ...running, answers: { ...running.answers, ...desk.answering } } : draft, [planned, running, tonight, desk.answering, draft, kit])
-  const onAnswers = (change: Partial<PlanAnswers>) => {
+  const onAnswers = (change: Partial<PlanAnswers>, isClosing?: boolean) => {
     if (planned) {
       setTonight((now) => ({ ...(now ?? plan!.answers), ...change }))
-      if (change.appliances) void desk.answer({ appliances: change.appliances }) // every meal is cooked in the same kitchen
-    } else if (running) void desk.answer(change)
+      if (change.appliances) void desk.answer({ appliances: change.appliances }, isClosing) // every meal is cooked in the same kitchen
+    } else if (running) void desk.answer(change, isClosing)
     else setDraft((now) => now && { ...now, answers: { ...now.answers, ...change } })
   }
 

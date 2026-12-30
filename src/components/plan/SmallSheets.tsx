@@ -3,6 +3,7 @@ import type { AdvantageTip } from '../../lib/cookbook/load'
 import type { Appliance, Mood } from '../../lib/cookbook/types'
 import { PlanSheet } from './PlanSheet'
 import { ToolTiles } from './Tools'
+import { useLeaving } from './useLeaving'
 import type { PlateWords } from './words'
 
 /** One question, at most five answers. The answers that fit come from the engine, which takes a moment, so the sheet opens first. */
@@ -22,11 +23,12 @@ export function MoodSheet({ words, findMoods, onPick, onClose }: { words: PlateW
   )
 }
 
-/** The answer counts when the sheet closes, so a tool ticked off by mistake and on again changes no week. */
-export function EquipmentSheet({ words, has, onChange, onClose }: { words: PlateWords; has: Appliance[]; onChange: (has: Appliance[]) => void; onClose: () => void }) {
-  const [now, setNow] = useState(has), isSame = now.length === has.length && now.every((each) => has.includes(each))
+/** The answer counts when the sheet leaves the screen, so a tool ticked off by mistake and on again changes no week. */
+export function EquipmentSheet({ words, has, onChange, onClose }: { words: PlateWords; has: Appliance[]; onChange: (has: Appliance[], isClosing?: boolean) => void; onClose: () => void }) {
+  const [opened] = useState(has), [now, setNow] = useState(has), isSame = now.length === opened.length && now.every((each) => opened.includes(each))
+  useLeaving((isClosing) => { if (!isSame) onChange(now, isClosing) })
   return (
-    <PlanSheet title={words.equipmentTitle} close={words.close} onClose={() => { if (!isSame) onChange(now); onClose() }}>
+    <PlanSheet title={words.equipmentTitle} close={words.close} onClose={onClose}>
       <p className="hint">{words.equipmentText}</p>
       <ToolTiles words={words} has={now} onChange={setNow} />
     </PlanSheet>

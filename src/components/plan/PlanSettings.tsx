@@ -1,37 +1,31 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { broughtBack } from '../../lib/cookbook/flow'
 import { learnSwaps } from '../../lib/cookbook/learn'
-import type { MealPlan, PlanAnswers } from '../../lib/cookbook/types'
+import { sameJSON } from '../../lib/cookbook/mergePlan'
+import { ALLERGENS, type Allergen, type MealPlan, type PlanAnswers } from '../../lib/cookbook/types'
 import { useStore } from '../../store/AppStore'
 import { dishName, listed } from './dayWords'
 import { FLOW_WORDS } from './flowWords'
 import { DietQuestion, GuestQuestion } from './PlanSetup'
 import { PlanSheet } from './PlanSheet'
 import { ReasonLine } from './ReasonLine'
+import { useLeaving } from './useLeaving'
 import type { PlanDesk } from './usePlan'
 import { PLATE_WORDS } from './words'
 
 /** Everything about the plan that can be changed, and the two ways to stop it: for a while, or for good. */
 export function PlanSettings({ desk, plan, onReason, onCards, onClose }: { desk: PlanDesk; plan: MealPlan; onReason: (topic: string) => void; onCards: () => void; onClose: () => void }) {
-  const { kit, language } = desk, { names } = kit!, all = FLOW_WORDS[language], words = all.settings, { answers } = plan
+  const { kit, language } = desk, { names } = kit!, all = FLOW_WORDS[language], words = all.settings, answers = { ...plan.answers, ...desk.answering }
   const { endMealPlan } = useStore(), [page, setPage] = useState<'eat' | 'who' | 'end' | null>(null), away = learnSwaps(plan)
-  // Answers stay here until their page closes. One new week is enough for five taps.
-  const [changed, setChanged] = useState<PlanAnswers>(answers)
-  const open = (next: 'eat' | 'who') => { setChanged(answers); setPage(next) }
-  const apply = () => {
-    setPage(null)
-    if (JSON.stringify(changed) !== JSON.stringify(answers)) void desk.answer({ diet: changed.diet, leaveOut: changed.leaveOut, guests: changed.guests })
-  }
-  const change = (next: Partial<PlanAnswers>) => setChanged({ ...changed, ...next })
   const rest = (days: number) => void desk.takeBreak(days).then(onClose)
   const eats = [all.diets[answers.diet], answers.leaveOut.length && `${words.leavesOut} ${listed(answers.leaveOut.map((each) => all.hides[each][0].toLocaleLowerCase(language)), all)}`].filter(Boolean).join(', ')
   return (
     <PlanSheet title={all.plan} close={all.close} onClose={onClose}>
       <ul className="rows">
         <li><Link to="/meal-plan/plate"><b>{words.cook}</b><span>{listed(answers.kitchens.map((id) => names.kitchens[id] ?? id), all)}, {PLATE_WORDS[language].stops[answers.stop].toLocaleLowerCase(language)}</span></Link></li>
-        <li><button type="button" aria-haspopup="dialog" onClick={() => open('eat')}><b>{words.eat}</b><span>{eats}</span></button></li>
-        <li><button type="button" aria-haspopup="dialog" onClick={() => open('who')}><b>{words.who}</b><span>{answers.guests.length ? words.someone : all.justMe}</span></button></li>
+        <li><button type="button" aria-haspopup="dialog" onClick={() => setPage('eat')}><b>{words.eat}</b><span>{eats}</span></button></li>
+        <li><button type="button" aria-haspopup="dialog" onClick={() => setPage('who')}><b>{words.who}</b><span>{answers.guests.length ? words.someone : all.justMe}</span></button></li>
         <li><Link to="/meal-plan/recipes"><b>{words.recipes}</b><span>{plan.recipes.length ? listed(plan.recipes.map(({ name }) => name), all) : words.recipesHint}</span></Link></li>
         <li><Link to="/guide"><b>{words.guide}</b></Link></li>
         <li><button type="button" aria-haspopup="dialog" onClick={onCards}><b>{words.cards}</b></button></li>
@@ -52,8 +46,8 @@ export function PlanSettings({ desk, plan, onReason, onCards, onClose }: { desk:
         <button type="button" onClick={() => rest(7)}>{words.week}</button>
       </div>
       <button type="button" className="quiet-link end-plan" aria-haspopup="dialog" onClick={() => setPage('end')}>{words.end}</button>
-      {page === 'eat' && <PlanSheet title={words.eat} close={all.close} back={all.plan} onClose={apply}><DietQuestion words={all} answers={changed} onChange={change} /></PlanSheet>}
-      {page === 'who' && <PlanSheet title={words.who} close={all.close} back={all.plan} onClose={apply}><GuestQuestion words={all} plate={PLATE_WORDS[language]} guests={changed.guests} onChange={(guests) => change({ guests })} /></PlanSheet>}
+      {page === 'eat' && <Question title={words.eat} desk={desk} answers={answers} onClose={() => setPage(null)}>{(now, change) => <DietQuestion words={all} answers={now} onChange={change} />}</Question>}
+      {page === 'who' && <Question title={words.who} desk={desk} answers={answers} onClose={() => setPage(null)}>{(now, change) => <GuestQuestion words={all} plate={PLATE_WORDS[language]} guests={now.guests} onChange={(guests) => change({ guests })} />}</Question>}
       {page === 'end' && (
         <PlanSheet title={words.endAsk} close={words.keep} onClose={() => setPage(null)} footer={(
           <>
@@ -64,6 +58,24 @@ export function PlanSettings({ desk, plan, onReason, onCards, onClose }: { desk:
       )}
     </PlanSheet>
   )
+}
+
+/** One question of the setup, asked again. What is answered here counts when it leaves the screen, whichever way: one new week is
+ * enough for five taps. Only what was touched is sent, so nothing another tab saved meanwhile is taken back. */
+function Question({ title, desk, answers, onClose, children }: {
+  title: string; desk: PlanDesk; answers: PlanAnswers; onClose: () => void; children: (now: PlanAnswers, change: (next: Partial<PlanAnswers>) => void) => ReactNode
+}) {
+  const words = FLOW_WORDS[desk.language], [opened] = useState(answers), [now, setNow] = useState(answers)
+  useLeaving((isClosing) => {
+    const isTouched = (each: Allergen) => now.leaveOut.includes(each) !== opened.leaveOut.includes(each)
+    const leaveOut = ALLERGENS.filter((each) => (isTouched(each) ? now : answers).leaveOut.includes(each)), touched: Partial<PlanAnswers> = {
+      ...(now.diet !== opened.diet && now.diet !== answers.diet && { diet: now.diet }),
+      ...(ALLERGENS.some((each) => leaveOut.includes(each) !== answers.leaveOut.includes(each)) && { leaveOut }),
+      ...(!sameJSON(now.guests, opened.guests) && !sameJSON(now.guests, answers.guests) && { guests: now.guests }),
+    }
+    if (Object.keys(touched).length) void desk.answer(touched, isClosing)
+  })
+  return <PlanSheet title={title} close={words.close} back={words.plan} onClose={onClose}>{children(now, (next) => setNow({ ...now, ...next }))}</PlanSheet>
 }
 
 const Away = ({ name, bring, onBring }: { name: string; bring: string; onBring: () => void }) =>

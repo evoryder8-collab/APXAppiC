@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { goalOf, type PlanFacts } from '../../lib/cookbook/goal'
 import { recommend, tonight } from '../../lib/cookbook/day'
@@ -21,6 +21,7 @@ import { amount, facts as factsLine } from './say'
 import { Rolling, SimpleSlider } from './SimpleSlider'
 import { AdvantageSheet, EquipmentSheet, MoodSheet } from './SmallSheets'
 import { ToolLine, toolText } from './Tools'
+import { useLeaving } from './useLeaving'
 import { PLATE_WORDS, type Eats } from './words'
 import './plate.css'
 
@@ -38,7 +39,8 @@ export type PlateProps = {
   day: string
   meal: PlanMeal
   find: Finder
-  onAnswers: (change: Partial<PlanAnswers>) => void
+  /** `isClosing`: the page is going away, so it is saved now or never. */
+  onAnswers: (change: Partial<PlanAnswers>, isClosing?: boolean) => void
   onAdd: (dish: LoggedDish, serving: OpenedServing) => Promise<string>
   onTakeOut: (id: string) => Promise<void>
   isLogged: (id: string) => boolean
@@ -67,17 +69,11 @@ export function Plate({ kit, plan, facts, wants, day, meal, find, onAnswers, onA
 
   // The slider moves at once. The plan hears of it when the hand has rested, because every change of the plan is sent to the server.
   useEffect(() => { setStop(answers.stop) }, [answers.stop])
-  const rest = useRef(() => {})
-  rest.current = () => { if (stop !== answers.stop) onAnswers({ stop }) }
+  const rest = useLeaving((isClosing) => { if (stop !== answers.stop) onAnswers({ stop }, isClosing) })
   useEffect(() => {
     const timer = window.setTimeout(() => rest.current(), 1500)
     return () => window.clearTimeout(timer)
-  }, [stop])
-  useEffect(() => {
-    const leave = () => rest.current()
-    window.addEventListener('pagehide', leave)
-    return () => { window.removeEventListener('pagehide', leave); leave() }
-  }, [])
+  }, [stop, rest])
 
   const [someone] = useState<Guest>(() => ({ id: crypto.randomUUID(), ...SOMEONE })), guest = answers.guests[0] ?? someone
   const theirs = useMemo(() => guestFacts(guest, facts), [guest, facts])
@@ -211,7 +207,7 @@ export function Plate({ kit, plan, facts, wants, day, meal, find, onAnswers, onA
         weigh={weigh} onOpen={(each) => setOpen({ at: Date.now(), start: logged(each.dish.id) ?? weighed(each.dish, mealOf(each)), meal: mealOf(each), back: words.allDishes })} onClose={() => setSheet(null)} />}
       {sheet === 'moods' && <MoodSheet words={words} findMoods={() => recommend(planNow, day, meal, undefined, [], eaterFacts, book).moods}
         onPick={(mood) => { setSheet(null); pick(mood, dish ? [dish.id] : []) }} onClose={() => setSheet(null)} />}
-      {sheet === 'equipment' && <EquipmentSheet words={words} has={answers.appliances} onChange={(has) => onAnswers({ appliances: has, stop })} onClose={() => setSheet(null)} />}
+      {sheet === 'equipment' && <EquipmentSheet words={words} has={answers.appliances} onChange={(has, isClosing) => onAnswers({ appliances: has, stop }, isClosing)} onClose={() => setSheet(null)} />}
       {sheet === 'advantage' && advantage && <AdvantageSheet words={words} tip={advantage} onNext={kit.advantage.length > 1 ? () => setAdvantageAt(advantageAt + 1) : undefined} onClose={() => setSheet(null)} />}
       {sheet === 'eater' && <EaterSheet words={words} eats={eats} wants={wants} guest={guest} onReason={onReason} onClose={() => setSheet(null)}
         mine={goalOf(day, meal, facts)} theirs={goalOf(day, meal, theirs)}

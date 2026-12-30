@@ -175,6 +175,13 @@ export function savePlanRecord(record: PlanRecord, scope = 'local'): boolean {
   return saved
 }
 
+/** Tells when another tab of this browser wrote the plan. */
+export function watchPlanRecord(scope: () => string, wrote: () => void): () => void {
+  const hear = ({ key }: StorageEvent) => { if (key === scopedKey(MEAL_PLAN_KEY, scope())) wrote() }
+  window.addEventListener('storage', hear)
+  return () => window.removeEventListener('storage', hear)
+}
+
 function storeOverCache(key: string, serialized: string, scope: string): boolean {
   try {
     localStorage.setItem(key, serialized)
