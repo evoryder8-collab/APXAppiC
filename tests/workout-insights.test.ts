@@ -194,8 +194,8 @@ test('multi-year native insights load complete paginated workout facts', () => {
   const service = readFileSync(new URL('../ios/APEXNative/APEX/Core/Networking/SupabaseService.swift', import.meta.url), 'utf8')
   const dashboard = service.slice(service.indexOf('func loadDashboard('), service.indexOf('func startRealtime'))
 
-  assert.match(dashboard, /async let workoutSessions = loadAllWorkoutSessions/)
-  assert.match(dashboard, /async let workoutLogs = loadAllWorkoutLogs/)
+  assert.match(dashboard, /load\(\\\.workoutSessions\) { try await self\.loadAllWorkoutSessions/)
+  assert.match(dashboard, /load\(\\\.workoutLogs\) { try await self\.loadAllWorkoutLogs/)
   assert.match(service, /private func loadAllWorkoutSessions[\s\S]*?Self\.collectPaginatedRows/)
   assert.match(service, /private func loadAllWorkoutLogs[\s\S]*?Self\.collectPaginatedRows/)
   for (const table of ['programs', 'program_days', 'exercises', 'daily_logs', 'health_metrics', 'activity_logs', 'hydration_events', 'rpg_snapshots', 'orbit_runs']) {

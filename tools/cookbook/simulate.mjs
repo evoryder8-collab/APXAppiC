@@ -10,13 +10,13 @@ import { mealGoal } from '../../src/lib/cookbook/goal.ts'
 import { dice } from '../../src/lib/cookbook/numbers.ts'
 import { servePlate } from '../../src/lib/cookbook/plate.ts'
 import { MEALS } from '../../src/lib/cookbook/shopping.ts'
+import { ALLERGENS } from '../../src/lib/cookbook/types.ts'
 import { dayOf, mealsOf, newPlan } from './people.mjs'
 
 const read = (name) => JSON.parse(readFileSync(new URL(`../../shared/cookbook/${name}.json`, import.meta.url)))
 const book = { foods: read('foods'), dishes: read('dishes'), kitchens: read('kitchens'), steps: {} }
 
 const KITCHENS = book.kitchens.map(({ id }) => id).filter((id) => id !== 'pure'), THIN = ['argentinian', 'brazilian', 'indonesian', 'mexican', 'peruvian', 'turkish']
-const ALLERGENS = ['gluten', 'crustacean', 'egg', 'fish', 'peanut', 'soy', 'milk', 'nuts', 'celery', 'mustard', 'sesame', 'sulphite', 'lupin', 'mollusc']
 const SMALL = { sex: 'woman', kg: 50, cm: 156, age: 58, level: 'sedentary', goal: 'lose' }, LARGE = { sex: 'man', kg: 105, cm: 194, age: 26, level: 'very', goal: 'build' }
 
 /** Every group plans the same kind of week for other people. */

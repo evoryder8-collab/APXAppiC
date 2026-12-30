@@ -69,8 +69,10 @@ enum PlanEater {
         }
     }
 
+    /// A hot pan or the oven does what a grill does.
     static func canCook(_ dish: Cookbook.Dish, _ answers: MealPlan.Answers) -> Bool {
-        (dish.needs ?? []).allSatisfy(answers.kitchen.contains)
+        let has = answers.appliances
+        return (dish.needs ?? []).allSatisfy { has.contains($0) || ($0 == "grill" && (has.contains("hob") || has.contains("oven"))) }
     }
 
     /// What may lie next to a dish: things of its kitchen that need no cooking, only pure ones next to a Pure dish, no rice next

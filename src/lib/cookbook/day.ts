@@ -4,7 +4,7 @@ import { addDays, daysBetween, inOrder } from './numbers.ts'
 import { miss, servePlate, totals, type Totals } from './plate.ts'
 import { MEALS, openPacks } from './shopping.ts'
 import { kindOf, kitchensAround, setTable, suits, weighAgain, type Table } from './table.ts'
-import type { Cookbook, CookbookDish, CookbookFood, Goal, Hit, MealPlan, Mood, PlanMeal, PlannedDish, PlanReason, Stop } from './types'
+import { MOODS, type Cookbook, type CookbookDish, type CookbookFood, type Goal, type Hit, type MealPlan, type Mood, type PlanMeal, type PlannedDish, type PlanReason, type Stop } from './types.ts'
 
 /** What a plan does on the day itself. */
 
@@ -120,7 +120,6 @@ export function tonight(plan: MealPlan, day: string, meal: PlanMeal, stop: Stop,
   return best
 }
 
-const MOODS: Record<'main' | 'light', readonly Mood[]> = { main: ['soup', 'fresh', 'grill', 'hearty'], light: ['sweet', 'savoury'] }
 /** A recommendation comes from the app, so it must not be what breaks one of these. */
 const KEEP: readonly Limit[] = ['salt_day', 'salt_week', 'free_sugar', 'red_meat', 'processed_meat', 'same_dish']
 

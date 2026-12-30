@@ -15,6 +15,8 @@ export type Table = {
   offered: CookbookDish[]
   /** Foods that stopped coming because they were swapped away. */
   away: string[]
+  /** Those and the foods the person hid. */
+  hidden: ReadonlySet<string>
   dish: (id: string) => CookbookDish | undefined
   /** Pure offers its own dishes and every pure one of the others. */
   isOf: (dish: CookbookDish, kitchen: string) => boolean
@@ -37,7 +39,7 @@ export function setTable(plan: MealPlan, facts: PlanFacts, book: Cookbook): Tabl
   for (const recipe of plan.recipes) mine.set(ownDish(recipe).id, ownDish(recipe))
   const pure = new Set(answers.kitchens.includes('pure') ? [...mine.values()].filter((dish) => isPure(dish, book)).map(({ id }) => id) : [])
   return {
-    plan, facts, book, away: swaps.foods,
+    plan, facts, book, away: swaps.foods, hidden,
     offered: [...mine.values()].filter((dish) =>
       !swaps.dishes.includes(dish.id) && canCook(dish, answers) && mayEat(dish, answers, hidden, book)),
     dish: (id) => mine.get(id),

@@ -137,7 +137,7 @@ enum PlanLimits {
         if protein { helps.append(.proteinPowder) }
         if answers.kitchens.count < 3 || answers.kitchens.first == "pure" { helps.append(.anotherKitchen) }
         if answers.stop < 3 { helps.append(.cookMore) }
-        if answers.kitchen.count < 4 { helps.append(.moreAppliances) }
+        if answers.appliances.count < 4 { helps.append(.moreAppliances) }
         if !facts.hidden.isEmpty { helps.append(.unhide) }
         return helps
     }
