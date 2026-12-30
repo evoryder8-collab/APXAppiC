@@ -42,3 +42,10 @@ test('every food once, summed, in whole packs and pieces, and what is open at ho
   const aisles = list.map(({ aisle }) => aisle)
   assert.deepEqual(aisles.filter((aisle, i) => aisle !== aisles[i - 1]).length, new Set(aisles).size, 'one aisle after the other')
 })
+
+test('granola and crackers do not lie with the yoghurt, although they hold milk', () => {
+  for (const key of ['granola', 'saltine', 'naan', 'ravioli_ricotta']) assert.ok(real[key].tags.includes('milk'), key)
+  const list = shoppingList(plan({ '2027-01-04': { breakfast: dish([['greek2', 280], ['egg', 55], ['granola', 40], ['saltine', 20], ['naan', 90], ['ravioli_ricotta', 125]]) } }), '2027-01-04', 1, book)
+  assert.deepEqual(Object.fromEntries(list.map(({ food, aisle }) => [food, aisle])),
+    { egg: 'dairy_eggs', greek2: 'dairy_eggs', ravioli_ricotta: 'dairy_eggs', naan: 'bread', granola: 'dry_tins', saltine: 'dry_tins' })
+})

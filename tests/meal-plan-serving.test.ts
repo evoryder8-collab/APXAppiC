@@ -39,12 +39,12 @@ test('the second photographed dinner of a place is only for whoever cannot eat t
 test('a dish with a photo of its own comes before one without, but never before the two dinners of the place', () => {
   const shown = (dishes: CookbookDish[], meal: PlanMeal) => dishAt(setTable(newPlan(goal, { appliances: APPLIANCES, kitchens: ['mediterranean'] }), facts, { ...book, dishes }), DAY, meal, 0)!.dish.id
   const main = dinner(), second = { ...main, id: '#', photo: `${main.photo}v` }, other = { ...main, id: '!', photo: '!' } // fits as well, and sorts first
-  const rest = book.dishes.filter(({ photo }) => !photo?.startsWith(main.photo!))
+  const bare = book.dishes.map(({ photo: _, ...dish }): CookbookDish => dish), rest = bare.filter(({ id }) => id !== main.id)
   assert.equal(shown([other, second, main, ...rest], 'dinner'), main.id)
   assert.equal(shown([other, second, ...rest], 'dinner'), '#')
   assert.equal(shown([other, ...rest], 'dinner'), '!')
-  const usual = shown(book.dishes, 'breakfast'), late = moreAt(table, 0, usual).findLast(({ meal }) => meal === 'breakfast')!.dish
-  assert.equal(shown(book.dishes.map((dish) => dish.id === late.id ? { ...dish, photo: late.id.toLowerCase() } : dish), 'breakfast'), late.id)
+  const usual = shown(bare, 'breakfast'), late = moreAt(table, 0, usual).findLast(({ meal }) => meal === 'breakfast')!.dish
+  assert.equal(shown(bare.map((dish) => dish.id === late.id ? { ...dish, photo: late.id.toLowerCase() } : dish), 'breakfast'), late.id)
 })
 
 test('a diet the photos do not suit gets a dish without one, and says when it comes from another kitchen', () => {

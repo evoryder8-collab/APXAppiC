@@ -59,9 +59,9 @@ export const miss = (sum: Totals, goal: Goal): number => missOf(sum.kcal, sum.pr
 /** An egg or a slice counts in whole pieces, unless the recipe only takes a part of one. */
 const stepOf = (food: CookbookFood, base: number): number =>
   food.whole && food.unitGrams && base >= food.unitGrams * 0.7 ? food.unitGrams : food.step
-/** A pinch stays a pinch: small amounts to the half gram, larger ones to five. */
+/** A pinch stays a pinch: saffron to the tenth of a gram, small amounts to the half gram, larger ones to five. */
 const pinch = (grams: number): number =>
-  grams < 5 ? Math.max(0.5, round(grams * 2) / 2) : grams < 20 ? round(grams) : round(grams / 5) * 5
+  grams < 0.5 ? Math.max(0.1, round(grams * 10) / 10) : grams < 5 ? round(grams * 2) / 2 : grams < 20 ? round(grams) : round(grams / 5) * 5
 
 type Item = { key: string; food: CookbookFood; base: number; side: boolean }
 

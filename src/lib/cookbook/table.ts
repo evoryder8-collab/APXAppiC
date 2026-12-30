@@ -5,6 +5,7 @@ import { learnHand, learnSwaps } from './learn.ts'
 import { inOrder, round } from './numbers.ts'
 import { changedDish, lessSalt, servePlate, takenOff, type Amount, type Fixed, type Plate } from './plate.ts'
 import type { Cookbook, CookbookDish, Goal, MealPlan, PlanMeal, PlannedDish, PlanReason, Stop, Way } from './types'
+import { CAUTIONS, type Caution } from './types.ts'
 
 /** Everything about one person's table that the functions of a plan share. Made anew for every call and never kept. */
 export type Table = {
@@ -18,12 +19,12 @@ export type Table = {
   /** Those and the foods the person hid. */
   hidden: ReadonlySet<string>
   dish: (id: string) => CookbookDish | undefined
+  /** The warnings of what lies on the plate now, each once and always in the same order. */
+  cautions: (foods: PlannedDish['foods']) => Caution[]
   /** Pure offers its own dishes and every pure one of the others. */
   isOf: (dish: CookbookDish, kitchen: string) => boolean
   /** Weighs a dish with the hand the plan has learned, and with everything the person changed on it (`own`). */
   serve: (dish: CookbookDish, goal: Goal, own?: Omit<PlannedDish, 'dish'>) => Plate & { learned: string[] }
-  /** What to say about the foods on a plate because nobody asked: keys of `cautions` in the names. */
-  cautions: (foods: readonly Amount[]) => string[]
 }
 
 export function ownDish(recipe: MealPlan['recipes'][number]): CookbookDish {
@@ -45,8 +46,8 @@ export function setTable(plan: MealPlan, facts: PlanFacts, book: Cookbook): Tabl
     offered: [...mine.values()].filter((dish) =>
       !swaps.dishes.includes(dish.id) && canCook(dish, answers) && mayEat(dish, answers, hidden, book)),
     dish: (id) => mine.get(id),
+    cautions: (foods) => CAUTIONS.filter((caution) => foods.some(([key]) => book.foods[key]?.caution === caution)),
     isOf: (dish, kitchen) => dish.kitchen === kitchen || (kitchen === 'pure' && pure.has(dish.id)),
-    cautions: (foods) => foods.some(([key]) => book.foods[key]?.tags.includes('favism')) ? ['broad_beans'] : [],
     serve(dish, goal, own) {
       const mine = own ? changedDish(dish, own, book) : dish, way = own?.way ?? answers.way
       const beside = Object.entries(own?.instead ?? {}).flatMap(([old, now]) => own?.sides?.includes(now) && !dish.foods.some(([key]) => key === old) ? [now] : [])
