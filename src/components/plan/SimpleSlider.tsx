@@ -44,7 +44,7 @@ export function SimpleSlider({ stop, onStop, words }: { stop: Stop; onStop: (sto
       place(value)
     })
   }
-  useLayoutEffect(() => { input.current!.value = String(stop); place(stop) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => { input.current!.value = String(stop); place(stop); return () => stopGlide.current() }, []) // eslint-disable-line react-hooks/exhaustive-deps
   const held = useRef(false)
   useEffect(() => { if (!held.current) settle(stop) }, [stop]) // eslint-disable-line react-hooks/exhaustive-deps
   const go = (to: number) => {

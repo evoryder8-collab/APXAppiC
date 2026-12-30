@@ -1,0 +1,35 @@
+import { knowing, minutesOf, type Spot } from '../../lib/cookbook/flow'
+import { loadCookbook, loadWords } from '../../lib/cookbook/load'
+import { totals } from '../../lib/cookbook/plate'
+import { foodRow, mealItems } from '../../lib/cookbook/serving'
+import type { MealPlan, PlanMeal } from '../../lib/cookbook/types'
+import { mealTotals, type ComposerFoodItem, type FoodRecord } from '../../lib/food'
+import type { IntroLanguage } from '../../lib/introLanguage'
+import type { LoggedDish } from './IngredientsSheet'
+import type { PlateKit } from './kit'
+
+/** A meal of the plan as something to show and to log. Undefined when nothing is planned there. */
+export function plannedMeal({ book, names }: Pick<PlateKit, 'book' | 'names'>, plan: MealPlan, day: string, meal: PlanMeal, rows: readonly FoodRecord[] = []) {
+  const planned = plan.days[day]?.[meal]
+  if (!planned) return undefined
+  const dish = book.dishes.find(({ id }) => id === planned.dish)
+  const name = names.dishes[planned.dish] ?? plan.recipes.find(({ id }) => `own:${id}` === planned.dish)?.name ?? planned.dish
+  const foods = planned.foods.filter(([key]) => book.foods[key])
+  return {
+    day, meal, planned, dish, name, totals: totals(foods, book), minutes: minutesOf(planned, book),
+    logged: { name, meal, foods: foods.map(([key, grams]) => ({ row: rows.find(({ id }) => id.toLowerCase() === key) ?? foodRow(key, book.foods[key], names.foods[key] ?? key), grams })) } satisfies LoggedDish,
+  }
+}
+export type ShownMeal = NonNullable<ReturnType<typeof plannedMeal>>
+
+export type MealToLog = { name: string; items: ComposerFoodItem[]; kcal: number }
+
+/** The same for the places outside the plan. Null also with a food only another device knows, because then the meal would be too small. */
+export async function mealFromPlan(plan: MealPlan, { day, meal }: Spot, language: IntroLanguage, rows: readonly FoodRecord[]): Promise<MealToLog | null> {
+  const [book, names] = await Promise.all([loadCookbook(), loadWords(language)]), kit = knowing({ book, names, language }, plan, rows)
+  const shown = plannedMeal(kit, plan, day, meal, rows)
+  if (!shown || shown.logged.foods.length < shown.planned.foods.length) return null
+  const { name, foods } = shown.logged, byId = new Map(foods.map(({ row }) => [row.id, row]))
+  const items = mealItems(foods.map(({ row, grams }) => [row.id, grams]), (id) => byId.get(id)!)
+  return { name, items, kcal: mealTotals(items).kcal }
+}

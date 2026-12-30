@@ -10,7 +10,7 @@ import { goalOf, mealGoal, stillToCome } from '../../src/lib/cookbook/goal.ts'
 import { habit, learnHand, learnSwaps } from '../../src/lib/cookbook/learn.ts'
 import { brokenWeek, countPlate, helpsFor } from '../../src/lib/cookbook/limits.ts'
 import { addDays, daysBetween, dice, inOrder, round } from '../../src/lib/cookbook/numbers.ts'
-import { measure, refitPlate, replaceFood, servePlate, sharePlate, totals, verdict } from '../../src/lib/cookbook/plate.ts'
+import { measure, replaceFood, servePlate, sharePlate, totals, verdict } from '../../src/lib/cookbook/plate.ts'
 import { openPacks, shoppingList } from '../../src/lib/cookbook/shopping.ts'
 import { putInstead, setTable, swappedAway, takeOff, weighAgain } from '../../src/lib/cookbook/table.ts'
 import { clearPlan, dayMinutes, fillPlan } from '../../src/lib/cookbook/week.ts'
@@ -41,7 +41,6 @@ export const CALLS = {
   totals: ({ foods }, { book }) => totals(foods, book),
   verdict: ({ goal, plates }) => plates.map((each) => verdict(each, goal)),
   servePlate: ({ dish, goal, ...how }, { book, find }) => servePlate(find(dish), goal, { ...how, book }),
-  refitPlate: ({ planned, goal, sides }, { book, find }) => refitPlate(planned, find(planned.dish), goal, { sides, book }),
   sharePlate: ({ dish, goals, ...how }, { book, find }) => sharePlate(find(dish), goals, { ...how, book }),
   replaceFood: ({ dish, food, other }, { book, find }) => { const { dish: { foods, contains, instead } } = replaceFood(find(dish), food, other.food ? other : { key: other.key, food: book.foods[other.key] }, book); return { foods, contains, instead } },
   measure: ({ amounts }, { book }) => amounts.map(([food, grams]) => measure(book.foods[food], grams)),
@@ -68,7 +67,7 @@ export const CALLS = {
   habit: ({ history, meal }) => habit(history, meal),
   openPacks: ({ plan, day }, { book }) => openPacks(plan, day, book),
   shoppingList: ({ plan, from, days }, { book }) => shoppingList(plan, from, days, book),
-  keeps: ({ dishes }, { book, find }) => dishes.map((id) => keeps(find(id), book)),
+  keeps: ({ dishes }, { find }) => dishes.map((id) => keeps(find(id))),
   dayMinutes: ({ plan, days }, { book }) => days.map((day) => dayMinutes(plan, day, book)),
   clearPlan: ({ plan, from }) => clearPlan(plan, from).days,
   fillPlan: ({ plan, from, days, facts }, { book }) => { const { plan: { days: filled, madeFor }, gaveWay } = fillPlan(plan, from, days, facts, book); return { madeFor, days: filled, gaveWay } },
@@ -135,10 +134,9 @@ function questions() {
   ask('the same dish for a large man, with something next to it', 'servePlate', { dish: 'ME06', goal: BIG, ...tailored })
   ask('the original recipe only changes its size', 'servePlate', { dish: 'ME06', goal: DINNER, way: 'original', sides })
   ask('a stir-fry with rice', 'servePlate', { dish: 'TH08', goal: DINNER, ...tailored })
+  ask('rice gives way to the nuts next to it, down to the recipe', 'servePlate', { dish: 'TH12', goal: { kcal: 596, protein: 43.5, carbs: 68.4, fat: 16.5 }, ...tailored })
   ask('whole eggs', 'servePlate', { dish: 'AR122', goal: DINNER, ...tailored })
   ask('150 g of chickpeas set by hand', 'servePlate', { dish: 'ME06', goal: DINNER, ...tailored, fixed: { chickpeas_tin: 150 } })
-  ask('fit the rest', 'refitPlate', { planned: plate('ME06', [...COUSCOUS.slice(0, 1), ['sardine_oil', 60], ...COUSCOUS.slice(2)], { hand: ['sardine_oil'] }), goal: DINNER, sides })
-  ask('fit the rest after a food was taken off', 'refitPlate', { planned: plate('ME06', COUSCOUS.filter(([key]) => key !== 'chickpeas_tin'), { hand: ['chickpeas_tin'] }), goal: DINNER, sides })
   ask('one pot for two', 'sharePlate', { dish: 'ME06', goals: [DINNER, SMALL], ...tailored })
   ask('no sardines: tuna', 'replaceFood', { dish: 'ME06', food: 'sardine_oil', other: { key: 'tuna' } })
   ask('no sardines: something scanned, which may hold anything', 'replaceFood', { dish: 'ME06', food: 'sardine_oil', other: { key: 'scan:1', food: { id: 'scan:1', kcal: 180, protein: 24, carbs: 2, fat: 8, salt: 1.1, fibre: 0, source: 'label' } } })
@@ -179,7 +177,7 @@ function questions() {
   ask('too old to use', 'openPacks', { plan: shop, day: '2027-01-12' }, 'packs')
   ask('a shopping list', 'shoppingList', { plan: shop, from: D[0], days: 7 }, 'packs')
 
-  ask('how many days a dish keeps', 'keeps', { dishes: ['ME06', 'TH08', 'RO103', 'IT145'] })
+  ask('good for tomorrow, or not', 'keeps', { dishes: ['ME06', 'TH08', 'RO103', 'IT145'] })
   ask('a pot counts once', 'dayMinutes', { plan: shop, days: D })
   ask('new answers from tomorrow', 'clearPlan', { plan: { ...shop, days: { ...shop.days, [D[2]]: { lunch: plate('IT107', [['tomato', 200]], { hand: ['tomato'] }), dinner: plate('VB05', [['chickpeas_tin', 130]], { mine: true }), snack: plate('BA28', [['fig', 40]]) } } }, from: D[1] })
 
@@ -220,6 +218,7 @@ function questions() {
   ask('a little more moves nothing', 'bend', { plan: small, day, eaten: [lunch(1.1)], facts: now })
   const change = (name, planned, steps, given = {}, over = {}) => ask(name, 'change', { plan: { ...newPlan(MAN, over), days: { [day]: { dinner: planned } } }, day, meal: 'dinner', steps, facts: facts(MAN, given) })
   const couscous = plate('ME06', COUSCOUS)
+  change('fit the rest', plate('ME06', [...COUSCOUS.slice(0, 1), ['sardine_oil', 60], ...COUSCOUS.slice(2)], { hand: ['sardine_oil'] }), [{}])
   change('no sardines: tuna, and it stays tuna', couscous, [{ instead: ['sardine_oil', 'tuna'] }, { goal: BIG }, { goal: SMALL }, { way: 'original' }, { way: 'tailored' }])
   change('tuna, then tofu, then sardines again', couscous, [{ instead: ['sardine_oil', 'tuna'] }, { instead: ['tuna', 'tofu'] }, { instead: ['pepper', 'tuna'] }, { instead: ['tofu', 'sardine_oil'] }])
   change('no chickpeas at all', couscous, [{ off: 'chickpeas_tin' }, { goal: BIG }, { way: 'original' }, { instead: ['tomato', 'chickpeas_tin'] }, { off: 'chickpeas_tin' }])

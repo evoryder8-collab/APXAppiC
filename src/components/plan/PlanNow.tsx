@@ -1,0 +1,31 @@
+import type { CSSProperties } from 'react'
+import { Link } from 'react-router-dom'
+import { nextMeal, startsAgain } from '../../lib/cookbook/flow'
+import { photoAddress } from '../../lib/cookbook/load'
+import { ChevronRightIcon } from '../Icons'
+import { dayName, weekday } from './dayWords'
+import { DOOR } from './doorWords'
+import { FLOW_WORDS } from './flowWords'
+import { mealFigures, shownMeal, timeOf } from './Meal'
+import { usePlan } from './usePlan'
+
+/** The next meal of the plan that runs. A tap opens the week. */
+export function PlanNow() {
+  const desk = usePlan(), { running, kit, known, language } = desk, words = FLOW_WORDS[language]
+  const next = running && known && kit ? nextMeal(running, known.today, known.facts) : null, meal = next && shownMeal(desk, running!, next)
+  const again = running && known ? startsAgain(running, known.today, known.facts) : null
+  const [warm, deep] = kit?.book.kitchens.find(({ id }) => id === running?.answers.kitchens[0])?.light ?? DOOR[language].light
+  return (
+    <Link to="/meal-plan" className="plan-door plan-now" data-no-translate lang={language} style={{ '--a': warm, '--b': deep } as CSSProperties}>
+      {again ? <b className="door-pause">{words.pause(weekday(again, language))}</b> : meal && (
+        <>
+          <span>{next.day === known!.today ? '' : `${dayName(next.day, known!.today, language, words)}, `}{timeOf(next, desk)}</span>
+          <b>{meal.name}</b>
+          <span>{mealFigures(meal, desk)}</span>
+        </>
+      )}
+      <span className="door-week">{words.week}<ChevronRightIcon className="door-more" /></span>
+      {meal?.dish?.photo && <img src={photoAddress(`${meal.dish.photo}.avif`)} width={1000} height={1000} alt="" loading="lazy" draggable={false} />}
+    </Link>
+  )
+}

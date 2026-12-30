@@ -76,7 +76,7 @@ struct PlanSearch {
     }
 
     private func potAgain(_ i: Int) -> Option? {
-        guard let pot = slots[i].pot, let cooked = laid[pot], cooked.keeps > 0 else { return nil }
+        guard let pot = slots[i].pot, let cooked = laid[pot], cooked.keeps else { return nil }
         let goal = slots[i].goal
         if goal == slots[pot].goal { return cooked }
         return shelf.option(cooked.dish, shelf.weigh(cooked.dish, goal), goal, far: 0, less: false).with(no: cooked.no)

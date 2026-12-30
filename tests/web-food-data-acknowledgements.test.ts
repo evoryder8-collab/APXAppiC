@@ -37,6 +37,15 @@ test('web Settings exposes the centralized DTU food-data acknowledgement and saf
   assert.equal((settings.match(/rel="noreferrer"/g) ?? []).length >= 3, true)
 })
 
+test('the tables behind the meal plan are credited too, with what was changed in them', () => {
+  const settings = source('pages/Settings.tsx')
+  const cookbook: { credit: string }[] = JSON.parse(readFileSync(new URL('../shared/cookbook/sources.json', import.meta.url), 'utf8'))
+  assert.ok(cookbook.length >= 14 && cookbook.every(({ credit }) => credit.trim()))
+  assert.match(settings, /COOKBOOK_SOURCES\.map\(\(\{ name, credit \}\)/)
+  const change = settings.match(/t\('(The values come from these tables\. FITR MAX rounded them [^']+)'\)/)?.[1]
+  assert.ok(change && UI_TRANSLATIONS[change].ro !== change && UI_TRANSLATIONS[change].th !== change)
+})
+
 test('food-data acknowledgement copy is authored in every offered web language', () => {
   assert.deepEqual(LANGUAGE_OPTIONS.map(({ value }) => value).sort(), ['en', 'ro', 'th'])
 

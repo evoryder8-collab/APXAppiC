@@ -7,7 +7,7 @@ import type { Table } from '../../lib/cookbook/table'
 import type { PlateKit } from './kit'
 import { MissingFood, type Finder } from './MissingFood'
 import { PlanSheet } from './PlanSheet'
-import { ReasonLine } from './ReasonLine'
+import { Cautions, ReasonLine } from './ReasonLine'
 import { amount, bringsLine, describe, sourceHost, stepLine, verdictLine } from './say'
 import type { Eats, PlateWords } from './words'
 
@@ -17,9 +17,9 @@ export type LoggedDish = { name: string; meal: PlanMeal; foods: { row: FoodRecor
 export type OpenedServing = Serving & { others?: Record<string, FoodRecord> }
 
 /** One dish, gram by gram. Everything in it can be changed, and "Fit the rest" moves what the person did not touch. */
-export function IngredientsSheet({ kit, words, table, start, day, meal, eats, guest, back, find, isAdded, onAdd, onTakeOut, onTonight, onWay, onReason, onClose }: {
+export function IngredientsSheet({ kit, words, table, start, day, meal, eats, guest, back, find, isAdded, onAdd, onTakeOut, isTonight, onTake, onWay, onReason, onClose }: {
   kit: PlateKit; words: PlateWords; table: Table; start: OpenedServing; day: string; meal: PlanMeal; eats: Eats; guest: PlanFacts; back?: string; find: Finder
-  isAdded: boolean; onAdd: (dish: LoggedDish, serving: OpenedServing) => Promise<void>; onTakeOut: () => Promise<void>; onTonight?: (dish: PlannedDish) => void
+  isAdded: boolean; onAdd: (dish: LoggedDish, serving: OpenedServing) => Promise<void>; onTakeOut: () => Promise<void>; isTonight?: boolean; onTake?: (dish: PlannedDish) => void
   onWay: (way: Way) => void; onReason?: (topic: string) => void; onClose: () => void
 }) {
   const { names, language } = kit, { dish } = start
@@ -92,6 +92,8 @@ export function IngredientsSheet({ kit, words, table, start, day, meal, eats, gu
     return now.foods.some(([on]) => on === at) ? nameOf(at) : null
   }, names, words)).filter((line) => line !== null)
   const host = sourceHost(dish.source), how = names.how[dish.id]
+  // A note may speak of the bought chicken that this person does not get.
+  const isPlain = start.why.some(({ kind }) => kind === 'plain_chicken')
 
   return (
     <PlanSheet title={title} close={words.close} back={back} onClose={onClose}
@@ -104,8 +106,8 @@ export function IngredientsSheet({ kit, words, table, start, day, meal, eats, gu
               {isAdded ? words.takeOut[meal] : now.pot ? words.addShare(meal) : words.add(now.foods.length, meal)}
             </button>
           )}
-          {onTonight && Object.keys(others).length === 0 && (
-            <button type="button" className="main-button quiet" onClick={() => onTonight(forTonight(now))}>{words.tonight}</button>
+          {onTake && !isAdded && Object.keys(others).length === 0 && (
+            <button type="button" className="main-button quiet" onClick={() => onTake(forTonight(now, isTonight))}>{isTonight ? words.tonight : words.takeIt}</button>
           )}
         </>
       )}>
@@ -142,11 +144,12 @@ export function IngredientsSheet({ kit, words, table, start, day, meal, eats, gu
           <p className="tastes">{plain.map(([key, grams]) => `${nameOf(key)} ${amount(grams, language)}\u00a0${words.gram}`).join(', ')}</p>
         </>
       )}
+      <div role="status"><Cautions keys={table.cautions(now.foods)} names={names} /></div>
       {(cooking.length > 0 || how) && <h3>{words.cooking}</h3>}
       {cooking.length > 0 ? <ol className="steps">{cooking.map((line) => <li key={line}>{line}</li>)}</ol> : how && <p className="how-text">{how}</p>}
       {dish.ahead && <p className="note">{words.ahead}</p>}
       {dish.raw && <p className="note">{words.eatenRaw}</p>}
-      {language === 'en' && dish.note && <p className="note">{dish.note}</p>}
+      {language === 'en' && dish.note && !isPlain && <p className="note">{dish.note}</p>}
       {host && <a className="source" href={dish.source} target="_blank" rel="noopener noreferrer">{words.source(host)}</a>}
       {missing && (
         <MissingFood name={nameOf(missing)} words={words} kit={kit} find={find} close={words.ingredients}

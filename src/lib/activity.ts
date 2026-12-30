@@ -302,7 +302,7 @@ export const PAL_TONES: Record<ActivityLevel, { deep: string; bright: string; wa
   extra: { deep: '#b91c1c', bright: '#ef4444', wash: 'rgba(239,68,68,.11)', glow: 'rgba(239,68,68,.34)' },
 }
 
-function ageOnDate(birthdate: string, at = new Date()): number | null {
+export function ageOnDate(birthdate: string, at = new Date()): number | null {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(birthdate)
   if (!match || !Number.isFinite(at.getTime())) return null
   const year = Number(match[1])
@@ -319,6 +319,9 @@ function ageOnDate(birthdate: string, at = new Date()): number | null {
   if (month < 0 || (month === 0 && at.getUTCDate() < birth.getUTCDate())) age -= 1
   return age
 }
+
+/** Nobody plans meals for someone who is still growing, also when a coach set the target. */
+export const isGrowing = (birthdate: string, now: Date): boolean => (ageOnDate(birthdate, now) ?? 99) < 19
 
 export function activityBmr(
   profile: Pick<Profile, 'weight_kg' | 'height_cm' | 'birthdate' | 'sex' | 'body_fat_pct' | 'body_fat_source' | 'custom_bmr' | 'custom_bmr_source'>,

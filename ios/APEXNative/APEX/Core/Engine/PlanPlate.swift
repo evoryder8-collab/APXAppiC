@@ -88,6 +88,8 @@ enum PlanPlate {
         let food: Cookbook.Ingredient
         let base: Double
         let side: Bool
+
+        var isStarch: Bool { food.kind == .starch || food.kind == .pulse }
     }
 
     private static func besideGrams(_ food: Cookbook.Ingredient) -> Double { food.unitGrams ?? (food.kind == .fat ? 10 : 80) }
@@ -249,27 +251,27 @@ enum PlanPlate {
             guard let food = book.foods[key], fixed[key] == nil, (plain ? food.animal : food.plain) != true else { return nil }
             return Item(key: key, food: food, base: besideGrams(food), side: true)
         }
-        while now.hit != .onGoal, now.sides.count < 2 {
-            // The dish first uses up its own bread, rice or beans. What lies next to it only adds: it never pushes the dish's own
-            // fish or meat below the recipe.
+        /// What lies next to a dish never pushes its own fish, meat, bread or rice below the recipe. Beans keep all they have grown
+        /// to, because they carry protein. So do its bread and rice next to other bread, rice or beans: the dish first uses up its own.
+        func least(_ tried: [Item]) -> [String: Double] {
+            let isFull = tried.contains { $0.side && $0.isStarch }
             var least: [String: Double] = [:]
-            for (item, grams) in zip(items, grams) where !item.side {
-                switch item.food.kind {
-                case .protein: least[item.key] = min(grams, item.base)
-                case .starch, .pulse: least[item.key] = grams
-                default: break
-                }
+            for (item, grams) in zip(items, grams) where !item.side && (item.isStarch || item.food.kind == .protein) {
+                least[item.key] = item.food.kind == .pulse || (isFull && item.isStarch) ? grams : min(grams, item.base)
             }
+            return least
+        }
+        while now.hit != .onGoal, now.sides.count < 2 {
             var best: Item?, bestMiss = Double.infinity
             for item in offers {
                 if items.contains(where: { $0.key == item.key || (!$0.side && $0.food.family != nil && $0.food.family == item.food.family) }) { continue }
                 let tried = items + [item]
-                let away = miss(plate(tried, fit(tried, goal, fixed, starts: [1], least: least)).totals, goal)
+                let away = miss(plate(tried, fit(tried, goal, fixed, starts: [1], least: least(tried))).totals, goal)
                 if away < bestMiss { (best, bestMiss) = (item, away) }
             }
             guard let best, bestMiss <= miss(now.totals, goal) - 0.03 else { break }
             items.append(best)
-            grams = fit(items, goal, fixed, starts: [0.7, 1, 1.4], least: least)
+            grams = fit(items, goal, fixed, starts: [0.7, 1, 1.4], least: least(items))
             now = plate(items, grams)
         }
         return now
@@ -308,11 +310,6 @@ enum PlanPlate {
         var fixed: [String: Double] = [:]
         for key in planned.hand ?? [] { fixed[key] = planned.foods.first { $0.food == key }?.grams ?? 0 }
         return fixed
-    }
-
-    /// "Fit the rest": weighs a planned dish again. What the person set by hand stays, the other foods move.
-    static func refitPlate(_ planned: MealPlan.Dish, _ dish: Cookbook.Dish, _ goal: Goal, sides: [String], book: Cookbook) -> Plate {
-        servePlate(dish, goal, way: planned.way, sides: sides, fixed: byHand(planned), book: book)
     }
 
     struct Share: Equatable, Sendable {

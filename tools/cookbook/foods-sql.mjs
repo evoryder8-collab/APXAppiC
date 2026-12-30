@@ -1,10 +1,13 @@
 // Writes the server rows of the cookbook foods from shared/cookbook/foods.json and shared/cookbook/names/*.json.
 // Run it again whenever a value or a name changed: node tools/cookbook/foods-sql.mjs
+// It writes into the newest *_cookbook_foods.sql. A migration runs only once, so after the newest one ran on the live server,
+// first add an empty file with today's date and that ending. Without it the server keeps the old values and no test notices.
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const cookbook = new URL('../../shared/cookbook/', import.meta.url)
-export const target = new URL('../../supabase/migrations/20261230130000_cookbook_foods.sql', import.meta.url)
+const migrations = new URL('../../supabase/migrations/', import.meta.url)
+export const target = new URL(readdirSync(migrations).filter((name) => name.endsWith('_cookbook_foods.sql')).sort().at(-1), migrations)
 const read = (path) => JSON.parse(readFileSync(new URL(path, cookbook), 'utf8'))
 
 /** One file is one transaction on the server, and a larger one is refused by the tools that apply it. */

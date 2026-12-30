@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { mergePlan, sameJSON } from './mergePlan.ts'
+import { addDays } from './numbers.ts'
 import type { Cookbook, MealPlan } from './types.ts'
 
 /** Keeps a person's meal plan on this device and in step with the server. The iPhone does the same in PlanRecord.swift. */
@@ -7,6 +8,8 @@ import type { Cookbook, MealPlan } from './types.ts'
 /** A plan written by a newer app is kept, but not read, changed or overwritten. */
 const VERSION = 1
 const DAYS_KEPT = 56
+/** How long a batch stays after its last box is gone. */
+const EMPTY_KEPT = 30
 const TRIES = 8
 
 export type PlanRow = { id: string; revision: number; plan: MealPlan }
@@ -21,29 +24,33 @@ export type PlanRecord = {
   /** A plan from a newer app that `unsent` cannot be merged with. */
   ahead: PlanRow | null
   allowed: boolean
+  /** The server has answered once on this device. */
+  isKnown: boolean
 }
 
-export const NO_PLAN: PlanRecord = { row: null, unsent: null, ending: [], ahead: null, allowed: true }
+export const NO_PLAN: PlanRecord = { row: null, unsent: null, ending: [], ahead: null, allowed: true, isKnown: false }
 
-/** What a screen sees. */
-export type StoredPlan = { plan: MealPlan | null; needsNewerApp: boolean; waiting: boolean; allowed: boolean }
+/** What a screen sees. Until `isKnown`, no plan here does not mean that there is none. */
+export type StoredPlan = { plan: MealPlan | null; needsNewerApp: boolean; waiting: boolean; allowed: boolean; isKnown: boolean }
 
-export function storedPlan({ row, unsent, ending, ahead, allowed }: PlanRecord): StoredPlan {
+export function storedPlan({ row, unsent, ending, ahead, allowed, isKnown }: PlanRecord): StoredPlan {
   const now = unsent ?? (row && !ending.includes(row.id) ? row : null)
   const needsNewerApp = [now, ahead].some((each) => each && each.plan.v > VERSION)
-  return { plan: needsNewerApp ? null : now?.plan ?? null, needsNewerApp, waiting: !!unsent || ending.length > 0, allowed }
+  return { plan: needsNewerApp ? null : now?.plan ?? null, needsNewerApp, waiting: !!unsent || ending.length > 0, allowed, isKnown }
 }
 
-/** `edit` gets the plan as it stands now, or null when none is running. `today` is a day key. */
-export function changePlan(record: PlanRecord, edit: (plan: MealPlan | null) => MealPlan, today: string): PlanRecord {
+/** `edit` gets the plan as it stands now, or null when none is running, and answers null when nothing should change. `today` is a day key. */
+export function changePlan(record: PlanRecord, edit: (plan: MealPlan | null) => MealPlan | null, today: string): PlanRecord {
   const { plan, needsNewerApp } = storedPlan(record)
   if (needsNewerApp) return record
   const id = record.unsent?.id ?? (plan && record.row ? record.row.id : crypto.randomUUID())
   const next = edit(plan)
+  if (!next || next === plan) return record
   // The server takes 256 KB. Without this a daily user would reach that after about half a year and nothing would be saved again.
-  const first = new Date(Date.parse(today) - DAYS_KEPT * 86_400_000).toISOString().slice(0, 10)
+  const first = addDays(today, -DAYS_KEPT), empty = addDays(today, -EMPTY_KEPT)
   const recent = <T>(byDay: Record<string, T>) => Object.fromEntries(Object.entries(byDay).filter(([day]) => day >= first))
-  return { ...record, unsent: { id, plan: { ...next, days: recent(next.days), bought: recent(next.bought) } } }
+  const batches = next.batches?.filter(({ day, boxes }) => day >= empty || boxes.some(({ gone }) => !gone || gone.day >= empty))
+  return { ...record, unsent: { id, plan: { ...next, days: recent(next.days), bought: recent(next.bought), ...(batches && { batches }) } } }
 }
 
 export function endPlan(record: PlanRecord): PlanRecord {
@@ -66,13 +73,14 @@ export type PlanServer = {
   end(id: string): Promise<void>
 }
 
-/** Another plan is running now. Of a change to the old one only what was left out since, the diet and the recipes go over. */
+/** Another plan is running now. Of a change to the old one only what was left out since, the diet, the recipes and the boxes go over. */
 function carryOver(base: MealPlan | null, mine: MealPlan, theirs: MealPlan, book: Book): MealPlan {
   const leftOut = mine.answers.leaveOut.filter((each) => !base?.answers.leaveOut.includes(each))
   const answers = { ...theirs.answers, leaveOut: [...theirs.answers.leaveOut, ...leftOut],
     diet: mine.answers.diet === base?.answers.diet ? theirs.answers.diet : mine.answers.diet }
-  const recipes = mine.recipes.filter((each) => !base?.recipes.some((old) => sameJSON(old, each)))
-  return mergePlan(null, { ...theirs, answers, recipes }, theirs, book)
+  const added = <T>(now: T[] = [], old: T[] = []) => now.filter((each) => !old.some((other) => sameJSON(other, each)))
+  const recipes = added(mine.recipes, base?.recipes), batches = added(mine.batches, base?.batches)
+  return mergePlan(null, { ...theirs, answers, recipes, ...(batches.length && { batches }) }, theirs, book)
 }
 
 /** `now` may hold a change made while `sent` was on its way. */
@@ -119,7 +127,7 @@ export async function syncPlan(here: PlanPlace, server: PlanServer, cookbook: ()
   const before = here.load().row
   const found = await server.read()
   const now = here.load(), next = adoptRow(now, before, found.row)
-  if (next !== now || now.allowed !== found.allowed) here.store({ ...next, allowed: found.allowed })
+  if (next !== now || now.allowed !== found.allowed || !now.isKnown) here.store({ ...next, allowed: found.allowed, isKnown: true })
 }
 
 export function planServer(client: SupabaseClient): PlanServer {

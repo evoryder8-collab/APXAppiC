@@ -7,8 +7,6 @@ import type { Cookbook, CookbookWords } from './types.ts'
 export type GuidePage = { title: string; text: string; example: string; moments?: Record<string, string> }
 export type GuideWords = { chapters: Record<string, string>; topics: Record<string, GuidePage> }
 export type AdvantageTip = { name: string; hook: string; text: string; do: string; get?: string; more?: string; careful: string }
-/** Where each food lies on its photo, in percent of the photo. */
-export type PhotoLayers = Record<string, { box: [left: number, top: number, right: number, bottom: number] }[]>
 
 const kept = new Map<string, Promise<unknown>>()
 /** Reads once. What failed is read again the next time. */
@@ -48,18 +46,10 @@ export const loadAdvantage = (language: IntroLanguage): Promise<Record<string, A
 
 export const photoAddress = (file: string): string => `${import.meta.env.BASE_URL}meal-photos/${file}`
 
-/** Without them a photo still shows, it only fades instead of coming together. */
-export const loadLayers = (): Promise<PhotoLayers> => once('layers', async () => {
-  const answer = await fetch(photoAddress('layers.json'))
-  if (!answer.ok) throw new Error(`layers.json: ${answer.status}`)
-  return await answer.json() as PhotoLayers
-})
-
 export const hasEveryName = (words: CookbookWords, book: Pick<Cookbook, 'foods' | 'dishes' | 'kitchens'>): boolean =>
   Object.keys(book.foods).every((key) => words.foods?.[key]) && book.dishes.every(({ id }) => words.dishes?.[id])
   && book.kitchens.every(({ id, region }) => words.kitchens?.[id] && words.regions?.[region] && words.tips?.[id])
-  && book.dishes.every(({ id, photo }) => !photo || words.how?.[id])
-  && !!words.actions && !!words.units
+  && !!words.actions && !!words.units && !!words.how
 
 export function fillGaps(own: Partial<CookbookWords>, english: CookbookWords): CookbookWords {
   const parts = Object.keys(english) as (keyof CookbookWords)[]

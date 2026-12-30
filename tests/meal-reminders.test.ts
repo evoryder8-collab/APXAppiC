@@ -58,3 +58,13 @@ test('the switch is on only where the browser lets the reminders through', (t) =
   }
   delete (globalThis as { Notification?: unknown }).Notification
 })
+
+test('a planned dish is named, and a cookbook that cannot be read still asks', async () => {
+  const body = (fromPlan: ReminderFoods['fromPlan']) => openReminders(
+    { ...EMPTY_DATA, profile: { user_id: 'sam', training_time: '18:00' } as AppData['profile'] },
+    { entries: [], foods: [], preferences: [], meals: [], fromPlan }, DAY, 'en', (text) => text,
+  ).find(({ key }) => key === 'meal-dinner')!.body()
+  assert.equal(await body((day, meal) => Promise.resolve({ name: `${meal} of ${day}`, kcal: 610 })), 'From your plan: dinner of 2026-12-14, 610 kcal')
+  assert.equal(await body(() => Promise.reject(new Error('offline'))), 'What are you having?')
+  assert.equal(await body(() => null), 'What are you having?')
+})
