@@ -24,7 +24,7 @@ export function TopBar() {
       <div className="glass mx-auto flex h-13 max-w-3xl items-center justify-between rounded-full px-4">
         <Link to="/" className="flex items-center gap-2" aria-label="FITR MAX home">
           <ApexMark className="h-6 w-6" />
-          <span className="font-display text-[15px] font-bold tracking-[0.22em] text-ink">
+          <span className="hidden font-display text-[13px] font-bold tracking-[0.12em] whitespace-nowrap text-ink min-[360px]:inline sm:text-[15px] sm:tracking-[0.22em]">
             FITR MAX
           </span>
         </Link>
