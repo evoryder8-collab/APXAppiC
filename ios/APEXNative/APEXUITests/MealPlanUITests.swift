@@ -50,11 +50,9 @@ final class MealPlanUITests: XCTestCase {
         XCTAssertTrue(app.buttons["meal-plan-none"].waitForExistence(timeout: 6), "Nothing kept the answer")
     }
 
-    func testADishForAMissingToolHasASignAndCanBePicked() { walkWithoutAnOven("en", needs: "Needs an oven", close: "Close") }
-
     /// Every place that shows a dish, for someone who has no oven. In the end they have one after all, and the week stays.
-    private func walkWithoutAnOven(_ language: String, needs: String, close: String) {
-        let app = openDoor(language), oven = app.buttons["tool-oven"]
+    func testADishForAMissingToolHasASignAndCanBePicked() {
+        let app = openDoor(), oven = app.buttons["tool-oven"], needs = "Needs an oven", close = "Close"
         func tap(_ name: String) {
             let button = app.buttons[name].firstMatch
             XCTAssertTrue(scrollUntilVisible(button, in: app), name)
@@ -73,23 +71,7 @@ final class MealPlanUITests: XCTestCase {
         XCTAssertTrue(becomes(oven, "isSelected == false"))
         for name in ["meal-plan-next", "meal-plan-next", "meal-plan-none", "meal-plan-next"] { tap(name) }
 
-        tap("plate-more")
-        XCTAssertTrue(app.buttons["plate-close"].waitForExistence(timeout: 6))
-        capture("kitchen-list-top")
-        XCTAssertTrue(scrollUntilVisible(first("plate-dish-"), in: app), "The dishes for an oven are further down")
-        capture("kitchen-list")
-        first("plate-dish-").tap()
-        XCTAssertTrue(app.buttons["tool-anyway"].waitForExistence(timeout: 6))
-        capture("kitchen-dish")
-        app.buttons["tool-anyway"].tap()
-        XCTAssertTrue(app.buttons["tool-line"].waitForExistence(timeout: 4))
-        app.buttons["plate-close"].tap()
-        tap("plate-equipment")
-        XCTAssertTrue(oven.waitForExistence(timeout: 6))
-        capture("kitchen-sheet")
-        app.buttons["plate-close"].tap()
         tap("plate-done")
-
         XCTAssertTrue(app.buttons["meal-plan-cards"].waitForExistence(timeout: 12))
         tap("meal-plan-week")
         let day = calendarKey(offset: 1), dinner = app.buttons["meal-plan-meal-\(day)-dinner"]
@@ -120,6 +102,25 @@ final class MealPlanUITests: XCTestCase {
         for _ in 0..<12 where !app.buttons["meal-plan-settings"].isHittable { app.swipeDown() }
         capture("kitchen-week-top")
         tap("meal-plan-settings")
+
+        tap("meal-plan-cooking")
+        tap("plate-more")
+        XCTAssertTrue(app.buttons["plate-close"].waitForExistence(timeout: 6))
+        capture("kitchen-list-top")
+        XCTAssertTrue(scrollUntilVisible(first("plate-dish-"), in: app), "The dishes for an oven are further down")
+        capture("kitchen-list")
+        first("plate-dish-").tap()
+        XCTAssertTrue(app.buttons["tool-anyway"].waitForExistence(timeout: 6))
+        capture("kitchen-dish")
+        app.buttons["tool-anyway"].tap()
+        XCTAssertTrue(app.buttons["tool-line"].waitForExistence(timeout: 4))
+        app.buttons["plate-close"].tap()
+        tap("plate-equipment")
+        XCTAssertTrue(oven.waitForExistence(timeout: 6))
+        capture("kitchen-sheet")
+        app.buttons["plate-close"].tap()
+        tap("plate-done")
+
         tap("meal-plan-tools")
         XCTAssertTrue(oven.waitForExistence(timeout: 6))
         capture("kitchen-settings")

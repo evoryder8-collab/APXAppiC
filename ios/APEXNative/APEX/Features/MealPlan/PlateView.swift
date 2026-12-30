@@ -78,6 +78,7 @@ struct PlateView: View {
                     .id("page")
                 }
                 .scrollIndicators(.hidden)
+                .accessibilityIdentifier("plate")
                 .overlay(alignment: .top) {
                     if isPlateGone, let dinner = model.shown {
                         PlateSmall(dinner: dinner, book: book, say: say, recipes: model.plan.recipes) {
@@ -109,7 +110,6 @@ struct PlateView: View {
         .task { model.open() }
         .onChange(of: plan) { _, next in model.adopt(next) }
         .onDisappear { model.rest() }
-        .accessibilityIdentifier("plate")
     }
 
     private func move(to stop: Int) {
