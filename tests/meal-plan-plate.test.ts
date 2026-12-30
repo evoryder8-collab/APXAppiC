@@ -121,7 +121,7 @@ test('bought roast chicken gives way to plain breast, but a sauce with the same 
 test('a dish needs only what the person has', () => {
   assert.equal(canCook({ ...couscous, needs: ['oven'] }, answers()), false)
   assert.equal(canCook({ ...couscous, needs: ['kettle'] }, answers()), true)
-  assert.equal(canCook(couscous, answers({ kitchen: [] })), true, 'nothing noted, nothing needed')
+  assert.equal(canCook({ ...couscous, needs: undefined }, answers({ kitchen: [] })), true, 'nothing noted, nothing needed')
 })
 
 test('Pure takes any dish of pure foods, cooks it in olive oil, and puts only pure things next to it', () => {

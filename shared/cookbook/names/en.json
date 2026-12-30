@@ -3887,7 +3887,7 @@
 "PU093": "Uzbek lamb broth with chickpeas, carrots, turnip and dill",
 "PU094": "Caribbean chicken soup with plantain, cassava, corn and lime",
 "PU095": "Haitian squash soup with beef, cabbage, roots and thyme",
-"PU096": "Lamb dumplings in golden broth with chickpeas and potatoes",
+"PU096": "Lamb meatballs in golden broth with chickpeas and potatoes",
 "PU097": "Cold chicken in walnut sauce with cucumber, tomato and polenta",
 "PU098": "Four cold plates: chickpea dip, aubergine, tabbouleh and broad beans",
 "PU099": "Herb rice salad with grilled mackerel, toasted coconut and lime",
@@ -4090,7 +4090,11 @@
 "WA101": "Cassava couscous from a bag. Warm it in the microwave, then tuna, tomato and lemon on top.",
 "WA119": "Beans from a tin, tomato, a little palm oil. Fry the plantain while the pot simmers.",
 "WA138": "Fry the tomato until it smells sweet, rice in, lid on. A bit smoky at the bottom is right.",
-"west-3": "One pot of beef, vegetables and peanut, no hurry. The fonio only needs hot water."
+"west-3": "One pot of beef, vegetables and peanut, no hurry. The fonio only needs hot water.",
+"PU001": "Grate the beetroot and cucumber, stir in the kefir. The potatoes stay hot beside it.",
+"PU043": "Potatoes and peas first. The salmon needs a few minutes on medium heat and one turn.",
+"PU073": "Rub in the spices first, so they have time. Medium heat, and turn it often.",
+"PU112": "Fill them, set them in the tomatoes, and the oven does the rest."
 },
 "kitchens": {
 "pure": "Pure",
