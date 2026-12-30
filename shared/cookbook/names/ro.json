@@ -4254,6 +4254,11 @@
 "clove": ["cățel", "căței"]
 },
 "cautions": {
-"broad_beans": "Conține bob (fava) sau poate conține. Nu e pentru cei cu favism (deficit de G6PD)."
+"broad_beans": "Conține bob (fava) sau poate conține. Nu e pentru cei cu favism (deficit de G6PD).",
+"blood_thinners": "Natto are multă vitamina K, care slăbește anticoagulantele precum warfarina și acenocumarolul. Dacă iei unul dintre ele, nu mânca natto. La alte anticoagulante, întreabă întâi medicul.",
+"grapefruit": "Grepfrutul și pomelo schimbă efectul unor medicamente, de exemplu al unora pentru colesterol mare și tensiune mare. Dacă iei medicamente, întreabă întâi medicul sau farmacistul.",
+"iodine": "Algele precum kombu și wakame au mult iod, la fel și supa făcută din ele (dashi). Nu în fiecare zi. Dacă ai o boală de tiroidă, ești însărcinată sau alăptezi, întreabă întâi medicul.",
+"vitamin_a": "Ficatul și tot ce se face din el are foarte multă vitamina A. Nu în sarcină, iar altfel cel mult o dată pe săptămână. Dacă vrei să rămâi însărcinată, întreabă întâi medicul.",
+"choking": "Copiii mici se pot îneca cu nuci sau arahide întregi, cu floricele și cu turtițe de orez lipicioase precum mochi. Nu e pentru copii sub cinci ani și nici pentru cei care înghit greu."
 }
 }

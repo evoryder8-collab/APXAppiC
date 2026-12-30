@@ -21,7 +21,7 @@ This is the reference for the iPhone app and the website. Both read the same fil
 
 | File | What |
 |---|---|
-| `shared/cookbook/foods.json` | food key to values per 100 g, unit, tags, pack, source (type `CookbookFood`) |
+| `shared/cookbook/foods.json` | food key to values per 100 g, unit, tags, caution, pack, source (type `CookbookFood`) |
 | `shared/cookbook/dishes.json` | dishes with foods in grams for one portion and their allergens (`CookbookDish`) |
 | `shared/cookbook/steps.json` | dish id to its cooking steps (`CookbookStep[]`), joined from `tools/cookbook/steps/<kitchen>.json` |
 | `shared/cookbook/kitchens.json` | thirty kitchens and Pure, their region, light and what lies next to a dish |
@@ -39,7 +39,7 @@ App languages: en, de, de-CH, es, it, ja, pt, ro, th. The website has en, ro, th
 ## Tags of a food
 
 Allergens: `gluten crustacean egg fish peanut soy milk nuts celery mustard sesame sulphite lupin mollusc`. What it is:
-`meat beef pork fish veg fruit honey alcohol rennet favism`. For the limits: `red` (beef, pork, lamb, goat, veal), `processed`
+`meat beef pork fish veg fruit honey alcohol rennet`. For the limits: `red` (beef, pork, lamb, goat, veal), `processed`
 (ham, sausage, salami, dried meat, sliced turkey), `whole` (whole grain), `oily` (oily fish), `sweet` (its sugar is added or free
 sugar), `ultra` (highly processed). `veg` and `fruit` count towards the 400 g; potatoes, pulses and juice do not.
 
@@ -52,8 +52,10 @@ page says that cheese in a vegetarian dish may be made with calf rennet; the tag
 The name of a dish is true for everyone who gets it. A dish with roast chicken never says that the chicken is bought, because
 some people get plain cooked breast in it, with the reason `plain_chicken`.
 
-`cautions` in the names files are warnings that no answer filters out, one sentence in every language. The screens show
-`broad_beans` at every dish with `broadBeans` and at every plate that holds a food tagged `favism`, also after a swap.
+`caution` on a food is a warning that no answer filters out. Its sentence stands under `cautions` in the names files.
+`broad_beans` (favism), `blood_thinners` (natto), `grapefruit` (also pomelo), `iodine` (kombu, wakame, hijiki and dashi, because
+100 g of the stock hold more iodine than a day needs; a sheet of nori does not count), `vitamin_a` (liver and what is made of it)
+and `choking` (whole nuts, popcorn, sticky rice cakes). A caution belongs to the food and never to a dish or a note.
 
 `pack`: grams the shop sells and the days it keeps once open, only for foods bought in a pack that is often left half full:
 tins, yoghurt, cheese, cream, coconut milk, fresh herbs, a cabbage. Not for rice, oil, spices.

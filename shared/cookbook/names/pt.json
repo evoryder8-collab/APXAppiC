@@ -4254,6 +4254,11 @@
 "clove": ["dente", "dentes"]
 },
 "cautions": {
-"broad_beans": "Tem favas ou pode ter. Não é para quem tem favismo (deficiência de G6PD)."
+"broad_beans": "Tem favas ou pode ter. Não é para quem tem favismo (deficiência de G6PD).",
+"blood_thinners": "O natto tem muita vitamina K, que enfraquece os anticoagulantes como a varfarina e o acenocumarol. Se tomas um destes, não comas natto. Com outros anticoagulantes, pergunta primeiro ao teu médico.",
+"grapefruit": "A toranja e o pomelo mudam o efeito de alguns medicamentos, por exemplo alguns para o colesterol alto e a tensão alta. Se tomas medicamentos, pergunta primeiro ao teu médico ou na farmácia.",
+"iodine": "As algas como o kombu e o wakame têm muito iodo, e o caldo feito com elas (dashi) também. Não todos os dias. Se tens uma doença da tiroide, estás grávida ou a amamentar, pergunta primeiro ao teu médico.",
+"vitamin_a": "O fígado e tudo o que é feito com ele tem muitíssima vitamina A. Não na gravidez, e fora disso no máximo uma vez por semana. Se queres engravidar, pergunta primeiro ao teu médico.",
+"choking": "As crianças pequenas podem engasgar-se com frutos secos inteiros, pipocas e bolos de arroz pegajosos como o mochi. Não é para crianças com menos de cinco anos nem para quem tem dificuldade em engolir."
 }
 }

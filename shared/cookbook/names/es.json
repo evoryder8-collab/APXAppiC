@@ -4254,6 +4254,11 @@
 "clove": ["diente", "dientes"]
 },
 "cautions": {
-"broad_beans": "Lleva habas o puede llevarlas. No es para personas con favismo (déficit de G6PD)."
+"broad_beans": "Lleva habas o puede llevarlas. No es para personas con favismo (déficit de G6PD).",
+"blood_thinners": "El natto tiene mucha vitamina K, que debilita los anticoagulantes como el acenocumarol y la warfarina. Si tomas uno de estos, no comas natto. Con otros anticoagulantes, pregunta antes a tu médico.",
+"grapefruit": "El pomelo y el pomelo chino cambian el efecto de algunos medicamentos, por ejemplo algunos para el colesterol alto y la tensión alta. Si tomas medicamentos, pregunta antes a tu médico o farmacéutico.",
+"iodine": "Las algas como el kombu y el wakame tienen mucho yodo, y el caldo hecho con ellas (dashi) también. No todos los días. Si tienes una enfermedad de la tiroides, estás embarazada o das el pecho, pregunta antes a tu médico.",
+"vitamin_a": "El hígado y todo lo que se hace con él tiene muchísima vitamina A. No durante el embarazo, y fuera de él como mucho una vez por semana. Si quieres quedarte embarazada, pregunta antes a tu médico.",
+"choking": "Los niños pequeños pueden atragantarse con frutos secos enteros, palomitas y pasteles de arroz pegajosos como el mochi. No son para menores de cinco años ni para quien tiene problemas para tragar."
 }
 }
