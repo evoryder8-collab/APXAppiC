@@ -37,7 +37,10 @@ struct APEXApp: App {
                     }
                 }
                 .onOpenURL { session.open($0) }
-                .onChange(of: language.language) { session.publishNextStep() }
+                .onChange(of: language.language) {
+                    session.publishNextStep()
+                    Task { await session.readCookbook() }
+                }
                 // Midnight with the app open: a screen left on today moves to the new day.
                 .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
                     session.followTodayAcrossMidnight()

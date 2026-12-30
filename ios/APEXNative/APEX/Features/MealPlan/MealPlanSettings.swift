@@ -34,6 +34,7 @@ struct MealPlanSettings: View {
                 MealPlanRow(symbol: "book.closed", title: language.text("Your own recipes"),
                             detail: plan.recipes.isEmpty ? language.text("Fitted to you like every other dish") : names.recipes) { page = .recipes }
                 MealPlanRow(symbol: "questionmark.circle", title: language.text("How the plan works")) { page = .guide }
+                MealPlanSourcesRow()
             }
             .mealPlanGlass()
 

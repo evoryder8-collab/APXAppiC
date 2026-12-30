@@ -101,3 +101,71 @@ struct FoodDataAcknowledgementsView: View {
         .accessibilityIdentifier(identifier)
     }
 }
+
+/// The tables behind the foods of the meal plan, in the words of the website.
+struct MealPlanSourcesView: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var language = LanguageState.shared
+
+    /// The credits as their institutions ask for them, so they stay in their own language.
+    static let credits: [AttributedString] = {
+        struct Source: Decodable { let credit: String }
+        let file = Bundle.main.url(forResource: "sources", withExtension: "json", subdirectory: "cookbook")
+        let sources = file.flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode([Source].self, from: $0) } ?? []
+        return sources.map {
+            var credit = AttributedString($0.credit)
+            credit.languageIdentifier = "en"
+            return credit
+        }
+    }()
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    Text(language.text("Where the numbers come from"))
+                        .font(APEXFont.display(29, cap: 40))
+                        .foregroundStyle(APEXColor.ink)
+                        .accessibilityAddTraits(.isHeader)
+                    GlassCard(radius: 25, padding: 18) {
+                        VStack(alignment: .leading, spacing: 14) {
+                            Text(language.text("The foods of the meal plan"))
+                                .font(APEXFont.body(16, weight: .bold))
+                            Text(language.text("The values come from these tables. FITR MAX rounded them and took the fibre out of the carbohydrate where a table counts it in. None of these institutions endorses FITR MAX."))
+                                .font(APEXFont.body(15, weight: .medium, cap: 32))
+                            Divider()
+                            ForEach(Self.credits, id: \.self) { credit in
+                                Text(credit)
+                                    .font(APEXFont.body(13, cap: 30))
+                                    .foregroundStyle(APEXColor.secondaryInk)
+                            }
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                .padding(22)
+            }
+            .background(AuroraField(animated: false).ignoresSafeArea())
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button(language.text("Done"), action: dismiss.callAsFunction)
+                        .font(APEXFont.body(15, weight: .bold))
+                }
+            }
+        }
+        .accessibilityIdentifier("meal-plan-sources")
+    }
+}
+
+/// The way there from the settings of the meal plan.
+struct MealPlanSourcesRow: View {
+    @State private var isOpen = false
+
+    var body: some View {
+        MealPlanRow(symbol: "checkmark.seal", title: LanguageState.shared.text("Where the numbers come from")) { isOpen = true }
+            .accessibilityIdentifier("meal-plan-sources-row")
+            .sheet(isPresented: $isOpen) { MealPlanSourcesView() }
+    }
+}

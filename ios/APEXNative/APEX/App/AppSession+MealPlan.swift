@@ -18,6 +18,58 @@ extension AppSession {
     /// Nil until the phone has read its copy.
     var mealPlan: StoredPlan? { mealPlanMemory?.shown }
 
+    /// The meals of the plan for one tap. Nil without a plan, and until the phone has read the plan and the cookbook.
+    var planMenu: PlanMenu? {
+        guard let plan = mealPlan?.plan, let planBook else { return nil }
+        return PlanMenu(plan: plan, book: planBook.book, words: planBook.words, others: planFoods, nameless: LanguageState.shared.text("Your recipe"))
+    }
+
+    /// Waits for the two files. An answer from outside may be what started the app.
+    func readPlanMenu() async {
+        if let memory = mealPlanMemory, memory.record == nil, let operation = accountOperationLease() {
+            try? await updateMealPlan(operation) { $0 }
+        }
+        await readCookbook()
+    }
+
+    func readCookbook() async {
+        let language = LanguageState.shared.language
+        guard mealPlan?.plan != nil, planBook?.language != language, let (book, words) = await Cookbook.open(in: language),
+              language == LanguageState.shared.language else { return }
+        planBook = (language, book, words)
+        showPlanOutside()
+        tendMealPlanSoon()
+    }
+
+    func mealPlanChanged() {
+        showPlanOutside()
+        Task { await readCookbook() }
+    }
+
+    private func showPlanOutside() {
+        planRevision += 1
+        updateWidgets()
+        refreshNudges()
+    }
+
+    /// Whatever is eaten bends the rest of the day, also when it was logged without opening the plan. Several changes in a row
+    /// are looked at once, and the work itself runs off the main actor. An older copy waits for the server first: the merge takes
+    /// this phone's save as the later one, so a day filled here would replace the dinner chosen on the website.
+    func tendMealPlanSoon() {
+        guard planTending == nil, hasServerCopy, mealPlan?.plan != nil, planBook != nil else { return }
+        planTending = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1))
+            guard let self else { return }
+            planTending = nil
+            await tendMealPlanNow()
+        }
+    }
+
+    func tendMealPlanNow() async {
+        guard let book = planBook?.book.knowing(planFoods, in: mealPlan?.plan), let facts = await planFacts(book) else { return }
+        _ = try? await tendMealPlan(facts, book)
+    }
+
     /// `edit` gets the plan as it stands now, or nil when none is running. When it answers nothing, nothing changes. The change is
     /// on the phone when this returns, and reaches the server with the next connection. It throws when the phone could not keep it.
     func changeMealPlan(_ edit: @escaping @MainActor @Sendable (MealPlan?) -> MealPlan?) async throws {

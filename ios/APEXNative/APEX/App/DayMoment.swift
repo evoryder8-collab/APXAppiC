@@ -9,7 +9,7 @@ extension AppSession {
         let offersWater = data.settings?.addons["simple_next_card_water"]?.boolValue != false
         return NextStep.Input(
             data: data, ownerID: ownerID, day: day, minute: NextStep.minute(at: now, in: data),
-            planned: plannedMeals(on: day),
+            planned: plannedMeals(on: day), plan: planMenu,
             workouts: sessions.filter { $0.completedSessionID == nil }.map(\.id),
             finishedWorkouts: sessions.filter { $0.completedSessionID != nil }.count,
             trains: trains(on: day),

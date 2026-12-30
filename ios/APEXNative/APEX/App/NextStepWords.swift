@@ -4,6 +4,8 @@ import Foundation
 struct StepWords {
     var eyebrow: String
     var title: String
+    /// The name of one dish is never cut. A list of foods may be.
+    var isDish = false
     var detail: String?
     /// The yes. Nil only on the card's last face.
     var primary: String?
@@ -109,7 +111,9 @@ extension AppSession {
         case .usual(let suggestion):
             words.eyebrow = if case .usual = suggestion.basis { language.text(block.usualTitle) }
                 else { "\(name) · \(suggestion.reason(on: day, language: language))" }
-            words.title = language.list(suggestion.items.foodNames(in: data.foods, language: language.language))
+            words.isDish = suggestion.planned != nil
+            words.title = words.isDish ? suggestion.name
+                : language.list(suggestion.items.foodNames(in: data.foods, language: language.language))
             words.detail = language.format("%d kcal", Int(suggestion.kcal.rounded()))
         case .planned(let meal):
             words.eyebrow = "\(language.text("Planned meal")) · \(name)"
