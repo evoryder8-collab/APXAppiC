@@ -56,11 +56,15 @@ struct PlanTable {
         dish.kitchen == kitchen || (kitchen == "pure" && pure.contains(dish.id))
     }
 
-    /// Weighs a dish with the hand the plan has learned.
+    /// Weighs a dish with the hand the plan has learned, and with everything the person changed on it (`own`).
     func serve(_ dish: Cookbook.Dish, _ goal: Goal, own: MealPlan.Dish? = nil) -> PlanPlate.Plate {
-        let way = own?.way ?? plan.answers.way, sides = PlanEater.sidesFor(dish, plan.answers, hidden: hidden, book)
+        let mine = own.map { PlanPlate.changedDish(dish, $0, book) } ?? dish, way = own?.way ?? plan.answers.way
+        let sides = PlanEater.sidesFor(mine, plan.answers, hidden: hidden, book)
+        let beside = (own?.instead ?? [:]).filter { old, now in
+            own?.sides?.contains(now) == true && !dish.foods.contains { $0.food == old }
+        }.map(\.value)
         var fixed = own.map(PlanPlate.byHand) ?? [:]
-        let plate = PlanPlate.servePlate(dish, goal, way: way, sides: sides, fixed: fixed, book: book)
+        let plate = PlanPlate.servePlate(mine, goal, way: way, sides: sides, fixed: fixed, beside: beside, book: book)
         if way == .original || hands.isEmpty { return plate }
         var learned: [String] = []
         for each in plate.foods where fixed[each.food] == nil {
@@ -71,7 +75,7 @@ struct PlanTable {
             if grams != each.grams { learned.append(each.food) }
         }
         if learned.isEmpty { return plate }
-        var next = PlanPlate.servePlate(dish, goal, way: way, sides: sides, fixed: fixed, book: book)
+        var next = PlanPlate.servePlate(mine, goal, way: way, sides: sides, fixed: fixed, beside: beside, book: book)
         next.learned = learned
         return next
     }
@@ -96,22 +100,83 @@ struct PlanTable {
         }
     }
 
-    /// The same dish for another goal, with the reason why. What the person set by hand stays, and so does half the salty sauce.
-    /// A plate with a food nobody knows stays as it is.
+    /// The recipe of a planned dish. Nil when this version does not know the dish or a food on its plate: then it stays as it is.
+    private func known(_ planned: MealPlan.Dish) -> Cookbook.Dish? {
+        planned.foods.allSatisfy { book.foods[$0.food] != nil } ? dish(planned.dish) : nil
+    }
+
+    /// The same dish for another goal, with the reason why, or without one for "Fit the rest". What the person set by hand stays,
+    /// and so does half the salty sauce.
     func weighAgain(_ planned: MealPlan.Dish, _ goal: Goal, _ reason: MealPlan.Reason?) -> MealPlan.Dish {
-        guard let dish = dish(planned.dish), planned.foods.allSatisfy({ book.foods[$0.food] != nil }) else { return planned }
-        let plate = serve(dish, goal, own: planned), before = planned.why ?? []
-        let lighter = before.contains { $0.kind == .lessSalt } ? PlanPlate.lessSalt(plate, goal, book) : nil
+        guard let dish = known(planned) else { return planned }
+        let plate = serve(dish, goal, own: planned), before = planned.why ?? [], isOn = Set(plate.foods.map(\.food))
+        let lighter = before.contains { $0.kind == .lessSalt } ? PlanPlate.lessSalt(plate, goal, book, hand: planned.hand ?? []) : nil
         // These say how a plate was weighed, so they go when it is weighed again.
         let ofTheScale: [MealPlan.Reason.Kind] = [.goalMoved, .yourHand, .lessSalt, .biggerEarlier, .smallerEarlier]
-        var why = before.filter { !ofTheScale.contains($0.kind) }
+        var why = before.filter { why in
+            !ofTheScale.contains(why.kind) && ((why.kind != .leftover && why.kind != .plainChicken) || isOn.contains(why.food ?? ""))
+        }
         if let reason { why.append(reason) }
         why += plate.learned.map { .init(kind: .yourHand, food: $0) }
         if lighter != nil { why.append(.init(kind: .lessSalt)) }
         var next = planned
         next.foods = (lighter ?? plate).foods
         next.sides = plate.sides.isEmpty ? nil : plate.sides
+        // Olive oil the app put there since, for Pure, belongs to the steps as well.
+        let instead = (dish.instead ?? [:]).filter { isOn.contains($0.value) }.merging(planned.instead ?? [:]) { $1 }
+        next.instead = instead.isEmpty ? nil : instead
         next.why = why.isEmpty ? nil : why
         return next
+    }
+
+    /// Why there is plain chicken on this plate and not the one from the shop.
+    func chickenWhy(_ id: String, _ foods: [MealPlan.Portion]) -> [MealPlan.Reason] {
+        guard let food = PlanEater.plainChicken(dish(id)), foods.contains(where: { $0.food == food }) else { return [] }
+        return [.init(kind: .plainChicken, food: food)]
+    }
+
+    /// A weighed dish the way it goes into a plan.
+    func intoPlan(_ dish: Cookbook.Dish, _ plate: PlanPlate.Plate, _ way: MealPlan.Way, _ reasons: [MealPlan.Reason]) -> MealPlan.Dish {
+        let why = chickenWhy(dish.id, plate.foods) + reasons
+        return MealPlan.Dish(dish: dish.id, foods: plate.foods, sides: plate.sides.isEmpty ? nil : plate.sides, way: way, hand: dish.off,
+                             instead: dish.instead, why: why.isEmpty ? nil : why)
+    }
+
+    /// "I don't have sardines." From now on the other food is part of this planned dish, and the dish is weighed again.
+    func putInstead(_ planned: MealPlan.Dish, _ food: String, _ other: String, _ goal: Goal) -> MealPlan.Dish {
+        guard food != other, book.foods[other] != nil, let dish = known(planned) else { return planned }
+        let before = planned.instead ?? [:]
+        var instead = before.mapValues { $0 == food ? other : $0 }.filter { $0.key != $0.value }
+        let inRecipe = dish.foods.contains { $0.food == food }
+        if before[food] == nil, inRecipe || !before.values.contains(food) { instead[food] = other }
+        let hand = (planned.hand ?? []).filter { key in key != food && (key != other || planned.foods.contains { $0.food == other }) }
+        var next = planned
+        next.foods.removeAll { $0.food == food }
+        next.sides = planned.sides?.map { $0 == food ? other : $0 }
+        next.hand = hand.isEmpty ? nil : hand
+        next.instead = instead.isEmpty ? nil : instead
+        next.mine = true
+        return weighAgain(next, goal, nil)
+    }
+
+    /// "I don't have this", and nothing takes its place.
+    func takeOff(_ planned: MealPlan.Dish, _ food: String, _ goal: Goal) -> MealPlan.Dish {
+        guard known(planned) != nil else { return planned }
+        var next = planned
+        next.foods.removeAll { $0.food == food }
+        next.sides?.removeAll { $0 == food }
+        next.hand = (planned.hand ?? []).filter { $0 != food } + [food]
+        next.mine = true
+        return weighAgain(next, goal, nil)
+    }
+
+    /// What belongs into `plan.swaps` when the person changed this meal to `now`: the foods they replaced or took off, once a meal.
+    /// What "Fit the rest" lets go does not, and neither does what the app itself replaced.
+    func swappedAway(_ day: String, _ meal: String, _ now: MealPlan.Dish) -> [MealPlan.Swap] {
+        func given(_ planned: MealPlan.Dish) -> Set<String> { Set((planned.instead ?? [:]).keys).union(PlanPlate.takenOff(planned)) }
+        let before = plan.days[day]?[meal].flatMap { $0.dish == now.dish ? given($0) : nil } ?? []
+        let told = plan.swaps.filter { $0.day == day && $0.meal == meal }.compactMap(\.food)
+        return given(now).subtracting(before).subtracting((dish(now.dish)?.instead ?? [:]).keys).subtracting(told)
+            .sorted(by: PlanNumbers.inOrder).map { .init(day: day, meal: meal, dish: now.dish, food: $0) }
     }
 }

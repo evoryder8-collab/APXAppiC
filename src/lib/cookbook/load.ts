@@ -58,7 +58,6 @@ export const loadLayers = (): Promise<PhotoLayers> => once('layers', async () =>
 export const hasEveryName = (words: CookbookWords, book: Pick<Cookbook, 'foods' | 'dishes' | 'kitchens'>): boolean =>
   Object.keys(book.foods).every((key) => words.foods?.[key]) && book.dishes.every(({ id }) => words.dishes?.[id])
   && book.kitchens.every(({ id, region }) => words.kitchens?.[id] && words.regions?.[region] && words.tips?.[id])
-  && book.dishes.every(({ id, photo }) => !photo || words.how?.[id])
   && !!words.actions && !!words.units
 
 export function fillGaps(own: Partial<CookbookWords>, english: CookbookWords): CookbookWords {

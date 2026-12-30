@@ -90,6 +90,8 @@ enum PlanPlate {
         let side: Bool
     }
 
+    private static func besideGrams(_ food: Cookbook.Ingredient) -> Double { food.unitGrams ?? (food.kind == .fat ? 10 : 80) }
+
     // MARK: - Weighing
 
     /// What the search below needs of one food, without its words: it runs a few thousand times for every dish.
@@ -214,9 +216,11 @@ enum PlanPlate {
     }
 
     /// `tailored` moves each food by itself and may put two things next to the dish. `original` keeps the proportions.
-    /// `fixed` are the grams the person set by hand.
+    /// `fixed` are the grams the person set by hand. `beside` lies next to the dish in any case, because the person put it in the
+    /// place of something there.
     static func servePlate(
-        _ dish: Cookbook.Dish, _ goal: Goal, way: MealPlan.Way, sides: [String], fixed: [String: Double] = [:], book: Cookbook
+        _ dish: Cookbook.Dish, _ goal: Goal, way: MealPlan.Way, sides: [String], fixed: [String: Double] = [:], beside: [String] = [],
+        book: Cookbook
     ) -> Plate {
         var items: [Item] = [], unknown: [Amount] = []
         items.reserveCapacity(dish.foods.count + 2)
@@ -227,9 +231,9 @@ enum PlanPlate {
                 unknown.append(Amount(each.food, fixed[each.food] ?? each.grams))
             }
         }
-        for (key, grams) in fixed.sorted(by: { PlanNumbers.inOrder($0.key, $1.key) }) where grams > 0 { // something the person put next to it
+        for key in Set(fixed.keys).union(beside).sorted(by: PlanNumbers.inOrder) where fixed[key] != 0 { // something the person put next to it
             guard let food = book.foods[key], !dish.foods.contains(where: { $0.food == key }) else { continue }
-            items.append(Item(key: key, food: food, base: grams, side: true))
+            items.append(Item(key: key, food: food, base: fixed[key] ?? besideGrams(food), side: true))
         }
         func plate(_ items: [Item], _ grams: [Double]) -> Plate {
             let foods = zip(items, grams).map { Amount($0.key, $1) }, sum = totals(foods, book)
@@ -243,7 +247,7 @@ enum PlanPlate {
         let plain = items.allSatisfy { $0.food.animal != true }
         let offers = sides.compactMap { key -> Item? in
             guard let food = book.foods[key], fixed[key] == nil, (plain ? food.animal : food.plain) != true else { return nil }
-            return Item(key: key, food: food, base: food.unitGrams ?? (food.kind == .fat ? 10 : 80), side: true)
+            return Item(key: key, food: food, base: besideGrams(food), side: true)
         }
         while now.hit != .onGoal, now.sides.count < 2 {
             // The dish first uses up its own bread, rice or beans. What lies next to it only adds: it never pushes the dish's own
@@ -286,10 +290,10 @@ enum PlanPlate {
 
     // MARK: - Changing a plate
 
-    /// Half of the salty sauces: the grams the plan takes off to keep a salty dish on the table.
-    static func lessSalt(_ plate: Plate, _ goal: Goal, _ book: Cookbook) -> Plate? {
+    /// Half of the salty sauces: the grams the plan takes off to keep a salty dish on the table. What the person set by `hand` stays.
+    static func lessSalt(_ plate: Plate, _ goal: Goal, _ book: Cookbook, hand: [String] = []) -> Plate? {
         var next = plate
-        for (i, each) in plate.foods.enumerated() {
+        for (i, each) in plate.foods.enumerated() where !hand.contains(each.food) {
             guard let food = book.foods[each.food], food.kind == .taste, food.salt >= 4, each.grams * food.salt >= 40 else { continue }
             next.foods[i].grams = each.grams < 1 ? each.grams / 2 : max(0.5, PlanNumbers.round(each.grams) / 2)
         }
@@ -343,7 +347,53 @@ enum PlanPlate {
         })
     }
 
-    private static let flesh = ["meat", "fish", "crustacean", "mollusc"]
+    private static func isFlesh(_ food: Cookbook.Ingredient) -> Bool {
+        food.tags.contains { ["meat", "fish", "crustacean", "mollusc"].contains($0) }
+    }
+
+    private static func isAnimal(_ food: Cookbook.Ingredient) -> Bool {
+        food.animal ?? (isFlesh(food) || food.tags.contains { ["milk", "egg", "honey"].contains($0) })
+    }
+
+    /// Grams of the new food that do the work of the old one: as much protein, or as many calories.
+    private static func gramsInstead(_ base: Double, _ old: Cookbook.Ingredient?, _ now: Cookbook.Ingredient) -> Double {
+        func value(_ each: Cookbook.Ingredient) -> Double { now.kind == .protein ? each.protein : each.kcal }
+        var wanted = base
+        if let old, now.kind != .veg, now.kind != .taste, value(old) > 0, value(now) > 0 { wanted = base * value(old) / value(now) }
+        return max(now.step, PlanNumbers.round(PlanNumbers.clamp(wanted, 0, now.max) / now.step) * now.step)
+    }
+
+    /// Foods the person took off the plate.
+    static func takenOff(_ planned: MealPlan.Dish) -> [String] {
+        (planned.hand ?? []).filter { key in !planned.foods.contains { $0.food == key } }
+    }
+
+    /// The recipe the way the person changed it: new foods in the place of the old ones, and without what they took off.
+    static func changedDish(_ dish: Cookbook.Dish, _ own: MealPlan.Dish, _ book: Cookbook) -> Cookbook.Dish {
+        changedDish(dish, instead: own.instead ?? [:], off: takenOff(own), book)
+    }
+
+    static func changedDish(_ dish: Cookbook.Dish, instead changes: [String: String], off: [String], _ book: Cookbook) -> Cookbook.Dish {
+        if changes.isEmpty, off.isEmpty { return dish }
+        var instead = changes
+        // The person took tuna for the bought chicken, and later the app put plain chicken there: tuna it stays.
+        for (old, plain) in (dish.instead ?? [:]).sorted(by: { PlanNumbers.inOrder($0.key, $1.key) }) {
+            if let own = instead[old], own != plain, instead[plain] == nil { instead[plain] = own }
+        }
+        var next = dish, added: [Cookbook.Ingredient] = []
+        next.foods = joined(dish.foods.compactMap { each in
+            let key = instead[each.food] ?? each.food
+            if off.contains(key) { return nil }
+            guard key != each.food, let food = book.foods[key] else { return Amount(key, each.grams) }
+            added.append(food)
+            return Amount(key, gramsInstead(each.grams, book.foods[each.food], food))
+        })
+        next.instead = (dish.instead ?? [:]).merging(instead) { $1 }
+        if !off.isEmpty { next.off = off }
+        next.contains = Cookbook.allergens.filter { each in dish.contains.contains(each) || added.contains { $0.tags.contains(each) } }
+        if added.contains(where: isFlesh) { next.diet = nil } else if dish.diet == "vegan", added.contains(where: isAnimal) { next.diet = "vegetarian" }
+        return next
+    }
 
     /// A food from the search or a scan, with the values of its label. Nobody knows its allergens, so it counts as all of them.
     struct OtherFood: Sendable {
@@ -355,35 +405,22 @@ enum PlanPlate {
         var source: String
     }
 
-    /// "I don't have sardines." The other food does the same work: as much protein, or as many calories, as the one it replaces.
-    /// `label` is for a food the cookbook does not have; the book that comes back knows it, so the dish can be weighed.
+    /// "I don't have sardines", for a food the cookbook may not have (`label`). The book that comes back knows it, so the dish can
+    /// be weighed.
     static func replaceFood(
         _ dish: Cookbook.Dish, _ food: String, with key: String, label: OtherFood? = nil, book: Cookbook
     ) -> (dish: Cookbook.Dish, book: Cookbook) {
-        let old = book.foods[food]
-        let scanned = label.map { label in
-            Cookbook.Ingredient(
+        var next = book
+        if let label {
+            let old = book.foods[food]
+            next.foods[key] = Cookbook.Ingredient(
                 id: label.id, state: "ready", kind: old?.kind ?? .other, kcal: label.kcal, protein: label.protein, carbs: label.carbs,
                 fat: label.fat, salt: label.salt, fibre: label.fibre, sugar: label.sugar, saturated: label.saturated,
-                step: old?.whole == true ? 5 : old?.step ?? 5, max: old?.max ?? 300, tags: Cookbook.allergens, source: label.source
+                step: old?.whole == true ? 5 : old?.step ?? 5, max: old?.max ?? 300, tags: Cookbook.allergens, animal: true, source: label.source
             )
         }
-        guard var like = scanned ?? book.foods[key], key != food else { return (dish, book) }
-        func value(_ each: Cookbook.Ingredient) -> Double { like.kind == .protein ? each.protein : each.kcal }
-        let base = dish.foods.first { $0.food == food }?.grams ?? 0
-        var wanted = base
-        if let old, like.kind != .veg, like.kind != .taste, value(old) > 0, value(like) > 0 { wanted = base * value(old) / value(like) }
-        let grams = max(like.step, PlanNumbers.round(PlanNumbers.clamp(wanted, 0, like.max) / like.step) * like.step)
-
-        var next = dish, nextBook = book
-        next.foods = joined(dish.foods.map { $0.food == food ? Amount(key, grams) : $0 })
-        let isFlesh = like.tags.contains(where: flesh.contains)
-        let animal = like.animal ?? (isFlesh || like.tags.contains { ["milk", "egg", "honey"].contains($0) })
-        if isFlesh { next.diet = nil } else if dish.diet == "vegan", animal { next.diet = "vegetarian" }
-        next.contains = Cookbook.allergens.filter { dish.contains.contains($0) || like.tags.contains($0) }
-        like.animal = animal
-        nextBook.foods[key] = like
-        return (next, nextBook)
+        guard next.foods[key] != nil, key != food else { return (dish, next) }
+        return (changedDish(dish, instead: [food: key], off: [], next), next)
     }
 
     /// A food that stands in the list twice is one food, where it stood first.

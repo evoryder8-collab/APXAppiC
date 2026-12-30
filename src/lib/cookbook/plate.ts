@@ -146,24 +146,31 @@ function fit(items: readonly Item[], goal: Goal, fixed: Fixed, starts: readonly 
   return best.map((grams, i) => tiny[i] && !locked[i] ? pinch(base[i] * small) : grams)
 }
 
-export type Serving = { way: Way; sides: readonly string[]; fixed?: Fixed; book: Foods }
+export type Serving = {
+  way: Way; sides: readonly string[]; fixed?: Fixed; book: Foods
+  /** Lies next to the dish in any case, because the person put it in the place of something there. */
+  beside?: readonly string[]
+}
+
+const besideGrams = (food: CookbookFood) => food.unitGrams ?? (food.kind === 'fat' ? 10 : 80)
 
 /** `tailored` moves each food by itself and may put two things next to the dish. `original` keeps the proportions. */
-export function servePlate(dish: Pick<CookbookDish, 'foods'>, goal: Goal, { way, sides, fixed = {}, book }: Serving): Plate {
+export function servePlate(dish: Pick<CookbookDish, 'foods'>, goal: Goal, { way, sides, fixed = {}, beside = [], book }: Serving): Plate {
   const own = new Set(dish.foods.map(([key]) => key))
   const items: Item[] = dish.foods.filter(([key]) => fixed[key] !== 0 && book.foods[key])
     .map(([key, base]) => ({ key, food: book.foods[key], base, side: false }))
-  for (const key of Object.keys(fixed).sort(inOrder)) { // something the person put next to it
-    if (!own.has(key) && fixed[key] > 0 && book.foods[key]) items.push({ key, food: book.foods[key], base: fixed[key], side: true })
+  for (const key of [...new Set([...Object.keys(fixed), ...beside])].sort(inOrder)) { // something the person put next to it
+    const food = book.foods[key]
+    if (food && !own.has(key) && fixed[key] !== 0) items.push({ key, food, base: fixed[key] ?? besideGrams(food), side: true })
   }
   // A food whose values nobody knows keeps its grams and is left out of the sums.
   const unknown: Amount[] = dish.foods.filter(([key]) => fixed[key] !== 0 && !book.foods[key]).map(([key, grams]) => [key, fixed[key] ?? grams])
   const plate = (items: readonly Item[], grams: readonly number[]): Plate => {
     const foods = items.map(({ key }, i): Amount => [key, grams[i]]), sum = totals(foods, book)
-    const beside = items.filter((item) => item.side).map((item) => item.key)
+    const next = items.filter((item) => item.side).map((item) => item.key)
     return {
-      foods: [...foods.slice(0, foods.length - beside.length), ...unknown, ...foods.slice(foods.length - beside.length)],
-      sides: beside, totals: sum, hit: verdict(sum, goal),
+      foods: [...foods.slice(0, foods.length - next.length), ...unknown, ...foods.slice(foods.length - next.length)],
+      sides: next, totals: sum, hit: verdict(sum, goal),
     }
   }
   if (way === 'original') return plate(items, sizedRecipe(items, goal, fixed))
@@ -187,7 +194,7 @@ export function servePlate(dish: Pick<CookbookDish, 'foods'>, goal: Goal, { way,
     for (const key of offers) {
       const food = book.foods[key]
       if (items.some((item) => item.key === key || (!item.side && item.food.family && item.food.family === food.family))) continue
-      const item: Item = { key, food, base: food.unitGrams ?? (food.kind === 'fat' ? 10 : 80), side: true }
+      const item: Item = { key, food, base: besideGrams(food), side: true }
       const tried = [...items, item], away = miss(plate(tried, fit(tried, goal, fixed, [1], least)).totals, goal)
       if (away < bestMiss) { best = item; bestMiss = away }
     }
@@ -209,12 +216,12 @@ function sizedRecipe(items: readonly Item[], goal: Goal, fixed: Fixed): number[]
   })
 }
 
-/** Half of the salty sauces: the grams the plan takes off to keep a salty dish on the table. */
-export function lessSalt(plate: Plate, goal: Goal, book: Foods): Plate | null {
+/** Half of the salty sauces: the grams the plan takes off to keep a salty dish on the table. What the person set by `hand` stays. */
+export function lessSalt(plate: Plate, goal: Goal, book: Foods, hand: readonly string[] = []): Plate | null {
   let changed = false
   const foods = plate.foods.map(([key, grams]): Amount => {
     const food = book.foods[key]
-    if (food?.kind !== 'taste' || food.salt < 4 || grams * food.salt < 40) return [key, grams]
+    if (hand.includes(key) || food?.kind !== 'taste' || food.salt < 4 || grams * food.salt < 40) return [key, grams]
     changed = true
     return [key, grams < 1 ? grams / 2 : Math.max(0.5, round(grams) / 2)]
   })
@@ -257,40 +264,60 @@ export function sharePlate(dish: Pick<CookbookDish, 'foods'>, goals: readonly Go
   }
 }
 
-const FLESH = ['meat', 'fish', 'crustacean', 'mollusc']
+const isFlesh = ({ tags }: CookbookFood) => ['meat', 'fish', 'crustacean', 'mollusc'].some((tag) => tags.includes(tag))
+const isAnimal = (food: CookbookFood) => food.animal ?? (isFlesh(food) || ['milk', 'egg', 'honey'].some((tag) => food.tags.includes(tag)))
 
 /** A food from the search or a scan, with the values of its label. Without `tags` nobody knows its allergens, so it counts as all. */
 export type OtherFood = { key: string; food: Pick<CookbookFood, 'id' | 'kcal' | 'protein' | 'carbs' | 'fat' | 'salt' | 'fibre' | 'source'> & Partial<CookbookFood> }
 
-/** "I don't have sardines." The other food does the same work: as much protein, or as many calories, as the one it replaces.
- * Returns the dish and the foods it needs, because a scanned food is not in the cookbook. */
-export function replaceFood<Dish extends Pick<CookbookDish, 'foods' | 'contains'> & Partial<CookbookDish>>(
-  dish: Dish, food: string, other: string | OtherFood, book: Foods): { dish: Dish; foods: Cookbook['foods'] } {
-  const old = book.foods[food], key = typeof other === 'string' ? other : other.key
-  const found = typeof other === 'string' ? book.foods[other] : other.food
-  if (!found || key === food) return { dish, foods: book.foods }
-  const like: CookbookFood = {
-    state: 'ready', kind: old?.kind ?? 'other', step: old?.whole ? 5 : old?.step ?? 5, max: old?.max ?? 300, tags: [...ALLERGENS], ...found,
+/** Grams of the new food that do the work of the old one: as much protein, or as many calories. */
+function gramsInstead(base: number, old: CookbookFood | undefined, now: CookbookFood): number {
+  const value = (each: CookbookFood) => now.kind === 'protein' ? each.protein : each.kcal
+  const matches = old && now.kind !== 'veg' && now.kind !== 'taste' && value(old) > 0 && value(now) > 0
+  const wanted = matches ? base * value(old) / value(now) : base
+  return Math.max(now.step, round(clamp(wanted, 0, now.max) / now.step) * now.step)
+}
+
+/** Foods the person took off the plate. */
+export const takenOff = ({ foods, hand = [] }: Pick<PlannedDish, 'foods' | 'hand'>): string[] =>
+  hand.filter((key) => !foods.some(([each]) => each === key))
+
+/** The recipe the way the person changed it: new foods in the place of the old ones, and without what they took off. */
+export function changedDish(dish: CookbookDish, own: Pick<PlannedDish, 'foods' | 'hand' | 'instead'>, book: Foods): CookbookDish {
+  const instead = { ...own.instead }, off = takenOff(own)
+  if (!Object.keys(instead).length && !off.length) return dish
+  // The person took tuna for the bought chicken, and later the app put plain chicken there: tuna it stays.
+  for (const [old, plain] of Object.entries(dish.instead ?? {}).sort(([a], [b]) => inOrder(a, b))) {
+    if (instead[old] && instead[old] !== plain) instead[plain] ??= instead[old]
   }
-  const value = (each: CookbookFood) => like.kind === 'protein' ? each.protein : each.kcal
-  const base = dish.foods.find(([each]) => each === food)?.[1] ?? 0
-  const matches = old && like.kind !== 'veg' && like.kind !== 'taste' && value(old) > 0 && value(like) > 0
-  const wanted = matches ? base * value(old) / value(like) : base
-  const grams = Math.max(like.step, round(clamp(wanted, 0, like.max) / like.step) * like.step)
-  const foods: Amount[] = []
-  for (const [each, was] of dish.foods) {
-    const now = each === food ? key : each, add = each === food ? grams : was
-    const same = foods.find(([seen]) => seen === now)
-    if (same) same[1] += add
-    else foods.push([now, add])
+  const foods: Amount[] = [], added: CookbookFood[] = []
+  for (const [old, base] of dish.foods) {
+    const key = instead[old] ?? old, food = key === old ? undefined : book.foods[key]
+    if (off.includes(key)) continue
+    if (food) added.push(food)
+    const grams = food ? gramsInstead(base, book.foods[old], food) : base, same = foods.find(([each]) => each === key)
+    if (same) same[1] += grams
+    else foods.push([key, grams])
   }
-  const flesh = like.tags.some((tag) => FLESH.includes(tag))
-  const animal = like.animal ?? (flesh || like.tags.some((tag) => ['milk', 'egg', 'honey'].includes(tag)))
-  const diet = flesh ? undefined : dish.diet === 'vegan' && animal ? 'vegetarian' : dish.diet
   return {
-    dish: { ...dish, foods, diet, contains: ALLERGENS.filter((each) => dish.contains.includes(each) || like.tags.includes(each)) },
-    foods: { ...book.foods, [key]: { ...like, animal } },
+    ...dish, foods, instead: { ...dish.instead, ...instead }, ...(off.length && { off }),
+    contains: ALLERGENS.filter((each) => dish.contains.includes(each) || added.some(({ tags }) => tags.includes(each))),
+    diet: added.some(isFlesh) ? undefined : dish.diet === 'vegan' && added.some(isAnimal) ? 'vegetarian' : dish.diet,
   }
+}
+
+/** "I don't have sardines", for a food the cookbook may not have. Returns the dish and the foods it is weighed with. */
+export function replaceFood(dish: CookbookDish, food: string, other: string | OtherFood, book: Foods): { dish: CookbookDish; foods: Cookbook['foods'] } {
+  const old = book.foods[food], key = typeof other === 'string' ? other : other.key
+  let { foods } = book
+  if (typeof other !== 'string') {
+    const like: CookbookFood = {
+      state: 'ready', kind: old?.kind ?? 'other', step: old?.whole ? 5 : old?.step ?? 5, max: old?.max ?? 300, tags: [...ALLERGENS], ...other.food,
+    }
+    foods = { ...foods, [key]: { ...like, animal: isAnimal(like) } }
+  }
+  if (!foods[key] || key === food) return { dish, foods }
+  return { dish: changedDish(dish, { foods: [], instead: { [food]: key } }, { foods }), foods }
 }
 
 /** "2 eggs", "half a tin", so nobody needs a scale. Null when the food has no unit or the amount is too far from one. */

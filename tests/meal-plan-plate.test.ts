@@ -103,6 +103,10 @@ test('nobody is offered what they do not eat', () => {
   assert.equal(mayEat(couscous, answers(), new Set(['chickpeas_tin']), book), false)
   assert.equal(mayEat(couscous, answers(), new Set([book.foods.chickpeas_tin.id]), book), false, 'hidden by its row on the server')
   assert.equal(mayEat({ ...couscous, foods: [['nobody_knows', 50]] }, answers(), none, book), false)
+  const noPeanut = answers({ leaveOut: ['peanut'] }), recipe = (food: string) => ({ ...couscous, id: 'own:1', contains: [], foods: [[food, 50]] as [string, number][] })
+  assert.ok(book.dishes.every((each) => !each.contains.includes('lupin') || !mayEat(each, noPeanut, none, book)), 'who reacts to peanut may react to lupin')
+  assert.deepEqual(['lupin', 'lupini', 'chickpeas_tin'].map((food) => mayEat(recipe(food), noPeanut, none, book)), [false, false, true])
+  assert.equal(mayEat(recipe('peanut'), answers({ leaveOut: ['lupin'] }), none, book), true, 'but not the other way round')
   assert.ok(!sidesFor(couscous, answers({ leaveOut: ['milk'] }), none, book).includes('greek2'))
   assert.ok(!sidesFor({ ...couscous, meal: 'breakfast' }, answers(), none, book).includes('rice_pouch'))
   assert.ok(!sidesFor({ ...couscous, mood: 'sweet' }, answers(), none, book).includes('bread'))
@@ -111,7 +115,8 @@ test('nobody is offered what they do not eat', () => {
 
 test('bought roast chicken gives way to plain breast, but a sauce with the same allergen does not', () => {
   const who = answers({ leaveOut: ['celery'] })
-  const plain = dishFor(dish('JP11'), who, book)
+  const plain = dishFor(dish('JP11'), who, book), bought = dish('JP11').foods.find(([key]) => !plain.foods.some(([each]) => each === key))![0]
+  assert.deepEqual(plain.instead, { [bought]: 'chicken_breast_cooked' }, 'the steps name what is on the plate')
   assert.ok(plain.foods.every(([key]) => !book.foods[key].tags.includes('celery')))
   assert.equal(mayEat(plain, who, none, book), true)
   assert.equal(dishFor(dish('JP11'), answers(), book), dish('JP11'), 'everyone else keeps the dish as it is')
