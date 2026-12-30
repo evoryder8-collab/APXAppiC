@@ -44,4 +44,16 @@ final class GuideUITests: XCTestCase {
         XCTAssertTrue(app.buttons["guide-done"].waitForNonExistence(timeout: 4))
         XCTAssertTrue(entry.exists)
     }
+
+    func testAHintLeadsToItsPage() {
+        let app = openNextCard("usual", arguments: ["-fitr-ui-test-hints", "reminder", "-fitr-ui-test-never-asked"])
+        let topic = app.buttons["tip-topic"]
+        XCTAssertTrue(topic.waitForExistence(timeout: 6))
+        capture("tip-topic")
+        tapClearOfDock(topic)
+        XCTAssertTrue(app.staticTexts["Reminders you can answer"].waitForExistence(timeout: 4))
+        app.buttons["guide-done"].tap()
+        XCTAssertTrue(app.buttons["guide-done"].waitForNonExistence(timeout: 4))
+        XCTAssertTrue(topic.exists, "Reading does not close the hint")
+    }
 }

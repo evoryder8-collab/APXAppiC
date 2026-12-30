@@ -291,6 +291,7 @@ struct NextStepCard: View {
             text: language.format(hint.block.sentence(for: hint.tip), hint.time, hint.block.time),
             action: (title: hint.tip == .mealTime ? language.format("Move it to %@", hint.time) : language.text("Turn on reminders"),
                      perform: { follow(hint) }),
+            topic: hint.tip.topic,
             close: { close(hint) }
         )
         .disabled(isBusy)
