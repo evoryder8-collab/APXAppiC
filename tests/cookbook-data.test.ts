@@ -1,14 +1,13 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import type { CookbookDish, CookbookFood } from '../src/lib/cookbook/types.ts'
+import { ALLERGENS, type CookbookDish, type CookbookFood } from '../src/lib/cookbook/types.ts'
 import { cookbookFoodsSQL, foodsSQL, target } from '../tools/cookbook/foods-sql.mjs'
 
 const read = <T,>(name: string): T => JSON.parse(readFileSync(new URL(`../shared/cookbook/${name}.json`, import.meta.url), 'utf8'))
 const foods = read<Record<string, CookbookFood>>('foods')
 const dishes = read<CookbookDish[]>('dishes')
 
-const ALLERGENS = 'gluten crustacean egg fish peanut soy milk nuts celery mustard sesame sulphite lupin mollusc'.split(' ')
 const FLESH = ['meat', 'fish', 'crustacean', 'mollusc']
 const TAGS = [...ALLERGENS, ...'meat beef pork veg fruit honey alcohol rennet favism red processed whole oily sweet ultra'.split(' ')]
 /** Every tag that a dish must own up to: those of its foods, and what the dish itself may hold. */

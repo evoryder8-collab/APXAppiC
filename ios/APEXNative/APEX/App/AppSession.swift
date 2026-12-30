@@ -2016,7 +2016,7 @@ final class AppSession {
         guard accountGeneration.accepts(accountToken) else { throw CancellationError() }
         let planBefore = try? await planRecord(for: ownerID).row
         var next = try await service.loadDashboard(heldRuns: data.orbitRuns)
-        let foundPlan = next.mealPlan
+        let foundPlan = next.foundMealPlan
         var keptCachedDashboard = false
         guard accountGeneration.accepts(accountToken) else { throw CancellationError() }
         let currentUserID = await service.currentUserID()

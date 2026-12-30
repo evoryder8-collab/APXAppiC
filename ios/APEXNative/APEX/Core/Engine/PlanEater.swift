@@ -71,7 +71,7 @@ enum PlanEater {
 
     /// A hot pan or the oven does what a grill does.
     static func canCook(_ dish: Cookbook.Dish, _ answers: MealPlan.Answers) -> Bool {
-        let has = answers.kitchen
+        let has = answers.appliances
         return (dish.needs ?? []).allSatisfy { has.contains($0) || ($0 == "grill" && (has.contains("hob") || has.contains("oven"))) }
     }
 

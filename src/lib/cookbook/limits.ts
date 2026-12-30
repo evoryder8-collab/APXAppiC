@@ -100,7 +100,7 @@ export function helpsFor(limit: Limit, { answers }: MealPlan, facts: PlanFacts):
   if (protein) helps.push('protein_powder')
   if (answers.kitchens.length < 3 || answers.kitchens[0] === 'pure') helps.push('another_kitchen')
   if (answers.stop < 3) helps.push('cook_more')
-  if (answers.kitchen.length < 4) helps.push('more_appliances')
+  if (answers.appliances.length < 4) helps.push('more_appliances')
   if (facts.hidden?.length) helps.push('unhide')
   return helps
 }

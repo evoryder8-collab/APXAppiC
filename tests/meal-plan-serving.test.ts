@@ -14,11 +14,11 @@ import { reasonLine } from '../src/lib/cookbook/reasons.ts'
 const read = (name: string) => JSON.parse(readFileSync(new URL(`../shared/cookbook/${name}.json`, import.meta.url), 'utf8'))
 const book: Cookbook = { foods: read('foods'), dishes: read('dishes'), kitchens: read('kitchens'), steps: read('steps') }
 const words: CookbookWords = read('names/en'), guide = JSON.parse(readFileSync(new URL('../shared/guide/en.json', import.meta.url), 'utf8'))
-const DAY = '2026-12-30', KITCHEN = ['kettle', 'microwave', 'hob', 'oven', 'blender']
+const DAY = '2026-12-30', APPLIANCES = ['kettle', 'microwave', 'hob', 'oven', 'blender']
 
 const { goal, lowest } = dayOf({ sex: 'man', kg: 80, cm: 180, age: 32, level: 'moderate', goal: 'stay' })
 const facts: PlanFacts = { goal, lowest, meals: mealsOf('breakfast', 'lunch', 'dinner', 'snack') }
-const tableOf = (answers: Partial<PlanAnswers> = {}) => setTable(newPlan(goal, { kitchen: KITCHEN, kitchens: ['mediterranean'], ...answers }), facts, book)
+const tableOf = (answers: Partial<PlanAnswers> = {}) => setTable(newPlan(goal, { appliances: APPLIANCES, kitchens: ['mediterranean'], ...answers }), facts, book)
 const table = tableOf(), dinner = (stop: Stop = 0) => dishAt(table, DAY, 'dinner', stop)!.dish, near = (is: number, aim: number, by: number) => Math.abs(is - aim) <= by
 
 test('every kitchen shows its own photographed dinner at every stop', () => {

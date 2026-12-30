@@ -139,9 +139,9 @@ function questions() {
   for (const diet of ['everything', 'no_pork', 'pescatarian', 'vegetarian', 'vegan']) ask(`who eats what: ${diet}`, 'mayEat', { dishes: some, answers: who({ diet }), hidden: [] })
   ask('several allergens left out at once', 'mayEat', { dishes: some, answers: who({ leaveOut: ['gluten', 'milk', 'soy', 'mustard'] }), hidden: [] })
   ask('a hidden food', 'mayEat', { dishes: some, answers: who(), hidden: ['tomato'] })
-  ask('a dish that needs an oven', 'canCook', { dishes: ['ME06', 'TH08'], answers: { kitchen: ['kettle', 'hob'] } }, 'oven')
-  ask('a hot pan does what a grill does, a microwave does not', 'canCook', { dishes: ['PU043'], answers: { kitchen: ['kettle', 'microwave', 'hob'] } })
-  ask('nothing hot enough to grill', 'canCook', { dishes: ['PU043'], answers: { kitchen: ['kettle', 'microwave'] } })
+  ask('a dish that needs an oven', 'canCook', { dishes: ['ME06', 'TH08'], answers: { appliances: ['kettle', 'hob'] } }, 'oven')
+  ask('a hot pan does what a grill does, a microwave does not', 'canCook', { dishes: ['PU043'], answers: { appliances: ['kettle', 'microwave', 'hob'] } })
+  ask('nothing hot enough to grill', 'canCook', { dishes: ['PU043'], answers: { appliances: ['kettle', 'microwave'] } })
   books.oven = { dishes: { ME06: { needs: ['kettle'] }, TH08: { needs: ['hob', 'oven'] } } }
   ask('what lies next to a dish', 'sidesFor', { dish: 'ME06', answers: who(), hidden: ['banana'] })
   ask('what lies next to a breakfast for a vegan', 'sidesFor', { dish: 'AR178', answers: who({ diet: 'vegan' }), hidden: [] })
@@ -150,7 +150,7 @@ function questions() {
   const salty = newPlan(MAN)
   for (const day of D) salty.days[day] = { lunch: plate('ME06', [...COUSCOUS, ['soy_sauce', 40]]), dinner: plate('ME06', COUSCOUS) }
   ask('a week that breaks a lot', 'brokenWeek', { plan: salty, last: D[3], facts: facts(MAN) })
-  ask('what would help', 'helpsFor', { limits: ['protein', 'kcal', 'variety', 'no_dish'], plan: newPlan(MAN, { stop: 0, kitchens: ['pure'], way: 'original', kitchen: ['kettle'] }), facts: { goal: MAN, lowest: 1500, meals: mealsOf('dinner'), hidden: ['egg'] } })
+  ask('what would help', 'helpsFor', { limits: ['protein', 'kcal', 'variety', 'no_dish'], plan: newPlan(MAN, { stop: 0, kitchens: ['pure'], way: 'original', appliances: ['kettle'] }), facts: { goal: MAN, lowest: 1500, meals: mealsOf('dinner'), hidden: ['egg'] } })
 
   const rice = newPlan(MAN), log = []
   for (const day of D) { rice.days[day] = { dinner: plate('TH08', [['rice_cooked', 200], ['chicken_breast_raw', 150]]) }; log.push(ate(day, 'dinner', [['rice_cooked', 140], ['chicken_breast_raw', 150]])) }
@@ -184,6 +184,13 @@ function questions() {
   kept.days = { [D[0]]: { dinner: plate('no-longer-there', [['tomato', 200]], { mine: true }), lunch: plate('ME06', [...COUSCOUS, ['scan:1', 40]], { mine: true }) } }
   fill('a dish that is gone, and one with a scanned food', kept, 1, facts(MAN))
   const small = filled(newPlan(MAN, { stop: 1, kitchens: ['italian'] }), D[0], 2, facts(MAN))
+  books.pot = { only: ['ME116', 'ME145', 'ME05', 'ME28', 'PU033'] } // one dish that keeps, so everyone who may finishes its pot
+  const cooked = (over) => ({ ...newPlan(MAN, { stop: 1, ...over }), days: { [D[0]]: { dinner: plate('ME116', shared.dishes.find(({ id }) => id === 'ME116').foods) } } })
+  const next = (name, over, given) => fill(name, cooked(over), 3, facts(MAN, given), 'pot', D[1])
+  next('yesterday\'s pot with tuna is eaten again', {})
+  next('yesterday\'s pot with tuna, fish left out since today', { leaveOut: ['fish'] })
+  next('yesterday\'s pot with tuna, vegetarian since today', { diet: 'vegetarian' })
+  next('yesterday\'s pot with tuna, tuna hidden since today', {}, { hidden: ['tuna'] })
   fill('the goal moved', small, 1, facts(BUILDER), undefined, D[1])
   fill('Pure, with few dishes', newPlan(MAN, { stop: 1, kitchens: ['pure', 'italian'] }), 4, { ...facts(MAN), meals: mealsOf('lunch', 'dinner') }, 'pure')
 
