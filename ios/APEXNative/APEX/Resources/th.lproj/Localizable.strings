@@ -6581,13 +6581,13 @@
 "Shows why" = "แสดงเหตุผล";
 
 /* Meal plan, the week */
-"Your day is %1$@ kcal with %2$@ g protein. Let's make it easy to eat." = "วันของคุณคือ %1$@ kcal กับโปรตีน %2$@ g มาทำให้กินง่ายกันเถอะ";
+"Your day is %1$@ kcal with %2$@ g protein. Let's make it easy to eat." = "วันของคุณคือ %1$@ กิโลแคลอรี กับโปรตีน %2$@ กรัม มาทำให้กินง่ายกันเถอะ";
 "Put this card away" = "เก็บการ์ดนี้";
 "Part of the paid plan. Free during the beta." = "เป็นส่วนหนึ่งของแพ็กเกจแบบชำระเงิน ใช้ฟรีในช่วงเบต้า";
 "Part of the paid plan. Your first day is free to see." = "เป็นส่วนหนึ่งของแพ็กเกจแบบชำระเงิน ดูวันแรกได้ฟรี";
 "Make it easy" = "ทำให้ง่าย";
-"%d g protein" = "โปรตีน %d g";
-"g protein" = "g โปรตีน";
+"%d g protein" = "โปรตีน %d กรัม";
+"g protein" = "โปรตีน (กรัม)";
 "Your week" = "สัปดาห์ของคุณ";
 "Meal plan" = "แผนมื้ออาหาร";
 "Could not save your plan" = "บันทึกแผนของคุณไม่ได้";
@@ -6773,8 +6773,8 @@
 "Leave it as it is" = "ปล่อยไว้แบบเดิม";
 "Everything for the days you choose" = "ทุกอย่างสำหรับวันที่คุณเลือก";
 "All done for today." = "วันนี้ครบแล้ว";
-"Still to come: %1$@ of cooking, %2$@ kcal" = "วันนี้ยังเหลือ: ทำอาหาร %1$@, %2$@ kcal";
-"%1$@ of cooking, %2$@ kcal" = "ทำอาหาร %1$@, %2$@ kcal";
+"Still to come: %1$@ of cooking, %2$@ kcal" = "วันนี้ยังเหลือ: ทำอาหาร %1$@, %2$@ กิโลแคลอรี";
+"%1$@ of cooking, %2$@ kcal" = "ทำอาหาร %1$@, %2$@ กิโลแคลอรี";
 "One pot, two meals. The other half is for %1$@: %2$@." = "หม้อเดียว สองมื้อ อีกครึ่งสำหรับ%1$@: %2$@";
 "Ingredients" = "ส่วนผสม";
 "Something else today" = "วันนี้ขออย่างอื่น";

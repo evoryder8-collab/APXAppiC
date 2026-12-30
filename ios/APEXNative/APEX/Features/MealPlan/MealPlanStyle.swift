@@ -21,14 +21,14 @@ struct MealPlanPage<Content: View, Footer: View>: View {
             }
             .frame(maxWidth: 560, alignment: .leading)
             .apexPageMargins()
-            .padding(.top, 22)
+            .padding(.top, 28)
             .padding(.bottom, 24)
             .frame(maxWidth: .infinity)
         }
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom, spacing: 0) { footer }
-        .mealPlanFade(below: 14)
+        .mealPlanFade(below: 12)
         .background { PlateBackdrop(light: light) }
         .foregroundStyle(PlateColor.text)
         .modifier(PlateRoomLight(light: light))

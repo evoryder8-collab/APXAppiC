@@ -297,6 +297,7 @@ struct MealPlanGuestQuestion: View {
             MenuChoice(title: language.text("How much do they move?"), selection: guest.level) {
                 ForEach(ActivityLevel.allCases, id: \.self) { Text(language.text($0.title)).tag($0) }
             }
+            .padding(.vertical, 6) // a menu whose words take two lines still says it is one line high
             Text(language.text("Only for adults. This stays in your plan and nowhere else."))
                 .font(APEXFont.body(14, cap: 30))
                 .foregroundStyle(PlateColor.soft)
