@@ -15,6 +15,7 @@ export function MealPlan() {
   if (stored.needsNewerApp) return <PlanStop title={words.newerApp} text={words.newerAppText} />
   if (!kit || !known) return <Waiting desk={desk} />
   if (step === 'making') return <PlanStop title={words.making} />
+  if (!running && !stored.isKnown) return <PlanStop title={words.notYet} text={words.notYetText} />
   if (!running) {
     return <PlanSetup desk={desk} onMake={(draft, steps) => {
       setStep('making')

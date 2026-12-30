@@ -23,7 +23,7 @@ export function PlanDoor({ goal, place }: { goal: { kcal: number; protein_g: num
   if (mealPlan.plan || mealPlan.needsNewerApp) {
     return <ErrorBoundary fallback={row}><Suspense fallback={<div className="plan-door plan-door-waits" />}><PlanNow /></Suspense></ErrorBoundary>
   }
-  if (isAway) return place === 'nutrition' ? row : null
+  if (isAway || !mealPlan.isKnown) return place === 'nutrition' ? row : null
   return (
     <section className="plan-door" data-no-translate lang={language} aria-label={words.plan} style={{ '--a': warm, '--b': deep } as CSSProperties}>
       <h2>{words.day(say(goal.kcal), say(goal.protein_g))}</h2>

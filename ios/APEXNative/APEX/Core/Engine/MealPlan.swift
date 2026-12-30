@@ -100,6 +100,37 @@ struct MealPlan: Codable, Equatable, Sendable {
         var foods: [Portion]
     }
 
+    /// A dish cooked once for several days (docs/MEAL-PREP.md). No count is stored, every number comes from the boxes. What a later
+    /// app may add a value to is text here, because one unknown value would make the whole plan unreadable.
+    struct Batch: Codable, Equatable, Identifiable, Sendable {
+        struct Box: Codable, Equatable, Identifiable, Sendable {
+            struct Gone: Codable, Equatable, Sendable {
+                var day: String
+                /// `eaten` or `away`.
+                var how: String
+            }
+
+            var id: String
+            /// `me` or a guest's id.
+            var of: String
+            /// `fridge` or `freezer`.
+            var place: String
+            /// The day it moved from the freezer to the fridge.
+            var thawed: String?
+            var gone: Gone?
+        }
+
+        var id: String
+        var dish: String
+        var meal: String
+        /// Cooked on.
+        var day: String
+        var instead: [String: String]?
+        /// One box of each eater: `me` or a guest's id.
+        var portions: [String: [Portion]]
+        var boxes: [Box]
+    }
+
     struct DayGoal: Codable, Hashable, Sendable {
         var kcal: Double
         var protein: Double
@@ -117,4 +148,6 @@ struct MealPlan: Codable, Equatable, Sendable {
     var recipes: [Recipe] = []
     /// Foods crossed off the shopping list, by the first day the list is for.
     var bought: [String: [String]] = [:]
+    /// Nothing here fills it yet. It is known now, so that no app drops the boxes of a later one.
+    var batches: [Batch]?
 }

@@ -40,6 +40,17 @@ test('after a bigger lunch the later meals get smaller: protein stays, starch go
   assert.deepEqual(bend(bent, day, [lunch(1.5)], { ...facts, eaten: [lunch(1.5)] }, book), bent, 'and it does not matter in which list the meal stands')
 })
 
+test('after a bigger lunch the day never falls under the lowest energy, also when the plates come out a little small', () => {
+  const small: PlanFacts = { ...facts, lowest: goal.kcal, meals: mealsOf('breakfast', 'lunch', 'dinner') }
+  const { plan } = fillPlan(newPlan(goal, { stop: 1, way: 'original' }), first, 7, { ...small, now: undefined }, book), days = Object.keys(plan.days)
+  assert.equal(days.length, 7)
+  for (const day of days) for (const by of [1.2, 1.3]) {
+    const [breakfast, big] = (['breakfast', 'lunch'] as const).map((meal) => goalOf(day, meal, small)), eaten = { ...lunch(1), day, kcal: big.kcal * by, protein: big.protein * by }
+    const dinner = totals(bend(plan, day, [eaten], small, book).days[day].dinner!.foods, book).kcal
+    assert.ok(breakfast.kcal + eaten.kcal + dinner >= goal.kcal - 1e-6, `${day}, lunch times ${by}`)
+  }
+})
+
 test('after a smaller lunch the rest grows, a small difference moves nothing, and a corrected entry brings the plates back', () => {
   const bent = bend(plan, day, [lunch(0.4)], facts, book)
   assert.ok(kinds(bent.days[day].dinner).includes('smaller_earlier') && of(bent, 'dinner').kcal > of(plan, 'dinner').kcal * 1.1)

@@ -162,6 +162,28 @@ export type PlannedDish = {
 
 export type OwnRecipe = { id: string; name: string; serves: number; meal: CookbookDish['meal']; foods: [food: string, grams: number][] }
 
+/** One box of a pot that was cooked ahead. */
+export type Box = {
+  id: string
+  of: string // "me" or a guest's id
+  place: 'fridge' | 'freezer'
+  /** The day it moved from the freezer to the fridge. */
+  thawed?: string
+  gone?: { day: string; how: 'eaten' | 'away' }
+}
+
+/** A dish cooked once for several days (docs/MEAL-PREP.md). No count is stored, every number comes from the boxes. */
+export type Batch = {
+  id: string
+  dish: string
+  meal: 'breakfast' | 'lunch' | 'dinner'
+  day: string // cooked on
+  instead?: Record<string, string>
+  /** One box of each eater: "me" or a guest's id. */
+  portions: Record<string, [food: string, grams: number][]>
+  boxes: Box[]
+}
+
 export type MealPlan = {
   v: 1
   answers: PlanAnswers
@@ -172,4 +194,6 @@ export type MealPlan = {
   recipes: OwnRecipe[]
   /** Foods crossed off the shopping list, by the first day the list is for. */
   bought: Record<string, string[]>
+  /** Nothing here fills it yet. It is known now, so that no app drops the boxes of a later one. */
+  batches?: Batch[]
 }

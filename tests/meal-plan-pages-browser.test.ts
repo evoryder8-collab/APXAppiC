@@ -42,6 +42,23 @@ describe('the way into the meal plan, the week and its pages', () => {
     await page.context().close()
   })
 
+  it('offers no new plan before it knows whether one is running', async () => {
+    const { backend } = planBackend(plannedWeek()), answer = backend.answer.bind(backend)
+    let isDown = true
+    backend.answer = (route) => isDown && route.request().url().includes('/meal_plans') ? route.abort() : answer(route)
+    const page = await open(backend, '/')
+    await page.getByRole('link', { name: 'Settings' }).waitFor()
+    assert.equal(await page.locator('.plan-door').count(), 0)
+    await page.evaluate(() => { location.hash = '/meal-plan' })
+    await page.getByRole('heading', { name: words.notYet }).waitFor()
+    assert.equal(await page.getByRole('button', { name: words.everything }).count(), 0)
+    isDown = false
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    await page.getByRole('heading', { name: words.week }).waitFor()
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
   it('makes no plan for the five groups, and keeps the answer nowhere', async () => {
     const { backend, saved } = planBackend(null), page = await open(backend, '/meal-plan'), sent: string[] = []
     page.on('request', (request) => sent.push(`${request.url()} ${request.postData() ?? ''}`))
@@ -166,13 +183,10 @@ describe('the way into the meal plan, the week and its pages', () => {
     backend.answer = async (route) => /meal_plan/.test(new URL(route.request().url()).pathname) && route.request().method() !== 'OPTIONS'
       ? route.fulfill({ status: 404, json: { code: 'PGRST205', message: 'Could not find the table' }, headers: { 'access-control-allow-origin': '*' } }) : answer(route)
     const page = await open(backend, '/')
-    await page.getByRole('link', { name: DOOR.en.go }).click()
-    for (const name of [words.everything, words.none, words.next, words.make]) await page.press(name)
-    await page.getByRole('heading', { name: words.ready }).waitFor()
-    await page.reload()
+    await page.getByRole('link', { name: 'Settings' }).waitFor()
+    assert.equal(await page.locator('.plan-door').count(), 0)
     await page.evaluate(() => { location.hash = '/meal-plan' })
-    await page.getByRole('heading', { name: words.week }).waitFor()
-    await page.getByRole('button', { name: words.log, exact: true }).first().waitFor()
+    await page.getByRole('heading', { name: words.notYet }).waitFor()
     assert.equal(await page.getByRole('alert').count(), 0)
     assert.deepEqual(page.errors, [])
     await page.context().close()

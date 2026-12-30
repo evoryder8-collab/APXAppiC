@@ -50,6 +50,30 @@ test('very different people get a week that holds every health limit', () => {
   }
 })
 
+test('every limit sits at the number of docs/MEAL-PLAN.md', () => {
+  const { goal, lowest } = dayOf(man), facts = { goal, lowest, meals: mealsOf() }
+  /** Days whose lunch holds only this food. */
+  const breaks = (limit: string, days: number, key: string, grams: number) => brokenWeek({ ...newPlan(goal), days: Object.fromEntries(Array.from({ length: days }, (_, i) =>
+    [addDays(last, -i), Object.fromEntries(MEALS.slice(0, 4).map((meal) => [meal, { dish: `${meal} ${i}`, foods: meal === 'lunch' ? [[key, grams]] : [], way: 'tailored' }]))])) } as MealPlan, last, facts, book).some((each) => each.limit === limit)
+  const { sirloin_raw: beef, linseed } = book.foods
+  for (const [limit, days, key, grams] of [
+    ['red_meat', 7, 'sirloin_raw', 350 / beef.cooked! / 7], ['processed_meat', 7, 'ham', 100 / 7], ['salt_day', 1, 'salt', 6], ['salt_week', 7, 'salt', 5],
+  ] as const) assert.deepEqual([breaks(limit, days, key, grams * 0.99), breaks(limit, days, key, grams * 1.01)], [false, true], limit)
+  for (const [limit, key, grams] of [['greens', 'tomato', 400], ['fibre', 'linseed', 25 / linseed.fibre * 100]] as const) {
+    assert.deepEqual([breaks(limit, 1, key, grams * 0.99), breaks(limit, 1, key, grams * 1.01)], [true, false], limit)
+  }
+  const often = (meal: string, days: number) => brokenWeek({ ...newPlan(goal), days: Object.fromEntries(Array.from({ length: days }, (_, i) =>
+    [addDays(last, -i), { [meal]: { dish: 'ME06', foods: [], way: 'tailored' } }])) } as MealPlan, last, facts, book).some(({ limit }) => limit === 'same_dish')
+  assert.deepEqual([often('dinner', 3), often('dinner', 4), often('breakfast', 4), often('breakfast', 5)], [false, true, false, true])
+})
+
+test('whoever eats fish gets an oily one in the week, also where few dishes have it', () => {
+  for (const kitchen of ['italian', 'mediterranean', 'mixed']) {
+    const { plan } = week(man, { stop: 1, kitchens: [kitchen] })
+    assert.ok(planned(plan).some(({ foods }) => foods.some(([key]) => book.foods[key].tags.includes('oily'))), kitchen)
+  }
+})
+
 test('diet and several allergies hold for every food and every label', () => {
   const people: Partial<PlanAnswers>[] = [
     { diet: 'vegan', stop: 1, kitchens: ['indian'] }, { diet: 'vegetarian', kitchens: ['swiss'] }, { diet: 'pescatarian', kitchens: ['nordic'] }, { diet: 'no_pork', kitchens: ['german'] },
@@ -107,7 +131,7 @@ test('a pot is eaten twice only while it keeps, and its minutes count once', () 
     assert.equal(meal, 'lunch')
     assert.equal(from, addDays(day, -1))
     assert.equal(plan.days[from!].dinner?.dish, id)
-    assert.ok(keeps(dish(id), book) >= 1)
+    assert.ok(keeps(dish(id)))
     assert.deepEqual(why?.[0], { kind: 'cook_twice', day: from })
     assert.ok(dayMinutes(plan, day, book) < dayMinutes({ ...plan, days: { [day]: { ...plan.days[day], lunch: { ...plan.days[day].lunch!, from: undefined } } } }, day, book))
   }
