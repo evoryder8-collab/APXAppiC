@@ -153,8 +153,9 @@ The names are the same in both languages; Swift puts them into enums `PlanPlate`
 - The stop decides how the week is cooked. Almost none: everything put together cold or warm. Quick: a quick dinner,
   the rest almost none. Normal: a normal dinner, five quick lunches. I like cooking: a big dinner, six quick or
   normal lunches, three quick breakfasts.
-- Kitchens: the first one counts most. When it is thin at this stop, the second fills up (`second_kitchen`), and only
-  then dishes from the same region.
+- Kitchens: the first one counts most. When it is thin at this stop, or the limits do not hold with the chosen kitchens alone
+  (mostly the salt of the week, then protein or fibre), the second fills up, then the same region, then the rest. The dish
+  says so (`second_kitchen`). The plate uses the same line when the first kitchen has nothing this person eats at that stop.
 - Cook once, eat twice (`cook_twice`): a dish that serves two or more may return as tomorrow's lunch, never later. The
   minutes count once. Yesterday's pot only counts while the person may still eat all of it: today's answers and hidden foods
   are asked again, for the dish and for every food on that plate.
