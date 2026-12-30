@@ -10,6 +10,8 @@ import { repeatedItem } from './mealYesterday.ts'
 // Meals are told apart by the foods in them: most are simply named after their block.
 
 const MEMORY_DAYS = 28
+/** So many days with the same foods while the meal plan runs are a habit again. It comes before the plan, older ones after it. */
+const NEW_HABIT_DAYS = 3
 /** A single meal is only worth repeating while the person still remembers it. */
 export const LAST_MEAL_DAYS = 7
 /** Days until a meal counts half, so a new breakfast replaces an old habit within a week. */
@@ -38,7 +40,7 @@ const newestFirst = (left: LoggedMeal, right: LoggedMeal): number =>
 
 /** The meals worth offering for a block on `date`, the most likely first. A meal that repeats always comes
  * before one that was eaten once, and a food without calories is never offered. */
-export function usualMeals({ kind, date, owner, meals, entries, foods, preferences, weekly = false, limit = 3 }: {
+export function usualMeals({ kind, date, owner, meals, entries, foods, preferences, weekly = false, limit = 3, since = '' }: {
   kind: MealBlockKind
   date: string
   owner: string | null
@@ -48,11 +50,13 @@ export function usualMeals({ kind, date, owner, meals, entries, foods, preferenc
   preferences: FoodPreference[]
   weekly?: boolean
   limit?: number
+  /** Nothing before this day counts. */
+  since?: string
 }): UsualMeal[] {
   if (!owner) return []
   const today = parseISO(date)
   const age = (day: string): number => differenceInCalendarDays(today, parseISO(day))
-  const from = format(addDays(today, -MEMORY_DAYS), 'yyyy-MM-dd')
+  const month = format(addDays(today, -MEMORY_DAYS), 'yyyy-MM-dd'), from = since > month ? since : month
   let history = meals.filter((meal) => meal.user_id === owner && meal.local_date >= from && meal.local_date < date && loggedKind(meal) === kind)
   if (weekly) {
     const sameWeekday = history.filter((meal) => age(meal.local_date) % 7 === 0)
@@ -93,6 +97,12 @@ export function usualMeals({ kind, date, owner, meals, entries, foods, preferenc
       return loggable && kcal > 0 ? [{ mealId: newest.id, name: newest.display_name, items, kcal, days: days.size, day: newest.local_date }] : []
     })
     .slice(0, limit)
+}
+
+/** The usual meals before and after what the plan has for this meal. `began` is the first day of the plan. */
+export function aroundThePlan(began: string, input: Parameters<typeof usualMeals>[0]): { before: UsualMeal[]; after: UsualMeal[] } {
+  const before = usualMeals({ ...input, since: began }).filter((meal) => meal.days >= NEW_HABIT_DAYS)
+  return { before, after: usualMeals(input).filter((meal) => !before.some((each) => sameFoods(each.items, meal.items))) }
 }
 
 /** Why a meal is offered on `date`, in the iPhone's words. */

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { goalOf, type PlanFacts } from '../../lib/cookbook/goal'
 import { recommend, tonight } from '../../lib/cookbook/day'
@@ -10,12 +10,13 @@ import type { CookbookDish, Goal, Guest, MealPlan, Mood, PlanAnswers, PlanMeal, 
 import { ChevronRightIcon } from '../Icons'
 import { DishesSheet, type ListedDish } from './DishesSheet'
 import { EaterSheet } from './EaterSheet'
+import { GuideSheet } from './GuideSheet'
 import { IngredientsSheet, type LoggedDish, type OpenedServing } from './IngredientsSheet'
 import { Kitchens } from './Kitchens'
 import type { PlateKit } from './kit'
 import type { Finder } from './MissingFood'
 import { PlatePhoto } from './PlatePhoto'
-import { ReasonLine } from './ReasonLine'
+import { Cautions, ReasonLine } from './ReasonLine'
 import { amount, facts as factsLine } from './say'
 import { Rolling, SimpleSlider } from './SimpleSlider'
 import { AdvantageSheet, EquipmentSheet, MoodSheet } from './SmallSheets'
@@ -25,7 +26,7 @@ import './plate.css'
 /** What cooking like this comes to on an ordinary day: the dinner, and the small meals of the plan. */
 const MINUTES = [20, 25, 40, 60] as const
 /** Whom the app starts from when it asks about someone else for the first time. */
-const SOMEONE: Omit<Guest, 'id'> = { name: '', sex: 'female', kg: 65, goal: 'maintain', level: 'light' }
+export const SOMEONE: Omit<Guest, 'id'> = { name: '', sex: 'female', kg: 65, goal: 'maintain', level: 'light' }
 
 export type PlateProps = {
   kit: PlateKit
@@ -37,23 +38,24 @@ export type PlateProps = {
   meal: PlanMeal
   find: Finder
   onAnswers: (change: Partial<PlanAnswers>) => void
-  onAdd: (dish: LoggedDish) => Promise<string>
+  onAdd: (dish: LoggedDish, serving: OpenedServing) => Promise<string>
   onTakeOut: (id: string) => Promise<void>
   isLogged: (id: string) => boolean
-  /** Opens a page of the guide. */
-  onReason?: (topic: string) => void
   /** The dish of the plan this plate was opened on, and the way to put another one there for this one meal. */
-  planned?: { dish: PlannedDish; onChange: (dish: PlannedDish) => void }
+  planned?: { dish: PlannedDish; isTonight: boolean; onChange: (dish: PlannedDish) => void }
+  /** The way on from here. It gets the stop, which the plan only hears of once the slider has rested. */
+  footer?: (stop: Stop) => ReactNode
 }
 
 type Sheet = 'dishes' | 'eater' | 'moods' | 'equipment' | 'advantage' | null
 type Picked = { dish: CookbookDish; because: PlanReason[]; mood?: Mood; seen: string[] }
 
-export function Plate({ kit, plan, facts, wants, day, meal, find, onAnswers, onAdd, onTakeOut, isLogged, onReason, planned }: PlateProps) {
+export function Plate({ kit, plan, facts, wants, day, meal, find, onAnswers, onAdd, onTakeOut, isLogged, planned, footer }: PlateProps) {
   const { book, names, language } = kit, words = PLATE_WORDS[language], { answers } = plan
   const [stop, setStop] = useState<Stop>(answers.stop)
   const [eats, setEats] = useState<Eats>('self'), [sheet, setSheet] = useState<Sheet>(null)
   const [open, setOpen] = useState<{ start: OpenedServing; meal: PlanMeal; back?: string } | null>(null)
+  const [topic, onReason] = useState<string | null>(null)
   const [picked, setPicked] = useState<Picked | null>(null), [noneLeft, setNoneLeft] = useState(false)
   const [tipAt, setTipAt] = useState(0), [advantageAt, setAdvantageAt] = useState(0)
   const [added, setAdded] = useState<Record<string, { id: string; eats: Eats; serving: OpenedServing }>>({})
@@ -153,20 +155,21 @@ export function Plate({ kit, plan, facts, wants, day, meal, find, onAnswers, onA
         </AnimatePresence>
       </div>
       <section className="plate-side">
-        <PlatePhoto dish={dish?.id ?? ''} photo={dish?.photo} title={title} lines={lines} layers={kit.layers} near={near} />
+        <PlatePhoto dish={dish?.id ?? ''} photo={dish?.photo} title={title} small={dish && serving && { facts: factsLine(dish, serving.totals, words), back: words.toPlate }} lines={lines} near={near} stop={stop} />
         <div className="dish" aria-live="polite">
           <AnimatePresence mode="wait" initial={false}>
             <motion.div key={dish?.id ?? 'none'} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 4, transition: { duration: .15 } }} transition={{ duration: .3, ease: [.2, .8, .2, 1] }}>
               <h1 data-size={title.length > 58 ? 'long' : title.length > 30 ? 'middle' : 'short'}>{title}</h1>
               {native && native.toLocaleLowerCase() !== title.toLocaleLowerCase() && <p className="native">{native}</p>}
               {dish && serving && <p className="dish-facts">{factsLine(dish, serving.totals, words)}</p>}
+              {serving && <Cautions keys={table.cautions(serving.foods)} names={names} />}
               {reasons.map((reason) => <ReasonLine key={reason.topic} {...reason} onOpen={onReason} />)}
             </motion.div>
           </AnimatePresence>
           {noneLeft && <p className="reason">{words.noneLeft}</p>}
         </div>
         <div className="dish-ends">
-          {isOther && serving && <button type="button" className="main-button" onClick={() => takeTonight(forTonight(serving))}>{words.tonight}</button>}
+          {isOther && serving && <button type="button" className="main-button" onClick={() => takeTonight(forTonight(serving, planned.isTonight))}>{planned.isTonight ? words.tonight : words.takeIt}</button>}
           <button type="button" className={isOther ? 'main-button quiet' : 'main-button'} aria-haspopup="dialog" disabled={!dish} onClick={() => serving && setOpen({ start: serving, meal })}>{words.ingredients}</button>
           {!planned && recommendMe}
         </div>
@@ -211,10 +214,12 @@ export function Plate({ kit, plan, facts, wants, day, meal, find, onAnswers, onA
         onGuest={(next) => onAnswers({ guests: [next, ...answers.guests.slice(1)], stop })} />}
       {open && <IngredientsSheet key={open.start.dish.id} kit={kit} words={words} table={table} start={open.start} day={day} meal={open.meal} eats={eats} guest={theirs}
         back={open.back} find={find} isAdded={!!inDay(open.start.dish.id)}
-        onAdd={async (each, serving) => { const id = await onAdd(each); setAdded((now) => ({ ...now, [open.start.dish.id]: { id, eats, serving } })) }}
+        onAdd={async (each, serving) => { const id = await onAdd(each, serving); setAdded((now) => ({ ...now, [open.start.dish.id]: { id, eats, serving } })) }}
         onTakeOut={() => onTakeOut(added[open.start.dish.id].id)} onWay={(way) => onAnswers({ way, stop })}
-        onTonight={planned && open.meal === meal && eats === 'self' ? takeTonight : undefined}
+        isTonight={planned?.isTonight} onTake={planned && open.meal === meal && eats === 'self' ? takeTonight : undefined}
         onReason={onReason} onClose={() => setOpen(null)} />}
+      {topic && <GuideSheet topic={topic} onClose={() => onReason(null)} />}
+      {footer?.(stop)}
     </div>
   )
 }

@@ -1,42 +1,16 @@
 import { after, before, describe, it } from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 import { PLATE_WORDS } from '../src/components/plan/words.ts'
-import { draftPlan } from '../src/lib/cookbook/facts.ts'
 import { addDays } from '../src/lib/cookbook/numbers.ts'
-import type { Cookbook, MealPlan } from '../src/lib/cookbook/types.ts'
-import { fillPlan } from '../src/lib/cookbook/week.ts'
 import { todaysNutrition } from '../src/lib/todaysNutrition.ts'
 import { EMPTY_DATA, type AppData } from '../src/lib/types.ts'
-import { mealsOf } from '../tools/cookbook/people.mjs'
+import { book, email, ME, planBackend, plannedWeek, read } from './fixtures/mealPlan.ts'
 import { Backend, newAccount, startWebsite, TODAY, type Website } from './fixtures/website.ts'
 
-const ME = '00000000-0000-4000-8000-000000000001', email = 'first@example.test', hash = '/meal-plan/plate'
-const read = (name: string) => JSON.parse(readFileSync(new URL(`../shared/cookbook/${name}.json`, import.meta.url), 'utf8'))
-const book: Cookbook = { foods: read('foods'), dishes: read('dishes'), kitchens: read('kitchens'), steps: read('steps') }
+const hash = '/meal-plan/plate'
 const names = read('names/en'), words = PLATE_WORDS.en
 const photoOf = (photo: string, language = 'en'): string => read(`names/${language}`).dishes[book.dishes.find((dish) => dish.photo === photo)!.id]
-
-/** A server on which this plan runs, and what the website saved there. */
-function withPlan(plan: MealPlan) {
-  const backend = new Backend({ [email]: newAccount(ME) }), answer = backend.answer.bind(backend), saved: MealPlan[] = []
-  const row = { id: '00000000-0000-4000-8000-0000000000b1', user_id: ME, revision: 1, plan, ended_at: null }
-  backend.rows('meal_plans').push(row)
-  backend.replies.meal_plan_my_access = { allowed: true, paid_only: false }
-  backend.answer = async (route) => {
-    if (route.request().method() !== 'POST' || !route.request().url().endsWith('/rpc/save_meal_plan')) return answer(route)
-    const { p_plan } = route.request().postDataJSON()
-    saved.push(p_plan)
-    Object.assign(row, { revision: row.revision + 1, plan: p_plan })
-    return route.fulfill({ json: { accepted: true, row }, headers: { 'access-control-allow-origin': '*' } })
-  }
-  return { backend, saved }
-}
-const week = (): MealPlan => {
-  const goal = { kcal: 1900, protein: 110, carbs: 220, fat: 58 }
-  return fillPlan(draftPlan(goal, 'en', 7), TODAY, 7, { goal, lowest: 1200, meals: mealsOf('breakfast', 'lunch', 'snack', 'dinner') }, book).plan
-}
 
 describe('the plate of the meal plan', () => {
   let site: Website
@@ -67,13 +41,50 @@ describe('the plate of the meal plan', () => {
     assert.ok(Math.abs(await place() - before) < .5, 'the slider stays under the finger')
     await page.getByRole('button', { name: 'Italian', exact: true }).click()
     await title(page, photoOf('italian-2'))
+    // The kitchens lie below the plate on a phone. A small plate stays in sight and follows every tap, and brings the person back up.
+    const small = page.locator('.plate-small')
+    await page.evaluate(() => window.scrollTo(0, document.querySelector('.kitchens')!.getBoundingClientRect().top - 200))
+    await small.getByText(photoOf('italian-2')).waitFor()
+    await page.getByRole('button', { name: 'French', exact: true }).click()
+    await small.getByText(photoOf('french-2')).waitFor()
+    await page.waitForFunction(() => { const { top, bottom } = document.querySelector('.plate-small')!.getBoundingClientRect(); return top >= 64 && bottom < 170 })
+    await small.click()
+    await small.waitFor({ state: 'detached' })
 
     await page.getByRole('button', { name: `${words.eats.self.join('')}, ${words.ways.tailored.toLowerCase()}` }).click()
     const { rows } = newAccount(ME), { targets } = todaysNutrition({ ...EMPTY_DATA, profile: rows.profile[0], settings: rows.settings[0], programs: rows.programs, program_days: rows.program_days, exercises: rows.exercises } as unknown as AppData, TODAY)!
-    const said = Number(/(\d+) kcal/.exec(await page.getByRole('dialog').innerText())![1])
+    const said = Number(/(\d+)\skcal/.exec(await page.getByRole('dialog').innerText())![1])
     assert.ok(said > targets.kcal * .2 && said < targets.kcal * .5, `${said} of ${targets.kcal} kcal for one main meal`)
     assert.equal(await page.getByRole('dialog').getByRole('slider').count(), 0, 'nothing is asked about the person')
     assert.equal(backend.writes.some(({ table }) => table === 'save_meal_plan'), false, 'without a plan nothing is saved')
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
+  it('only ever shows whole photos, and the last dinner asked for stays', async () => {
+    const page = await open(new Backend({ [email]: newAccount(ME) }))
+    // The test website serves no files of public/.
+    await page.route('**/meal-photos/*', (route) => route.fulfill({ path: `public${new URL(route.request().url()).pathname}` }))
+    await page.reload()
+    await title(page, photoOf('mediterranean-0'))
+    const onPlate = () => page.evaluate(() => [...document.querySelectorAll<HTMLImageElement>('.plate-place :not(div)')].map((each) => {
+      const { width, height } = each.getBoundingClientRect(), plate = document.querySelector('.plate')!.getBoundingClientRect()
+      return `${each.src?.split('/').pop()} ${width === plate.width && height === plate.height ? 'whole' : 'cut'}`
+    }))
+    const rests = (photo: string) => page.waitForFunction((file) => {
+      const all = document.querySelectorAll<HTMLImageElement>('.plate-place img')
+      return all.length === 1 && all[0].src.endsWith(file) && all[0].getAnimations().every(({ playState }) => playState === 'finished')
+    }, `/${photo}.avif`)
+    await rests('mediterranean-0')
+    await page.getByRole('slider', { name: words.simple }).focus()
+    const seen: string[] = []
+    for (const key of ['ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowLeft', 'ArrowLeft']) {
+      await page.keyboard.press(key)
+      await page.waitForTimeout(90)
+      seen.push(...await onPlate())
+    }
+    await rests('mediterranean-1')
+    assert.deepEqual([...seen, ...await onPlate()].filter((each) => !/^mediterranean-\d\.avif whole$/.test(each)), [])
     assert.deepEqual(page.errors, [])
     await page.context().close()
   })
@@ -109,22 +120,26 @@ describe('the plate of the meal plan', () => {
   })
 
   it('saves the slider once after it has come to rest, also when the person leaves at once', async () => {
-    const { backend, saved } = withPlan(week()), page = await open(backend)
+    const { backend, saved } = planBackend(plannedWeek()), page = await open(backend)
     await page.getByRole('slider', { name: words.simple }).focus()
     for (const key of ['ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowLeft']) await page.keyboard.press(key)
-    await until(() => saved.length > 0)
-    assert.deepEqual(saved.map(({ answers }) => answers.stop), [2])
+    // The week made for another target is weighed again first, with the stop it had.
+    const stops = () => saved.map(({ answers }) => answers.stop).filter((stop, at, all) => at ? stop !== all[at - 1] || stop === 2 : stop > 0)
+    await until(() => stops().length > 0)
+    assert.deepEqual(stops(), [2])
     await page.keyboard.press('Home')
     await title(page, photoOf('mediterranean-0'))
     await page.evaluate(() => { location.hash = '/' })
-    await until(() => saved.length > 1)
-    assert.deepEqual(saved.map(({ answers }) => answers.stop), [2, 0])
+    await until(() => stops().length > 1)
+    assert.deepEqual(stops(), [2, 0])
     await page.context().close()
   })
 
   it('opened on one dinner of the plan, it changes that dinner and nothing else', async () => {
-    const plan = week(), dinner = plan.days[TODAY].dinner!, { backend, saved } = withPlan(plan)
-    const page = await open(backend, { hash: `${hash}?day=${TODAY}&meal=dinner` })
+    const { backend, saved } = planBackend(plannedWeek()), page = await open(backend, { hash: `${hash}?day=${TODAY}&meal=dinner` })
+    // The week made for another target is weighed again first.
+    await until(() => saved.length > 0)
+    const plan = saved.pop()!, dinner = plan.days[TODAY].dinner!
     await title(page, names.dishes[dinner.dish])
     await page.getByRole('slider', { name: words.simple }).focus()
     await page.keyboard.press('ArrowRight')
@@ -165,7 +180,7 @@ describe('the plate of the meal plan', () => {
     await page.reload()
     await page.getByRole('link', { name: 'Settings' }).waitFor()
     await page.waitForTimeout(1500)
-    assert.deepEqual(asked.filter((url) => /assets\/(dishes|foods|kitchens|steps|MealPlanPlate|en-|layers|meal-photos)/.test(url)), [])
+    assert.deepEqual(asked.filter((url) => /assets\/(dishes|foods|kitchens|steps|MealPlanPlate|en-|meal-photos)/.test(url)), [])
     await page.evaluate(() => { location.hash = '/meal-plan/plate' })
     await title(page, photoOf('mediterranean-0'))
     assert.ok(asked.some((url) => /assets\/dishes/.test(url)))

@@ -3,9 +3,11 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { canCook, dishFor, mayEat, sidesFor } from '../src/lib/cookbook/eater.ts'
 import { mealGoal } from '../src/lib/cookbook/goal.ts'
-import { measure, refitPlate, replaceFood, servePlate, sharePlate, totals } from '../src/lib/cookbook/plate.ts'
-import type { Cookbook, CookbookDish, PlanAnswers, PlanMeal } from '../src/lib/cookbook/types.ts'
+import { measure, replaceFood, servePlate, sharePlate, totals } from '../src/lib/cookbook/plate.ts'
+import { setTable, takeOff, weighAgain } from '../src/lib/cookbook/table.ts'
+import type { Cookbook, CookbookDish, PlanAnswers, PlanMeal, PlannedDish } from '../src/lib/cookbook/types.ts'
 import { DEFAULT_MEAL_BLOCKS, guideShare } from '../src/lib/mealBlocks.ts'
+import { mealsOf, newPlan } from '../tools/cookbook/people.mjs'
 
 const read = (name: string) => JSON.parse(readFileSync(new URL(`../shared/cookbook/${name}.json`, import.meta.url), 'utf8'))
 const book: Cookbook = { foods: read('foods'), dishes: read('dishes'), kitchens: read('kitchens'), steps: {} }
@@ -46,14 +48,29 @@ test('the original recipe keeps its proportions and only changes its size', () =
 })
 
 test('what the person set by hand stays, and the rest moves', () => {
-  const goal = mealGoal(day, 'dinner', all), before = servePlate(couscous, goal, { way: 'tailored', sides, book })
-  const foods = before.foods.map(([key, now]): [string, number] => [key, key === 'couscous_dry' ? 40 : now])
-  const after = refitPlate({ foods, way: 'tailored', hand: ['couscous_dry'] }, couscous, goal, { sides, book })
+  const goal = mealGoal(day, 'dinner', all), table = setTable(newPlan(day, answers()), { goal: day, lowest: 1500, meals: mealsOf(...all) }, book)
+  const planned: PlannedDish = {
+    dish: couscous.id, way: 'tailored', hand: ['couscous_dry'],
+    foods: table.serve(couscous, goal).foods.map(([key, now]) => [key, key === 'couscous_dry' ? 40 : now]),
+  }
+  const after = weighAgain(planned, goal, null, table)
   assert.equal(grams(after.foods, 'couscous_dry'), 40)
-  assert.notDeepEqual(after.foods, foods)
-  assert.ok(Math.abs(after.totals.kcal - goal.kcal) < Math.abs(totals(foods, book).kcal - goal.kcal))
-  const without = refitPlate({ foods: foods.filter(([key]) => key !== 'couscous_dry'), way: 'tailored', hand: ['couscous_dry'] }, couscous, goal, { sides, book })
+  assert.notDeepEqual(after.foods, planned.foods)
+  assert.ok(Math.abs(totals(after.foods, book).kcal - goal.kcal) < Math.abs(totals(planned.foods, book).kcal - goal.kcal))
+  const without = weighAgain(takeOff(planned, 'couscous_dry', goal, table), goal, null, table)
   assert.equal(grams(without.foods, 'couscous_dry'), undefined, 'a food taken off the plate stays off')
+})
+
+test('the rice of a dish gives way to nuts next to it, down to the recipe, but never to other bread', () => {
+  const salad = dish('TH12'), rice = (foods: readonly [string, number][]) => grams(foods, 'rice_cooked')!
+  const plate = (kcal: number, sides: string[]) => servePlate(salad, { kcal, protein: kcal * 0.073, carbs: kcal * 0.115, fat: kcal * 0.028 }, { way: 'tailored', sides, book })
+  const alone = plate(596, []), nuts = plate(596, ['walnut'])
+  assert.deepEqual(nuts.sides, ['walnut'])
+  assert.ok(Math.abs(nuts.totals.kcal - 596) < 596 * 0.03, `${nuts.totals.kcal} kcal`)
+  assert.ok(rice(nuts.foods) < rice(alone.foods) && rice(nuts.foods) >= rice(salad.foods))
+  const bread = plate(1100, ['bread'])
+  assert.deepEqual(bread.sides, ['bread'])
+  assert.equal(rice(bread.foods), rice(plate(1100, []).foods))
 })
 
 test('one pot for two gives everyone a share of everything', () => {

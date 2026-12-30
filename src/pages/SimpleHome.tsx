@@ -39,6 +39,7 @@ import { dayLabel } from '../lib/dayLabel'
 import { readableError, translateInterfaceText, useLanguage } from '../lib/i18n'
 import { useOrbitStore } from '../orbit/store/OrbitStore'
 import { missionLabel } from '../orbit/domain/analysis'
+import { PlanDoor } from '../components/plan/PlanDoor'
 import { NutritionGlance } from '../components/food/NutritionGlance'
 import { ManualWorkoutLogger, TodayManualWorkoutCard } from '../components/workout/ManualWorkoutLogger'
 import { QuickWorkoutLauncher } from '../components/workout/QuickWorkoutLauncher'
@@ -1082,6 +1083,8 @@ export function SimpleHome() {
           </GlassCard>
         </Link>
       )}
+
+      {selectedDate === today && <PlanDoor place="simple" goal={nutritionPrescription} />}
 
       <Reorder.Group
         axis="y"

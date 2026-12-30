@@ -218,7 +218,7 @@ interface StoreValue {
   recordFitnessEvidence: (evidence: NormalizedFitnessEvidence) => void
   mealPlan: StoredPlan
   /** `edit` gets the plan as it stands now, or null when none is running. */
-  changeMealPlan: (edit: (plan: MealPlan | null) => MealPlan) => void
+  changeMealPlan: (edit: (plan: MealPlan | null) => MealPlan | null) => void
   endMealPlan: () => void
   refresh: () => Promise<void>
   refreshAppAccess: (options?: RefreshAppAccessOptions) => Promise<void>
@@ -1946,7 +1946,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     }
   }, [adoptSession])
 
-  const mealPlan = useMemo(() => storedPlan(planRecord), [planRecord])
+  // Without a server there is nobody to ask.
+  const mealPlan = useMemo(() => storedPlan({ ...planRecord, isKnown: planRecord.isKnown || isLocalMode }), [planRecord])
   const syncStatus: SyncStatus = isLocalMode ? 'local'
     : queueLen > 0 || mealPlan.waiting && mealPlan.allowed || !online ? 'queued' : 'synced'
 

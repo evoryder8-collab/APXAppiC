@@ -1,5 +1,5 @@
 import { isLeftOut } from './eater.ts'
-import type { Cookbook, Diet, MealPlan, OwnRecipe, PlanAnswers, PlannedDish } from './types.ts'
+import type { Box, Cookbook, Diet, MealPlan, OwnRecipe, PlanAnswers, PlannedDish } from './types.ts'
 
 /** Two phones changed the same plan. shared/cookbook/merge-cases.json holds the rules, for this file and for PlanMerge.swift. */
 
@@ -27,8 +27,8 @@ const eachField = (rule: (key: string) => Rule): Rule => (base, mine, theirs) =>
   return Object.fromEntries(all.filter(([, value]) => value !== undefined))
 }
 
-/** A list both sides changed keeps the entries of both. */
-const unite = (key: (entry: unknown) => unknown = (entry) => entry): Rule => (base, mine, theirs) => {
+/** A list both sides changed keeps the entries of both. `rule` is for an entry both have. */
+const unite = (key: (entry: unknown) => unknown = (entry) => entry, rule: Rule = pick): Rule => (base, mine, theirs) => {
   if (sameJSON(mine, base)) return theirs
   if (sameJSON(theirs, base)) return mine
   const m = (mine ?? []) as unknown[], t = (theirs ?? []) as unknown[]
@@ -36,13 +36,18 @@ const unite = (key: (entry: unknown) => unknown = (entry) => entry): Rule => (ba
   return [
     ...t.map((entry) => {
       const own = twin(m, entry)
-      return own === undefined ? entry : pick(twin((base ?? []) as unknown[], entry), own, entry)
+      return own === undefined ? entry : rule(twin((base ?? []) as unknown[], entry), own, entry)
     }),
     ...m.filter((entry) => twin(t, entry) === undefined),
   ]
 }
 // The iPhone writes ids in capitals.
-const byId = unite((entry) => (entry as { id: string }).id.toLowerCase())
+const id = (entry: unknown) => (entry as { id: string }).id.toLowerCase()
+const byId = unite(id)
+
+/** When both sides changed a box, it is gone if either says so. */
+const box: Rule = (base, mine, theirs) =>
+  !sameJSON(mine, base) && !sameJSON(theirs, base) && !(mine as Box).gone && (theirs as Box).gone ? theirs : pick(base, mine, theirs)
 
 const strictest: Rule = (base, mine, theirs) =>
   sameJSON(mine, base) ? theirs : sameJSON(theirs, base) ? mine
@@ -92,6 +97,7 @@ export function mergePlan(base: MealPlan | null, mine: MealPlan, theirs: MealPla
     recipes: () => recipes,
     swaps: unite(),
     bought: eachField(() => unite()),
+    batches: unite(id, eachField((key) => key === 'boxes' ? unite(id, box) : pick)),
     days: () => Object.fromEntries(Object.entries(days).filter(([, meals]) => Object.keys(meals).length)),
   }
   return eachField((key) => rules[key] ?? pick)(base, mine, theirs) as MealPlan

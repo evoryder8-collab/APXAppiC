@@ -123,13 +123,16 @@ final class PlanRecordTests: XCTestCase {
     }
 
     func testAnAllergyWaitingHereGoesOverToThePlanThatRunsNow() throws {
+        let boxes = MealPlan.Batch(id: "a", dish: "RO103", meal: "lunch", day: "2026-12-30", portions: [:],
+                                   boxes: [.init(id: "b", of: "me", place: "fridge")])
         let here = PlanRecord(row: PlanRow(id: UUID(), revision: 1, plan: filled(shared.start)))
-            .changed(today: "2026-12-30") { var plan = $0!; plan.answers.leaveOut.append("nuts"); plan.seed = 99; return plan }
+            .changed(today: "2026-12-30") { var plan = $0!; plan.answers.leaveOut.append("nuts"); plan.seed = 99; plan.batches = [boxes]; return plan }
         let theirs = PlanRow(id: UUID(), revision: 1, plan: filled(shared.start))
         let after = here.answered(.refused(theirs), to: try XCTUnwrap(here.unsent), book: book)
         let plan = try XCTUnwrap(after.shown.plan)
         XCTAssertEqual(after.unsent?.id, theirs.id)
         XCTAssertEqual(plan.answers.leaveOut, ["nuts"])
+        XCTAssertEqual(plan.batches, [boxes], "What was cooked is in the fridge, whichever plan runs.")
         XCTAssertEqual(plan.seed, 7)
         XCTAssertEqual(plan.days.values.flatMap(\.values).filter(holdsNuts), [])
 
@@ -138,11 +141,21 @@ final class PlanRecordTests: XCTestCase {
 
     func testOnlyEightWeeksStayAndTheListsWithThem() throws {
         let day = MealPlan.Dish(dish: "AR136", foods: [], way: .original)
+        func pot(_ id: String, _ day: String, _ gone: [String?]) -> MealPlan.Batch {
+            .init(id: id, dish: "RO103", meal: "lunch", day: day, portions: [:], boxes: gone.enumerated().map { index, on in
+                .init(id: "\(id)\(index)", of: "me", place: "freezer", gone: on.map { .init(day: $0, how: "eaten") })
+            })
+        }
         let changed = PlanRecord().changed(today: "2026-12-30") { _ in
             var plan = MealPlan(madeFor: .init(kcal: 2_000, protein: 130, carbs: 210, fat: 65), seed: 7)
             for key in ["2026-11-03", "2026-11-04", "2027-01-02"] { (plan.days[key], plan.bought[key]) = (["dinner": day], ["onion"]) }
+            plan.batches = [
+                pot("old, one left", "2026-09-01", ["2026-09-02", nil]), pot("thirty days", "2026-11-20", ["2026-11-22", "2026-11-30"]),
+                pot("one day more", "2026-11-20", ["2026-11-29", "2026-11-22"]),
+            ]
             return plan
         }
+        XCTAssertEqual(changed.shown.plan?.batches?.map(\.id), ["old, one left", "thirty days"], "Boxes stay thirty days after the last one is gone.")
         XCTAssertEqual(changed.shown.plan?.days.keys.sorted(), ["2026-11-04", "2027-01-02"])
         XCTAssertEqual(changed.shown.plan?.bought.keys.sorted(), ["2026-11-04", "2027-01-02"])
     }
@@ -304,6 +317,42 @@ final class MealPlanStoreTests: XCTestCase {
             XCTAssertEqual(plan?.seed, 99, "The rest of the change does.")
         }
         XCTAssertEqual(plans.row?.revision, 3)
+        await app.signOut()
+    }
+
+    /// Boxes come with a later build, and other apps may know more than this one. What they wrote has to come back out.
+    func testBoxesAndWhateverOnlyANewerAppKnowsComeThroughLoadChangeAndSave() async throws {
+        let boxes = try JSONDecoder().decode(JSONValue.self, from: Data(#"""
+        [{"id":"a","dish":"RO103","meal":"lunch","day":"\#(today)","later":1,"portions":{"me":[["rice_dry",75]]},
+          "boxes":[{"id":"b","of":"me","place":"freezer","later":2},{"id":"c","of":"me","place":"a cool bag","gone":{"day":"\#(today)","how":"given away"}}]}]
+        """#.utf8))
+        var raw = try XCTUnwrap(PlanRecord.json(plan("AR136"))?.objectValue)
+        let dinner = try XCTUnwrap(raw["days"]?[today]?["dinner"]?.objectValue).merging(["later": .array([.bool(true)])]) { $1 }
+        (raw["later"], raw["batches"]) = (.string("kept"), boxes)
+        raw["days"] = .object([today: .object(["dinner": .object(dinner)])])
+        plans.state.withLock { [raw] in $0.row = PlanRow(id: UUID(), revision: 1, plan: .object(raw)) }
+        let phone = try await StubPhone(signInAge: 600)
+        try connect(phone)
+        let app = try await start(phone), book = Cookbook.shared!, tomorrow = PlanNumbers.addDays(today, 1)
+        let arrived = await eventually { app.mealPlan?.plan != nil }
+        XCTAssertTrue(arrived)
+
+        try await app.changeMealPlan { [today] in
+            var plan = $0!
+            plan.answers.stop = 1
+            plan.answers.kitchens = ["italian"]
+            plan.days[today]?["dinner"]?.hand = ["salt"]
+            let facts = PlanFacts(goal: .init(kcal: 2_600, protein: 160, carbs: 300, fat: 80), lowest: 1_500, meals: [.init(meal: "dinner", time: "19:00")])
+            return PlanWeek.fillPlan(PlanWeek.clearPlan(plan, from: today), from: today, days: 2, facts, book).plan
+        }
+        let saved = await eventually { self.plans.row?.revision == 2 }
+        XCTAssertTrue(saved)
+        let stored = plans.row?.plan
+        XCTAssertNotNil(stored?["days"]?[tomorrow]?["dinner"], "The week was filled.")
+        XCTAssertEqual(stored?["days"]?[today]?["dinner"]?["hand"], .array([.string("salt")]))
+        XCTAssertEqual(stored?["days"]?[today]?["dinner"]?["later"], .array([.bool(true)]))
+        XCTAssertEqual(stored?["later"], .string("kept"))
+        XCTAssertEqual(stored?["batches"], boxes)
         await app.signOut()
     }
 

@@ -34,14 +34,19 @@ function bestOf(dishes: readonly CookbookDish[], goal: Goal, table: Table): Cook
 
 export type Shown = { dish: CookbookDish; /** Not from the first kitchen, because that one has nothing here. */ from?: string }
 
-/** The dish of this stop: the one with a photo first, then any other of this kitchen, then the next kitchens. */
+/** The main dinner of a place (`thai-1`), the second one for whoever cannot eat it (`thai-1v`), any other dish with a photo, the
+ * rest. Dishes of other kitchens are Pure as well, but Pure has dinners of its own. */
+const rankOf = ({ kitchen, stop, photo }: CookbookDish, kitchens: readonly string[]): number => {
+  const place = kitchens.includes(kitchen) ? [`${kitchen}-${stop}`, `${kitchen}-${stop}v`].indexOf(photo ?? '') : -1
+  return place >= 0 ? place : photo ? 2 : 3
+}
+
+/** The dish of this stop: the highest rank this person may eat in this kitchen, then the next kitchens. */
 export function dishAt(table: Table, day: string, meal: PlanMeal, stop: Stop): Shown | null {
   const goal = goalOf(day, meal, table.facts), here = offeredAt(table, meal, stop), [chosen, region, others] = kitchensAround(table.plan.answers, table.book)
   for (const kitchens of [...chosen.map((kitchen) => [kitchen]), region, others]) {
-    const found = here.filter((dish) => kitchens.some((kitchen) => table.isOf(dish, kitchen))), photos = found.filter((dish) => dish.photo)
-    // Dishes of other kitchens are Pure as well, but Pure has photos of its own.
-    const own = photos.filter((dish) => kitchens.includes(dish.kitchen)), first = own.length ? own : photos
-    const dish = first.length === 1 ? first[0] : bestOf(first.length ? first : found, goal, table)
+    const found = here.filter((dish) => kitchens.some((kitchen) => table.isOf(dish, kitchen))), highest = Math.min(...found.map((dish) => rankOf(dish, kitchens)))
+    const first = found.filter((dish) => rankOf(dish, kitchens) === highest), dish = first.length === 1 ? first[0] : bestOf(first, goal, table)
     if (dish) return kitchens[0] === chosen[0] ? { dish } : { dish, from: dish.kitchen }
   }
   return null
@@ -111,10 +116,11 @@ export function servePlanned(table: Table, dish: CookbookDish, planned: PlannedD
 }
 
 const OF_THE_PLATE: readonly PlanReason['kind'][] = ['plain_chicken', 'your_hand', 'less_salt']
-/** For this one meal of the plan. */
-export const forTonight = (serving: Serving): PlannedDish => ({
-  ...planned(serving), mine: true, why: [{ kind: 'tonight_only' }, ...serving.why.filter(({ kind }) => OF_THE_PLATE.includes(kind))],
-})
+/** For this one meal of the plan. "Only for tonight" would be wrong under Thursday's lunch. */
+export const forTonight = (serving: Serving, isTonight = true): PlannedDish => {
+  const why = serving.why.filter(({ kind }) => OF_THE_PLATE.includes(kind))
+  return { ...planned({ ...serving, why: isTonight ? [{ kind: 'tonight_only' }, ...why] : why }), mine: true }
+}
 
 export const besides = (table: Table, dish: CookbookDish): string[] =>
   sidesFor(dish, table.plan.answers, new Set([...table.facts.hidden ?? [], ...table.away]), table.book)

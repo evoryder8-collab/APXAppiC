@@ -63,9 +63,6 @@ final class MealPlanCasesTests: XCTestCase {
                 dish(given.read("dish")), given.read("goal"), way: given.read("way"), sides: given.read("sides"),
                 fixed: given.has("fixed") ? given.read("fixed") : [:], book: book
             ))
-        case "refitPlate":
-            let planned: MealPlan.Dish = try given.read("planned")
-            return try json(PlanPlate.refitPlate(planned, dish(planned.dish), given.read("goal"), sides: given.read("sides"), book: book))
         case "sharePlate":
             let (pot, shares) = try PlanPlate.sharePlate(
                 dish(given.read("dish")), given.read("goals"), way: given.read("way"), sides: given.read("sides"), book: book
@@ -134,7 +131,7 @@ final class MealPlanCasesTests: XCTestCase {
                 .object(["food": .string($0.food), "aisle": .string($0.aisle.rawValue), "need": .number($0.need), "buy": .number($0.buy),
                          "packs": $0.packs.map(JSONValue.number) ?? .null])
             })
-        case "keeps": return try json(dishes().map { PlanEater.keeps($0, book) })
+        case "keeps": return try json(dishes().map { PlanEater.keeps($0) })
         case "dayMinutes":
             let plan: MealPlan = try given.read("plan")
             return try json(given.read("days", [String].self).map { PlanWeek.dayMinutes(plan, $0, book) })
