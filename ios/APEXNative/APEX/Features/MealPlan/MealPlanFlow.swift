@@ -78,6 +78,15 @@ enum MealPlanFlow {
         return settled(next, from: start, days: max(week - PlanNumbers.daysBetween(today, start), PlanNumbers.daysBetween(start, last) + 1), today: today, facts, book)
     }
 
+    /// The same for a plan that a screen was `opened` with and hands back changed. A dish and the swaps in it stay as well, as far as
+    /// the new answers allow it.
+    static func answered(_ now: MealPlan, from opened: MealPlan, to next: MealPlan, today: String, _ facts: PlanFacts, _ book: Cookbook) -> PlanWeek.Filled {
+        let merged = PlanMerge.plan(from: opened, to: next, onto: now, book: book)
+        var before = merged
+        before.answers = now.answers
+        return answered(before, merged.answers, today: today, facts, book)
+    }
+
     /// The empty meals filled, and today around what was eaten.
     private static func settled(_ plan: MealPlan, from start: String, days: Int, today: String, _ facts: PlanFacts, _ book: Cookbook) -> PlanWeek.Filled {
         var known = facts
@@ -286,11 +295,12 @@ enum MealPlanFlow {
             let isOnList = list.map { spot.day >= $0 } ?? false
             next.days[spot.day]?[spot.meal]?.foods = isOnList ? foods.filter { food in planned.foods.contains { $0.food == food.food } } : foods
         }
-        guard !plan.answers.guests.isEmpty else { return next }
+        let guests = plan.answers.guests.eatAlong
+        guard !guests.isEmpty else { return next }
         for (day, meals) in next.days {
             guard let dinner = meals["dinner"] else { continue }
             let mine = PlanGoal.goalOf(day, "dinner", facts).kcal
-            let share = plan.answers.guests.reduce(1) { $0 + PlanGoal.goalOf(day, "dinner", facts.of($1)).kcal / max(1, mine) }
+            let share = guests.reduce(1) { $0 + PlanGoal.goalOf(day, "dinner", facts.of($1)).kcal / max(1, mine) }
             next.days[day]?["dinner"]?.foods = dinner.foods.map { .init($0.food, $0.grams * share) }
         }
         return next

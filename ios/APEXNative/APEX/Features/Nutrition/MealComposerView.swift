@@ -428,8 +428,13 @@ struct MealComposerView: View {
 
     private var suggestions: [UsualMeal.Suggestion] {
         session.profile.map {
-            UsualMeal.suggestions(block: draft.mealSlot, on: draft.localDate, ownerID: $0.userID, data: session.data)
+            UsualMeal.suggestions(block: draft.mealSlot, on: draft.localDate, ownerID: $0.userID, data: session.data, plan: session.planMenu)
         } ?? []
+    }
+
+    /// The dish of the plan for this meal, also when something else is logged there already.
+    private var planned: UsualMeal.Suggestion? {
+        session.profile.flatMap { session.planMenu?.meal(draft.mealSlot, on: draft.localDate, ownerID: $0.userID, data: session.data) }
     }
 
     /// What this person usually eats now. One tap fills the page, and only Save logs it.
@@ -442,7 +447,7 @@ struct MealComposerView: View {
                 ForEach(Array(suggestions.enumerated()), id: \.element.id) { index, suggestion in
                     usualMealRow(
                         suggestion.items, reason: suggestion.reason(on: draft.localDate, language: language), identifier: "usual-meal-\(index)",
-                        name: suggestion.name
+                        name: suggestion.name, isPlanned: suggestion.planned != nil
                     )
                     if suggestion.id == hintedMeal {
                         TipRow(text: language.text("You built this one by hand last time. Tap it and every food is filled in."),
@@ -466,8 +471,9 @@ struct MealComposerView: View {
     }
 
     private func usualMealRow(
-        _ items: [MealComposerItem], reason: String, identifier: String, name: String? = nil
+        _ items: [MealComposerItem], reason: String, identifier: String, name: String? = nil, isPlanned: Bool = false
     ) -> some View {
+        let foods = items.foodNames(in: session.data.foods, language: language.language).joined(separator: ", ")
         let kcal = Int(items.reduce(0) { $0 + $1.nutrients.kcal }.rounded())
         return Button {
             guard draft.items.isEmpty else { return }
@@ -478,7 +484,7 @@ struct MealComposerView: View {
         } label: {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(items.foodNames(in: session.data.foods, language: language.language).joined(separator: ", "))
+                    Text(isPlanned ? name ?? foods : foods)
                         .font(APEXFont.body(15, weight: .bold, cap: 30))
                         .foregroundStyle(APEXColor.ink)
                     Text("\(reason) · \(language.format("%d kcal", kcal).unbroken)")
@@ -729,19 +735,14 @@ struct MealComposerView: View {
                             .accessibilityIdentifier("meal-guide-save")
                         }
                     } else {
+                        // A programme written for this person comes first.
+                        let planned = planned, isWritten = session.data.profile?.bespokePersona != nil
+                        if let planned, !isWritten {
+                            planList(planned)
+                            Divider()
+                        }
                         ForEach(Array(guideSections.enumerated()), id: \.offset) { _, section in
-                            if let title = section.title {
-                                HStack(spacing: 8) {
-                                    Text(language.text(title))
-                                        .font(APEXFont.mono(9, weight: .bold))
-                                        .tracking(1.1)
-                                        .foregroundStyle(APEXColor.amberDeep)
-                                        .layoutPriority(1) // the line takes what the words leave
-                                    Rectangle()
-                                        .fill(APEXColor.amber.opacity(0.16))
-                                        .frame(height: 1)
-                                }
-                            }
+                            if let title = section.title { guideTitle(title) }
                             ForEach(Array(section.foods.enumerated()), id: \.offset) { index, line in
                                 HStack(spacing: 10) {
                                     indexBadge(index + 1)
@@ -767,10 +768,65 @@ struct MealComposerView: View {
                                 .background(.white.opacity(0.72), in: RoundedRectangle(cornerRadius: 16))
                             }
                         }
+                        if let planned, isWritten {
+                            Divider()
+                            planList(planned)
+                        }
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
+        }
+    }
+
+    private func guideTitle(_ title: String) -> some View {
+        HStack(spacing: 8) {
+            Text(language.text(title))
+                .font(APEXFont.mono(9, weight: .bold))
+                .tracking(1.1)
+                .textCase(.uppercase)
+                .foregroundStyle(APEXColor.amberDeep)
+                .layoutPriority(1) // the line takes what the words leave
+            Rectangle()
+                .fill(APEXColor.amber.opacity(0.16))
+                .frame(height: 1)
+        }
+    }
+
+    /// Each food goes in with the grams of the plan.
+    @ViewBuilder
+    private func planList(_ meal: UsualMeal.Suggestion) -> some View {
+        guideTitle("From your plan")
+        Text(meal.name)
+            .font(APEXFont.body(15, weight: .bold, cap: 30))
+            .foregroundStyle(APEXColor.ink)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("meal-guide-plan")
+        ForEach(Array(meal.items.enumerated()), id: \.offset) { _, item in
+            let isIn = draft.items.contains { $0.foodID == item.foodID }
+            let line = "\(language.format("%d g", Int(item.equivalentAmount.rounded())).unbroken) \(item.name)"
+            HStack(spacing: 10) {
+                Text(line)
+                    .font(APEXFont.body(14, weight: .bold, cap: 25))
+                    .foregroundStyle(APEXColor.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer(minLength: 6)
+                Button {
+                    withAnimation(.snappy) { draft.items.append(item) }
+                } label: {
+                    Image(systemName: isIn ? "checkmark" : "plus")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(APEXColor.amberDeep)
+                        .frame(width: 34, height: 34)
+                        .background(Circle().stroke(APEXColor.amber.opacity(isIn ? 0 : 0.55), lineWidth: 1.5))
+                }
+                .buttonStyle(.plain)
+                .disabled(isIn)
+                .accessibilityLabel("\(language.text("Add")): \(line)")
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 11)
+            .background(.white.opacity(0.72), in: RoundedRectangle(cornerRadius: 16))
         }
     }
 

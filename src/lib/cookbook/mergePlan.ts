@@ -1,5 +1,5 @@
 import { isLeftOut } from './eater.ts'
-import type { Box, Cookbook, Diet, MealPlan, OwnRecipe, PlanAnswers, PlannedDish } from './types.ts'
+import { ALLERGENS, APPLIANCES, type Box, type Cookbook, type Diet, type MealPlan, type OwnRecipe, type PlanAnswers, type PlannedDish } from './types.ts'
 
 /** Two phones changed the same plan. shared/cookbook/merge-cases.json holds the rules, for this file and for PlanMerge.swift. */
 
@@ -54,6 +54,20 @@ const strictest: Rule = (base, mine, theirs) =>
     : STRICTER[Math.max(STRICTER.indexOf(mine as Diet), STRICTER.indexOf(theirs as Diet))]
 
 const ANSWERS: Record<string, Rule> = { leaveOut: unite(), diet: strictest, guests: byId }
+const mergeAnswers = eachField((key) => ANSWERS[key] ?? pick)
+
+/** What was ticked and unticked on a list that showed `seen`, put on what stands there by now. In one order, so ticking something
+ * off and on again changes nothing. */
+export function ticked<T>(order: readonly T[], seen: T[], now: T[], theirs: T[]): T[] {
+  const all = [...new Set([...order, ...theirs, ...seen, ...now])], isTouched = (each: T) => now.includes(each) !== seen.includes(each)
+  return all.some(isTouched) ? all.filter((each) => (isTouched(each) ? now : theirs).includes(each)) : theirs
+}
+
+/** The answers given on a page that showed `seen`, put on those another tab of this browser may have saved since. */
+export const answersOn = (seen: PlanAnswers, now: PlanAnswers, theirs: PlanAnswers): PlanAnswers => ({
+  ...mergeAnswers(seen, now, theirs) as PlanAnswers,
+  leaveOut: ticked(ALLERGENS, seen.leaveOut, now.leaveOut, theirs.leaveOut), appliances: ticked(APPLIANCES, seen.appliances, now.appliances, theirs.appliances),
+})
 
 function forbids(diet: Diet, tags: string[], animal?: boolean): boolean {
   const has = (...some: string[]) => some.some((tag) => tags.includes(tag))
@@ -82,7 +96,7 @@ function mayStay(meal: PlannedDish, planned: PlanAnswers[], answers: PlanAnswers
 
 /** `base` is the plan both sides started from. Fields this app does not know go through like every other. */
 export function mergePlan(base: MealPlan | null, mine: MealPlan, theirs: MealPlan, book: Book): MealPlan {
-  const answers = eachField((key) => ANSWERS[key] ?? pick)(base?.answers, mine.answers, theirs.answers) as PlanAnswers
+  const answers = mergeAnswers(base?.answers, mine.answers, theirs.answers) as PlanAnswers
   const recipes = byId(base?.recipes, mine.recipes, theirs.recipes) as OwnRecipe[]
   const meal: Rule = (before, m, t) => {
     const chosen = pick(before, m, t)

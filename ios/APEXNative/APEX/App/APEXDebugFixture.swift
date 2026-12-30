@@ -363,6 +363,7 @@ enum APEXDebugFixture {
     /// A plain account on the Simple page whose Next card shows one kind of step, at whatever hour the test runs:
     /// "usual", "yesterday", "first", "planned", "coming", "supplements", "workout", "water" or "done".
     /// "evening" has everything but its supplements, so one tap completes the day. "joined" is the day the person signed up.
+    /// "plan" has never logged a meal and gets the dinner of a meal plan, once `planMeals` has made it.
     static func nextCard(_ kind: String, in data: inout DashboardData) {
         guard let owner = data.profile?.userID, let breakfast = data.loggedMeals.first else { return }
         let today = data.accountDay()
@@ -371,7 +372,10 @@ enum APEXDebugFixture {
             .object(["id": .string(id), "time": .string(time), "enabled": .bool(enabled)])
         }
         // Breakfast lasts all day, so no other meal can end it. Only the coming lunch follows it.
-        data.settings?.addons["meal_blocks"] = .object(["blocks": .array([
+        data.settings?.addons["meal_blocks"] = .object(["blocks": .array(kind == "plan" ? [
+            block("dinner", "00:00", true), block("breakfast", "23:58", true), block("lunch", "23:59", true),
+            block("snack", "16:00", false), block("post_workout", "21:00", false),
+        ] : [
             block("breakfast", "00:00", true), block("lunch", "23:59", ["coming", "evening"].contains(kind)),
             block("snack", "16:00", false), block("dinner", "19:00", kind == "evening"), block("post_workout", "21:00", false),
         ])])
@@ -400,7 +404,7 @@ enum APEXDebugFixture {
             eat("breakfast", daysAgo: day)
             if kind == "coming" { eat("lunch", daysAgo: day) }
         }
-        if !["usual", "yesterday", "first", "planned", "joined"].contains(kind) { eat("breakfast", daysAgo: 0) }
+        if !["usual", "yesterday", "first", "planned", "plan", "joined"].contains(kind) { eat("breakfast", daysAgo: 0) }
         if kind == "evening" {
             eat("lunch", daysAgo: 0)
             eat("dinner", daysAgo: 0)
@@ -449,6 +453,14 @@ enum APEXDebugFixture {
                 confirmationHaptics: true, motionIntensity: "subtle", createdAt: "\(today)T00:00:00Z", updatedAt: "\(today)T00:00:00Z"
             )
         }
+    }
+
+    /// A week as the plan's own pages make it, for the places outside them.
+    @MainActor static func planMeals(in session: AppSession) async {
+        guard let book = Cookbook.shared, var facts = await session.planFacts(book) else { return }
+        facts.now = nil
+        let week = MealPlanFlow.tended(.draft(for: facts.goal, in: .english, seed: 1), today: session.data.accountDay(), facts, book).plan
+        try? await session.changeMealPlan { _ in week }
     }
 
     /// Habits that each earn a hint: "water" is 330 ml typed on three days, "meal-time" a breakfast around 08:30 that is

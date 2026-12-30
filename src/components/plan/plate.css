@@ -101,7 +101,7 @@ button.reason::after { content: ''; position: absolute; inset: -13px 0; }
 .stops { position: relative; display: flex; justify-content: space-between; }
 .stops button:nth-child(2) { position: absolute; left: calc(23px + (100% - 46px) / 3); translate: -46%; }
 .stops button:nth-child(3) { position: absolute; left: calc(23px + (100% - 46px) * 2 / 3); translate: -66%; }
-.stops button { min-height: 44px; padding: 0 5px; color: var(--soft); font-size: 13px; white-space: nowrap; }
+.stops button { min-width: 44px; min-height: 44px; padding: 0 5px; color: var(--soft); font-size: 13px; white-space: nowrap; }
 .stops button[aria-pressed=true] { color: #fff; font-weight: 640; }
 .for-whom { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 46px; border-top: 1px solid var(--line); font-size: 14px; font-weight: 560; border-radius: 0 0 22px 22px; }
 .for-whom svg { flex: none; width: 19px; height: 19px; }
@@ -260,7 +260,8 @@ html:has(.plan-sheet[open]) { overflow: hidden; }
   .numbers b { font-size: 32px; }
   .plan-sheet { inset: 0; height: fit-content; margin: auto; border-bottom: 1px solid rgba(255, 255, 255, .18); border-radius: 30px; }
 }
-@media (max-width: 359px) { .stops button { padding: 0 2px; font-size: 12px; } .main-button { padding: 0 14px; } }
+@media (max-width: 374px) { .stops button { padding: 0 2px; } }
+@media (max-width: 359px) { .stops button { font-size: 12px; } .stops button:nth-child(2) { translate: -39%; } .main-button { padding: 0 14px; } }
 @media (prefers-reduced-motion: reduce) { .plate-room, .plate-room *, .plan-sheet { transition: none !important; animation: none !important; } }
 .plate-waiting { --a: #4fd0ff; --b: #4f7dff; --warm: 1; display: grid; justify-items: center; align-content: center; gap: 14px; min-height: 55dvh; text-align: center; }
 .plate-waiting h1 { max-width: 20ch; font-size: 24px; font-weight: 700; line-height: 1.2; letter-spacing: -.02em; text-wrap: balance; }

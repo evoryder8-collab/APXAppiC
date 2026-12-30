@@ -9,6 +9,7 @@ import { dishFor, isPure, keeps, mayEat, sidesFor } from '../../src/lib/cookbook
 import { foodFinder } from '../../src/lib/cookbook/finder.ts'
 import { knowing, lineInTheWay, withRecipe } from '../../src/lib/cookbook/flow.ts'
 import { goalOf, mealGoal, stillToCome } from '../../src/lib/cookbook/goal.ts'
+import { eatAlong } from '../../src/lib/cookbook/guest.ts'
 import { habit, learnHand, learnSwaps } from '../../src/lib/cookbook/learn.ts'
 import { brokenWeek, countPlate, helpsFor } from '../../src/lib/cookbook/limits.ts'
 import { addDays, daysBetween, dice, inOrder, round } from '../../src/lib/cookbook/numbers.ts'
@@ -68,6 +69,7 @@ export const CALLS = {
     }
   },
   keepsDishes: ({ before, after }) => after.map((each) => keepsDishes(before, each)),
+  eatAlong: ({ guests }) => eatAlong(guests).map(({ name }) => name),
   sidesFor: ({ dish, answers, hidden }, { book, find }) => sidesFor(dishFor(find(dish), answers, book), answers, new Set(hidden), book),
   /** The warnings of a dish, and again after every swap. */
   cautions: ({ dish, swaps }, { book, find }) => {
@@ -209,6 +211,8 @@ function questions() {
     { ...before, stop: 2 }, { ...before, diet: 'vegan' }, { ...before, leaveOut: ['milk'] }, { ...before, kitchens: ['italian', 'thai'] }, { ...before, appliances: ['microwave', 'hob', 'oven'], stop: 0 },
     { ...before, guests: [{ id: 'B6B1C1D0-0000-4000-8000-000000000001', name: '', sex: 'female', kg: 60, goal: 'maintain', level: 'light' }] },
   ] })
+  const guest = { id: 'B6B1C1D0-0000-4000-8000-000000000001', name: 'Mia', sex: 'female', kg: 60, goal: 'maintain', level: 'light' }
+  ask('who was only picked on a plate does not eat along every evening', 'eatAlong', { guests: [{ ...guest, onPlate: true }, { ...guest, id: 'B6B1C1D0-0000-4000-8000-000000000002', name: 'Leo' }] })
   ask('what lies next to a dish', 'sidesFor', { dish: 'ME06', answers: who(), hidden: ['banana'] })
   ask('what lies next to a breakfast for a vegan', 'sidesFor', { dish: 'AR178', answers: who({ diet: 'vegan' }), hidden: [] })
 

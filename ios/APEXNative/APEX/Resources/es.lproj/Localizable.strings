@@ -791,6 +791,7 @@
 "Meal reminder" = "Recordatorio de comida";
 "Supplement reminder" = "Recordatorio de suplementos";
 "Your usual: %@, %d kcal" = "Lo de siempre: %@, %d kcal";
+"From your plan: %@, %d kcal" = "De tu plan: %@, %d kcal";
 "What are you having?" = "¿Qué vas a comer?";
 "Log it" = "Registrar";
 "Taken" = "Tomado";
@@ -3652,6 +3653,9 @@
 "Linoleic acid (LA)" = "Ácido linoleico (LA)";
 "Other nutrient" = "Otro nutriente";
 "Food data acknowledgements" = "Reconocimientos de datos alimentarios";
+"Where the numbers come from" = "De dónde salen los números";
+"The foods of the meal plan" = "Los alimentos del plan de comidas";
+"The values come from these tables. FITR MAX rounded them and took the fibre out of the carbohydrate where a table counts it in. None of these institutions endorses FITR MAX." = "Los valores salen de estas tablas. FITR MAX los ha redondeado y ha restado la fibra de los carbohidratos donde una tabla la incluye. Ninguna de estas instituciones respalda FITR MAX.";
 "Legal & data" = "Información legal y datos";
 "Licensing, attribution and provenance stay here instead of cluttering individual nutrient rows." = "Las licencias, atribuciones y procedencia se reúnen aquí para no sobrecargar cada fila de nutrientes.";
 "See where FITR MAX food data comes from and how it is adapted." = "Consulta de dónde proceden los datos alimentarios de FITR MAX y cómo se adaptan.";
@@ -5658,6 +5662,7 @@
 "Not now" = "Ahora no";
 "Log it once and next time it takes one tap." = "Regístralo una vez y la próxima bastará con un toque.";
 "Your usual" = "Lo de siempre";
+"From your plan" = "De tu plan";
 "Last time, %@" = "La última vez, %@";
 "UI Mode" = "Modo de interfaz";
 "Individual subscribed user" = "Usuario individual suscrito";
@@ -6569,6 +6574,7 @@
 "lower-body" = "tren inferior";
 "Nothing was saved." = "No se ha guardado nada.";
 "Logged: %@" = "Registrado: %@";
+"Logged from your plan: %@" = "Registrado de tu plan: %@";
 "Your account is still loading. Try again in a moment." = "Tu cuenta aún se está cargando. Vuelve a intentarlo en un momento.";
 "You are signed out of FITR MAX." = "No has iniciado sesión en FITR MAX.";
 "Your account is not set up yet." = "Tu cuenta aún no está configurada.";
@@ -6966,6 +6972,7 @@
 "This one is eaten raw. Buy it very fresh, and made for that." = "Se come crudo. Cómpralo muy fresco y apto para comer en crudo.";
 "Recipe from %@" = "Receta de %@";
 "Added. You can still change every amount in your day." = "Añadido. En tu día aún puedes cambiar cada cantidad.";
+"The plan does not know this food, so it only goes into your day." = "El plan no conoce este alimento, así que solo entra en tu día.";
 "Add all %d foods to breakfast" = "Añadir los %d alimentos al desayuno";
 "Add all %d foods to lunch" = "Añadir los %d alimentos a la comida";
 "Add all %d foods to dinner" = "Añadir los %d alimentos a la cena";

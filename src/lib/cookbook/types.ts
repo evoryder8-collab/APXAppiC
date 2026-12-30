@@ -172,7 +172,11 @@ export type Way = 'tailored' | 'original'
 export type Hit = 0 | 1 | 2
 
 /** Someone other than the person whose account this is. The only one the app ever asks about. */
-export type Guest = { id: string; name: string; sex: 'female' | 'male'; kg: number; goal: 'recomp' | 'maintain' | 'bulk'; level: string }
+export type Guest = {
+  id: string; name: string; sex: 'female' | 'male'; kg: number; goal: 'recomp' | 'maintain' | 'bulk'; level: string
+  /** Picked on a plate as "Someone else": remembered, but not at every dinner (`eatAlong`). */
+  onPlate?: true
+}
 
 export type PlanAnswers = {
   diet: Diet

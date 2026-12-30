@@ -24,13 +24,14 @@ extension AppSession {
         )
     }
 
-    /// Logs a plate as this meal. A meal of a later day that is eaten now counts for today.
-    func logPlannedMeal(_ portions: [MealPlan.Portion], as meal: String, on day: String, _ book: Cookbook, _ words: Cookbook.Words) async throws {
+    /// Logs a plate as this meal, under `name` or that of the dish the plan has there. A meal of a later day that is eaten now
+    /// counts for today.
+    func logPlannedMeal(_ portions: [MealPlan.Portion], named name: String? = nil, as meal: String, on day: String, _ book: Cookbook, _ words: Cookbook.Words) async throws {
         guard let operation = accountOperationLease() else { throw CancellationError() }
         let date = min(day, data.accountDay())
         try await saveStructuredMeal(MealComposerDraft(
             id: UUID(), localDate: date, mealSlot: meal,
-            displayName: plannedMeal(meal, on: day, book, words)?.name ?? LanguageState.shared.text(MealBlocks.label(for: meal)),
+            displayName: name ?? plannedMeal(meal, on: day, book, words)?.name ?? LanguageState.shared.text(MealBlocks.label(for: meal)),
             finishedAt: MealBlocks.finishTime(of: meal, on: date, now: .now, data: data), sourcePresetID: nil, sourcePlannedMealID: nil,
             replaceMealID: nil, loggedAs: "custom", items: book.items(portions, words, others: planFoods)
         ), operation: operation)

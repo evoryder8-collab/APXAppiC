@@ -91,6 +91,8 @@ extension AppSession {
             let said = switch step.kind {
             case .supplements: language.format("Taken: %@", words.title)
             case .water: language.format("Logged: %@", "\(name), \(language.format("%d ml", glassML))")
+            case .meal(_, .usual(let meal)) where meal.planned != nil:
+                language.format("Logged from your plan: %@", [name, words.title, words.detail ?? ""].joined(separator: ", "))
             default: language.format("Logged: %@", [name, words.title, words.detail ?? ""].reduce(into: [String]()) {
                     if !$1.isEmpty, !$0.contains($1) { $0.append($1) }
                 }.joined(separator: ", "))

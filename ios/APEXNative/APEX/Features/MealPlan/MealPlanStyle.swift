@@ -4,8 +4,12 @@ import SwiftUI
 struct MealPlanPage<Content: View, Footer: View>: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.plateLight) private var light
+    @State private var language = LanguageState.shared
+    @State private var asksToDiscard = false
     let title: String
     var hint: String?
+    /// Something typed here would be gone, so a swipe does not close the page and the cross asks first.
+    var isUnsaved = false
     @ViewBuilder let content: Content
     @ViewBuilder let footer: Footer
 
@@ -15,7 +19,11 @@ struct MealPlanPage<Content: View, Footer: View>: View {
                 HStack(alignment: .top, spacing: 12) {
                     MealPlanTitle(text: title, hint: hint)
                     Spacer(minLength: 0)
-                    MealPlanClose { dismiss() }
+                    MealPlanClose { if isUnsaved { asksToDiscard = true } else { dismiss() } }
+                        .confirmationDialog(language.text("Discard unsaved changes?"), isPresented: $asksToDiscard, titleVisibility: .visible) {
+                            Button(language.text("Discard"), role: .destructive) { dismiss() }
+                            Button(language.text("Keep editing"), role: .cancel) {}
+                        }
                 }
                 content
             }
@@ -33,12 +41,30 @@ struct MealPlanPage<Content: View, Footer: View>: View {
         .foregroundStyle(PlateColor.text)
         .modifier(PlateRoomLight(light: light))
         .apexTaskSheet()
+        .interactiveDismissDisabled(isUnsaved)
     }
 }
 
 extension MealPlanPage where Footer == EmptyView {
     init(title: String, hint: String? = nil, @ViewBuilder content: () -> Content) {
         self.init(title: title, hint: hint, content: content) { EmptyView() }
+    }
+}
+
+/// What could not be saved, said on the page that lies on top: a message from a page underneath closes everything above it.
+struct MealPlanMessage: ViewModifier {
+    @Environment(MealPlanDesk.self) private var desk: MealPlanDesk?
+    @State private var language = LanguageState.shared
+    @State private var id = UUID()
+
+    func body(content: Content) -> some View {
+        content
+            .onAppear { desk?.pages.append(id) }
+            .onDisappear { desk?.pages.removeAll { $0 == id } }
+            .alert(language.text("Could not save your plan"),
+                   isPresented: Binding(get: { desk?.failure != nil && desk?.pages.last == id }, set: { if !$0 { desk?.failure = nil } })) {
+                Button(language.text("OK"), role: .cancel) {}
+            } message: { Text(desk?.failure ?? "") }
     }
 }
 

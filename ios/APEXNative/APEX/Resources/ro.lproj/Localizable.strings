@@ -1518,6 +1518,7 @@
 "Meal reminder" = "Memento pentru masă";
 "Supplement reminder" = "Memento pentru suplimente";
 "Your usual: %@, %d kcal" = "Ca de obicei: %@, %d kcal";
+"From your plan: %@, %d kcal" = "Din planul tău: %@, %d kcal";
 "What are you having?" = "Ce mănânci?";
 "Log it" = "Înregistrează";
 "Later" = "Mai târziu";
@@ -3312,6 +3313,9 @@
 "Linoleic acid (LA)" = "Acid linoleic (LA)";
 "Other nutrient" = "Alt nutrient";
 "Food data acknowledgements" = "Mențiuni privind datele alimentare";
+"Where the numbers come from" = "De unde vin numerele";
+"The foods of the meal plan" = "Alimentele din planul de mese";
+"The values come from these tables. FITR MAX rounded them and took the fibre out of the carbohydrate where a table counts it in. None of these institutions endorses FITR MAX." = "Valorile vin din aceste tabele. FITR MAX le-a rotunjit și a scos fibrele din carbohidrați acolo unde un tabel le include. Niciuna dintre aceste instituții nu susține FITR MAX.";
 "Legal & data" = "Informații juridice și date";
 "Licensing, attribution and provenance stay here instead of cluttering individual nutrient rows." = "Licențele, atribuirile și proveniența sunt reunite aici, fără să aglomereze fiecare rând de nutrienți.";
 "See where FITR MAX food data comes from and how it is adapted." = "Vezi de unde provin datele alimentare FITR MAX și cum sunt adaptate.";
@@ -5636,6 +5640,7 @@
 "Not now" = "Nu acum";
 "Log it once and next time it takes one tap." = "Înregistreaz-o o dată, iar data viitoare ajunge o atingere.";
 "Your usual" = "Ca de obicei";
+"From your plan" = "Din planul tău";
 "Last time, %@" = "Ultima dată, %@";
 "UI Mode" = "Mod interfață";
 "Individual subscribed user" = "Utilizator individual abonat";
@@ -6547,6 +6552,7 @@
 "lower-body" = "partea inferioară";
 "Nothing was saved." = "Nu s-a salvat nimic.";
 "Logged: %@" = "Înregistrat: %@";
+"Logged from your plan: %@" = "Înregistrat din planul tău: %@";
 "Your account is still loading. Try again in a moment." = "Contul tău încă se încarcă. Încearcă din nou în câteva momente.";
 "You are signed out of FITR MAX." = "Nu ești conectat la FITR MAX.";
 "Your account is not set up yet." = "Contul tău nu este încă configurat.";
@@ -6944,6 +6950,7 @@
 "This one is eaten raw. Buy it very fresh, and made for that." = "Se mănâncă crud. Cumpără foarte proaspăt și potrivit pentru asta.";
 "Recipe from %@" = "Rețetă de la %@";
 "Added. You can still change every amount in your day." = "Adăugat. În ziua ta poți schimba oricând fiecare cantitate.";
+"The plan does not know this food, so it only goes into your day." = "Planul nu cunoaște acest aliment, așa că intră doar în ziua ta.";
 "Add all %d foods to breakfast" = "Adaugă toate cele %d alimente la micul dejun";
 "Add all %d foods to lunch" = "Adaugă toate cele %d alimente la prânz";
 "Add all %d foods to dinner" = "Adaugă toate cele %d alimente la cină";

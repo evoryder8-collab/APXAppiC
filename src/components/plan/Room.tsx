@@ -2,6 +2,7 @@ import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { Link, Navigate } from 'react-router-dom'
 import { isGrowing } from '../../lib/activity'
 import type { MealPlan } from '../../lib/cookbook/types'
+import { useStore } from '../../store/AppStore'
 import { ChevronLeftIcon } from '../Icons'
 import { FLOW_WORDS } from './flowWords'
 import { usePlan, type PlanDesk } from './usePlan'
@@ -43,10 +44,17 @@ export function PlanStop({ title, text, children }: { title: string; text?: stri
   )
 }
 
+/** A plan this version cannot show: a newer app wrote it, or a part of it was lost. */
+export function Unreadable({ desk: { stored, language } }: { desk: PlanDesk }) {
+  const words = FLOW_WORDS[language], { endMealPlan } = useStore()
+  if (stored.needsNewerApp) return <PlanStop title={words.newerApp} text={words.newerAppText} />
+  return <PlanStop title={words.broken} text={words.brokenText}><button type="button" className="main-button" onClick={endMealPlan}>{words.settings.end}</button></PlanStop>
+}
+
 /** A page of the plan that runs. Without a plan it leads to the questions. */
 export function RunningPlan({ children }: { children: (desk: PlanDesk, plan: MealPlan) => ReactNode }) {
-  const desk = usePlan(), { running, kit, known, stored, language } = desk, words = FLOW_WORDS[language]
-  if (stored.needsNewerApp) return <PlanStop title={words.newerApp} text={words.newerAppText} />
+  const desk = usePlan(), { running, kit, known, stored } = desk
+  if (stored.needsNewerApp || stored.isBroken) return <Unreadable desk={desk} />
   if (!kit || !known) return <Waiting desk={desk} />
   return running ? children(desk, running) : <Navigate to="/meal-plan" replace />
 }

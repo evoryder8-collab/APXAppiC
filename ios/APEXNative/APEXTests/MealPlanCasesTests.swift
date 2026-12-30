@@ -105,6 +105,7 @@ final class MealPlanCasesTests: XCTestCase {
         case "keepsDishes":
             let before: MealPlan.Answers = try given.read("before")
             return try json(given.read("after", [MealPlan.Answers].self).map { PlanTools.keepsDishes(before, $0) })
+        case "eatAlong": return try json(given.read("guests", [MealPlan.Guest].self).eatAlong.map(\.name))
         case "sidesFor":
             let answers = try given.answers(), mine = try PlanEater.dishFor(dish(given.read("dish")), answers, book)
             return try json(PlanEater.sidesFor(mine, answers, hidden: Set(given.read("hidden", [String].self)), book))

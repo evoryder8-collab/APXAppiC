@@ -3,6 +3,8 @@ import type { IntroLanguage } from '../introLanguage.ts'
 import { bend } from './day.ts'
 import { mayEat } from './eater.ts'
 import { goalOf, inTime, mealShare, stillToCome, type PlanFacts } from './goal.ts'
+import { eatAlong } from './guest.ts'
+import { habit } from './learn.ts'
 import { isMain, type GaveWay } from './limits.ts'
 import { addDays, daysBetween, inOrder, minuteOfDay } from './numbers.ts'
 import { guestFacts, otherFood } from './serving.ts'
@@ -29,24 +31,52 @@ export const daysAhead = (plan: MealPlan, today: string): string[] =>
 
 export type Tended = { plan: MealPlan; gaveWay: GaveWay[] }
 
+/** Whether a newer app, or a scan on another device, brought a dish or a food into this meal. */
+export function isUnknown({ dish, foods }: PlannedDish, plan: Pick<MealPlan, 'recipes'>, book: Pick<Cookbook, 'dishes' | 'foods'>): boolean {
+  if (dish.startsWith('own:')) {
+    if (!plan.recipes.some((recipe) => ownDish(recipe).id === dish)) return false // its recipe was deleted, and that is known
+  } else if (!book.dishes.some(({ id }) => id === dish)) return true
+  return foods.some(([food]) => !book.foods[food])
+}
+
 /** Where the plan is filled from: today, or the day a break ends. A break ends with a whole day of the plan, so a later day with
  * nothing but what the person chose is none. */
-const fillsFrom = (plan: MealPlan, today: string): string => {
+const fillsFrom = (plan: MealPlan, today: string, book: Cookbook): string => {
   const [first] = daysAhead(plan, today)
-  return first && Object.values(plan.days[first]).some(({ mine, hand }) => !mine && !hand?.length) ? first : today
+  return first && Object.values(plan.days[first]).some((planned) => !planned.mine && !planned.hand?.length && !isUnknown(planned, plan, book)) ? first : today
+}
+
+/** `fillPlan` around the meals this version does not know: they are not weighed, not replaced and not thrown away. Only a food
+ * nobody knows goes as soon as the person leaves something out. */
+function fillAround(plan: MealPlan, from: string, days: number, facts: PlanFacts, book: Cookbook): Tended {
+  const eatsAll = plan.answers.diet === 'everything' && !plan.answers.leaveOut.length, unknown: (Spot & { planned: PlannedDish })[] = [], known = { ...plan.days }
+  for (const day of daysAhead(plan, from)) for (const meal of MEALS) {
+    const { [meal]: planned, ...others } = known[day]
+    if (!planned || !isUnknown(planned, plan, book) || !(eatsAll || planned.foods.every(([food]) => book.foods[food]))) continue
+    unknown.push({ day, meal, planned })
+    known[day] = others
+  }
+  const next = fillPlan({ ...plan, days: known }, from, days, facts, book)
+  for (const { day, meal, planned } of unknown) {
+    next.plan = placed(next.plan, { day, meal }, planned)
+    // The dinner `fillPlan` thought of for this place is never cooked, so its second half is a lunch of its own.
+    const again = addDays(day, 1), lunch = next.plan.days[again]?.lunch
+    if (meal !== 'dinner' || lunch?.from !== day || lunch.dish === planned.dish) continue
+    const { from: _from, why = [], ...own } = lunch, others = why.filter(({ kind }) => kind !== 'cook_twice')
+    next.plan = placed(next.plan, { day: again, meal: 'lunch' }, { ...own, ...(others.length && { why: others }) })
+  }
+  return next
 }
 
 function filled(plan: MealPlan, start: string, days: number, today: string, facts: PlanFacts, book: Cookbook): Tended {
-  const next = fillPlan(plan, start, days, start === today ? facts : { ...facts, now: undefined }, book)
+  const next = fillAround(plan, start, days, start === today ? facts : { ...facts, now: undefined }, book)
   return { plan: start === today ? bend(next.plan, today, facts.eaten ?? [], facts, book) : next.plan, gaveWay: next.gaveWay }
 }
 
 /** Brings the plan up to today: the next days when few are left, new grams when the target or lunch was another one, and nothing
  * the person leaves out by now. Twice in a row changes nothing more. A break ends on its own day, not earlier. */
 export function tended(plan: MealPlan, today: string, facts: PlanFacts, book: Cookbook): Tended {
-  // A recipe with a food only another device knows would be thrown out here, and then there too.
-  if (unknownFoods(plan, book, today).length) return { plan, gaveWay: [] }
-  const start = fillsFrom(plan, today), last = daysAhead(plan, today).at(-1), goesOn = !last || daysBetween(today, last) < DAYS_IN_FRONT
+  const start = fillsFrom(plan, today, book), last = daysAhead(plan, today).at(-1), goesOn = !last || daysBetween(today, last) < DAYS_IN_FRONT
   return filled(plan, start, goesOn ? Math.max(1, WEEK - daysBetween(today, start)) : daysBetween(start, last) + 1, today, facts, book)
 }
 
@@ -68,17 +98,19 @@ export function answered(plan: MealPlan, change: Partial<PlanAnswers>, today: st
       next.days = { ...next.days, [day]: { ...next.days[day] } }
       for (const meal of MEALS) {
         const planned = next.days[day][meal]
-        if (planned && (day > today || stillToCome(day, meal, facts))) next.days[day][meal] = weighAgain({ ...planned, way: next.answers.way }, goalOf(day, meal, facts), null, table)
+        if (planned && !isUnknown(planned, plan, book) && (day > today || stillToCome(day, meal, facts))) next.days[day][meal] = weighAgain({ ...planned, way: next.answers.way }, goalOf(day, meal, facts), null, table)
       }
     }
     return next
   }
+  // Nobody here can say whether an unknown dish holds what the person leaves out from now on.
+  const isStricter = next.answers.diet !== plan.answers.diet || next.answers.leaveOut.some((each) => !plan.answers.leaveOut.includes(each))
   const cleared = clearPlan(next, today)
-  for (const meal of MEALS) {
-    const planned = plan.days[today]?.[meal]
-    if (planned && !stillToCome(today, meal, facts)) cleared.days[today] = { ...cleared.days[today], [meal]: planned }
+  for (const day of daysAhead(plan, today)) for (const meal of MEALS) {
+    const planned = plan.days[day][meal], isOver = day === today && !stillToCome(day, meal, facts)
+    if (planned && (isOver || isUnknown(planned, plan, book))) cleared.days[day] = { ...cleared.days[day], [meal]: isOver || !isStricter ? planned : undefined }
   }
-  const start = fillsFrom(plan, today), last = daysAhead(plan, today).at(-1) ?? today
+  const start = fillsFrom(plan, today, book), last = daysAhead(plan, today).at(-1) ?? today
   return filled(cleared, start, Math.max(WEEK - daysBetween(today, start), daysBetween(start, last) + 1), today, facts, book).plan
 }
 
@@ -146,19 +178,20 @@ export const broughtBack = (plan: MealPlan, { food, dish }: { food?: string; dis
 export function paused(plan: MealPlan, today: string, days: number, facts: PlanFacts, book: Cookbook): MealPlan {
   const back = addDays(today, days)
   const kept = Object.fromEntries(Object.entries(plan.days).filter(([day]) => day < today || day >= back))
-  return fillPlan({ ...plan, days: kept }, back, WEEK, { ...facts, now: undefined }, book).plan
+  return filled({ ...plan, days: kept }, back, WEEK, today, facts, book).plan
 }
 
-/** The day the plan starts again, during a break: today has nothing although there is still something to eat. */
+/** The day the plan starts again, during a break: today has nothing although there is still something to eat. A meal that is empty
+ * because the person always has the same there is no break. */
 export const startsAgain = (plan: MealPlan, today: string, facts: PlanFacts): string | null => {
   const [first] = daysAhead(plan, today)
-  return first && first > today && facts.meals.some(({ meal }) => stillToCome(today, meal, facts)) ? first : null
+  return first && first > today && facts.meals.some(({ meal }) => stillToCome(today, meal, facts) && !habit(facts.eaten ?? [], meal)) ? first : null
 }
 
 /** The break ends now. The days that were planned for later stay. */
 export function resumed(plan: MealPlan, today: string, facts: PlanFacts, book: Cookbook): MealPlan {
   const [first] = daysAhead(plan, today)
-  return first && first > today ? fillPlan(plan, today, daysBetween(today, first), facts, book).plan : plan
+  return first && first > today ? filled(plan, today, daysBetween(today, first), today, facts, book).plan : plan
 }
 
 /** The next meal of the week this recipe is for. */
@@ -214,19 +247,22 @@ export function crossed(plan: MealPlan, food: string, list: string): MealPlan {
   return { ...plan, bought: now.length ? { ...others, [list]: now } : others }
 }
 
-/** The plan as the shop sees it: what was eaten instead opened no pack, and whoever shares dinner needs a part of it. */
-export function forTheShop(plan: MealPlan, facts: PlanFacts): MealPlan {
+/** The plan as the shop sees it: what was eaten instead opened no pack, and whoever shares dinner needs a part of it. From the
+ * first day of a `list` on, a food nobody had planned is not bought afterwards. */
+export function forTheShop(plan: MealPlan, facts: PlanFacts, list?: string): MealPlan {
   const days = structuredClone(plan.days), eaten = new Set<PlannedDish>()
   for (const { day, meal, foods } of facts.eaten ?? []) {
     const planned = meal && days[day]?.[meal]
     if (!planned || !foods.length) continue
-    planned.foods = eaten.has(planned) ? [...planned.foods, ...foods] : foods
+    const gone = list && day >= list ? foods.filter(([food]) => plan.days[day][meal]!.foods.some(([key]) => key === food)) : foods
+    planned.foods = eaten.has(planned) ? [...planned.foods, ...gone] : gone
     eaten.add(planned)
   }
+  const guests = eatAlong(plan.answers.guests)
   for (const [day, meals] of Object.entries(days)) {
-    if (!meals.dinner || !plan.answers.guests.length) continue
+    if (!meals.dinner || !guests.length) continue
     const mine = goalOf(day, 'dinner', facts).kcal
-    const share = plan.answers.guests.reduce((sum, guest) => sum + goalOf(day, 'dinner', guestFacts(guest, facts)).kcal / Math.max(1, mine), 1)
+    const share = guests.reduce((sum, guest) => sum + goalOf(day, 'dinner', guestFacts(guest, facts)).kcal / Math.max(1, mine), 1)
     meals.dinner.foods = meals.dinner.foods.map(([food, grams]) => [food, grams * share])
   }
   return { ...plan, days }
@@ -242,8 +278,9 @@ export function aheadOf(plan: MealPlan, today: string, facts: PlanFacts, book: C
     if (planned.from || !dish?.ahead) return []
     const [action, named] = (book.steps[dish.id] ?? []).find(([each]) => each === 'soak_overnight' || each === 'marinate_overnight') ?? []
     if (!named?.length) return [{ dish: dish.id, what: 'start', foods: [] }]
-    // What stands in for dry beans comes from a tin. A marinade takes whatever meat is there.
-    const isSoaked = action === 'soak_overnight', foods = named.map((key) => isSoaked ? key : planned.instead?.[key] ?? key).filter((key) => planned.foods.some(([on]) => on === key))
+    // Beans from a tin in the place of dry ones need no water. A marinade takes whatever meat is there.
+    const isSoaked = action === 'soak_overnight', foods = named.map((key) => planned.instead?.[key] ?? key)
+      .filter((key, at) => planned.foods.some(([on]) => on === key) && (!isSoaked || key === named[at] || book.foods[key]?.state === 'dry'))
     return foods.length ? [{ dish: dish.id, what: isSoaked ? 'soak' : 'marinate', foods }] : []
   })
 }

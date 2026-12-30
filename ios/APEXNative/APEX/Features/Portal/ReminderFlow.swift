@@ -21,7 +21,7 @@ private struct ReminderFlow: ViewModifier {
 
     func body(content: Content) -> some View {
         content
-            .onChange(of: session.popUp) { _, popUp in if popUp == .reminderVisit { open() } }
+            .onChange(of: session.popUp) { _, popUp in if popUp == .reminderVisit { Task { await open() } } }
             .fullScreenCover(item: $meal) { MealComposerView(request: $0) }
             .fullScreenCover(item: $workout) { item in
                 DailyWorkoutPlayer(dayID: item.id, date: item.day, lite: item.lite) { workout = nil }
@@ -35,11 +35,12 @@ private struct ReminderFlow: ViewModifier {
             }
     }
 
-    private func open() {
+    private func open() async {
+        await session.readPlanMenu()
         guard let topic = session.reminderVisit else { return }
         session.reminderVisit = nil
         guard session.accountOperationLease()?.ownerID == topic.ownerID else { return }
-        switch topic.place(in: session.data) {
+        switch topic.place(in: session.data, plan: session.planMenu) {
         case .meal(let day, let kind, let usual):
             meal = usual.map { .usual($0, date: date(day)) }
                 ?? .create(date: date(day), slot: kind, name: MealBlocks.label(for: kind))

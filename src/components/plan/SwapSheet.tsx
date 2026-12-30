@@ -26,7 +26,7 @@ export function SwapSheet({ desk, plan, spot, onClose }: { desk: PlanDesk; plan:
   const best = offers?.find(({ missing }) => !missing), dishes = offers?.map(({ planned }) => cookedAt(planned.dish, plan, book)) ?? []
   return (
     <PlanSheet title={words.another} close={words.close} onClose={onClose} footer={best && <button type="button" className="main-button" onClick={() => take(best)}>{words.forMe}</button>}>
-      {now && <p className="hint">{words.insteadOf(dishName(now.dish, plan, names))}</p>}
+      {now && <p className="hint">{words.insteadOf(dishName(now.dish, plan, names, words))}</p>}
       <div aria-live="polite" aria-busy={!offers}>
         {!offers && <p className="verdict">{words.looking}</p>}
         {offers && !offers.length && <p className="verdict">{words.noOther}</p>}
@@ -36,7 +36,7 @@ export function SwapSheet({ desk, plan, spot, onClose }: { desk: PlanDesk; plan:
         {offers?.map((each, index) => (
           <li key={each.planned.dish}><button type="button" className="with-plate" aria-haspopup={each.missing && 'dialog'} onClick={() => each.missing ? setAsks(each) : take(each)}>
             <SmallPlate dish={dishes[index]} />
-            <b>{dishName(each.planned.dish, plan, names)}</b>
+            <b>{dishName(each.planned.dish, plan, names, words)}</b>
             <span>{figures(minutesOf(each.planned, plan, book), each.totals, plate)}</span>
             <ToolLine dish={dishes[index]} words={plate} />
             {each.hit === 2 && <span>{words.off}</span>}
@@ -45,7 +45,7 @@ export function SwapSheet({ desk, plan, spot, onClose }: { desk: PlanDesk; plan:
       </ul>
       {!now?.from && isMain(spot.meal, facts.meals.map(({ meal }) => meal)) && <Link className="quiet-link" to={`/meal-plan/plate?day=${spot.day}&meal=${spot.meal}`}>{words.simpler}</Link>}
       {asks?.missing && (
-        <PlanSheet title={dishName(asks.planned.dish, plan, names)} close={words.close} back={words.another} onClose={() => setAsks(null)}>
+        <PlanSheet title={dishName(asks.planned.dish, plan, names, words)} close={words.close} back={words.another} onClose={() => setAsks(null)}>
           <NoTool missing={asks.missing} words={plate} onAnyway={() => take(asks)} onHave={() => {
             take(asks)
             void desk.answer({ appliances: APPLIANCES.filter((each) => plan.answers.appliances.includes(each) || asks.missing!.includes(each)) })

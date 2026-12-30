@@ -209,6 +209,8 @@ struct ToolOrder: View {
 
 /// "Needs an oven", or which tool at home does the work instead. Nothing for any other dish.
 struct ToolLine: View {
+    /// Grows with the words next to it.
+    @ScaledMetric(relativeTo: .body) private var signSize: CGFloat = 16
     @State private var isOpen = false
     let dish: Cookbook.Dish
     /// Where no photo carries the sign.
@@ -232,7 +234,7 @@ struct ToolLine: View {
 
     private func line(_ text: String) -> some View {
         HStack(spacing: 6) {
-            if isSigned, dish.missing != nil { ToolSign(size: 16).accessibilityHidden(true) }
+            if isSigned, dish.missing != nil { ToolSign(size: min(30, signSize)).accessibilityHidden(true) }
             Text(text).font(APEXFont.body(14, weight: .semibold, cap: 32)).fixedSize(horizontal: false, vertical: true)
             if opens { Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).accessibilityHidden(true) }
         }

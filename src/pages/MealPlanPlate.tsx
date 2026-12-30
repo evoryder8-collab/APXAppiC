@@ -23,11 +23,11 @@ export function MealPlanPlate() {
   const [tonight, setTonight] = useState<PlanAnswers | null>(null)
   const plan = useMemo(() => planned ? { ...running!, answers: tonight ?? { ...running!.answers, stop: kit?.book.dishes.find(({ id }) => id === planned.dish)?.stop ?? running!.answers.stop } }
     : running ? { ...running, answers: { ...running.answers, ...desk.answering } } : draft, [planned, running, tonight, desk.answering, draft, kit])
-  const onAnswers = (change: Partial<PlanAnswers>) => {
+  const onAnswers = (change: Partial<PlanAnswers>, isClosing?: boolean) => {
     if (planned) {
       setTonight((now) => ({ ...(now ?? plan!.answers), ...change }))
-      if (change.appliances) void desk.answer({ appliances: change.appliances }) // every meal is cooked in the same kitchen
-    } else if (running) void desk.answer(change)
+      if (change.appliances) void desk.answer({ appliances: change.appliances }, isClosing) // every meal is cooked in the same kitchen
+    } else if (running) void desk.answer(change, isClosing)
     else setDraft((now) => now && { ...now, answers: { ...now.answers, ...change } })
   }
 
@@ -38,11 +38,11 @@ export function MealPlanPlate() {
 
   if (!kit || !known || !plan || !meal) return <Waiting desk={desk} />
   return (
-    <Plate key={`${day} ${meal} ${language}`} kit={kit} plan={plan} facts={known.facts} wants={known.wants} day={day} meal={meal} find={desk.find} onAnswers={onAnswers}
-      onAdd={(dish, serving) => {
+    <Plate key={`${day} ${meal} ${language}`} kit={kit} plan={plan} facts={known.facts} wants={known.wants} day={day} meal={meal} onAnswers={onAnswers}
+      diary={{ find: desk.find, onAdd: (dish, serving) => {
         if (planned?.dish === serving.dish.id) desk.change((now) => remembered(now, { day, meal }, forTonight(serving), known.facts, kit.book))
         return desk.log(dish, day)
-      }} onTakeOut={(id) => food.deleteMeal(id)} isLogged={(id) => food.meals.some((each) => each.id === id)}
+      }, onTakeOut: (id) => food.deleteMeal(id), isLogged: (id) => food.meals.some((each) => each.id === id) }}
       planned={planned ? { dish: planned, isTonight: day === known.today && meal === 'dinner', onChange: (dish) => {
         setTonight(null)
         desk.change((now) => placed(remembered(now, { day, meal }, dish, known.facts, kit.book), { day, meal }, dish))

@@ -57,6 +57,10 @@ final class WidgetTests: XCTestCase {
         var data = APEXDebugFixture.dashboard(userID: owner)
         APEXDebugFixture.nextCard(step, in: &data)
         let (session, _) = try await signedIn(data)
+        if step == "plan" {
+            await APEXDebugFixture.planMeals(in: session)
+            await session.readPlanMenu()
+        }
         let file = FileManager.default.temporaryDirectory.appendingPathComponent("\(UUID().uuidString).json")
         addTeardownBlock { try? FileManager.default.removeItem(at: file) }
         session.widgets = WidgetWriter(file: file, reload: {})
@@ -71,7 +75,7 @@ final class WidgetTests: XCTestCase {
     }
 
     func testTheWidgetSaysWhatTheCardSaysAtEveryHourOfTodayAndTomorrow() async throws {
-        for step in ["usual", "coming", "supplements", "workout", "water", "done"] {
+        for step in ["usual", "plan", "coming", "supplements", "workout", "water", "done"] {
             let (session, file) = try await outside(step)
             let calendar = session.data.accountCalendar, today = calendar.startOfDay(for: .now)
             let tomorrow = try XCTUnwrap(calendar.date(byAdding: .day, value: 1, to: today))
@@ -120,8 +124,8 @@ final class WidgetTests: XCTestCase {
 
     /// Each of them alone looks first whether the meal is there. At the same moment none of them would find it.
     func testAYesFromTheWidgetTheWatchAndSiriAtTheSameMomentSavesOneMeal() async throws {
-        for order in 0..<3 {
-            let (session, file) = try await outside("usual")
+        for turn in 0..<6 {
+            let order = turn % 3, (session, file) = try await outside(turn < 3 ? "usual" : "plan")
             let moment = try XCTUnwrap(face(file)?.moment), offer = try topic(moment.offer), day = session.data.accountDay()
             guard case .meal(_, let kind, _) = offer.subject else { return XCTFail("The card offers the usual meal") }
             addTeardownBlock { [owner] in UserDefaults.standard.removeObject(forKey: WatchMealKeys.journal(ownerID: owner)) }
@@ -137,7 +141,8 @@ final class WidgetTests: XCTestCase {
             ]
             let running = (0..<3).map { place in Task { await answers[(place + order) % 3]() } }
             for answer in running { await answer.value }
-            XCTAssertEqual(session.data.loggedMeals.filter { $0.localDate == day }.count, 1, "The first was number \(order)")
+            XCTAssertEqual(session.data.loggedMeals.filter { $0.localDate == day }.count, 1, "The first was number \(order) of turn \(turn)")
+            if turn >= 3 { XCTAssertEqual(session.data.loggedMeals.first { $0.localDate == day }?.displayName, moment.title) }
         }
     }
 

@@ -16,6 +16,8 @@ struct MealPlan: Codable, Equatable, Sendable {
         var kg: Double
         var goal: Goal
         var level: ActivityLevel
+        /// Picked on a plate as "Someone else": remembered, but not at every dinner (`eatAlong`).
+        var onPlate: Bool?
     }
 
     struct Answers: Codable, Equatable, Sendable {

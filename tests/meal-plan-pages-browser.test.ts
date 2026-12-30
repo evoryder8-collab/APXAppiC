@@ -21,7 +21,10 @@ describe('the way into the meal plan, the week and its pages', () => {
     const page = await site.open(backend, { email, hash }), errors: string[] = []
     page.setDefaultTimeout(30_000)
     page.on('pageerror', (error) => errors.push(error.message))
-    return Object.assign(page, { errors, press: (name: string | RegExp) => page.getByRole('button', { name, exact: true }).first().click() })
+    const press = (name: string | RegExp) => page.getByRole('button', { name, exact: true }).first().click()
+    /** A question of the setup takes an answer once somebody can have read it. */
+    const answer = async (name: string) => { await page.getByRole('button', { name, exact: true }).waitFor(); await page.waitForTimeout(550); await press(name) }
+    return Object.assign(page, { errors, press, answer })
   }
   const until = async (done: () => boolean) => {
     for (let tries = 0; tries < 100 && !done(); tries++) await new Promise((resolve) => setTimeout(resolve, 100))
@@ -31,7 +34,7 @@ describe('the way into the meal plan, the week and its pages', () => {
   it('makes a week in six taps for someone who eats everything alone', async () => {
     const { backend, saved } = planBackend(null), page = await open(backend, '/')
     await page.getByRole('link', { name: DOOR.en.go }).click()
-    for (const name of [words.myKitchen, words.everything, words.none, words.next, words.make]) await page.press(name)
+    for (const name of [words.myKitchen, words.everything, words.none, words.next, words.make]) await page.answer(name)
     await page.getByRole('heading', { name: words.ready }).waitFor()
     await until(() => saved.length > 0)
     assert.equal(saved.length, 1)
@@ -62,8 +65,8 @@ describe('the way into the meal plan, the week and its pages', () => {
   it('makes no plan for the five groups, and keeps the answer nowhere', async () => {
     const { backend, saved } = planBackend(null), page = await open(backend, '/meal-plan'), sent: string[] = []
     page.on('request', (request) => sent.push(`${request.url()} ${request.postData() ?? ''}`))
-    await page.press(words.myKitchen)
-    await page.press(words.everything)
+    await page.answer(words.myKitchen)
+    await page.answer(words.everything)
     for (const group of SAFETY) {
       const [name, answer] = words.groups[group]
       const kept = () => page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }, history.state, location.href]))

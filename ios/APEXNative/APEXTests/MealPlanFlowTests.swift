@@ -152,6 +152,23 @@ final class MealPlanFlowTests: XCTestCase {
         XCTAssertNil(MealPlanFlow.tended(next, today: today, known, book).goesOnUntil)
     }
 
+    /// The oven goes, and on the same plate another dish is taken for tomorrow. One new week holds both.
+    func testADishTakenTogetherWithNewAnswersStaysInTheNewWeek() throws {
+        let known = facts(at: "09:00"), book = try book(), opened = try week(known), spot = MealPlanFlow.Spot(day: day(1), meal: "dinner")
+        var poor = opened
+        poor.answers.appliances.removeAll { $0 == "oven" }
+        XCTAssertFalse(PlanTools.keepsDishes(opened.answers, poor.answers))
+        var taken = try XCTUnwrap(PlanDay.alternatives(poor, spot.day, spot.meal, known, book).last { $0.missing == nil }).planned
+        taken.mine = true
+        let next = MealPlanFlow.swapped(poor, spot, to: taken), now = MealPlanFlow.crossed(opened, "chickpeas_tin", on: today)
+        let done = MealPlanFlow.answered(now, from: opened, to: next, today: today, known, book).plan
+        XCTAssertEqual(done.days[spot.day]?[spot.meal], taken)
+        XCTAssertEqual(done.swaps, next.swaps)
+        XCTAssertEqual(done.answers, next.answers)
+        XCTAssertEqual(done.bought, now.bought, "What another device changed meanwhile stays")
+        XCTAssertTrue(done.days.values.flatMap(\.values).allSatisfy { PlanTools.cooked($0.dish, done, book)?.missing == nil }, "And the rest of the week can be cooked")
+    }
+
     func testADishOfANewerAppStaysAsItIs() throws {
         let known = facts(at: "09:00"), book = try book()
         var plan = try week(known)
@@ -190,6 +207,24 @@ final class MealPlanFlowTests: XCTestCase {
 
     @MainActor func testEveryAllergenOfTheCookbookCanBeLeftOut() {
         XCTAssertEqual(Set(MealPlanDietQuestion.allergens.map(\.id)), Set(Cookbook.allergens))
+    }
+
+    func testAFoodUntickedAndTickedAgainKeepsTheWeek() throws {
+        let known = facts(at: "09:00"), book = try book(), plan = try week(known) { $0.leaveOut = ["milk", "nuts"] }
+        var leaveOut = plan.answers.leaveOut
+        for _ in 0..<2 { leaveOut = MealPlanDietQuestion.ticked("milk", in: leaveOut) }
+        XCTAssertEqual(leaveOut, ["milk", "nuts"])
+        XCTAssertEqual(MealPlanFlow.answered(plan, answers(plan) { $0.leaveOut = leaveOut }, today: today, known, book).plan, plan)
+        XCTAssertEqual(MealPlanDietQuestion.ticked("egg", in: ["from next year", "nuts"]), ["egg", "nuts", "from next year"])
+    }
+
+    func testANewQuestionTakesNoAnswerInItsFirstHalfSecond() {
+        let start = ContinuousClock.now
+        var question = MealPlanFresh()
+        XCTAssertTrue(question.takesAnswer(at: start), "The first question was opened on purpose")
+        question.appeared(at: start)
+        for gap in [0, 120, 250, 400, 499] { XCTAssertFalse(question.takesAnswer(at: start + .milliseconds(gap)), "\(gap) ms") }
+        XCTAssertTrue(question.takesAnswer(at: start + .milliseconds(500)), "Nobody meets a dead button")
     }
 
     // MARK: - Swap
@@ -235,6 +270,13 @@ final class MealPlanFlowTests: XCTestCase {
         XCTAssertEqual(both.days[today]?["lunch"], together.days[today]?["lunch"], "Only dinner is shared")
         for (one, two) in zip(mine.foods, shared.foods) { XCTAssertGreaterThan(two.grams, one.grams * 1.5) }
         XCTAssertEqual(MealPlanFlow.forTheShop(alone, known, try book()), alone)
+
+        var once = together
+        once.answers.guests[0].onPlate = true
+        XCTAssertEqual(MealPlanFlow.forTheShop(once, known, try book()), once, "Picked on a plate once, nobody eats along every evening")
+        once.answers.guests = MealPlanGuestQuestion.together(once.answers.guests)
+        XCTAssertEqual(once, together, "\"Someone eats with me\" makes the one the app remembers count")
+        XCTAssertEqual(MealPlanGuestQuestion.together([]).eatAlong.count, 1)
     }
 
     func testTheShopKnowsWhatWasReallyEaten() throws {

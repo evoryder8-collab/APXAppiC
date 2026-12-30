@@ -43,6 +43,8 @@ enum NextStep {
         let day: String
         var minute: Int
         var planned: [AdaptiveMeal] = []
+        /// The meals of the meal plan.
+        var plan: PlanMenu?
         /// The day's unfinished workouts in their order.
         var workouts: [UUID] = []
         /// How many of the day's workouts are done.
@@ -135,7 +137,7 @@ enum NextStep {
         // A first snack was never asked for, but from the moment it is eaten it counts as a habit.
         var before = input.data
         before.loggedMeals.removeAll { $0.localDate == input.day }
-        return MealBlocks.asked(on: input.day, ownerID: input.ownerID, data: before).filter { answered.contains($0.kind) }.count
+        return MealBlocks.asked(on: input.day, ownerID: input.ownerID, data: before, plan: input.plan).filter { answered.contains($0.kind) }.count
             + SupplementGroup.all(ownerID: input.ownerID, data: input.data, trains: input.trains).count
             + input.finishedWorkouts + (input.water == nil ? 0 : 1)
     }
@@ -170,7 +172,7 @@ enum NextStep {
     /// The meal of this hour. Once it is logged, an hour early is already the next one. Nobody has eaten before the
     /// first, so that one counts three hours early. At night there is none.
     static func mealNow(_ input: Input) -> String? {
-        let meals = MealBlocks.asked(on: input.day, ownerID: input.ownerID, data: input.data)
+        let meals = MealBlocks.asked(on: input.day, ownerID: input.ownerID, data: input.data, plan: input.plan)
             .map { (kind: $0.kind, start: DayClock.minutes($0.time) ?? 0) }
         let begun = meals.last { $0.start <= input.minute }
         if let begun, !MealBlocks.answered(on: input.day, ownerID: input.ownerID, data: input.data).contains(begun.kind) { return begun.kind }
@@ -197,13 +199,13 @@ enum NextStep {
     private static func offer(_ kind: String, _ input: Input) -> MealOffer {
         let planned = input.planned.filter { MealBlocks.kind(for: $0.source) == kind }
         if let plan = planned.min(by: { $0.source.time < $1.source.time }) { return .planned(plan) }
-        return UsualMeal.suggestions(block: kind, on: input.day, ownerID: input.ownerID, data: input.data, limit: 1)
+        return UsualMeal.suggestions(block: kind, on: input.day, ownerID: input.ownerID, data: input.data, plan: input.plan, limit: 1)
             .first.map(MealOffer.usual) ?? .unknown
     }
 
     private static func meals(_ input: Input) -> [Candidate] {
         let done = MealBlocks.answered(on: input.day, ownerID: input.ownerID, data: input.data)
-        let meals = MealBlocks.asked(on: input.day, ownerID: input.ownerID, data: input.data)
+        let meals = MealBlocks.asked(on: input.day, ownerID: input.ownerID, data: input.data, plan: input.plan)
             .map { (block: $0, offer: offer($0.kind, input)) }
         let leavesFoodOut = leavesFoodOut(input)
         return meals.filter { !done.contains($0.block.kind) && !($0.offer == .unknown && leavesFoodOut) }.map { block, offer in
