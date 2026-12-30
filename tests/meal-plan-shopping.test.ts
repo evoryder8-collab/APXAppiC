@@ -43,6 +43,16 @@ test('every food once, summed, in whole packs and pieces, and what is open at ho
   assert.deepEqual(aisles.filter((aisle, i) => aisle !== aisles[i - 1]).length, new Set(aisles).size, 'one aisle after the other')
 })
 
+test('what is boiled at home is bought raw, and oil and spices only once a month', () => {
+  for (const [key, food] of Object.entries(real)) if (food.buyAs) assert.deepEqual([real[food.buyAs]?.buyAs, real[food.buyAs]?.tags, real[food.buyAs]?.pure], [undefined, food.tags, food.pure], key)
+  const day = { lunch: dish([['egg_boiled', 110], ['potato_skin', 200], ['olive_oil', 10]]), dinner: dish([['egg', 55], ['potato_raw', 120], ['paprika', 2]]) }
+  const weeks = plan({ '2027-01-04': day, '2027-01-11': day }), bought = (from: string) => shoppingList(weeks, from, 7, book).filter((each) => each.buy > 0)
+  assert.deepEqual(bought('2027-01-04').map(({ food, need }) => [food, need]), [['potato_raw', 320], ['egg', 165], ['olive_oil', 10], ['paprika', 2]])
+  assert.deepEqual(bought('2027-01-11').map(({ food }) => food), ['potato_raw', 'egg'])
+  weeks.days['2027-01-05'] = { dinner: dish([['olive_oil', 440]]) }
+  assert.deepEqual(bought('2027-01-11').map(({ food }) => food), ['potato_raw', 'egg', 'olive_oil'], 'the bottle is empty')
+})
+
 test('granola and crackers do not lie with the yoghurt, although they hold milk', () => {
   for (const key of ['granola', 'saltine', 'naan', 'ravioli_ricotta']) assert.ok(real[key].tags.includes('milk'), key)
   const list = shoppingList(plan({ '2027-01-04': { breakfast: dish([['greek2', 280], ['egg', 55], ['granola', 40], ['saltine', 20], ['naan', 90], ['ravioli_ricotta', 125]]) } }), '2027-01-04', 1, book)

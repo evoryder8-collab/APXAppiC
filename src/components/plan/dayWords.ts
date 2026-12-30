@@ -48,7 +48,11 @@ export function kitchenAmount(key: string, grams: number, book: Cookbook, names:
 /** What goes into the basket: "2 tins", "2 × 450 g", "600 g". */
 export function basket({ food: key, buy, packs }: ShoppingItem, book: Cookbook, names: CookbookWords, language: IntroLanguage, words: PlateWords): string {
   const food = book.foods[key]
-  if (!packs || !food?.pack || food.unitGrams === food.pack.grams) return kitchenAmount(key, buy, book, names, language, words)
+  if (!packs || !food?.pack || food.unitGrams === food.pack.grams) {
+    // The kitchen uses three quarters of a pepper, the shop sells a whole one.
+    const piece = food?.unit === 'piece' || food?.unit === 'clove' ? food.unitGrams : undefined
+    return kitchenAmount(key, piece ? Math.ceil(buy / piece - 1e-9) * piece : buy, book, names, language, words)
+  }
   const one = `${amount(food.pack.grams, language)}${NO_BREAK}${words.gram}`
   return packs > 1 ? `${packs}${NO_BREAK}×${NO_BREAK}${one}` : one
 }

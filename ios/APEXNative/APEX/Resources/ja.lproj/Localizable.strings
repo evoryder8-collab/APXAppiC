@@ -6769,7 +6769,7 @@
 "Milk, cheese and eggs" = "牛乳、チーズ、卵";
 "Bread" = "パン";
 "Dry goods and tins" = "乾物と缶詰";
-"Sauces and spices" = "ソースと調味料";
+"Oil, spices and sauces" = "油、スパイス、ソース";
 "Shopping list" = "買い物リスト";
 "How far should it reach?" = "何日分にしますか？";
 "The list from %@" = "%@からのリスト";
@@ -6777,6 +6777,7 @@
 "Still open: %@" = "開封済み：%@";
 "Dinner is counted for both of you." = "夕食はふたり分で計算しています。";
 "Enough at home: %@" = "家に足りているもの：%@";
+"Should still be in your cupboard: %@" = "棚にまだあるはずのもの：%@";
 "Share the list" = "リストを共有";
 "Everything is in the basket." = "全部かごに入りました。";
 "One food still to get" = "あと1つ";

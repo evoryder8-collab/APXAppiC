@@ -41,7 +41,7 @@ struct PlanSearch {
     private var pick: [Int]
     private var laid: [Option?]
     // Counters of `price`, by the numbers the shelf gave dishes and packs.
-    private var uses: [Int], fresh: [Int], lastDay: [Int], left: [Double], opened: [Int]
+    private var uses: [Int], fresh: [Int], lastDay: [Int], left: [Double], opened: [Int], inBasket: [Bool]
 
     static func findWeek(_ slots: [PlanShelf.Slot], _ shelf: PlanShelf, first: String, _ table: PlanTable, _ dice: PlanNumbers.Dice) -> Week {
         var search = PlanSearch(slots, shelf, first: first, table)
@@ -73,6 +73,7 @@ struct PlanSearch {
         let dishes = book.dishes.count + table.plan.recipes.count, foods = book.foods.count
         (uses, fresh, lastDay) = (Array(repeating: 0, count: dishes), Array(repeating: 0, count: dishes), Array(repeating: 0, count: dishes))
         (left, opened) = (Array(repeating: 0, count: foods), Array(repeating: 0, count: foods))
+        inBasket = Array(repeating: false, count: foods)
     }
 
     private func potAgain(_ i: Int) -> Option? {
@@ -90,7 +91,7 @@ struct PlanSearch {
 
     /// What a whole week costs. A broken limit weighs more than all wishes together.
     private mutating func price() -> Double {
-        var cost = 0.0, again = 0, waste = 0.0
+        var cost = 0.0, again = 0, waste = 0.0, basket = 0.0
         var salt = 0.0, saturated = 0.0, kcalWeek = 0.0, shareWeek = 0.0, red = 0.0, processed = 0.0, fibreWeek = 0.0, greensWeek = 0.0
         var whole = 0.0, refined = 0.0, oily = 0, ultra = 0.0
         func over(_ by: Double) { if by > 1e-9 { cost += Self.hard + Self.steep * by } }
@@ -99,6 +100,7 @@ struct PlanSearch {
         }
         for no in 0..<shelf.dishes { (uses[no], fresh[no], lastDay[no]) = (0, 0, -99) }
         for pack in shelf.packed.indices { left[pack] = 0 }
+        for food in shelf.trouble.indices { inBasket[food] = false }
         for each in home { (left[each.pack], opened[each.pack]) = (each.grams, each.day) }
 
         var i = 0
@@ -127,6 +129,7 @@ struct PlanSearch {
                 else if !place.light, !place.kept, !isAgain, lastDay[no] == day - 1 { cost += 0.8 }
                 lastDay[no] = day
                 if Double(uses[no]) > (place.light ? PlanLimits.sameBreakfast : PlanLimits.sameDish) { cost += Self.hard + Self.steep / 3 }
+                if day >= 0 { for food in now.basket where !inBasket[food] { inBasket[food] = true; basket += shelf.trouble[food] } }
                 if place.kept { continue }
                 if isAgain {
                     again += 1
@@ -135,7 +138,7 @@ struct PlanSearch {
                     let before = fresh[no]
                     fresh[no] += 1
                     if before > 0 {
-                        cost += place.light ? (before == 1 ? 0.1 : before == 2 ? 0.25 : 0.6) : before == 1 ? 0.5 : 1.2
+                        cost += place.light ? (before == 1 ? 0.1 : before == 2 ? 0.25 : 0.6) : before == 1 ? 1 : 1.7
                     }
                     cost += now.cost + (now.far == 0 && now.home & place.wanted == 0 ? 0.3 : 0)
                 }
@@ -175,9 +178,10 @@ struct PlanSearch {
         over(processed / PlanLimits.processedMeat - 1)
         if again > Self.potTwice { cost += 5 * Double(again - Self.potTwice) }
         for (k, pack) in shelf.packed.enumerated() { waste += 0.5 * left[k] / pack.grams }
-        // The wishes, the least important first: photo and variety stand above, then whole grain, oily fish and more vegetables.
+        // The wishes, the least important first: photo and variety stand above, then a short shopping list, whole grain, oily fish and more vegetables.
         let grain = whole + refined
         cost += 0.12 * waste
+        cost += 0.3 * basket
         cost += 0.6 * max(0, 0.5 - (grain == 0 ? 0.5 : whole / grain))
         cost += 0.5 * max(0, 1 - fibreWeek / shareWeek / 30)
         cost += max(0, ultra / max(1, kcalWeek) - 0.2)

@@ -212,6 +212,10 @@ function questions() {
   const breakfast = { ...newPlan(MAN), days: { [D[0]]: { breakfast: plate('AR178', [['greek2', 280], ['granola', 40], ['saltine', 20], ['naan', 90], ['ravioli_ricotta', 125]]) } } }
   ask('granola and crackers with milk inside do not lie with the yoghurt', 'shoppingList', { plan: breakfast, from: D[0], days: 1 })
 
+  const boiled = { ...newPlan(MAN), days: Object.fromEntries([D[0], addDays(D[0], 7)].map((day) => [day, { lunch: plate('AR178', [['egg_boiled', 110], ['potato_skin', 200], ['olive_oil', 10]]), dinner: plate('AR122', [['egg', 55], ['paprika', 2]]) }])) }
+  ask('boiled at home and bought raw', 'shoppingList', { plan: boiled, from: D[0], days: 7 })
+  ask('the oil still stands in the kitchen', 'shoppingList', { plan: boiled, from: addDays(D[0], 7), days: 7 })
+
   ask('good for tomorrow, or not', 'keeps', { dishes: ['ME06', 'TH08', 'RO103', 'IT145'] })
   ask('a pot counts once', 'dayMinutes', { plan: shop, days: D })
   ask('new answers from tomorrow', 'clearPlan', { plan: { ...shop, days: { ...shop.days, [D[2]]: { lunch: plate('IT107', [['tomato', 200]], { hand: ['tomato'] }), dinner: plate('VB05', [['chickpeas_tin', 130]], { mine: true }), snack: plate('BA28', [['fig', 40]]) } } }, from: D[1] })

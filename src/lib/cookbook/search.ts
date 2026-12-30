@@ -22,7 +22,7 @@ const FAR_OFF = 0.12, FLAT = 8
 export type Week = { served: (Option | undefined)[]; again: boolean[]; cost: number }
 
 export function findWeek(slots: Slot[], shelf: Shelf, first: string, table: Table, roll: (sides: number) => number): Week {
-  const { plan, facts, book } = table, { answers } = plan, { option, weigh, packed, packAt } = shelf
+  const { plan, facts, book } = table, { answers } = plan, { option, weigh, packed, packAt, trouble } = shelf
   const open = slots.map((_, i) => i).filter((i) => !slots[i].kept)
   const pick = new Array<number>(slots.length).fill(0), laid = new Array<Option | undefined>(slots.length)
   const eatAgain = new Map<number, number>() // the dinner to the lunch that may finish its pot
@@ -47,12 +47,12 @@ export function findWeek(slots: Slot[], shelf: Shelf, first: string, table: Tabl
   // Room for the whole cookbook: a plate that is weighed again may bring something new to lie next to it.
   const dishes = book.dishes.length + plan.recipes.length, foods = Object.keys(book.foods).length
   const uses = new Int32Array(dishes), fresh = new Int32Array(dishes), lastDay = new Int32Array(dishes)
-  const left = new Float64Array(foods), opened = new Int32Array(foods)
+  const inBasket = new Uint8Array(foods), left = new Float64Array(foods), opened = new Int32Array(foods)
   const dayNo = slots.map((slot) => daysBetween(first, slot.day))
 
   /** What a whole week costs. A broken limit weighs more than all wishes together. */
   function price(): number {
-    let cost = 0, again = 0, waste = 0
+    let cost = 0, again = 0, waste = 0, basket = 0
     let salt = 0, saturated = 0, kcalWeek = 0, shareWeek = 0, red = 0, processed = 0, fibreWeek = 0, greensWeek = 0
     let whole = 0, refined = 0, oily = 0, ultra = 0
     const over = (by: number) => { if (by > 1e-9) cost += HARD + STEEP * by }
@@ -60,6 +60,7 @@ export function findWeek(slots: Slot[], shelf: Shelf, first: string, table: Tabl
     uses.fill(0)
     fresh.fill(0)
     left.fill(0)
+    inBasket.fill(0)
     lastDay.fill(-99)
     for (const each of home) { const at = packAt.get(each.food)!; left[at] = each.grams; opened[at] = daysBetween(first, each.day) }
     for (let i = 0; i < slots.length;) {
@@ -83,10 +84,11 @@ export function findWeek(slots: Slot[], shelf: Shelf, first: string, table: Tabl
         else if (!slot.light && !slot.kept && pick[i] !== AGAIN && lastDay[now.no] === dayNo[i] - 1) cost += 0.8
         lastDay[now.no] = dayNo[i]
         if (times > (slot.light ? LIMITS.sameBreakfast : LIMITS.sameDish)) cost += HARD + STEEP / 3
+        if (dayNo[i] >= 0) for (const food of now.basket) if (!inBasket[food]) { inBasket[food] = 1; basket += trouble[food] }
         if (slot.kept) continue
         if (pick[i] === AGAIN) { again++; cost += answers.stop > 1 ? -0.35 : -0.1 } else {
           const before = fresh[now.no]++
-          if (before) cost += slot.light ? [0, 0.1, 0.25, 0.6][Math.min(3, before)] : before === 1 ? 0.5 : 1.2
+          if (before) cost += slot.light ? [0, 0.1, 0.25, 0.6][Math.min(3, before)] : before === 1 ? 1 : 1.7
           cost += now.cost + (!now.far && !now.home[slot.wanted] ? 0.3 : 0)
         }
         if (Math.abs(count.kcal - slot.goal.kcal) > slot.goal.kcal * 0.15) cost += 0.1
@@ -120,9 +122,9 @@ export function findWeek(slots: Slot[], shelf: Shelf, first: string, table: Tabl
     over(processed / LIMITS.processedMeat - 1)
     if (again > POT_TWICE) cost += 5 * (again - POT_TWICE)
     for (let k = 0; k < packed.length; k++) waste += 0.5 * left[k] / packed[k].grams
-    // The wishes, the least important first: photo and variety stand above, then whole grain, oily fish and more vegetables.
+    // The wishes, the least important first: photo and variety stand above, then a short shopping list, whole grain, oily fish and more vegetables.
     const grain = whole + refined
-    return cost + 0.12 * waste + 0.6 * Math.max(0, 0.5 - (grain ? whole / grain : 0.5)) + 0.5 * Math.max(0, 1 - fibreWeek / shareWeek / 30)
+    return cost + 0.12 * waste + 0.3 * basket + 0.6 * Math.max(0, 0.5 - (grain ? whole / grain : 0.5)) + 0.5 * Math.max(0, 1 - fibreWeek / shareWeek / 30)
       + Math.max(0, ultra / Math.max(1, kcalWeek) - 0.2) + (eatsFish && !oily && shareWeek > 5 ? 0.8 : 0)
       + 3 * Math.max(0, 1 - greensWeek / shareWeek / 600)
   }

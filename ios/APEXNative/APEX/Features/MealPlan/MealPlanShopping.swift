@@ -12,7 +12,7 @@ struct MealPlanShopping: View {
 
     static let aisles: [(PlanShopping.Aisle, String)] = [
         (.produce, "Fruit and vegetables"), (.meatFish, "Meat and fish"), (.dairyEggs, "Milk, cheese and eggs"), (.bread, "Bread"),
-        (.dryTins, "Dry goods and tins"), (.saucesSpices, "Sauces and spices"),
+        (.dryTins, "Dry goods and tins"), (.saucesSpices, "Oil, spices and sauces"),
     ]
 
     var body: some View {
@@ -67,9 +67,12 @@ struct MealPlanShopping: View {
                     .mealPlanGlass()
                 }
             }
-            let home = items.filter { $0.buy <= 0 }
+            let home = items.filter { $0.buy <= 0 && $0.aisle != .saucesSpices }, cupboard = items.filter { $0.buy <= 0 && $0.aisle == .saucesSpices }
             if !home.isEmpty {
                 MealPlanLine(symbol: "house", text: language.format("Enough at home: %@", names.list(home.map(\.food))))
+            }
+            if !cupboard.isEmpty {
+                MealPlanLine(symbol: "cabinet", text: language.format("Should still be in your cupboard: %@", names.list(cupboard.map(\.food))))
             }
         } footer: {
             let left = buy.filter { !crossed.contains($0.food) }

@@ -6748,7 +6748,7 @@
 "Milk, cheese and eggs" = "นม ชีส และไข่";
 "Bread" = "ขนมปัง";
 "Dry goods and tins" = "ของแห้งและอาหารกระป๋อง";
-"Sauces and spices" = "ซอสและเครื่องเทศ";
+"Oil, spices and sauces" = "น้ำมัน เครื่องเทศ และซอส";
 "Shopping list" = "รายการซื้อของ";
 "How far should it reach?" = "ให้ครอบคลุมถึงวันไหน";
 "The list from %@" = "รายการตั้งแต่%@";
@@ -6756,6 +6756,7 @@
 "Still open: %@" = "ยังเปิดอยู่: %@";
 "Dinner is counted for both of you." = "มื้อเย็นคิดไว้สำหรับสองคน";
 "Enough at home: %@" = "ที่บ้านมีพอ: %@";
+"Should still be in your cupboard: %@" = "น่าจะยังมีอยู่ในตู้: %@";
 "Share the list" = "แชร์รายการ";
 "Everything is in the basket." = "อยู่ในตะกร้าครบแล้ว";
 "One food still to get" = "เหลืออีก 1 อย่าง";

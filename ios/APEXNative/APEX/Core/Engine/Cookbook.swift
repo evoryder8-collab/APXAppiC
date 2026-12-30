@@ -39,6 +39,8 @@ struct Cookbook: Sendable {
         var pure: Bool?
         /// What the shop sells, and how many days it keeps once open.
         var pack: Pack?
+        /// The food to buy for it, gram for gram: a boiled egg is bought as an egg.
+        var buyAs: String?
         let source: String
     }
 

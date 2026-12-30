@@ -6748,7 +6748,7 @@
 "Milk, cheese and eggs" = "Lapte, brânză și ouă";
 "Bread" = "Pâine";
 "Dry goods and tins" = "Alimente uscate și conserve";
-"Sauces and spices" = "Sosuri și condimente";
+"Oil, spices and sauces" = "Ulei, condimente și sosuri";
 "Shopping list" = "Listă de cumpărături";
 "How far should it reach?" = "Până când să ajungă?";
 "The list from %@" = "Lista de %@";
@@ -6756,6 +6756,7 @@
 "Still open: %@" = "Încă deschis: %@";
 "Dinner is counted for both of you." = "Cina e socotită pentru amândoi.";
 "Enough at home: %@" = "Acasă e destul: %@";
+"Should still be in your cupboard: %@" = "Ar trebui să mai fie în dulap: %@";
 "Share the list" = "Trimite lista";
 "Everything is in the basket." = "Totul e în coș.";
 "One food still to get" = "Mai lipsește un aliment";

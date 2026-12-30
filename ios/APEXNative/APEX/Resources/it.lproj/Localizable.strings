@@ -6770,7 +6770,7 @@
 "Milk, cheese and eggs" = "Latte, formaggi e uova";
 "Bread" = "Pane";
 "Dry goods and tins" = "Dispensa e scatolame";
-"Sauces and spices" = "Salse e spezie";
+"Oil, spices and sauces" = "Olio, spezie e salse";
 "Shopping list" = "Lista della spesa";
 "How far should it reach?" = "Fino a quando?";
 "The list from %@" = "La lista da %@";
@@ -6778,6 +6778,7 @@
 "Still open: %@" = "Ancora aperto: %@";
 "Dinner is counted for both of you." = "La cena è calcolata per tutti e due.";
 "Enough at home: %@" = "A casa basta: %@";
+"Should still be in your cupboard: %@" = "Dovrebbe esserci ancora in dispensa: %@";
 "Share the list" = "Condividi la lista";
 "Everything is in the basket." = "È tutto nel cestino.";
 "One food still to get" = "Manca un alimento";
