@@ -147,14 +147,13 @@ struct MealPlanLine: View {
     }
 }
 
-/// What a dish says to those it could harm.
 struct MealPlanCaution: View {
-    let dish: String
+    let foods: [MealPlan.Portion]
     let table: MealPlanDesk.Table
 
     var body: some View {
-        if let dish = table.book.dishes.first(where: { $0.id == dish }), let text = PlateSay(words: table.words).caution(dish) {
-            MealPlanLine(symbol: "exclamationmark.triangle", text: text)
+        ForEach(table.cautions(foods), id: \.self) {
+            MealPlanLine(symbol: "exclamationmark.triangle", text: $0)
         }
     }
 }

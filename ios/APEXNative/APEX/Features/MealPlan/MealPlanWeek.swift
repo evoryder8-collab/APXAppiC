@@ -279,8 +279,8 @@ struct MealPlanMealRow: View {
                     .accessibilityAddTraits(.isButton)
                     .accessibilityValue(language.text(isOpen ? "Expanded" : "Collapsed"))
                     .accessibilityIdentifier("meal-plan-meal-\(spot.day)-\(spot.meal)")
-                if !isPast { MealPlanCaution(dish: planned.dish, table: table) }
                 if isOpen {
+                    if !isPast { MealPlanCaution(foods: planned.foods, table: table) }
                     reasons(planned)
                     if !isPast { actions(planned) }
                 }
@@ -311,11 +311,21 @@ struct MealPlanMealRow: View {
         }
     }
 
-    private func words(_ name: String, _ figures: String?, size: CGFloat) -> some View {
+    /// `cautions` stand in full below an open meal. A closed one only has a sign for them, so that the day stays easy to read.
+    private func words(_ name: String, _ figures: String?, size: CGFloat, cautions: [String] = []) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(time).font(APEXFont.body(14, weight: .semibold, cap: 28)).foregroundStyle(light.tint)
             Text(name).font(APEXFont.display(size, weight: .semibold, cap: 32)).foregroundStyle(PlateColor.text)
-            if let figures { Text(figures).font(APEXFont.body(14, cap: 28)).foregroundStyle(PlateColor.soft) }
+            if let figures {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    if !cautions.isEmpty {
+                        Image(systemName: "exclamationmark.triangle").foregroundStyle(light.tint)
+                            .accessibilityLabel(cautions.joined(separator: " "))
+                    }
+                    Text(figures).foregroundStyle(PlateColor.soft)
+                }
+                .font(APEXFont.body(14, cap: 28))
+            }
         }
         .multilineTextAlignment(.leading)
         .fixedSize(horizontal: false, vertical: true)
@@ -335,7 +345,8 @@ struct MealPlanMealRow: View {
                     .frame(maxWidth: .infinity)
             }
             HStack(alignment: .center, spacing: 14) {
-                words(meal.name, figures(meal.minutes, meal.kcal, meal.protein), size: isOpen ? 21 : 18)
+                words(meal.name, figures(meal.minutes, meal.kcal, meal.protein), size: isOpen ? 21 : 18,
+                      cautions: isOpen || isPast ? [] : table.cautions(meal.portions))
                 if isEaten { eatenTick } else if !isBig, textSize < .accessibility1 {
                     DishPhoto(dish: meal.dish, book: table.book, size: 62)
                 }

@@ -108,11 +108,14 @@ enum MealPlanFlow {
         return planned.foods.contains { book.foods[$0.food] == nil }
     }
 
-    /// `fillPlan` around the meals this version does not know: they are not weighed, not replaced and not thrown away.
+    /// `fillPlan` around the meals this version does not know: they are not weighed, not replaced and not thrown away. Only a food
+    /// nobody knows goes as soon as the person leaves something out.
     private static func filled(_ plan: MealPlan, from: String, days: Int, _ facts: PlanFacts, _ book: Cookbook) -> PlanWeek.Filled {
         var known = plan, unknown: [(Spot, MealPlan.Dish)] = []
+        let eatsAll = plan.answers.diet == .everything && plan.answers.leaveOut.isEmpty
         for (day, meals) in plan.days where day >= from {
-            for (meal, planned) in meals where isUnknown(planned, plan, book) {
+            for (meal, planned) in meals
+            where isUnknown(planned, plan, book) && (eatsAll || planned.foods.allSatisfy { book.foods[$0.food] != nil }) {
                 unknown.append((Spot(day: day, meal: meal), planned))
                 known.days[day]?[meal] = nil
             }
@@ -214,7 +217,8 @@ enum MealPlanFlow {
         return nil
     }
 
-    /// A changed recipe is weighed anew where it already stands in the week. Grams set by hand stay for the foods still in it.
+    /// A changed recipe is weighed anew where it already stands in the week. Grams set by hand and replaced foods stay, unless
+    /// their food left the recipe.
     static func with(_ plan: MealPlan, recipe: MealPlan.Recipe, today: String, _ facts: PlanFacts, _ book: Cookbook) -> MealPlan {
         var next = plan
         guard let known = plan.recipes.firstIndex(where: { $0.id == recipe.id }) else {
@@ -222,10 +226,14 @@ enum MealPlanFlow {
             return next
         }
         next.recipes[known] = recipe
-        let table = PlanTable(next, facts, book)
+        let table = PlanTable(next, facts, book), kept = Set(recipe.foods.map(\.food))
+        let left = Set(plan.recipes[known].foods.map(\.food)).subtracting(kept)
         for (spot, planned) in toCome(plan, today: today, facts) where planned.dish == PlanTable.ownDish(recipe).id {
             var planned = planned
-            let hand = planned.hand?.filter { food in recipe.foods.contains { $0.food == food } }
+            let instead = planned.instead?.filter { !left.contains($0.key) }, gone = Set((planned.instead ?? [:]).values)
+                .subtracting((instead ?? [:]).values).union(left).subtracting(kept)
+            let hand = planned.hand?.filter { !gone.contains($0) }
+            planned.instead = instead?.isEmpty == true ? nil : instead
             planned.hand = hand?.isEmpty == true ? nil : hand
             next.days[spot.day]?[spot.meal] = table.weighAgain(planned, PlanGoal.goalOf(spot.day, spot.meal, facts), nil)
         }
@@ -299,7 +307,13 @@ enum MealPlanFlow {
                   let dish = book.dishes.first(where: { $0.id == planned.dish }), dish.ahead == true else { return nil }
             let step = (book.steps[dish.id] ?? []).first { ["soak_overnight", "marinate_overnight"].contains($0.action) }
             guard let step, !step.foods.isEmpty else { return Ahead(dish: dish.id, what: .start, foods: []) }
-            return Ahead(dish: dish.id, what: step.action == "soak_overnight" ? .soak : .marinate, foods: step.foods)
+            let off = PlanPlate.takenOff(planned), isSoak = step.action == "soak_overnight"
+            let foods = step.foods.compactMap { key -> String? in
+                let now = planned.instead?[key] ?? key
+                // Beans from a tin in the place of dry ones need no water.
+                return off.contains(now) || (isSoak && now != key && book.foods[now]?.state != "dry") ? nil : now
+            }
+            return foods.isEmpty ? nil : Ahead(dish: dish.id, what: isSoak ? .soak : .marinate, foods: foods)
         }
     }
 

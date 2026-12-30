@@ -21,6 +21,9 @@ final class MealPlanDesk {
             PlanGoal.inTime(facts).map(\.meal).filter { plan.days[day]?[$0] != nil || usual[$0] != nil }.map { .init(day: day, meal: $0) }
         }
 
+        /// What the foods on this plate say to those they could harm.
+        func cautions(_ foods: [MealPlan.Portion]) -> [String] { book.cautions(of: foods.map(\.food)).compactMap { words.cautions?[$0] } }
+
         /// The usual meal here, unless the plan has one.
         func usual(_ plan: MealPlan, _ spot: MealPlanFlow.Spot) -> UsualMeal.Suggestion? {
             plan.days[spot.day]?[spot.meal] == nil ? usual[spot.meal] : nil
@@ -49,11 +52,10 @@ final class MealPlanDesk {
         if mine == turn { hasLooked = true }
     }
 
-    /// Keeps a change, and lets the plan fall into place around it.
+    /// Keeps a change, and lets the plan fall into place around it. A plan that was ended on another device meanwhile stays ended.
     @discardableResult
     func change(_ session: AppSession, _ edit: @escaping @MainActor @Sendable (MealPlan) -> MealPlan) async -> Bool {
-        guard let plan = session.mealPlan?.plan else { return false }
-        return await keep(session) { edit($0 ?? plan) }
+        await keep(session) { $0.map(edit) }
     }
 
     /// A week put together away from the main actor and kept in one step: the first one from a draft, or the days of the plan
@@ -63,7 +65,10 @@ final class MealPlanDesk {
         isPlanning = true
         defer { isPlanning = false }
         let next = await Task.detached(priority: .userInitiated) { fill(plan) }.value
-        guard await keep(session, { $0 == nil || $0 == plan ? next.plan : fill($0!).plan }) else { return false }
+        guard await keep(session, { now in
+            guard let now else { return draft == nil ? nil : next.plan }
+            return now == plan ? next.plan : fill(now).plan
+        }) else { return false }
         gaveWay = next.gaveWay
         return true
     }
@@ -90,7 +95,7 @@ final class MealPlanDesk {
         }
     }
 
-    private func keep(_ session: AppSession, _ edit: @escaping @MainActor @Sendable (MealPlan?) -> MealPlan) async -> Bool {
+    private func keep(_ session: AppSession, _ edit: @escaping @MainActor @Sendable (MealPlan?) -> MealPlan?) async -> Bool {
         do {
             try await session.changeMealPlan(edit)
         } catch {

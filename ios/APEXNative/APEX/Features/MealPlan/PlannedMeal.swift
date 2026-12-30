@@ -44,7 +44,7 @@ extension AppSession {
         let today = data.accountDay()
         let tended = await Task.detached(priority: .userInitiated) { MealPlanFlow.tended(plan, today: today, facts, book) }.value
         guard mealPlan?.plan == plan else { return nil }
-        if tended.plan != plan { try await changeMealPlan { $0 == nil || $0 == plan ? tended.plan : $0! } }
+        if tended.plan != plan { try await changeMealPlan { $0 == plan ? tended.plan : nil } }
         if let until = tended.goesOnUntil { setPlanMark(.goesOn, until) }
         return tended
     }

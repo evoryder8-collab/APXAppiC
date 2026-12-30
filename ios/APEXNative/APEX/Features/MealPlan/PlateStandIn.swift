@@ -99,8 +99,6 @@ struct PlateSay {
         minutes < 60 ? language.format("%d min", minutes) : language.format("%d h %d min", minutes / 60, minutes % 60)
     }
 
-    func caution(_ dish: Cookbook.Dish) -> String? { dish.broadBeans == true ? words.cautions?["broad_beans"] : nil }
-
     func measure(_ key: String, _ food: Cookbook.Ingredient, _ grams: Double) -> String? {
         PlanPlate.measure(food, grams).map { count, unit in
             let whole = Int(count), part = [0.25: "¼", 0.5: "½", 0.75: "¾"][count - Double(whole)] ?? "", names = words.units[unit] ?? ["", ""]
@@ -321,5 +319,12 @@ extension PlanPlate.OtherFood {
               let carbs = row.carbs100, let fat = row.fat100 else { return nil }
         self.init(id: id, kcal: kcal, protein: protein, carbs: carbs, fat: fat, salt: row.salt100 ?? 0, fibre: row.fibre100 ?? 0,
                   sugar: row.sugar100, saturated: row.saturatedFat100, source: row.source)
+    }
+}
+
+extension Cookbook {
+    /// The one of the engine comes with the other warnings.
+    func cautions(of foods: [String]) -> [String] {
+        foods.contains { self.foods[$0]?.tags.contains("favism") == true } ? ["broad_beans"] : []
     }
 }

@@ -86,6 +86,7 @@ final class PlanRecordTests: XCTestCase {
         ]))
         let record = PlanRecord(row: PlanRow(id: UUID(), revision: 4, plan: raw))
         XCTAssertEqual(record.changed(today: "2026-12-30") { $0! }.unsent?.plan, raw, "Nothing changed, so nothing is rewritten.")
+        XCTAssertEqual(record.changed(today: "2026-12-30") { _ in nil }, record, "No answer changes nothing.")
 
         let changed = try XCTUnwrap(record.changed(today: "2026-12-30") {
             var plan = $0!
@@ -334,6 +335,23 @@ final class MealPlanStoreTests: XCTestCase {
         await app.refresh()
         XCTAssertTrue(phone.server.seen.contains { $0.hasPrefix("GET /rest/v1/meal_plans") })
         XCTAssertEqual(app.mealPlan, StoredPlan(plan: kept))
+        await app.signOut()
+    }
+
+    /// She changes her answers, and while the new week is put together the plan is ended on her other phone.
+    func testAPlanEndedWhileItWasBeingChangedStaysEnded() async throws {
+        let phone = try await StubPhone(signInAge: 600), app = try await start(phone), desk = MealPlanDesk(), old = plan("AR136")
+        try await app.changeMealPlan { _ in old }
+        let gate = DispatchSemaphore(value: 0)
+        let change = Task { await desk.plan(app) { plan in gate.wait(); return .init(plan: plan) } }
+        let isThinking = await eventually { desk.isPlanning }
+        XCTAssertTrue(isThinking)
+        try await app.endMealPlan()
+        gate.signal()
+        _ = await change.value
+        XCTAssertNil(app.mealPlan?.plan)
+        await desk.change(app) { $0 }
+        XCTAssertNil(app.mealPlan?.plan)
         await app.signOut()
     }
 

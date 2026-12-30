@@ -144,6 +144,15 @@ final class MealPlanFlowTests: XCTestCase {
         let stricter = MealPlanFlow.answered(plan, answers(plan) { $0.leaveOut = ["nuts"] }, today: today, known, book).plan
         XCTAssertNotEqual(stricter.days[day(2)]?["dinner"], new, "Nobody here knows whether it holds nuts")
         XCTAssertNotNil(stricter.days[day(2)]?["dinner"])
+        // Another person who eats no meat: the dish may stay, a food nobody knows may not.
+        var strict = try week(known) { $0.diet = .vegetarian }
+        let newDish = MealPlan.Dish(dish: "from_next_year", foods: [.init("pasta_dry", 80)], way: .tailored)
+        strict.days[day(2)]?["dinner"] = newDish
+        strict.days[day(3)]?["dinner"]?.foods.append(.init("moon_rice", 20))
+        let safe = MealPlanFlow.tended(strict, today: today, known, book).plan
+        XCTAssertEqual(safe.days[day(2)]?["dinner"], newDish)
+        XCTAssertNotNil(safe.days[day(3)]?["dinner"])
+        XCTAssertFalse(safe.days.values.flatMap(\.values).flatMap(\.foods).contains { $0.food == "moon_rice" })
         let gone = MealPlan.Dish(dish: "own:gone", foods: [.init("rice_white_dry", 80)], way: .tailored)
         XCTAssertFalse(MealPlanFlow.isUnknown(gone, plan, book), "A deleted recipe makes room for another dish")
     }
@@ -243,7 +252,16 @@ final class MealPlanFlowTests: XCTestCase {
         plan.days[day(1)] = ["dinner": .init(dish: soaks.id, foods: soaks.foods.map { .init($0.food, $0.grams) }, way: .original)]
         let ahead = MealPlanFlow.ahead(plan, today: today, known, book)
         XCTAssertEqual(ahead.map(\.what), [.soak])
-        XCTAssertFalse(try XCTUnwrap(ahead.first).foods.isEmpty)
+        let soaked = try XCTUnwrap(ahead.first).foods, first = try XCTUnwrap(soaked.first)
+        func tonight(_ change: (inout MealPlan.Dish) -> Void) -> [String] {
+            var other = plan
+            change(&other.days[day(1)]!["dinner"]!)
+            return MealPlanFlow.ahead(other, today: today, known, book).flatMap(\.foods)
+        }
+        let dry = try XCTUnwrap(["black_beans_dry", "chickpea_dry"].first { $0 != first && book.foods[$0] != nil })
+        XCTAssertEqual(tonight { $0.instead = [first: dry] }, [dry] + soaked.dropFirst())
+        XCTAssertEqual(tonight { $0.instead = [first: "chickpeas_tin"] }, Array(soaked.dropFirst()), "A tin needs no water")
+        XCTAssertEqual(tonight { $0.hand = [first]; $0.foods.removeAll { $0.food == first } }, Array(soaked.dropFirst()), "Taken off")
         XCTAssertTrue(MealPlanFlow.ahead(plan, today: day(1), known, book).isEmpty, "On the day itself it is too late")
         plan.days[day(1)]?["dinner"]?.from = today
         XCTAssertTrue(MealPlanFlow.ahead(plan, today: today, known, book).isEmpty, "The second half of a pot is ready")
@@ -287,6 +305,20 @@ final class MealPlanFlowTests: XCTestCase {
         XCTAssertEqual(fewer.foods.first { $0.food == "pasta_dry" }?.grams, 140, "Grams set by hand stay")
         XCTAssertFalse(fewer.foods.contains { $0.food == "chicken_breast_raw" })
         XCTAssertTrue(MealPlanFlow.without(plan, recipe: "abc").recipes.isEmpty)
+
+        // "I have no chicken, I take tofu", and then the recipe changes.
+        let table = PlanTable(plan, known, book), goal = PlanGoal.goalOf(today, "dinner", known)
+        let tofu = table.putInstead(try XCTUnwrap(plan.days[today]?["dinner"]), "chicken_breast_raw", "tofu", goal)
+        XCTAssertEqual(tofu.instead, ["chicken_breast_raw": "tofu"])
+        plan.days[today]?["dinner"] = tofu
+        recipe.foods = [.init("pasta_dry", 160), .init("chicken_breast_raw", 300)]
+        let still = MealPlanFlow.with(plan, recipe: recipe, today: today, known, book).days[today]?["dinner"]
+        XCTAssertEqual(still?.instead, tofu.instead)
+        XCTAssertEqual(still?.foods.map(\.food).sorted(), ["pasta_dry", "tofu"])
+        recipe.foods = [.init("pasta_dry", 160), .init("chickpeas_tin", 240)]
+        let without = MealPlanFlow.with(plan, recipe: recipe, today: today, known, book).days[today]?["dinner"]
+        XCTAssertNil(without?.instead, "Nothing to replace any more")
+        XCTAssertEqual(without?.foods.map(\.food).sorted(), ["chickpeas_tin", "pasta_dry"])
     }
 
     /// Nobody knows what is in it, so it is only for whoever eats everything.

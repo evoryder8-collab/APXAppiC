@@ -55,7 +55,7 @@ struct MealPlanReady: View {
                 .font(APEXFont.display(25, weight: .bold, cap: 36))
                 .fixedSize(horizontal: false, vertical: true)
             MealPlanFigures(meal: meal)
-            MealPlanCaution(dish: meal.dish, table: table)
+            MealPlanCaution(foods: meal.portions, table: table)
         }
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)

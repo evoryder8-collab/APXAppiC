@@ -61,11 +61,11 @@ struct PlanRecord: Codable, Equatable, Sendable {
                           waiting: unsent != nil || !ending.isEmpty, allowed: allowed, isKnown: isKnown)
     }
 
-    /// `edit` gets the plan as it stands now, or nil when none is running. `today` is a day key.
-    func changed(today: String, _ edit: (MealPlan?) -> MealPlan) -> PlanRecord {
+    /// `edit` gets the plan as it stands now, or nil when none is running. When it answers nothing, nothing changes. `today` is
+    /// a day key.
+    func changed(today: String, _ edit: (MealPlan?) -> MealPlan?) -> PlanRecord {
         let shown = shown
-        guard !shown.needsNewerApp else { return self }
-        var next = edit(shown.plan)
+        guard !shown.needsNewerApp, var next = edit(shown.plan) else { return self }
         // The server takes 256 KB. Without this a daily user would reach that after about half a year and nothing would be saved again.
         if let day = APEXDateMath.date(from: today), let first = APEXDateMath.calendar.date(byAdding: .day, value: -Self.daysKept, to: day) {
             let key = APEXDateMath.key(from: first)

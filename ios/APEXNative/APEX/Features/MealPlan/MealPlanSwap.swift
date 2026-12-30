@@ -53,7 +53,7 @@ struct MealPlanSwap: View {
                 if offer.hit == .cannot {
                     Text(language.text("A little off your numbers")).font(APEXFont.body(14, weight: .medium, cap: 28)).foregroundStyle(PlateColor.words)
                 }
-                MealPlanCaution(dish: offer.planned.dish, table: table)
+                MealPlanCaution(foods: offer.planned.foods, table: table)
             }
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)

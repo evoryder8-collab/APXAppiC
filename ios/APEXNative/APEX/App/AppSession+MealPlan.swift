@@ -18,9 +18,9 @@ extension AppSession {
     /// Nil until the phone has read its copy.
     var mealPlan: StoredPlan? { mealPlanMemory?.shown }
 
-    /// `edit` gets the plan as it stands now, or nil when none is running. The change is on the phone when this returns, and
-    /// reaches the server with the next connection. It throws when the phone could not keep it.
-    func changeMealPlan(_ edit: @escaping @MainActor @Sendable (MealPlan?) -> MealPlan) async throws {
+    /// `edit` gets the plan as it stands now, or nil when none is running. When it answers nothing, nothing changes. The change is
+    /// on the phone when this returns, and reaches the server with the next connection. It throws when the phone could not keep it.
+    func changeMealPlan(_ edit: @escaping @MainActor @Sendable (MealPlan?) -> MealPlan?) async throws {
         let today = data.accountDay()
         try await updateAndSend { $0.changed(today: today, edit) }
     }
