@@ -1,0 +1,134 @@
+{
+"drain": {},
+"open": {},
+"wash": {},
+"peel": {},
+"cut": {},
+"slice": {},
+"chop": {},
+"grate": {},
+"mash": {},
+"crush": {},
+"squeeze": {},
+"prick": {},
+"whisk": {},
+"blend": {
+"needs": "blender"
+},
+"knead": {},
+"roll_out": {},
+"shape": {},
+"coat": {},
+"fill": {},
+"layer": {},
+"marinate": {},
+"soak": {},
+"soak_overnight": {},
+"pour_over": {
+"needs": "kettle"
+},
+"mix": {},
+"dress": {},
+"season": {},
+"top": {},
+"side": {},
+"chill": {},
+"thaw": {},
+"rest": {},
+"boil": {
+"needs": "hob",
+"cooks": true
+},
+"simmer": {
+"needs": "hob",
+"cooks": true
+},
+"add_simmer": {
+"needs": "hob",
+"cooks": true
+},
+"fall_apart": {
+"needs": "hob",
+"cooks": true
+},
+"poach": {
+"needs": "hob",
+"cooks": true
+},
+"steam": {
+"needs": "hob",
+"cooks": true
+},
+"cook_rice": {
+"needs": "hob",
+"cooks": true
+},
+"soften": {
+"needs": "hob"
+},
+"toast_pan": {
+"needs": "hob"
+},
+"sear": {
+"needs": "hob"
+},
+"fry_through": {
+"needs": "hob",
+"cooks": true
+},
+"fry_fish": {
+"needs": "hob",
+"cooks": true
+},
+"fry_egg": {
+"needs": "hob",
+"cooks": true
+},
+"scramble": {
+"needs": "hob",
+"cooks": true
+},
+"stir_fry": {
+"needs": "hob",
+"cooks": true
+},
+"deep_fry": {
+"needs": "hob",
+"cooks": true
+},
+"fry_golden": {
+"needs": "hob"
+},
+"reduce": {
+"needs": "hob"
+},
+"stir_in": {
+"needs": "hob"
+},
+"warm": {
+"needs": "hob"
+},
+"bake": {
+"needs": "oven",
+"cooks": true
+},
+"roast": {
+"needs": "oven",
+"cooks": true
+},
+"melt": {
+"needs": "oven"
+},
+"grill": {
+"needs": "grill",
+"cooks": true
+},
+"microwave": {
+"needs": "microwave"
+},
+"microwave_through": {
+"needs": "microwave",
+"cooks": true
+},
+"toast": {}
+}

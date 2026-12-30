@@ -109,6 +109,8 @@
 		276AC64EAF45746C0E88285C /* ProgressDepthTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B7AFB3ADF98796F3341BF2F /* ProgressDepthTests.swift */; };
 		299721ACD1752C4F2B392967 /* strength-parity.json in Resources */ = {isa = PBXBuildFile; fileRef = FE90D902B985B28E7751EE26 /* strength-parity.json */; };
 		2A61FDD8CF11B5B70A53165C /* MealBlocks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C2B0838F9D735BF37008FFE /* MealBlocks.swift */; };
+		CEF350F2E021233D3A6BBB28 /* Cookbook.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AD28E19FECC7BB96E0BB11C /* Cookbook.swift */; };
+		5D0FA517D1C19F2670E5AEE8 /* MealPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87E08C7CC908F9A6EE53D70E /* MealPlan.swift */; };
 		2AE730DE0EF104F7DDDA1520 /* ExerciseCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F22D3ABC94F97A0A6511460 /* ExerciseCatalog.swift */; };
 		2B52272AF5BC8F9DCB1E4500 /* FoodRegionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83CB8593ABFEA904B505BC65 /* FoodRegionTests.swift */; };
 		2C0C4EFB8089AF18E47CC813 /* SupplementCatalogue.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D60D6A952E3D2AEB29D6431 /* SupplementCatalogue.swift */; };
@@ -201,6 +203,8 @@
 		14407EBDAB20261108000005 /* lifted-mass-landmarks.json in Resources */ = {isa = PBXBuildFile; fileRef = 14407EBDAB20261108000006 /* lifted-mass-landmarks.json */; };
 		AA5418AB1199F88000000001 /* lifted-mass-units.json in Resources */ = {isa = PBXBuildFile; fileRef = AA5418AB1199F88000000002 /* lifted-mass-units.json */; };
 		14407EBDAB20261108000011 /* award-objects in Resources */ = {isa = PBXBuildFile; fileRef = 14407EBDAB20261108000012 /* award-objects */; };
+		D165DC5E538D8C212482E81D /* meal-photos in Resources */ = {isa = PBXBuildFile; fileRef = 6C9A369F2B8BE762F9B32ACC /* meal-photos */; };
+		5F60ED978EDA484B0FD96225 /* cookbook in Resources */ = {isa = PBXBuildFile; fileRef = 71261C2D7A5CE95357B2DCF4 /* cookbook */; };
 		B12F11DE2026110800000019 /* leg-anatomy in Resources */ = {isa = PBXBuildFile; fileRef = B12F11DE2026110800000020 /* leg-anatomy */; };
 		14407EBDAB20261108000009 /* hero-lift-landmarks.json in Resources */ = {isa = PBXBuildFile; fileRef = 14407EBDAB2026110800000A /* hero-lift-landmarks.json */; };
 		1A4F0CEDAB2026110900001A /* water-volume-landmarks.json in Resources */ = {isa = PBXBuildFile; fileRef = 1A4F0CEDAB20261109000019 /* water-volume-landmarks.json */; };
@@ -622,6 +626,8 @@
 		14407EBDAB20261108000006 /* lifted-mass-landmarks.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "../../shared/lifted-mass-landmarks.json"; sourceTree = SOURCE_ROOT; };
 		AA5418AB1199F88000000002 /* lifted-mass-units.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "../../shared/lifted-mass-units.json"; sourceTree = SOURCE_ROOT; };
 		14407EBDAB20261108000012 /* award-objects */ = {isa = PBXFileReference; lastKnownFileType = folder; path = "../../public/award-objects"; sourceTree = SOURCE_ROOT; };
+		6C9A369F2B8BE762F9B32ACC /* meal-photos */ = {isa = PBXFileReference; lastKnownFileType = folder; path = "../../public/meal-photos"; sourceTree = SOURCE_ROOT; };
+		71261C2D7A5CE95357B2DCF4 /* cookbook */ = {isa = PBXFileReference; lastKnownFileType = folder; path = "../../shared/cookbook"; sourceTree = SOURCE_ROOT; };
 		B12F11DE2026110800000020 /* leg-anatomy */ = {isa = PBXFileReference; lastKnownFileType = folder; path = "../../public/leg-anatomy"; sourceTree = SOURCE_ROOT; };
 		14407EBDAB2026110800000A /* hero-lift-landmarks.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "../../shared/hero-lift-landmarks.json"; sourceTree = SOURCE_ROOT; };
 		1A4F0CEDAB20261109000019 /* water-volume-landmarks.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "../../shared/water-volume-landmarks.json"; sourceTree = SOURCE_ROOT; };
@@ -719,6 +725,8 @@
 		7A2EBA8504BDA79522C3269E /* TrainingAdjustmentEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrainingAdjustmentEngine.swift; sourceTree = "<group>"; };
 		7A8E4CAC9808F1C0452E3AFD /* OrbitCampaignEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrbitCampaignEngine.swift; sourceTree = "<group>"; };
 		7C2B0838F9D735BF37008FFE /* MealBlocks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealBlocks.swift; sourceTree = "<group>"; };
+		0AD28E19FECC7BB96E0BB11C /* Cookbook.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cookbook.swift; sourceTree = "<group>"; };
+		87E08C7CC908F9A6EE53D70E /* MealPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealPlan.swift; sourceTree = "<group>"; };
 		7CB8A64AA612AB7662D5FCFD /* WatchAmount.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = WatchAmount.xcstrings; sourceTree = "<group>"; };
 		7CFF0404C3D3F56EA6D5FF7A /* th */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = th; path = th.lproj/LocalizableShort.strings; sourceTree = "<group>"; };
 		7D5BCB187A0A27A97258B96D /* Localizable.strings */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = Localizable.strings; path = de.lproj/Localizable.strings; sourceTree = "<group>"; };
@@ -1359,6 +1367,8 @@
 				14407EBDAB20261108000006 /* lifted-mass-landmarks.json */,
 				AA5418AB1199F88000000002 /* lifted-mass-units.json */,
 				14407EBDAB20261108000012 /* award-objects */,
+				6C9A369F2B8BE762F9B32ACC /* meal-photos */,
+				71261C2D7A5CE95357B2DCF4 /* cookbook */,
 				B12F11DE2026110800000020 /* leg-anatomy */,
 				14407EBDAB2026110800000A /* hero-lift-landmarks.json */,
 				1A4F0CEDAB20261109000019 /* water-volume-landmarks.json */,
@@ -1536,6 +1546,8 @@
 				3F94F061E42A113925DC7683 /* HydrationPhoneConnectivity.swift */,
 				C8E4463683E46A0209E86AAB /* ManualWorkout.swift */,
 				7C2B0838F9D735BF37008FFE /* MealBlocks.swift */,
+				0AD28E19FECC7BB96E0BB11C /* Cookbook.swift */,
+				87E08C7CC908F9A6EE53D70E /* MealPlan.swift */,
 				4FDB18182DA0A32F7CCB39EC /* MealFinishedAtReplacement.swift */,
 				741F4FF917AA63ADBC33F2F2 /* MealMacroGuidance.swift */,
 				E6A1160480AC757FD1D1C9DE /* MealMemory.swift */,
@@ -1863,6 +1875,8 @@
 				14407EBDAB20261108000005 /* lifted-mass-landmarks.json in Resources */,
 				AA5418AB1199F88000000001 /* lifted-mass-units.json in Resources */,
 				14407EBDAB20261108000011 /* award-objects in Resources */,
+				D165DC5E538D8C212482E81D /* meal-photos in Resources */,
+				5F60ED978EDA484B0FD96225 /* cookbook in Resources */,
 				B12F11DE2026110800000019 /* leg-anatomy in Resources */,
 				14407EBDAB20261108000009 /* hero-lift-landmarks.json in Resources */,
 				1A4F0CEDAB2026110900001A /* water-volume-landmarks.json in Resources */,
@@ -2090,6 +2104,8 @@
 				3AA8A0C7384CBA70BE6DA42E /* MarathonCampaignView.swift in Sources */,
 				E227F2278FD58892015DA6B1 /* MarathonInductionView.swift in Sources */,
 				2A61FDD8CF11B5B70A53165C /* MealBlocks.swift in Sources */,
+				CEF350F2E021233D3A6BBB28 /* Cookbook.swift in Sources */,
+				5D0FA517D1C19F2670E5AEE8 /* MealPlan.swift in Sources */,
 				48303D0F50307649C7299C9C /* MealComposerView.swift in Sources */,
 				FAAFF2840006406F6F68D96B /* MealFinishedAtReplacement.swift in Sources */,
 				E0237E5C79F9711A20499E8A /* MealMacroGuidance.swift in Sources */,

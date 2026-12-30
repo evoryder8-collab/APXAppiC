@@ -1,0 +1,160 @@
+# Meal plan builder
+
+One person says how simple cooking should be and what food they love. The app puts real dishes in front of
+them, weighs every ingredient for their body and their goal, and logs all of them with one tap.
+
+This is the reference for the iPhone app and the website. Both read the same files and must give the same grams.
+
+## Rules that decide everything else
+
+1. **Never ask what the app knows.** Goal, weight, target, meal times and training days come from the account.
+2. **Nothing clever happens silently.** Every automatic act carries a `PlanReason`. One plain line on the spot
+   says why, and a tap on it opens the matching guide page. A test fails when a reason has no page.
+3. **Real dishes, real photographs.** No invented mixes. A dish without a photo shows none, never a drawing.
+4. **What the person set by hand stands.** The app moves the other foods, never that one.
+5. **An unknown allergen counts as "contains".** A food without a salt value cannot be in a plan.
+6. **No blame.** No red number, no "you went over", no praise for eating less, no streak.
+7. **The plan proposes, the log is the truth.** A plan never writes into `logged_meals` by itself.
+
+## Files
+
+| File | What |
+|---|---|
+| `shared/cookbook/foods.json` | food key to values per 100 g, unit, tags, pack, source (type `CookbookFood`) |
+| `shared/cookbook/dishes.json` | dishes with foods in grams for one portion, allergens, steps (`CookbookDish`) |
+| `shared/cookbook/kitchens.json` | thirty kitchens, their region, light and what lies next to a dish |
+| `shared/cookbook/actions.json` | cooking actions: id to the appliance they need and whether they cook food through |
+| `shared/cookbook/names/<lang>.json` | names of foods, dishes, kitchens, regions, actions, units, `how`, tips |
+| `shared/cookbook/cases.json` | inputs and expected results, written by the TypeScript engine, checked by Swift |
+| `shared/guide/topics.json`, `shared/guide/<lang>.json` | the guide: order, chapter, reasons, then the words |
+| `public/meal-photos/` | 120 dinners (`<kitchen>-<stop>.avif`), their stencils, the plate, `layers.json` |
+| `src/lib/cookbook/` | types and engine of the website |
+| `ios/APEXNative/APEX/Core/Engine/MealPlan.swift`, `Cookbook.swift`, `Plan*.swift` | types and engine of the iPhone |
+
+App languages: en, de, de-CH, es, it, ja, pt, ro, th. The website has en, ro, th. `de-CH` is `de` with "ss" for
+"ß" and Swiss words where they differ. Portuguese is European.
+
+## Cooking steps
+
+`steps: [action, foods, minutes?, degrees?][]` on every dish, in cooking order, at most seven. An action is one of
+`actions.json`; its words are translated once, so the steps work in every language. Shown as "Couscous, dry: cover
+with boiling water, lid on, 5 min". A dish's `needs` follows from its actions.
+
+Every raw animal food must be in a step that cooks it through. The few dishes eaten raw carry `raw: true`, and the
+app says so. Foods that only need opening have no step of their own.
+
+## Engine
+
+The names are the same in both languages; Swift puts them into enums `PlanPlate`, `PlanEater`, `PlanWeek`, `PlanDay`,
+`PlanShopping`. All functions are pure: they get the cookbook, the plan and facts as arguments and read no clock.
+
+**Plate** (`plate.ts`)
+- `totals(foods, book)`: kcal, protein, carbs, fat, salt, fibre, saturated, sugar.
+- `verdict(totals, goal): Hit`.
+- `servePlate(dish, goal, { way, sides, fixed, book }): { foods, sides, totals, hit }`. `tailored` moves each food by
+  itself and may add two things next to the dish; `original` keeps the proportions.
+- `refitPlate(plate, ...)`: "Fit the rest" after the person set something.
+- `sharePlate(dish, goals[], ...)`: one pot for several people, and who takes how much.
+- `replaceFood(dish, food, other)`: "I don't have sardines". The other food may come from search or a scan.
+- `measure(food, grams)`: "2 eggs", "half a tin", so nobody needs a scale.
+
+**Goal** (`goal.ts`)
+- `mealGoal(day, meal, enabled)`: the meal's share of the day in kcal, protein, carbs, fat. Same weights as
+  `guideShare`. When dinner is switched off, the evening block takes dinner's weight.
+
+**Eater** (`eater.ts`)
+- `mayEat(dish, answers, hidden, book)`: diet, allergens (food tags and the dish's `contains`), foods the person hid.
+- Bought roast chicken becomes plain cooked breast for anyone who leaves out gluten, milk, soy, mustard or celery.
+- `sidesFor(kitchen, answers, book)`: what may lie next to a dish, under the same rules.
+
+**Week** (`week.ts`)
+- `fillPlan(plan, from, days, facts, book)`: fills the days that are empty, keeps everything the person touched. The same
+  seed and facts give the same plan.
+- The stop decides how the week is cooked. Almost none: everything put together cold or warm. Quick: a quick dinner,
+  the rest almost none. Normal: a normal dinner, five quick lunches. I like cooking: a big dinner, six quick or
+  normal lunches, three quick breakfasts.
+- Kitchens: the first one counts most. When it is thin at this stop, the second fills up (`second_kitchen`), and only
+  then dishes from the same region.
+- Cook once, eat twice (`cook_twice`): a dish that serves two or more may return as the next lunch or dinner. Rice
+  keeps one day, the rest two. The minutes count once.
+- Training day (`training_day`): carbs in the meal before, protein in the meal after, nothing heavy right before.
+- Open packs (`leftover`): see Shopping.
+- Limits per day: kcal within 5 % of the target, protein reaches the aim, 25 g fibre, 400 g vegetables and fruit, salt
+  at most 6 g, free sugar at most 10 % of kcal, 20 g protein in each main meal.
+- Limits per week: salt 5 g a day on average, saturated fat 10 % of kcal, 350 g cooked red meat, one portion of
+  processed meat, no dish more than three times, no breakfast or snack more than four times.
+- Aims, given up in this order when a week cannot hold them all: photo first, variety, whole grain, oily fish once,
+  400 g to 600 g vegetables. Limits are given up only for the person's own wish, and then the plan says which one and
+  what would help. Allergens and the lowest energy are never given up.
+
+**Day** (`day.ts`)
+- `bend(plan, day, eaten, facts, book)`: after a bigger or smaller meal, the meals still to come share what is left. Protein
+  stays, starch gives way first, no meal under 60 % of its goal, the day never under the lowest energy.
+- `learnHand(history, plan)`: the same food four times below or above the plan becomes the new amount.
+- `learnSwaps(plan)`: a food swapped away twice stops coming.
+- `habit(history, meal)`: the same foods in this meal five days running, and the plan leaves that meal alone.
+- `tonight(plan, day, meal, stop, ...)`: the nearest dish at another stop: same kitchen, same main protein if possible.
+- `alternatives(plan, day, meal, ...)`: dishes to swap to, the best fit first.
+
+**Shopping** (`shopping.ts`)
+- `shoppingList(plan, from, days, book)`: every food once, summed, in packs the shop sells, by aisle.
+- `openPacks(plan, day, book)`: what is left of a pack that was opened, while it keeps. "Half a tin of chickpeas".
+
+## Lowest energy and protein
+
+They belong to the daily target itself, so the plan and the target never disagree: at least 1,200 kcal for women and
+1,500 for everyone else, protein at most 35 % of the kcal, deficit at most 20 % and 600 kcal. Under a body mass index
+of 18.5 there is no deficit. The screen says why when one of them was used.
+
+## Storage
+
+Table `meal_plans`: `id`, `user_id`, `revision`, `plan` (at most 256 KB), `created_at`, `updated_at`, `ended_at`. The
+newest row that has not ended is the plan. Clients read their own rows; writing goes through
+`save_meal_plan(p_id, p_revision, p_plan)`, which refuses an old revision and returns the current row. The client then
+merges three ways (`mergePlan(base, mine, theirs)`): each day and meal by itself, and whatever anyone left out stays left
+out. So an old phone that was offline can never bring an allergy back onto the plate.
+
+`feature_access_policy` gets `meal_plan`, open during the beta. When it is closed, an account without paid access sees
+its first day.
+
+Answers to the safety question (pregnant or breastfeeding, insulin, kidney disease, eating disorder, medical diet) are
+**never saved**, sent or logged. Any "yes" means: no plan, logging stays open, kind words that point to a professional.
+
+## Screens
+
+1. **Door.** A card on the Simple page and on the Advanced nutrition page. "Your day is 2,150 kcal with 150 g protein.
+   Let's make it easy to eat." Under it: "Part of the paid plan. Free during the beta."
+2. **What you eat.** Diet and what to leave out.
+3. **Safety.** "Does any of this apply to you?" None is one tap.
+4. **Who else eats?** "Just me" is chosen.
+5. **The plate.** Slider with four stops, kitchens, one plate that changes. Two lines: the score with the minutes, which
+   moves; "For you, goal tailored", which does not. Ingredients, more dishes, tips, own kitchen equipment.
+6. **Ready.** The next meal first, then the cards: each meal with its numbers, where to find it, the whole week, swap
+   anything, and what the plan does by itself.
+7. **The week.** All days, swap, shopping list, guide.
+
+From then on the plan is a third basis of the usual meal: Next card, meal page, reminder, widget, Watch and Siri log it
+with one tap. At the top of the Predefined List stands "From your plan". A habit formed after the plan began comes
+before the plan.
+
+Look: dark frosted glass, luminous gradient in the light of the chosen kitchen, thin crisp edges, never flat, never
+jelly. No halo rings. The light behind the plate gets warmer the more is cooked. The foods of the photo leave and
+arrive one by one. Each stop gives one small tap in the hand. Reduce Motion: a calm fade.
+
+## Guide
+
+`topics.json`: `[{ "id", "chapter", "reasons"?, "symbol" }]`. `<lang>.json`: per topic `title`, `text` (what it does and why),
+`example` (an everyday case with the person's own numbers) and `moment` (the one line on the spot, for topics with
+reasons). Placeholders in braces: `{kcal}`, `{protein}`, `{mealKcal}`, `{mealProtein}`, `{food}`, `{amount}`, `{day}`, `{dish}`,
+`{kitchen}`, `{hours}`, `{minutes}`. Plain words, like a friend who cooks. No selling.
+
+Reached from Settings, from the plan, and from every line that explains something.
+
+| Chapter | Topics |
+|---|---|
+| Your meal plan | `slider`, `kitchens`, `every_gram`, `two_ways`, `next_to_it`, `fit_the_rest`, `one_tap`, `someone_else`, `both_of_us`, `whole_week`, `swap`, `tonight_only`, `predefined_list`, `everywhere` |
+| It thinks along | `leftovers`, `cook_twice`, `bigger_meal`, `your_hand`, `habit`, `swapped_away`, `training_day`, `short_night`, `goal_moved`, `second_kitchen` |
+| In the kitchen | `no_scale`, `weigh_dry`, `missing_food`, `own_recipe`, `friend_tips`, `unfair_advantage`, `shopping_list` |
+| What it never does | `limits`, `less_salt`, `allergies`, `not_for_everyone` |
+| Every day | `usual_meal`, `next_card`, `meal_reminders`, `water_buttons`, `favourites`, `scan`, `widgets`, `siri`, `watch` |
+| Training | `last_time`, `rest_lock_screen`, `strength_progress`, `medals`, `train_together` |

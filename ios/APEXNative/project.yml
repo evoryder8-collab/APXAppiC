@@ -58,6 +58,12 @@ targets:
       - path: ../../public/award-objects
         type: folder
         buildPhase: resources
+      - path: ../../shared/cookbook
+        type: folder
+        buildPhase: resources
+      - path: ../../public/meal-photos
+        type: folder
+        buildPhase: resources
       - path: ../../shared/lifted-mass-units.json
         buildPhase: resources
       - path: ../../shared/lifted-mass-landmarks.json

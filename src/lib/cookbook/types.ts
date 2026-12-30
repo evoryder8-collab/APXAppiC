@@ -1,0 +1,149 @@
+/** The cookbook ships with the app and is the same for everyone. A plan belongs to one person. */
+
+export type Stop = 0 | 1 | 2 | 3 // almost none, quick, normal, I like cooking
+export type FoodKind = 'protein' | 'starch' | 'pulse' | 'fat' | 'veg' | 'taste' | 'other'
+export type Allergen =
+  | 'gluten' | 'crustacean' | 'egg' | 'fish' | 'peanut' | 'soy' | 'milk' | 'nuts' | 'celery' | 'mustard'
+  | 'sesame' | 'sulphite' | 'lupin' | 'mollusc'
+export type Diet = 'everything' | 'no_pork' | 'pescatarian' | 'vegetarian' | 'vegan'
+export type Appliance = 'kettle' | 'microwave' | 'hob' | 'oven' | 'grill' | 'air_fryer' | 'rice_cooker' | 'blender'
+export type PlanMeal = 'breakfast' | 'lunch' | 'dinner' | 'snack' | 'post_workout'
+
+/** Amounts are per 100 g of the food in the state it is weighed in. */
+export type CookbookFood = {
+  id: string // the shared row on the server
+  state: 'raw' | 'dry' | 'cooked' | 'drained' | 'ready'
+  kind: FoodKind
+  kcal: number
+  protein: number
+  carbs: number
+  fat: number
+  salt: number
+  fibre: number
+  sugar?: number
+  saturated?: number
+  step: number
+  max: number
+  unit?: string
+  unitGrams?: number
+  /** Comes in whole pieces: an egg, a slice. */
+  whole?: boolean
+  /** Cooked grams from one gram. */
+  cooked?: number
+  tags: string[]
+  animal?: boolean
+  /** Only stands beside a dish without animal food. */
+  plain?: boolean
+  /** Bread or cooked rice that lies next to the food anyway. */
+  free?: boolean
+  family?: string
+  /** What the shop sells, and how many days it keeps once open. */
+  pack?: { grams: number; days: number }
+  source: string
+}
+
+export type CookbookDish = {
+  id: string
+  kitchen: string
+  stop: Stop
+  score: number
+  work: number // minutes with hands on
+  wait: number // minutes until it is ready
+  serves: number
+  meal: 'breakfast' | 'lunch' | 'dinner' | 'snack'
+  foods: [food: string, grams: number][] // one portion
+  contains: string[]
+  diet?: 'vegetarian' | 'vegan'
+  rennet?: boolean
+  broadBeans?: boolean
+  alcohol?: boolean
+  /** In cooking order. The words of an action stand in names/<lang>.json. */
+  steps?: [action: string, foods: string[], minutes?: number, degrees?: number][]
+  needs?: Appliance[]
+  /** Meant to be eaten raw: ceviche, sashimi, tartare. */
+  raw?: boolean
+  photo?: string
+  own?: string
+  latin?: string
+  place?: string
+  source?: string
+  note?: string
+}
+
+/** The words of one language. A unit has its singular and its plural. */
+export type CookbookWords = {
+  foods: Record<string, string>
+  dishes: Record<string, string>
+  how: Record<string, string>
+  kitchens: Record<string, string>
+  regions: Record<string, string>
+  tips: Record<string, string[]>
+  actions: Record<string, string>
+  units: Record<string, [one: string, many: string]>
+}
+
+export type Cookbook = {
+  foods: Record<string, CookbookFood>
+  dishes: CookbookDish[]
+  kitchens: CookbookKitchen[]
+}
+
+export type CookbookKitchen = { id: string; region: string; light: [string, string]; sides: string[] }
+
+export type Goal = { kcal: number; protein: number; carbs: number; fat: number }
+export type Way = 'tailored' | 'original'
+/** 0 lands on the goal, 1 is close, 2 cannot do it. */
+export type Hit = 0 | 1 | 2
+
+/** Someone other than the person whose account this is. The only one the app ever asks about. */
+export type Guest = { id: string; name: string; sex: 'female' | 'male'; kg: number; goal: 'recomp' | 'maintain' | 'bulk'; level: string }
+
+export type PlanAnswers = {
+  diet: Diet
+  leaveOut: Allergen[]
+  stop: Stop
+  kitchens: string[] // the first counts most
+  way: Way
+  kitchen: Appliance[]
+  guests: Guest[]
+}
+
+/** Why the plan did something by itself. Every kind has a page in the guide (tests/meal-plan-guide.test.ts). */
+export type PlanReason =
+  | { kind: 'leftover'; food: string; grams: number; day: string }
+  | { kind: 'cook_twice'; day: string }
+  | { kind: 'training_day'; part: 'before' | 'after' }
+  | { kind: 'short_night'; minutes: number }
+  | { kind: 'tonight_only' }
+  | { kind: 'bigger_earlier' }
+  | { kind: 'smaller_earlier' }
+  | { kind: 'your_hand'; food: string }
+  | { kind: 'your_habit' }
+  | { kind: 'less_salt' }
+  | { kind: 'second_kitchen'; kitchen: string }
+  | { kind: 'swapped_away'; food: string }
+  | { kind: 'goal_moved' }
+
+export type PlannedDish = {
+  dish: string // a cookbook id, or own:<uuid> for a recipe of the person
+  foods: [food: string, grams: number][] // what lies next to the dish comes last
+  sides?: string[]
+  way: Way
+  /** Cooked on this day, eaten again today. */
+  from?: string
+  why?: PlanReason[]
+}
+
+export type OwnRecipe = { id: string; name: string; serves: number; meal: CookbookDish['meal']; foods: [food: string, grams: number][] }
+
+export type MealPlan = {
+  v: 1
+  answers: PlanAnswers
+  madeFor: Goal
+  seed: number
+  days: Record<string, Partial<Record<PlanMeal, PlannedDish>>>
+  swaps: { day: string; meal: PlanMeal; dish: string; food?: string }[]
+  recipes: OwnRecipe[]
+  /** Foods crossed off the shopping list, by the first day the list is for. */
+  bought: Record<string, string[]>
+}

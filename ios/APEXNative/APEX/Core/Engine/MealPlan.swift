@@ -1,0 +1,113 @@
+import Foundation
+
+/// One person's meal plan, stored as one document. The same shape as `MealPlan` in src/lib/cookbook/types.ts.
+struct MealPlan: Codable, Equatable, Sendable {
+    enum Diet: String, Codable, CaseIterable, Sendable {
+        case everything, noPork = "no_pork", pescatarian, vegetarian, vegan
+    }
+
+    enum Way: String, Codable, Sendable { case tailored, original }
+
+    /// Someone other than the person whose account this is. The only one the app ever asks about.
+    struct Guest: Codable, Equatable, Identifiable, Sendable {
+        var id: UUID
+        var name: String
+        var sex: String
+        var kg: Double
+        var goal: Goal
+        var level: ActivityLevel
+    }
+
+    struct Answers: Codable, Equatable, Sendable {
+        var diet: Diet = .everything
+        var leaveOut: [String] = []
+        var stop = 0
+        /// The first counts most.
+        var kitchens: [String] = []
+        var way: Way = .tailored
+        var kitchen: [String] = ["kettle", "microwave", "hob", "oven"]
+        var guests: [Guest] = []
+    }
+
+    struct Portion: Codable, Equatable, Sendable {
+        var food: String
+        var grams: Double
+
+        init(_ food: String, _ grams: Double) { (self.food, self.grams) = (food, grams) }
+
+        init(from decoder: Decoder) throws {
+            var pair = try decoder.unkeyedContainer()
+            food = try pair.decode(String.self)
+            grams = try pair.decode(Double.self)
+        }
+
+        func encode(to encoder: Encoder) throws {
+            var pair = encoder.unkeyedContainer()
+            try pair.encode(food)
+            try pair.encode(grams)
+        }
+    }
+
+    /// Why the plan did something by itself. Every kind has a page in the guide.
+    struct Reason: Codable, Hashable, Sendable {
+        enum Kind: String, Codable, CaseIterable, Sendable {
+            case leftover, cookTwice = "cook_twice", trainingDay = "training_day", shortNight = "short_night"
+            case tonightOnly = "tonight_only", biggerEarlier = "bigger_earlier", smallerEarlier = "smaller_earlier"
+            case yourHand = "your_hand", yourHabit = "your_habit", lessSalt = "less_salt"
+            case secondKitchen = "second_kitchen", swappedAway = "swapped_away", goalMoved = "goal_moved"
+        }
+
+        var kind: Kind
+        var food: String?
+        var grams: Double?
+        var day: String?
+        var part: String?
+        var minutes: Int?
+        var kitchen: String?
+    }
+
+    struct Dish: Codable, Equatable, Sendable {
+        /// A cookbook id, or `own:<uuid>` for a recipe of the person.
+        var dish: String
+        /// What lies next to the dish comes last.
+        var foods: [Portion]
+        var sides: [String]?
+        var way: Way
+        /// Cooked on this day, eaten again today.
+        var from: String?
+        var why: [Reason]?
+    }
+
+    struct Swap: Codable, Equatable, Sendable {
+        var day: String
+        var meal: String
+        var dish: String
+        var food: String?
+    }
+
+    struct Recipe: Codable, Equatable, Identifiable, Sendable {
+        var id: UUID
+        var name: String
+        var serves: Double
+        var meal: String
+        var foods: [Portion]
+    }
+
+    struct DayGoal: Codable, Equatable, Sendable {
+        var kcal: Double
+        var protein: Double
+        var carbs: Double
+        var fat: Double
+    }
+
+    var v = 1
+    var answers = Answers()
+    var madeFor: DayGoal
+    var seed: Int
+    /// Day key, then the kind of the meal block.
+    var days: [String: [String: Dish]] = [:]
+    var swaps: [Swap] = []
+    var recipes: [Recipe] = []
+    /// Foods crossed off the shopping list, by the first day the list is for.
+    var bought: [String: [String]] = [:]
+}
