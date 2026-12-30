@@ -124,7 +124,9 @@ enum PlanMerge {
     private static func mayStay(_ meal: Value, planned: [Answers], answers: Answers, recipes: Value?, book: Cookbook) -> Bool {
         let name = meal["dish"]?.stringValue ?? ""
         let own = name.hasPrefix("own:")
-        if own, !(recipes?.arrayValue ?? []).contains(where: { id($0).stringValue == name.dropFirst(4).lowercased() }) { return false }
+        let recipe = own ? recipes?.arrayValue?.first { id($0).stringValue == name.dropFirst(4).lowercased() } : nil
+        if own, recipe == nil { return false }
+        if recipe?["unknown"]?.arrayValue?.isEmpty == false, !answers.leaveOut.isEmpty || answers.diet != "everything" { return false }
         let keys = (meal["foods"]?.arrayValue ?? []).compactMap { $0.arrayValue?.first?.stringValue }
             + (meal["sides"]?.arrayValue ?? []).compactMap(\.stringValue)
         let foods = keys.map { book.foods[$0] }

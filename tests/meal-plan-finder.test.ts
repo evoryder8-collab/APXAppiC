@@ -7,7 +7,8 @@ import type { IntroLanguage } from '../src/lib/introLanguage.ts'
 
 const read = (name: string) => JSON.parse(readFileSync(new URL(`../shared/cookbook/${name}.json`, import.meta.url), 'utf8'))
 const book: Pick<Cookbook, 'foods' | 'dishes'> = { foods: read('foods'), dishes: read('dishes') }
-const finder = (language: IntroLanguage) => foodFinder(book, read(`names/${language}`) as CookbookWords, language)
+const finders = new Map<IntroLanguage, ReturnType<typeof foodFinder>>()
+const finder = (language: IntroLanguage) => finders.get(language) ?? finders.set(language, foodFinder(book, read(`names/${language}`) as CookbookWords, language)).get(language)!
 
 test('a pasted recipe becomes foods and grams, and what is a guess says so', () => {
   const { title, lines } = finder('en').read('Tomato pasta\n\nIngredients:\n- 200 g pasta\n- 1 tin chopped tomatoes\n2 tbsp olive oil\n2 eggs\n1 1/2 cups milk\n300 g dragon scales\nSalt\n\nMethod:\nBoil the pasta until it is soft and then drain it well in the sink.', 2)
@@ -52,4 +53,46 @@ test('a food is found by the start of its name, with and without accents', () =>
   assert.ok(finder('th').search('นม').every((key) => !key.includes('bread')), 'milk is not bread')
   assert.deepEqual(finder('en').search(''), [])
   assert.deepEqual(finder('en').search('zzzz'), [])
+})
+
+test('a line that names no food for sure is shown as it was pasted', () => {
+  const one = (line: string) => finder('en').read(line, 2).lines.map(({ food, isUnsure }) => [food, isUnsure])
+  for (const line of ['2 tbsp cashew butter', '200 g butter noodles', '6 tbsp satay sauce']) assert.ok(one(line).every(([food, isUnsure]) => !food || isUnsure), line)
+  assert.deepEqual(one('500 g chicken'), [['chicken_breast_raw', true]], 'chicken may be any part of it')
+  assert.deepEqual(one('2 tbsp butter'), [['butter', false]])
+  for (const line of ['200 ml water', 'Serves 4', 'For the sauce:']) assert.deepEqual(one(line), [], line)
+  assert.deepEqual(['Salt', '1 pinch of pepper', 'Salt and pepper to taste'].flatMap(one).filter(([food, isUnsure]) => !food || isUnsure), [], 'nobody has to look at salt')
+  assert.ok(finder('en').read('1 pinch of cinnamon', 2).lines[0].grams >= 1, 'a pinch does not weigh nothing, or it would be lost when the recipe is saved')
+})
+
+/** Lines of real recipes, with the foods each one may become. A wrong food without a sign is what an allergy does not forgive, and so
+ * is a line that goes missing. The iPhone reads the same list in its nine languages. */
+test('no line of a real recipe becomes the wrong food without a sign', () => {
+  for (const language of ['en', 'ro', 'th'] as const) {
+    const lines = read('recipe-lines')[language] as [line: string, wanted: string][], wrong: string[] = []
+    let right = 0
+    for (const [line, allowed] of lines) {
+      const found = finder(language).read(line, 2).lines, wanted = allowed.split('+').map((each) => each.split(' ')), sure = found.flatMap(({ food, isUnsure }) => food && !isUnsure ? [food] : [])
+      const isRead = found.length > 0 && sure.length === found.length
+      const isRight = allowed === '-' ? !found.length : isRead && sure.length === wanted.length && sure.every((food, i) => wanted[i].includes(food))
+      const isShown = allowed === '-' ? found.every(({ food }) => !food) : found.length > 0 && !isRead && sure.every((food) => wanted.some((each) => each.includes(food)))
+      if (isRight) right++
+      else if (!isShown) wrong.push(`${line} becomes ${found.map(({ food }) => food)}`)
+    }
+    assert.deepEqual(wrong, [], language)
+    assert.ok(right > .75 * lines.length, `${language}: ${right} of ${lines.length}`)
+  }
+})
+
+test('every name of a food is read as that food, and so is what else people call it', () => {
+  for (const language of ['en', 'ro', 'th', 'de', 'de-CH', 'it', 'es', 'pt', 'ja']) {
+    const words = read(`names/${language}`) as CookbookWords, { read: readRecipe } = foodFinder(book, words, language as IntroLanguage), also = Object.entries(words.recipe.also)
+    assert.deepEqual(also.filter(([key]) => !book.foods[key]), [], language)
+    const called = new Map(Object.keys(book.foods).map((key) => [key, [words.foods[key], ...words.recipe.also[key]?.split(', ') ?? []]]))
+    const wrong = [...called].flatMap(([, names]) => names).filter((name) => {
+      const [found, more] = readRecipe(`100 g ${name}`, 2).lines
+      return more || !found?.food || found.isUnsure || !called.get(found.food)!.includes(name)
+    })
+    assert.deepEqual(wrong, [], language)
+  }
 })

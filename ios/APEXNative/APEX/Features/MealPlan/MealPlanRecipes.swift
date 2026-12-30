@@ -37,7 +37,7 @@ struct MealPlanRecipes: View {
             }
         }
         .sheet(item: $editing) { recipe in
-            MealPlanRecipeEditor(desk: desk, table: table, recipe: recipe, isNew: !plan.recipes.contains { $0.id == recipe.id })
+            MealPlanRecipeEditor(desk: desk, table: table, answers: plan.answers, recipe: recipe, isNew: !plan.recipes.contains { $0.id == recipe.id })
                 .modifier(MealPlanMessage())
         }
         .confirmationDialog(language.text("Delete this recipe?"), isPresented: Binding(get: { leaving != nil }, set: { if !$0 { leaving = nil } }),
@@ -53,6 +53,10 @@ struct MealPlanRecipes: View {
         [language.text(MealBlocks.label(for: recipe.meal)), language.count(recipe.foods.count, one: "One food", many: "%d foods")].joined(separator: ", ")
     }
 
+    static func nobodyKnows(_ line: String, _ language: LanguageState) -> String {
+        language.format("We do not know what is in “%@”. Find the food, or leave the line out if it is fine for you.", line)
+    }
+
     /// On the next meal of its kind. The engine only offers what this person eats, so a recipe it does not offer holds something
     /// they leave out.
     private func serve(_ recipe: MealPlan.Recipe) {
@@ -65,7 +69,8 @@ struct MealPlanRecipes: View {
                 return (spot, offer)
             }.value
             guard let (spot, offer) = found else {
-                said[recipe.id] = language.text("This does not fit into the plan now. It holds something you leave out, a food nobody has checked for allergens, or no meal of its kind is left this week.")
+                said[recipe.id] = MealPlanFlow.lineInTheWay(recipe, plan.answers, book).map { Self.nobodyKnows($0, language) }
+                    ?? language.text("This does not fit into the plan now. It holds something you leave out, a food nobody has checked for allergens, or no meal of its kind is left this week.")
                 return
             }
             if await desk.change(session, { MealPlanFlow.placed($0, spot, offer.planned) }) {
@@ -81,9 +86,13 @@ struct MealPlanRecipeEditor: View {
         let id = UUID()
         var food: String
         var grams: Double
-        /// What the pasted line said, when the app guessed the amount.
+        /// The pasted line, when the app guessed the amount or is not sure of the food.
         var guess: String?
+        var unsure: String?
     }
+
+    /// The server takes a plan of 256 KB, and someone may paste a whole page. The recipe counts as unknown while one line stands.
+    private static let most = (lines: 60, letters: 200)
 
     private enum Way: String, Identifiable { case scan, paste; var id: Self { self } }
 
@@ -96,8 +105,10 @@ struct MealPlanRecipeEditor: View {
     @State private var meal: String
     @State private var rows: [Row]
     /// Lines of a pasted recipe the app found no food for.
-    @State private var unknown: [String] = []
+    @State private var unknown: [String]
     @State private var query = ""
+    /// The line someone looks for a food for.
+    @State private var looking = ""
     @State private var found: [Food] = []
     @State private var finder: MealPlanFoodFinder?
     @State private var added: [Food] = []
@@ -106,20 +117,23 @@ struct MealPlanRecipeEditor: View {
     @FocusState private var isWeighing: Bool
     let desk: MealPlanDesk
     let table: MealPlanDesk.Table
+    let answers: MealPlan.Answers
     let recipe: MealPlan.Recipe
     let isNew: Bool
 
-    init(desk: MealPlanDesk, table: MealPlanDesk.Table, recipe: MealPlan.Recipe, isNew: Bool) {
-        (self.desk, self.table, self.recipe, self.isNew) = (desk, table, recipe, isNew)
+    init(desk: MealPlanDesk, table: MealPlanDesk.Table, answers: MealPlan.Answers, recipe: MealPlan.Recipe, isNew: Bool) {
+        (self.desk, self.table, self.answers, self.recipe, self.isNew) = (desk, table, answers, recipe, isNew)
         _name = State(initialValue: recipe.name)
         _serves = State(initialValue: max(1, Int(recipe.serves)))
         _meal = State(initialValue: recipe.meal)
         _rows = State(initialValue: recipe.foods.map { Row(food: $0.food, grams: $0.grams) })
+        _unknown = State(initialValue: recipe.unknown ?? [])
     }
 
     private var isComplete: Bool { !name.trimmingCharacters(in: .whitespaces).isEmpty && rows.contains { $0.grams > 0 } }
     private var isChanged: Bool {
         name != recipe.name || serves != max(1, Int(recipe.serves)) || meal != recipe.meal || rows.map { .init($0.food, $0.grams) } != recipe.foods
+            || unknown != recipe.unknown ?? []
     }
 
     var body: some View {
@@ -150,10 +164,13 @@ struct MealPlanRecipeEditor: View {
                 ForEach($rows) { row($0) }
                 ForEach(unknown, id: \.self) { line in
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(language.format("Not found: %@", line)).font(APEXFont.body(15, cap: 30)).foregroundStyle(PlateColor.words)
+                        Text(answers.diet == .everything && answers.leaveOut.isEmpty ? language.format("Not found: %@", line) : MealPlanRecipes.nobodyKnows(line, language))
+                            .font(APEXFont.body(15, cap: 30)).foregroundStyle(PlateColor.words)
                             .fixedSize(horizontal: false, vertical: true)
                         FlowLayout(spacing: 8) {
-                            Button(language.text("Search")) { query = MealPlanFoodFinder.amount(in: line).rest.trimmingCharacters(in: .whitespaces) }
+                            Button(language.text("Search")) {
+                                (looking, query) = (line, MealPlanFoodFinder.amount(in: line).rest.trimmingCharacters(in: .whitespaces))
+                            }
                             Button(language.text("Leave it out")) { unknown.removeAll { $0 == line } }
                         }
                         .buttonStyle(PlateLink())
@@ -197,6 +214,7 @@ struct MealPlanRecipeEditor: View {
             finder = await Task.detached { MealPlanFoodFinder(book, words) }.value
         }
         .task(id: query) { await searchOnline() }
+        .onChange(of: query) { if query.isEmpty { looking = "" } }
     }
 
     // MARK: - Foods
@@ -231,8 +249,9 @@ struct MealPlanRecipeEditor: View {
                     .accessibilityLabel(language.format("Take out %@", label(each.food)))
                 }
             }
-            if let guess = each.guess {
-                Text(language.format("We guessed the amount for \"%@\". Change it if you know better.", guess))
+            if let sign = each.unsure.map({ language.format("You wrote “%@”. Check the food and the amount.", $0) })
+                ?? each.guess.map({ language.format("We guessed the amount for \"%@\". Change it if you know better.", $0) }) {
+                Text(sign)
                     .font(APEXFont.body(14, cap: 30))
                     .foregroundStyle(light.tint)
                     .fixedSize(horizontal: false, vertical: true)
@@ -254,16 +273,10 @@ struct MealPlanRecipeEditor: View {
             }
             .mealPlanField()
             ForEach(own, id: \.self) { key in
-                result(label(key)) {
-                    rows.append(Row(food: key, grams: (finder?.usual(key) ?? 100) * Double(serves)))
-                    query = ""
-                }
+                result(label(key)) { add(key) }
             }
             ForEach(found.prefix(6)) { food in
-                result([food.name, food.brand].compactMap(\.self).joined(separator: ", ")) {
-                    take(food, 100 * Double(serves))
-                    query = ""
-                }
+                result([food.name, food.brand].compactMap(\.self).joined(separator: ", ")) { take(food) }
             }
         }
     }
@@ -286,13 +299,21 @@ struct MealPlanRecipeEditor: View {
     /// A food without a salt value cannot be in a plan, because nobody could keep the salt of its day.
     private func canWeigh(_ food: Food) -> Bool { food.salt100 != nil && PlanPlate.OtherFood(food) != nil }
 
-    private func take(_ food: Food, _ grams: Double) {
+    private func take(_ food: Food, _ grams: Double? = nil) {
         guard canWeigh(food) else {
             desk.failure = language.text("This label is not complete, so the plan cannot weigh it.")
             return
         }
         added.append(food)
-        rows.append(Row(food: food.id.lowercased(), grams: grams))
+        add(food.id.lowercased(), grams)
+    }
+
+    /// A food found for a line takes its place, with its amount.
+    private func add(_ key: String, _ grams: Double? = nil) {
+        let line = MealPlanFoodFinder.amount(in: looking), said = finder?.weigh(key, (line.count, line.unit), serves: Double(serves))
+        rows.append(Row(food: key, grams: grams ?? said?.grams ?? 100 * Double(serves), guess: grams == nil && said?.isGuess == true && !looking.isEmpty ? looking : nil))
+        unknown.removeAll { $0 == looking }
+        (query, looking) = ("", "")
     }
 
     /// The app's own search comes after the cookbook, so typing never waits for a connection.
@@ -309,14 +330,19 @@ struct MealPlanRecipeEditor: View {
     private func read(_ text: String) {
         guard let reading = finder?.read(text, serves: Double(serves)) else { return }
         if name.isEmpty, let title = reading.title { name = String(title.prefix(80)) }
-        rows += reading.lines.compactMap { line in line.food.map { Row(food: $0, grams: line.grams, guess: line.isGuess ? line.text : nil) } }
-        unknown = reading.lines.filter { $0.food == nil }.map(\.text)
+        rows += reading.lines.compactMap { line in
+            line.food.map { Row(food: $0, grams: line.grams, guess: line.isGuess ? line.text : nil, unsure: line.isUnsure ? line.text : nil) }
+        }
+        for line in reading.lines where line.food == nil && unknown.count < Self.most.lines {
+            let text = String(line.text.prefix(Self.most.letters))
+            if !unknown.contains(text) { unknown.append(text) }
+        }
     }
 
     private func save() {
         isSaving = true
         let next = MealPlan.Recipe(id: recipe.id, name: name.trimmingCharacters(in: .whitespaces), serves: Double(serves), meal: meal,
-                                   foods: PlanPlate.joined(rows.filter { $0.grams > 0 }.map { .init($0.food, $0.grams) }))
+                                   foods: PlanPlate.joined(rows.filter { $0.grams > 0 }.map { .init($0.food, $0.grams) }), unknown: unknown.isEmpty ? nil : unknown)
         for food in added where next.foods.contains(where: { $0.food == food.id.lowercased() }) { session.keepPlanFood(food) }
         let (today, facts, book) = (session.data.accountDay(), table.facts, added.reduce(table.book) { $0.adding($1) })
         Task {

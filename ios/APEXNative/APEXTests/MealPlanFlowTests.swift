@@ -442,6 +442,27 @@ final class MealPlanFlowTests: XCTestCase {
         XCTAssertEqual(unknown.lines.map(\.food), [nil], "What nobody knows is shown, not dropped")
     }
 
+    /// Lines of real recipes, with the foods each one may become. A wrong food without a sign is what an allergy does not forgive,
+    /// and so is a line that goes missing.
+    func testNoLineOfARealRecipeBecomesTheWrongFoodWithoutASign() throws {
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "recipe-lines", withExtension: "json", subdirectory: "cookbook"))
+        let all = try JSONDecoder().decode([String: [[String]]].self, from: Data(contentsOf: url)), book = try book()
+        for language in AppLanguage.allCases {
+            let lines = try XCTUnwrap(all[language == .swissGerman ? "de" : language.rawValue], language.rawValue)
+            let finder = MealPlanFoodFinder(book, try XCTUnwrap(Cookbook.words(language)))
+            var right = 0
+            for line in lines {
+                let found = finder.read(line[0], serves: 2).lines, wanted = line[1].components(separatedBy: "+").map { $0.components(separatedBy: " ") }
+                let sure = found.filter { !$0.isUnsure }.compactMap(\.food), isRead = !found.isEmpty && sure.count == found.count
+                let isRight = line[1] == "-" ? found.isEmpty : isRead && sure.count == wanted.count && zip(sure, wanted).allSatisfy { $1.contains($0) }
+                let isShown = line[1] == "-" ? found.allSatisfy { $0.food == nil } : !found.isEmpty && !isRead && sure.allSatisfy { food in wanted.contains { $0.contains(food) } }
+                XCTAssertTrue(isRight || isShown, "\(language): \(line[0]) becomes \(found.map { $0.food ?? "nothing" }) without a sign")
+                right += isRight ? 1 : 0
+            }
+            XCTAssertGreaterThan(Double(right), 0.75 * Double(lines.count), "\(language)")
+        }
+    }
+
     func testAmountsInTheEightLanguages() {
         for (line, count, unit) in [
             ("1 ½ cups milk", 1.5, "cup"), ("1/2 onion", 0.5, nil), ("2-3 cloves garlic", 2.5, "clove"), ("1,5 kg patate", 1.5, "kg"), ("2 cucchiai di olio", 2, "tablespoon"),

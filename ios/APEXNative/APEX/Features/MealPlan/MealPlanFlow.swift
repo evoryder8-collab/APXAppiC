@@ -225,6 +225,14 @@ enum MealPlanFlow {
         return nil
     }
 
+    /// The line nobody found a food for, when it alone keeps this recipe off the table: it may hold what the person leaves out.
+    static func lineInTheWay(_ recipe: MealPlan.Recipe, _ answers: MealPlan.Answers, _ book: Cookbook) -> String? {
+        var known = PlanTable.ownDish(recipe)
+        guard !PlanEater.mayEat(known, answers, hidden: [], book) else { return nil }
+        known.unknown = nil
+        return PlanEater.mayEat(known, answers, hidden: [], book) ? recipe.unknown?.first : nil
+    }
+
     /// A changed recipe is weighed anew where it already stands in the week. Grams set by hand and replaced foods stay, unless
     /// their food left the recipe.
     static func with(_ plan: MealPlan, recipe: MealPlan.Recipe, today: String, _ facts: PlanFacts, _ book: Cookbook) -> MealPlan {

@@ -141,7 +141,7 @@ export class Backend {
         : this.matches(row, column, filter))
     }
     if (method === 'GET') {
-      const [column, direction] = (params.get('order') ?? '').split('.')
+      const [column, direction] = (params.get('order') ?? '').split(/[.,]/)
       if (column) rows = [...rows].sort((a, b) => String(a[column]).localeCompare(String(b[column])) * (direction === 'desc' ? -1 : 1))
       const start = Number(params.get('offset') ?? 0)
       rows = rows.slice(start, start + Math.min(1_000, Number(params.get('limit') ?? 1_000)))

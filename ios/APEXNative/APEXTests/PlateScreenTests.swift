@@ -395,9 +395,9 @@ final class PlateScreenTests: XCTestCase {
     }
 
     func testACautionFollowsTheFoodsOnThePlateAndNotTheRecipe() throws {
-        let words = try JSONDecoder().decode(Cookbook.Words.self, from: Data("""
-        {"foods":{},"dishes":{},"how":{},"kitchens":{},"regions":{},"tips":{},"actions":{},"units":{},"cautions":{"broad_beans":"Not with favism."}}
-        """.utf8)), say = PlateSay(words: words)
+        var words = try XCTUnwrap(Cookbook.words(.english))
+        words.cautions = ["broad_beans": "Not with favism."]
+        let say = PlateSay(words: words)
         let table = PlanTable(MealPlan(answers: .init(kitchens: ["mediterranean"]), madeFor: Self.facts.goal, seed: 1), Self.facts, book)
         func isBean(_ food: String) -> Bool { book.foods[food]?.caution == "broad_beans" }
         let dish = try XCTUnwrap(book.dishes.first { $0.foods.filter { isBean($0.food) }.count == 1 }), bean = try XCTUnwrap(dish.foods.first { isBean($0.food) }).food

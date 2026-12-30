@@ -80,8 +80,9 @@ function forbids(diet: Diet, tags: string[], animal?: boolean): boolean {
 /** `planned` are the answers everyone who holds this meal had. What the merge adds to them, the meal must prove to fit:
  * unknown counts as "contains it". For the rest the plan may have replaced a food, so there only known foods can speak against it. */
 function mayStay(meal: PlannedDish, planned: PlanAnswers[], answers: PlanAnswers, recipes: OwnRecipe[], book: Book): boolean {
-  const own = meal.dish.startsWith('own:')
-  if (own && !recipes.some(({ id }) => `own:${id}`.toLowerCase() === meal.dish.toLowerCase())) return false
+  const own = meal.dish.startsWith('own:'), recipe = recipes.find(({ id }) => `own:${id}`.toLowerCase() === meal.dish.toLowerCase())
+  if (own && !recipe) return false
+  if (recipe?.unknown?.length && (answers.leaveOut.length || answers.diet !== 'everything')) return false
   const foods = [...meal.foods.map(([key]) => key), ...meal.sides ?? []].map((key) => book.foods[key])
   if (foods.some((food) => food && isLeftOut(answers.leaveOut, food.tags))) return false
   const added = answers.leaveOut.filter((each) => planned.some((had) => !had.leaveOut.includes(each)))

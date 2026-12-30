@@ -6,6 +6,8 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { alternatives, bend, recommend, tonight } from '../../src/lib/cookbook/day.ts'
 import { dishFor, isPure, keeps, mayEat, sidesFor } from '../../src/lib/cookbook/eater.ts'
+import { foodFinder } from '../../src/lib/cookbook/finder.ts'
+import { knowing, lineInTheWay, withRecipe } from '../../src/lib/cookbook/flow.ts'
 import { goalOf, mealGoal, stillToCome } from '../../src/lib/cookbook/goal.ts'
 import { eatAlong } from '../../src/lib/cookbook/guest.ts'
 import { habit, learnHand, learnSwaps } from '../../src/lib/cookbook/learn.ts'
@@ -13,8 +15,9 @@ import { brokenWeek, countPlate, helpsFor } from '../../src/lib/cookbook/limits.
 import { addDays, daysBetween, dice, inOrder, round } from '../../src/lib/cookbook/numbers.ts'
 import { measure, replaceFood, servePlate, sharePlate, totals, verdict } from '../../src/lib/cookbook/plate.ts'
 import { openPacks, shoppingList } from '../../src/lib/cookbook/shopping.ts'
-import { putInstead, setTable, swappedAway, takeOff, weighAgain } from '../../src/lib/cookbook/table.ts'
+import { ownDish, putInstead, setTable, swappedAway, takeOff, weighAgain } from '../../src/lib/cookbook/table.ts'
 import { inKitchen, keepsDishes, lacks } from '../../src/lib/cookbook/tools.ts'
+import { ALLERGENS } from '../../src/lib/cookbook/types.ts'
 import { clearPlan, dayMinutes, fillPlan } from '../../src/lib/cookbook/week.ts'
 import { mealsOf, newPlan } from './people.mjs'
 
@@ -30,6 +33,9 @@ export function bookOf({ foods = {}, dishes = {}, kitchens = [], only } = {}) {
     kitchens: [...kitchens, ...shared.kitchens.filter(({ id }) => !kitchens.some((each) => each.id === id))], steps: shared.steps, actions: shared.actions,
   }
 }
+
+const finders = {}
+const finder = (language) => finders[language] ??= foodFinder(shared, read(`names/${language}`), language)
 
 /** A dish or a food is given by its key. */
 export const CALLS = {
@@ -97,6 +103,16 @@ export const CALLS = {
   tonight: ({ plan, day, meal, stop, facts, because }, { book }) => tonight(plan, day, meal, stop, facts, book, because),
   alternatives: ({ plan, day, meal, facts, first }, { book }) => alternatives(plan, day, meal, facts, book).slice(0, first),
   recommend: ({ plan, day, meal, mood, seen, facts }, { book }) => recommend(plan, day, meal, mood, seen, facts, book),
+  /** Who may have this recipe, and which of its lines alone is in the way. `scanned` are foods of a label, which nobody knows. */
+  ownRecipeFor: ({ recipe, scanned = [], people }, { book }) => {
+    const label = { nutrition_basis: 'per_100g', name: 'Scanned', names_i18n: {}, kcal_100: 200, protein_100: 10, carbs_100: 20, fat_100: 8, salt_100: 1 }
+    const known = knowing({ book, names: { foods: {} }, language: 'en' }, { ...newPlan(MAN), recipes: [recipe] }, scanned.map((id) => ({ id, ...label }))).book
+    return people.map((each) => ({ may: mayEat(ownDish(recipe), who(each), new Set(), known), line: lineInTheWay(recipe, who(each), known) }))
+  },
+  withRecipe: ({ plan, recipe, today, facts }, { book }) => withRecipe(plan, recipe, today, facts, book).days,
+  readRecipe: ({ language, text, serves }) => finder(language).read(text, serves),
+  /** What every line of recipe-lines.json is read as, with a question mark where a person has to look. */
+  readLines: ({ language }) => read('recipe-lines')[language].map(([line]) => finder(language).read(line, 2).lines.map(({ food = '', isUnsure }) => food + (isUnsure ? '?' : '')).join(' + ')),
 }
 
 const short = (value) => typeof value === 'number' ? Number(value.toFixed(4)) + 0 : Array.isArray(value) ? value.map(short)
@@ -261,6 +277,28 @@ function questions() {
   books.roast = { only: ['RO103', 'ME06'] }
   fill('plain chicken in the plan, and why', newPlan(MAN, { stop: 1, kitchens: ['romanian'], leaveOut: ['milk'] }), 2, { ...facts(MAN), meals: mealsOf('dinner') }, 'roast')
   fill('Pure, with few dishes', newPlan(MAN, { stop: 1, kitchens: ['pure', 'italian'] }), 4, { ...facts(MAN), meals: mealsOf('lunch', 'dinner') }, 'pure')
+
+  const people = [...['everything', 'no_pork', 'pescatarian', 'vegetarian', 'vegan'].map((diet) => ({ diet })), ...ALLERGENS.map((each) => ({ leaveOut: [each] }))]
+  const SCAN = '00000000-0000-4000-8000-0000000000aa', own = (foods, over) => ({ id: 'r', name: 'Sunday lunch', serves: 2, meal: 'dinner', foods, ...over }), line = { unknown: ['6 tbsp satay sauce', '1 tsp secret'] }
+  const beans = [['chickpeas_tin', 240], ['tomato', 300]], pasta = [['pasta_dry', 200], ['chicken_breast_raw', 300]]
+  ask('an own recipe everyone may have', 'ownRecipeFor', { recipe: own(beans), people })
+  ask('a scanned food may hold whatever a person does not eat', 'ownRecipeFor', { recipe: own([...beans, [SCAN, 100]]), scanned: [SCAN], people })
+  ask('a line nobody found a food for may hold it too, and is named', 'ownRecipeFor', { recipe: own(beans, line), people })
+  ask('the line is not named when a food is in the way as well', 'ownRecipeFor', { recipe: own(pasta, line), people })
+  const table = (recipe, planned, over) => ({ ...newPlan(MAN, { stop: 1, kitchens: ['italian'], ...over }), recipes: [recipe], days: { [D[0]]: { dinner: plate('own:r', pasta, { mine: true, ...planned }) } } })
+  fill('a line nobody found a food for stays on the table of whoever eats everything', table(own(pasta, line)), 1, { ...facts(MAN), meals: mealsOf('dinner') }, 'three')
+  fill('and leaves it when milk is left out', table(own(pasta, line), {}, { leaveOut: ['milk'] }), 1, { ...facts(MAN), meals: mealsOf('dinner') }, 'three')
+  const tofu = { foods: [['pasta_dry', 90], ['tofu', 180]], instead: { chicken_breast_raw: 'tofu' }, hand: ['pasta_dry', 'tofu'] }
+  const cook = (name, foods, planned) => ask(name, 'withRecipe', { plan: table(own(pasta), planned), recipe: own(foods), today: D[0], facts: facts(MAN) })
+  cook('the recipe gets tomatoes, and tofu still stands for its chicken', [...pasta, ['tomato', 300]], tofu)
+  cook('the chicken leaves the recipe, and the tofu that stood for it goes too', [pasta[0], ...beans], tofu)
+  cook('the recipe takes the tofu itself, so its grams stay', [pasta[0], ['tofu', 300]], tofu)
+  const paste = (name, language, text) => ask(name, 'readRecipe', { language, text, serves: 2 })
+  paste('a recipe in English', 'en', 'Satay noodles\n\nServes 2\nIngredients:\n- 200 g rice noodles\n- 6 tbsp satay sauce\n- 2 peppers, sliced\n1 tsp pepper\nSalt, pepper and paprika\n1 pinch of cinnamon\n200 ml water\n2 tbsp cashew butter\nSalt to taste\n\nMethod:\nBoil the noodles and mix everything well.')
+  paste('a recipe in Romanian', 'ro', 'Supă de casă\n2 cepe\n1 lingură ulei\n500 g piept de pui\nsare după gust\n1 l apă\n3 linguri sos secret')
+  paste('a recipe in Thai', 'th', 'ข้าวสาร 200 กรัม\nไข่ 2 ฟอง\nน้ำปลา 1 ช้อนโต๊ะ\nน้ำ 200 มล')
+  // Not in Thai: the iPhone cuts three of its lines into other words than the browser does.
+  for (const language of ['en', 'ro']) ask(`which food each line is, ${language}`, 'readLines', { language })
 
   const day = D[1], now = facts(MAN, { now: '14:00' }), lunch = (by) => ate(day, 'lunch', [], { kcal: 674 * by, protein: 49 * by, carbs: 77 * by, fat: 19 * by })
   ask('after a bigger lunch', 'bend', { plan: small, day, eaten: [lunch(1.5)], facts: now })

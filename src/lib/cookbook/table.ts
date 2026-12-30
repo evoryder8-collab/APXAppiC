@@ -34,6 +34,7 @@ export function ownDish(recipe: MealPlan['recipes'][number]): CookbookDish {
   return {
     id: recipe.id.startsWith('own:') ? recipe.id : `own:${recipe.id}`, kitchen: 'own', stop: 0, score: 0, work: 0, wait: 0, serves: recipe.serves,
     meal: recipe.meal, foods: recipe.foods.map(([food, grams]) => [food, grams / Math.max(1, recipe.serves)]), contains: [],
+    ...(recipe.unknown?.length && { unknown: true }),
   }
 }
 

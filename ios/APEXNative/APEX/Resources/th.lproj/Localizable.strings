@@ -6680,6 +6680,8 @@
 "What goes in" = "ใส่อะไรบ้าง";
 "The amounts for the whole recipe, weighed raw." = "ปริมาณของทั้งสูตร ชั่งตอนดิบ";
 "Not found: %@" = "ไม่พบ: %@";
+"You wrote “%@”. Check the food and the amount." = "คุณเขียนว่า \"%@\" ตรวจดูอาหารและปริมาณอีกครั้ง";
+"We do not know what is in “%@”. Find the food, or leave the line out if it is fine for you." = "เราไม่รู้ว่าใน \"%@\" มีอะไรบ้าง ค้นหาอาหารนี้ หรือเอาบรรทัดนี้ออกถ้าคุณกินได้";
 "Leave it out" = "ไม่ใส่";
 "Paste a recipe" = "วางสูตร";
 "Scan a pack" = "สแกนห่อ";

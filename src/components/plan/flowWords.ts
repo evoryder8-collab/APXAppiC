@@ -31,8 +31,8 @@ export type FlowWords = {
   shop: { reach: string; fresh: string; both: string; aisles: Record<Aisle, string>; home: (foods: string) => string; cupboard: (foods: string) => string; always: (foods: string) => string; left: (count: number) => string; done: string; share: string; copied: string; empty: string }
   recipe: {
     title: string; hint: string; add: string; one: string; name: string; people: (count: number) => string; fewer: string; morePeople: string; foods: string; foodsHint: string; foodCount: (count: number) => string
-    find: string; paste: string; pasteHint: string; pasteLabel: string; read: string; unknown: (line: string) => string; guess: (line: string) => string; grams: (food: string) => string; takeOut: (food: string) => string
-    notAdded: string; save: string; serve: string; served: (day: string, meal: string) => string; cannot: string; remove: string; removeAsk: string; removeText: string
+    find: string; paste: string; pasteHint: string; pasteLabel: string; read: string; unknown: (line: string) => string; nobodyKnows: (line: string) => string; findIt: string; skip: string; guess: (line: string) => string; unsure: (line: string) => string; grams: (food: string) => string; takeOut: (food: string) => string
+    notAdded: string; noLabel: string; save: string; serve: string; served: (day: string, meal: string) => string; cannot: string; remove: string; removeAsk: string; removeText: string
   }
   limits: {
     noDish: (day: string, meal: string) => string; moreKcal: (day: string) => string; lessKcal: (day: string) => string
@@ -94,8 +94,9 @@ const en: FlowWords = {
   recipe: {
     title: 'Your own recipes', hint: 'The plan fits the amounts to you and offers them when you swap.', add: 'Add a recipe', one: 'Your recipe', name: 'What is it called?', people: (count) => count === 1 ? 'For one person' : `For ${count} people`, fewer: 'One person less', morePeople: 'One person more',
     foods: 'What goes in', foodsHint: 'The amounts for the whole recipe, weighed raw.', foodCount: (count) => count === 1 ? 'one food' : `${count} foods`, find: 'Add a food', paste: 'Paste a recipe', pasteHint: 'One food on each line, like "200 g rice". It is read on this device.', pasteLabel: 'Recipe', read: 'Read it',
-    unknown: (line) => `Not found: ${line}`, guess: (line) => `We guessed the amount for "${line}". Change it if you know better.`, grams: (food) => `Grams of ${food}`, takeOut: (food) => `Take out ${food}`,
-    notAdded: 'This food could not be added. Check your connection and try again.', save: 'Save', serve: 'Put it on the table', served: (day, meal) => `On the table: ${day}, ${meal}.`,
+    unknown: (line) => `Not found: ${line}`, nobodyKnows: (line) => `We do not know what is in “${line}”. Find the food, or leave the line out if it is fine for you.`, findIt: 'Find the food', skip: 'Leave it out',
+    guess: (line) => `We guessed the amount for "${line}". Change it if you know better.`, unsure: (line) => `You wrote “${line}”. Check the food and the amount.`, grams: (food) => `Grams of ${food}`, takeOut: (food) => `Take out ${food}`,
+    notAdded: 'This food could not be added. Check your connection and try again.', noLabel: 'This label is not complete, so the plan cannot weigh it.', save: 'Save', serve: 'Put it on the table', served: (day, meal) => `On the table: ${day}, ${meal}.`,
     cannot: 'This does not fit into the plan now. It holds something you leave out, a food nobody has checked for allergens, or no meal of its kind is left this week.', remove: 'Delete', removeAsk: 'Delete this recipe?', removeText: 'Another dish takes its place in your week.',
   },
   limits: {
@@ -168,8 +169,9 @@ const ro: FlowWords = {
   recipe: {
     title: 'Rețetele tale', hint: 'Planul potrivește cantitățile pentru tine și le propune când schimbi o masă.', add: 'Adaugă o rețetă', one: 'Rețeta ta', name: 'Cum se numește?', people: (count) => count === 1 ? 'Pentru o persoană' : `Pentru ${roCount(count, '', 'persoane')}`, fewer: 'O persoană mai puțin', morePeople: 'O persoană în plus',
     foods: 'Ce intră în ea', foodsHint: 'Cantitățile pentru toată rețeta, cântărite crude.', foodCount: (count) => roCount(count, 'un aliment', 'alimente'), find: 'Adaugă un aliment', paste: 'Lipește o rețetă', pasteHint: 'Câte un aliment pe rând, de exemplu „200 g orez”. E citită pe acest dispozitiv.', pasteLabel: 'Rețetă', read: 'Citește',
-    unknown: (line) => `Negăsit: ${line}`, guess: (line) => `Am ghicit cantitatea pentru „${line}”. Schimb-o dacă știi mai bine.`, grams: (food) => `Grame de ${food}`, takeOut: (food) => `Scoate ${food}`,
-    notAdded: 'Alimentul nu a putut fi adăugat. Verifică conexiunea și încearcă din nou.', save: 'Salvează', serve: 'Pune-o pe masă', served: (day, meal) => `Pe masă: ${day}, ${meal}.`,
+    unknown: (line) => `Negăsit: ${line}`, nobodyKnows: (line) => `Nu știm ce conține „${line}”. Caută alimentul sau scoate rândul, dacă pentru tine e în regulă.`, findIt: 'Caută alimentul', skip: 'Fără el',
+    guess: (line) => `Am ghicit cantitatea pentru „${line}”. Schimb-o dacă știi mai bine.`, unsure: (line) => `Ai scris „${line}”. Verifică alimentul și cantitatea.`, grams: (food) => `Grame de ${food}`, takeOut: (food) => `Scoate ${food}`,
+    notAdded: 'Alimentul nu a putut fi adăugat. Verifică conexiunea și încearcă din nou.', noLabel: 'Eticheta nu este completă, așa că planul nu îl poate cântări.', save: 'Salvează', serve: 'Pune-o pe masă', served: (day, meal) => `Pe masă: ${day}, ${meal}.`,
     cannot: 'Nu se potrivește acum în plan. Conține ceva ce lași deoparte, un aliment neverificat pentru alergeni, sau săptămâna asta nu mai e o masă de felul ei.', remove: 'Șterge', removeAsk: 'Ștergi rețeta?', removeText: 'Altă mâncare îi ia locul în săptămâna ta.',
   },
   limits: {
@@ -239,8 +241,9 @@ const th: FlowWords = {
   recipe: {
     title: 'สูตรของคุณเอง', hint: 'แผนจะปรับปริมาณให้พอดีกับคุณ และเสนอให้เมื่อคุณเปลี่ยนมื้อ', add: 'เพิ่มสูตร', one: 'สูตรของคุณ', name: 'จานนี้ชื่ออะไร', people: (count) => `สำหรับ ${count} คน`, fewer: 'ลดหนึ่งคน', morePeople: 'เพิ่มหนึ่งคน',
     foods: 'ใส่อะไรบ้าง', foodsHint: 'ปริมาณของทั้งสูตร ชั่งตอนดิบ', foodCount: (count) => `${count} อย่าง`, find: 'เพิ่มอาหาร', paste: 'วางสูตร', pasteHint: 'หนึ่งอย่างต่อหนึ่งบรรทัด เช่น “ข้าว 200 กรัม” อ่านบนเครื่องนี้เท่านั้น', pasteLabel: 'สูตร', read: 'อ่านสูตร',
-    unknown: (line) => `ไม่พบ: ${line}`, guess: (line) => `เราเดาปริมาณของ “${line}” แก้ได้ถ้าคุณรู้ดีกว่า`, grams: (food) => `${food} กี่กรัม`, takeOut: (food) => `เอา${food}ออก`,
-    notAdded: 'เพิ่มอาหารนี้ไม่ได้ ตรวจการเชื่อมต่อแล้วลองอีกครั้ง', save: 'บันทึก', serve: 'ใส่ในสัปดาห์นี้', served: (day, meal) => `อยู่ในแผนแล้ว: ${day}, ${meal}`,
+    unknown: (line) => `ไม่พบ: ${line}`, nobodyKnows: (line) => `เราไม่รู้ว่าใน “${line}” มีอะไรบ้าง ค้นหาอาหารนี้ หรือเอาบรรทัดนี้ออกถ้าคุณกินได้`, findIt: 'ค้นหาอาหารนี้', skip: 'ไม่ใส่',
+    guess: (line) => `เราเดาปริมาณของ “${line}” แก้ได้ถ้าคุณรู้ดีกว่า`, unsure: (line) => `คุณเขียนว่า “${line}” ตรวจดูอาหารและปริมาณอีกครั้ง`, grams: (food) => `${food} กี่กรัม`, takeOut: (food) => `เอา${food}ออก`,
+    notAdded: 'เพิ่มอาหารนี้ไม่ได้ ตรวจการเชื่อมต่อแล้วลองอีกครั้ง', noLabel: 'ฉลากนี้ข้อมูลไม่ครบ แผนจึงคำนวณปริมาณไม่ได้', save: 'บันทึก', serve: 'ใส่ในสัปดาห์นี้', served: (day, meal) => `อยู่ในแผนแล้ว: ${day}, ${meal}`,
     cannot: 'ตอนนี้ใส่ในแผนไม่ได้ อาจมีสิ่งที่คุณไม่กิน มีอาหารที่ยังไม่มีใครตรวจสารก่อภูมิแพ้ หรือสัปดาห์นี้ไม่มีมื้อแบบนี้เหลือแล้ว', remove: 'ลบ', removeAsk: 'ลบสูตรนี้ไหม', removeText: 'จานอื่นจะมาแทนในสัปดาห์ของคุณ',
   },
   limits: {

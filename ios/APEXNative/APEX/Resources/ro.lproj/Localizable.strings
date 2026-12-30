@@ -6680,6 +6680,8 @@
 "What goes in" = "Ce intră în ea";
 "The amounts for the whole recipe, weighed raw." = "Cantitățile pentru toată rețeta, cântărite crude.";
 "Not found: %@" = "Negăsit: %@";
+"You wrote “%@”. Check the food and the amount." = "Ai scris „%@”. Verifică alimentul și cantitatea.";
+"We do not know what is in “%@”. Find the food, or leave the line out if it is fine for you." = "Nu știm ce conține „%@”. Caută alimentul sau scoate rândul, dacă pentru tine e în regulă.";
 "Leave it out" = "Lasă deoparte";
 "Paste a recipe" = "Lipește o rețetă";
 "Scan a pack" = "Scanează un ambalaj";

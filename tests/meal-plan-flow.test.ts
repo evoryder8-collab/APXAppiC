@@ -249,6 +249,28 @@ test('a changed recipe is weighed again where it stands, and an own recipe goes 
   assert.deepEqual([again.foods.find(([key]) => key === 'potato_raw')?.[1], again.hand], [210, ['potato_raw']], 'grams set by hand stay for what is still in it')
 })
 
+test('a food that stood for another leaves with it when the recipe changes, and stays while the recipe still has the other', () => {
+  const pasta: [string, number][] = [['pasta_dry', 200], ['chicken_breast_raw', 300]], recipe = { id: 'r', name: 'Sunday pasta', serves: 2, meal: 'dinner' as const, foods: pasta }
+  const tofu: PlannedDish = { dish: 'own:r', foods: [['pasta_dry', 90], ['tofu', 180]], way: 'tailored', mine: true, instead: { chicken_breast_raw: 'tofu' }, hand: ['pasta_dry', 'tofu'] }
+  const after = (foods: [string, number][]) => {
+    const { instead, hand, foods: now } = flow.withRecipe({ ...plan, recipes: [recipe], days: { ...plan.days, [today]: { dinner: tofu } } }, { ...recipe, foods }, today, facts, book).days[today].dinner!
+    return { instead, hand, grams: ['pasta_dry', 'chicken_breast_raw', 'tofu'].map((food) => now.find(([key]) => key === food)?.[1]) }
+  }
+  assert.deepEqual(after([...pasta, ['tomato', 300]]), { instead: { chicken_breast_raw: 'tofu' }, hand: ['pasta_dry', 'tofu'], grams: [90, undefined, 180] })
+  assert.deepEqual(after([pasta[0], ['chickpeas_tin', 240]]), { instead: undefined, hand: ['pasta_dry'], grams: [90, undefined, undefined] }, 'no chicken, so nothing stands for it')
+  assert.deepEqual(after([pasta[0], ['tofu', 300]]), { instead: undefined, hand: ['pasta_dry', 'tofu'], grams: [90, undefined, 180] }, 'the recipe has its own tofu now')
+})
+
+test('a line nobody found a food for keeps a recipe from whoever leaves something out, and from nobody else', () => {
+  const recipe = { id: 'r', name: 'Beans', serves: 2, meal: 'dinner' as const, foods: [['chickpeas_tin', 240], ['tomato', 300]] as [string, number][], unknown: ['6 tbsp satay sauce'] }
+  for (const [answers, isOffered] of [[{}, true], [{ leaveOut: ['milk'] }, false], [{ diet: 'vegan' }, false], [{ diet: 'no_pork' }, false]] as [Partial<PlanAnswers>, boolean][]) {
+    const mine = flow.withRecipe(made(answers), recipe, today, facts, book), offers = (known: MealPlan) => alternatives(known, today, 'dinner', facts, book).some(({ planned }) => planned.dish === 'own:r')
+    assert.equal(offers(mine), isOffered, JSON.stringify(answers))
+    assert.equal(flow.lineInTheWay(recipe, mine.answers, book), isOffered ? undefined : '6 tbsp satay sauce')
+    assert.equal(offers(flow.withRecipe(mine, { ...recipe, unknown: undefined }, today, facts, book)), true, 'found or left out, it is a recipe like every other')
+  }
+})
+
 test('a pot names the meal that finishes it, and an overnight dish asks for something tonight', () => {
   const cooked: PlannedDish = { dish: 'stew', foods: [['beans', 100]], way: 'tailored' }, day = addDays(today, 1)
   const pot = { ...plan, days: { [today]: { dinner: cooked }, [day]: { lunch: { ...cooked, from: today } } } }
