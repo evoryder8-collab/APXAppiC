@@ -9,7 +9,7 @@ import { addDays } from '../src/lib/cookbook/numbers.ts'
 import { changePlan, NO_PLAN, type PlanRecord } from '../src/lib/cookbook/planStore.ts'
 import { shoppingList } from '../src/lib/cookbook/shopping.ts'
 import { setTable, takeOff } from '../src/lib/cookbook/table.ts'
-import type { Cookbook, MealPlan, PlanAnswers, PlannedDish } from '../src/lib/cookbook/types.ts'
+import type { Cookbook, Guest, MealPlan, PlanAnswers, PlannedDish } from '../src/lib/cookbook/types.ts'
 import { clearPlan, fillPlan } from '../src/lib/cookbook/week.ts'
 import type { FoodRecord } from '../src/lib/food.ts'
 import { dayOf, mealsOf, newPlan } from '../tools/cookbook/people.mjs'
@@ -168,7 +168,9 @@ test('the list stays the same list for a week, and what was eaten instead opened
   const pizza: PlanFacts = { ...facts, eaten: [eaten(day, 'dinner', [['pizza', 400]])] }
   assert.ok(need(plan) - need(flow.forTheShop(plan, pizza)) >= grams - 1e-6)
   const guest = { id: 'g', name: '', sex: 'male' as const, kg: 80, goal: 'maintain' as const, level: 'light' }
-  assert.ok(need(flow.forTheShop({ ...plan, answers: { ...plan.answers, guests: [guest] } }, facts)) > need(plan) + grams * .6)
+  const shop = (...guests: Guest[]) => need(flow.forTheShop({ ...plan, answers: { ...plan.answers, guests } }, facts))
+  assert.ok(shop(guest) > need(plan) + grams * .6)
+  assert.equal(shop({ ...guest, onPlate: true }), need(plan), 'picked on a plate once, nobody eats along every evening')
 })
 
 test('a changed recipe is weighed again where it stands, and an own recipe goes onto its next meal', () => {

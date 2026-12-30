@@ -235,6 +235,13 @@ final class MealPlanFlowTests: XCTestCase {
         XCTAssertEqual(both.days[today]?["lunch"], together.days[today]?["lunch"], "Only dinner is shared")
         for (one, two) in zip(mine.foods, shared.foods) { XCTAssertGreaterThan(two.grams, one.grams * 1.5) }
         XCTAssertEqual(MealPlanFlow.forTheShop(alone, known, try book()), alone)
+
+        var once = together
+        once.answers.guests[0].onPlate = true
+        XCTAssertEqual(MealPlanFlow.forTheShop(once, known, try book()), once, "Picked on a plate once, nobody eats along every evening")
+        once.answers.guests = MealPlanGuestQuestion.together(once.answers.guests)
+        XCTAssertEqual(once, together, "\"Someone eats with me\" makes the one the app remembers count")
+        XCTAssertEqual(MealPlanGuestQuestion.together([]).eatAlong.count, 1)
     }
 
     func testTheShopKnowsWhatWasReallyEaten() throws {

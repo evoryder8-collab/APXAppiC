@@ -7,6 +7,7 @@ import { PageTop, Room, RunningPlan } from '../components/plan/Room'
 import type { PlanDesk } from '../components/plan/usePlan'
 import { PLATE_WORDS } from '../components/plan/words'
 import { crossed, daysAhead, forTheShop, listStart, newList, WEEK } from '../lib/cookbook/flow'
+import { eatAlong } from '../lib/cookbook/guest'
 import { addDays } from '../lib/cookbook/numbers'
 import { openPacks, shoppingList } from '../lib/cookbook/shopping'
 import type { MealPlan } from '../lib/cookbook/types'
@@ -55,7 +56,7 @@ function Shopping({ desk, plan }: { desk: PlanDesk; plan: MealPlan }) {
       {start < today && <p className="list-from">{words.listFrom(weekday(start, language))}<button type="button" className="quiet-link" onClick={() => desk.change((now) => newList(now, today))}>{shop.fresh}</button></p>}
       <div className="notes">
         {open.map(({ food, grams }) => <ReasonLine key={food} topic="leftovers" text={words.open(`${nameOf(food)}, ${kitchenAmount(food, grams, book, names, language, plate)}`)} onOpen={onReason} />)}
-        {plan.answers.guests.length > 0 && <ReasonLine topic="both_of_us" text={shop.both} onOpen={onReason} />}
+        {eatAlong(plan.answers.guests).length > 0 && <ReasonLine topic="both_of_us" text={shop.both} onOpen={onReason} />}
       </div>
       <div className="aisles">
         {aisles.map(({ aisle, name, here }) => (

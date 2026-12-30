@@ -29,7 +29,7 @@ struct MealPlanSettings: View {
                     .accessibilityIdentifier("meal-plan-tools")
                 MealPlanRow(symbol: "carrot", title: language.text("What you eat"), detail: language.text(diet(answers))) { page = .diet }
                 MealPlanRow(symbol: "person.2", title: language.text("Who else eats dinner?"),
-                            detail: answers.guests.first.map { $0.name.isEmpty ? language.text("Someone eats with me") : $0.name } ?? language.text("Just me")) { page = .guests }
+                            detail: answers.guests.eatAlong.first.map { $0.name.isEmpty ? language.text("Someone eats with me") : $0.name } ?? language.text("Just me")) { page = .guests }
                 MealPlanRow(symbol: "book.closed", title: language.text("Your own recipes"),
                             detail: plan.recipes.isEmpty ? language.text("Fitted to you like every other dish") : names.recipes) { page = .recipes }
                 MealPlanRow(symbol: "questionmark.circle", title: language.text("How the plan works")) { page = .guide }

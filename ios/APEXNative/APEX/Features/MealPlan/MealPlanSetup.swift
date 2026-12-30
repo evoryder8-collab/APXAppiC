@@ -261,18 +261,28 @@ struct MealPlanGuestQuestion: View {
     @Binding var guests: [MealPlan.Guest]
     var isTitled = true
 
+    /// "Someone eats with me": whoever the plate remembers, or somebody the app starts from.
+    static func together(_ guests: [MealPlan.Guest]) -> [MealPlan.Guest] {
+        guests.isEmpty ? [.someone()] : guests.map {
+            var known = $0
+            known.onPlate = nil
+            return known
+        }
+    }
+
     var body: some View {
+        let together = guests.eatAlong
         VStack(alignment: .leading, spacing: 22) {
             if isTitled { MealPlanTitle(text: language.text("Who else eats dinner?")) }
             VStack(spacing: 0) {
-                MealPlanAnswer(title: language.text("Just me"), isOn: guests.isEmpty) { change { guests = [] } }
+                MealPlanAnswer(title: language.text("Just me"), isOn: together.isEmpty) { change { guests.removeAll { $0.onPlate != true } } }
                 MealPlanAnswer(title: language.text("Someone eats with me"), detail: language.text("One dish, and each of you gets the right amount"),
-                               isOn: !guests.isEmpty) {
-                    if guests.isEmpty { change { guests = [.init(id: UUID(), name: "", sex: "female", kg: 65, goal: .maintain, level: .light)] } }
+                               isOn: !together.isEmpty) {
+                    if together.isEmpty { change { guests = Self.together(guests) } }
                 }
             }
             .mealPlanGlass()
-            if let guest = $guests.first { form(guest) }
+            if let guest = $guests.first(where: { $0.wrappedValue.onPlate != true }) { form(guest) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

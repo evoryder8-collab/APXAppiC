@@ -204,7 +204,10 @@ The names are the same in both languages; Swift puts them into enums `PlanPlate`
 - Grams set by hand and foods taken off stand in `hand`. A key in `hand` that is missing from `foods` was taken off.
 - Only a food the person replaced or took off, or a dish they swapped, goes into `swaps`. What "Fit the rest" lets go does not.
 - An own recipe that was changed: its planned meals are weighed again, and grams set by hand stay for foods still in it.
-- The shopping list knows what was really eaten, and everyone who eats along.
+- The shopping list knows what was really eaten, and everyone who eats along (`eatAlong`). That is whoever was answered under "Who
+  else eats dinner?", in the setup or the settings. Somebody picked on a plate as "Someone else" carries `onPlate`: the app remembers
+  them, and nobody buys for them every evening. "Someone eats with me" takes the mark away. A plan from before has none, so its
+  person counts.
 - A plan with a dish or a food this version does not know stays as it is: not weighed, not replaced, not thrown away.
 - A food from the search or a scan goes into the meal that is logged, and into own recipes, as the lowercase `id` of its row in
   `foods`. A planned dish keeps to the foods of the cookbook.

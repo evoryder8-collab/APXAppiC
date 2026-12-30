@@ -113,6 +113,7 @@ final class PlateScreenTests: XCTestCase {
         await laid(model) { $0.shown?.serving.totals.kcal != mine }
         XCTAssertLessThan(try XCTUnwrap(model.shown?.serving.totals.kcal), mine)
         XCTAssertEqual(saved.last?.answers.guests.count, 1, "They are remembered")
+        XCTAssertEqual(saved.last?.answers.guests.eatAlong, [], "But nobody buys for them every evening")
         model.choose(.both)
         await laid(model) { $0.shown?.serving.pot != nil }
         XCTAssertNotNil(model.shown?.serving.pot)

@@ -82,8 +82,7 @@ final class PlateModel {
     @ObservationIgnored private let save: (MealPlan) -> Void
     @ObservationIgnored private var laying: Task<Void, Never>?
     @ObservationIgnored private var resting: Task<Void, Never>?
-    /// Whom the app starts from when it asks about someone else for the first time.
-    @ObservationIgnored private let someone = MealPlan.Guest(id: UUID(), name: "", sex: "female", kg: 65, goal: .maintain, level: .light)
+    @ObservationIgnored private let someone = MealPlan.Guest.someone(onPlate: true)
 
     init(_ purpose: PlateView.Purpose, _ plan: MealPlan, _ facts: PlanFacts, _ book: Cookbook, today: String, save: @escaping (MealPlan) -> Void) {
         (self.purpose, self.plan, self.facts, self.book, self.today, self.save, lasting) = (purpose, plan, facts, book, today, save, plan.answers)

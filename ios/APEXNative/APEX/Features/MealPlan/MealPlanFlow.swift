@@ -278,11 +278,12 @@ enum MealPlanFlow {
             let isOnList = list.map { spot.day >= $0 } ?? false
             next.days[spot.day]?[spot.meal]?.foods = isOnList ? foods.filter { food in planned.foods.contains { $0.food == food.food } } : foods
         }
-        guard !plan.answers.guests.isEmpty else { return next }
+        let guests = plan.answers.guests.eatAlong
+        guard !guests.isEmpty else { return next }
         for (day, meals) in next.days {
             guard let dinner = meals["dinner"] else { continue }
             let mine = PlanGoal.goalOf(day, "dinner", facts).kcal
-            let share = plan.answers.guests.reduce(1) { $0 + PlanGoal.goalOf(day, "dinner", facts.of($1)).kcal / max(1, mine) }
+            let share = guests.reduce(1) { $0 + PlanGoal.goalOf(day, "dinner", facts.of($1)).kcal / max(1, mine) }
             next.days[day]?["dinner"]?.foods = dinner.foods.map { .init($0.food, $0.grams * share) }
         }
         return next
