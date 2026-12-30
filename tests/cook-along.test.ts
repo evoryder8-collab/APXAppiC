@@ -112,6 +112,28 @@ test('the day before stands at the top', () => {
   }
 })
 
+test('the look belongs to the food: noodles with egg are no eggs, and a pie brushed with egg is no cake', () => {
+  const looks = (id: string, action: string) => parts(page(dish(id))).filter((part) => part.action === action).map(({ card }) => card.start?.look)
+  assert.deepEqual(looks('AR124', 'boil'), ['bite'], 'ravioli')
+  assert.deepEqual(looks('GB199', 'bake'), ['golden'], 'beef in ale under pastry')
+  assert.deepEqual(looks('IT129', 'bake'), ['golden'], 'gnocchi')
+  assert.deepEqual(looks('CH151', 'bake'), ['clean'], 'cheese tart')
+  const peeled = made.flatMap(({ name, page }) => parts(page).filter(({ card, foods }) => card.start?.look === 'peel' && !foods.some(([food]) => food.endsWith('egg'))).map(() => name))
+  assert.deepEqual(peeled, [])
+})
+
+test('nothing stays on: what is hot comes off in the end, and not while it still goes on', () => {
+  const byHand = ['pan', 'pot', 'grill', 'oven']
+  for (const { name, page } of made) {
+    const starts = page.cards.flatMap(({ start }) => start ?? []).filter(({ place }) => byHand.includes(place))
+    for (const { calls, over } of starts) if (calls.some((call) => call.do === 'off' || call.do === 'out')) assert.ok(over, name)
+    if (starts.length) assert.ok(starts.at(-1)!.over, name)
+  }
+  // Onion, mince and sauce share one pan.
+  const over = parts(page(dish('US138'))).flatMap(({ action, card }) => card.start ? [[action, card.start.over === true]] : [])
+  assert.deepEqual(over, [['soften', false], ['fry_through', false], ['add_simmer', true], ['microwave', false]])
+})
+
 test('every call opens a card that comes later, and calls stand in the order of the clock', () => {
   const isOrdered = ({ start }: CookCard) => (start?.calls ?? []).every((call, each, all) => !each || all[each - 1].after <= call.after)
   for (const { name, page } of made) page.cards.forEach((card, each) => {

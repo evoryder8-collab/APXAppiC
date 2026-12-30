@@ -101,6 +101,8 @@ export type CookbookWords = {
   regions: Record<string, string>
   tips: Record<string, string[]>
   actions: Record<string, string>
+  /** Of Cook along: whole sentences, so nothing has to be fitted together. {n} and {foods} are filled in. */
+  cook: Record<string, string>
   units: Record<string, [one: string, many: string]>
   cautions: Record<Caution, string>
 }

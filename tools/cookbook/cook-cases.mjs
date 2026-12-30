@@ -57,7 +57,7 @@ const textOf = ({ cards, minutes, uncooked, unsure }, shown) => [
   ...cards.map(({ parts, start, waits, ahead, wash }, at) => [
     ...parts.map(({ action, foods, water, minutes: takes, degrees }) =>
       [action, ...foods.map(([food, grams]) => `${food}:${grams === undefined ? '' : Math.round(grams * 10)}`), water, takes, degrees].map((each) => each ?? '').join(' ')),
-    start && [start.place, start.minutes, start.heat, start.look, start.stay && 'stay', start.bubbles && 'bubbles', start.drains && 'drains', start.more, start.key,
+    start && [start.place, start.minutes, start.heat, start.look, start.stay && 'stay', start.bubbles && 'bubbles', start.drains && 'drains', start.over && 'over', start.more, start.key,
       ...start.calls.map((call) => `${call.after}${call.do}${call.card ?? ''}`)].map((each) => each ?? '').join(' '),
     waits, ahead && 'ahead', wash && 'wash', shown[at].card.join(' '), shown[at].done,
   ].map((each) => each ?? '').join('|')), minutes, uncooked.join(' '), unsure ? 'unsure' : '',

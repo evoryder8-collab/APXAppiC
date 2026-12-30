@@ -32,6 +32,8 @@ export type CookStart = {
   bubbles?: true
   /** The water is poured away in the end. */
   drains?: true
+  /** Nothing goes on in there afterwards, so it comes off the heat or out of the oven. */
+  over?: true
   /** What "Not yet" adds, and under which name this stove remembers it. */
   more: number; key: string
   /** With none of them nobody has to tap: it ends by itself, or the eye decides. */
@@ -76,6 +78,8 @@ const GAP = 200
 const NIGHT = 300
 const SMALL = ['cut', 'slice', 'chop', 'shred', 'grate', 'mash']
 const COLD = ['board', 'bowl', 'stand', 'plate']
+/** Everything else switches itself off. */
+const BY_HAND = ['pan', 'pot', 'grill', 'oven']
 
 type Step = CookStep & {
   how: CookingAction; about: string[]; hands: number; alone: number; key: string; more: number
@@ -87,6 +91,12 @@ function timed(plain: CookStep[], dish: CookbookDish, grams: ReadonlyMap<string,
   const { foods } = book, howOf = (step: CookStep) => cooking.actions[step.action]
   const goesTo = (at: number) => plain.findIndex((step) => step.goesOn === at)
   const mass = (food: string) => (grams.get(food) ?? 0) * (foods[food]?.state === 'dry' ? 2.5 : 1)
+  const isEgg = (food: string) => foods[food]?.state === 'raw' && /egg(_white)?$/.test(food)
+  /** A cake or a tart, not a pie brushed with egg: a tenth of it is egg. */
+  const isEggy = ({ holds }: CookStep) => {
+    const weigh = (each: string[]) => each.reduce((all, food) => all + (grams.get(food) ?? 0), 0)
+    return holds.some(isEgg) && weigh(holds.filter(isEgg)) * 10 >= weigh(holds)
+  }
   /** The foods it is about, the largest amount first. */
   const largest = (step: CookStep) => {
     const named = step.foods.length ? step.foods : step.holds, heavy = named.filter((food) => !['taste', 'fat'].includes(foods[food]?.kind))
@@ -115,8 +125,8 @@ function timed(plain: CookStep[], dish: CookbookDish, grams: ReadonlyMap<string,
     const raw = step.foods.filter((each) => isRaw(each, book)), has = (tag: string) => raw.some((each) => foods[each].tags.includes(tag))
     const look = !isHot || !step.minutes ? undefined : checked.has(at) ? 'no_pink'
       : raw.some((each) => cooking.shells.includes(each)) ? 'open' : has('fish') ? 'flakes' : has('crustacean') || has('mollusc') ? 'firm'
-      : step.action === 'bake' && step.holds.some((each) => foods[each]?.tags.includes('egg')) ? 'set' : how.look
-      ?? (tags.includes('egg') && state === 'raw' ? (step.action === 'boil' ? 'peel' : 'set') : cooking.noodles.includes(food) ? 'bite' : tags.includes('red') && state === 'raw' && step.minutes >= 40 ? 'tender'
+      : step.action === 'bake' && isEggy(step) ? 'clean' : how.look
+      ?? (isEgg(food) ? (step.action === 'boil' ? 'peel' : 'set') : cooking.noodles.includes(food) ? 'bite' : tags.includes('red') && state === 'raw' && step.minutes >= 40 ? 'tender'
       : (state === 'raw' || state === 'dry') && sort !== 'other' ? 'soft' : 'hot')
     const key = `${step.action} ${look ?? kind}`, longer = isHot && step.minutes ? Math.min(learned[key] ?? 0, Math.ceil(step.minutes / 2)) : 0
     const minutes = step.minutes && step.minutes + Math.max(0, longer), time = (minutes ?? (isHot ? 2 : 0)) * 10
@@ -310,10 +320,6 @@ function follow(cards: CookCard[], steps: Step[], order: number[], back: Readonl
   const total = back.get(order[0]) ?? 0, cardOf = new Map<number, number>(), over = new Map<number, number>()
   const clocks: { card: number; from: number; to: number; ends: boolean }[] = [], goesTo = (at: number) => steps.findIndex((step) => step.goesOn === at)
   let now = 0, saved = 0, degrees: number | undefined, was: Step | undefined
-  const callAt = (card: number, after: number, opens: number) => {
-    const { calls } = cards[card].start!, same = calls.find((call) => call.after === after && call.do === 'next')
-    if (!same) calls.push({ after, do: 'next', card: opens })
-  }
   for (const at of order) {
     const step = steps[at], { action, how, goesOn } = step, isHot = !COLD.includes(how.kind), isWarmUp = action.endsWith('_on')
     if (action === 'oven_on') {
@@ -345,22 +351,24 @@ function follow(cards: CookCard[], steps: Step[], order: number[], back: Readonl
     cardOf.set(at, card)
     was = step
     if (how.place) {
+      const next = goesTo(at) < 0 ? undefined : steps[goesTo(at)]
       const calls: CookCall[] = step.turn ? [{ after: step.turn, do: 'turn' }] : []
       if (step.end) calls.push({ after: step.minutes!, do: step.end })
       cards[card].start = {
         place: how.place, minutes: step.minutes ?? 2, ...(how.heat && { heat: how.heat }), ...(step.look && { look: step.look }), ...(step.stays && { stay: true as const }),
         ...(step.water && how.kind === 'pot' && goesOn === undefined && { bubbles: true as const }),
-        ...(step.drains && !steps[goesTo(at)]?.drains && { drains: true as const }), more: step.more, key: step.key, calls,
+        ...(step.drains && !next?.drains && { drains: true as const }),
+        ...(BY_HAND.includes(how.place) && (!next || COLD.includes(next.how.kind)) && { over: true as const }), more: step.more, key: step.key, calls,
       }
     }
 
     // Who opens this card: the pot it goes on in, something it needs that is just over, or else any clock that is still running.
     const own = near ?? clocks.find(({ card: each }) => goesOn !== undefined && each === cardOf.get(goesOn)) ?? clocks.find(({ card: each, to }) => to === from && needs.some((need) => cardOf.get(need) === each))
     const caller = own ?? (from - now >= EARLY ? running.filter(({ to }) => to >= from).at(-1) : undefined)
-    if (caller && (own || from - now >= EARLY)) {
+    if (caller) {
       cards[card].waits = caller.card
-      const after = Math.floor((Math.min(from, caller.to) - caller.from) / 10)
-      if (!cards[caller.card].start!.calls.some((call) => call.after === after && call.do !== 'turn')) callAt(caller.card, after, card)
+      const { calls } = cards[caller.card].start!, after = Math.floor((Math.min(from, caller.to) - caller.from) / 10)
+      if (!calls.some((call) => call.after === after && call.do !== 'turn')) calls.push({ after, do: 'next', card })
     }
     const starts = from + step.hands, ends = starts + step.alone
     now = Math.max(now, starts)

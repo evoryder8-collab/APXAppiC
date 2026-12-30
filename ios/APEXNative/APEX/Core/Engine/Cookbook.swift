@@ -147,6 +147,8 @@ struct Cookbook: Sendable {
         let regions: [String: String]
         let tips: [String: [String]]
         let actions: [String: String]
+        /// Of Cook along: whole sentences, so nothing has to be fitted together. {n} and {foods} are filled in.
+        var cook: [String: String] = [:]
         /// Singular, then plural.
         let units: [String: [String]]
 
@@ -156,7 +158,7 @@ struct Cookbook: Sendable {
                 other[keyPath: part].merging(self[keyPath: part]) { $1 }
             }
             return Words(foods: all(\.foods), dishes: all(\.dishes), how: all(\.how), kitchens: all(\.kitchens), regions: all(\.regions),
-                         tips: all(\.tips), actions: all(\.actions), units: all(\.units))
+                         tips: all(\.tips), actions: all(\.actions), cook: all(\.cook), units: all(\.units))
         }
     }
 
@@ -213,7 +215,7 @@ struct Cookbook: Sendable {
         return Cookbook(foods: foods, dishes: dishes, kitchens: kitchens, steps: steps, actions: actions)
     }
 
-    private static func read<Value: Decodable>(_ name: String) -> Value? {
+    static func read<Value: Decodable>(_ name: String) -> Value? {
         guard let url = Bundle.main.url(forResource: name, withExtension: "json", subdirectory: "cookbook"),
               let data = try? Data(contentsOf: url) else { return nil }
         return try? JSONDecoder().decode(Value.self, from: data)
