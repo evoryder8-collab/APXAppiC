@@ -45,8 +45,9 @@ sugar), `ultra` (highly processed). `veg` and `fruit` count towards the 400 g; p
 
 A shop food carries every allergen, and pork or beef, that about one product in ten of its kind holds; for peanut and nuts
 fewer are enough. Where the safe kind is easy to buy, the name asks for that kind instead: vegetarian refried beans, wheat
-tortilla without lard, corn tortilla, only corn. Everyday bread counts as flour, water, yeast and salt. Some loaves also
-hold milk, soy or sesame, so the guide page `allergies` names bread when it says to read the label.
+tortilla and shortcrust pastry without lard, corn tortilla, only corn. Everyday bread counts as flour, water, yeast and salt.
+Some loaves also hold milk, soy or sesame, so the guide page `allergies` names bread when it says to read the label. The same
+page says that cheese in a vegetarian dish may be made with calf rennet; the tag `rennet` takes no dish away from anyone.
 
 The name of a dish is true for everyone who gets it. A dish with roast chicken never says that the chicken is bought, because
 some people get plain cooked breast in it, with the reason `plain_chicken`.
