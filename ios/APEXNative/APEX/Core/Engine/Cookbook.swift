@@ -149,6 +149,8 @@ struct Cookbook: Sendable {
         let actions: [String: String]
         /// Singular, then plural.
         let units: [String: [String]]
+        /// What a dish says to those it could harm, such as "broad_beans".
+        var cautions: [String: String]?
 
         /// These words, and those of another language where one is missing.
         fileprivate func filled(from other: Words) -> Words {
@@ -156,7 +158,8 @@ struct Cookbook: Sendable {
                 other[keyPath: part].merging(self[keyPath: part]) { $1 }
             }
             return Words(foods: all(\.foods), dishes: all(\.dishes), how: all(\.how), kitchens: all(\.kitchens), regions: all(\.regions),
-                         tips: all(\.tips), actions: all(\.actions), units: all(\.units))
+                         tips: all(\.tips), actions: all(\.actions), units: all(\.units),
+                         cautions: (other.cautions ?? [:]).merging(cautions ?? [:]) { $1 })
         }
     }
 

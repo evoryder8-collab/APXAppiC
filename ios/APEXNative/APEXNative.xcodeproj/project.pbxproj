@@ -126,6 +126,7 @@
 		86782C03C2CDE87FF17143CE /* PlanEater.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23527CD5DABD00413E91F559 /* PlanEater.swift */; };
 		DC47D30D0E64FB4849DA267C /* PlanPlate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2870212C6E1A7FF9EF6CD572 /* PlanPlate.swift */; };
 		BADF241C15F96E257162EFA8 /* PlanGoal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95024C4D467B146A27850643 /* PlanGoal.swift */; };
+		7B83C7D33B5C18987DA7575C /* PlanGuest.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C861CA14866EC99AE823873 /* PlanGuest.swift */; };
 		1F2EC2E8EA9912FAF9EDA8B5 /* PlanNumbers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38AF284A911DB3F6EE0C853C /* PlanNumbers.swift */; };
 		5D0FA517D1C19F2670E5AEE8 /* MealPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87E08C7CC908F9A6EE53D70E /* MealPlan.swift */; };
 		15A0D58D68DA049BD8334CD9 /* PlanRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1ABF9C9A54899C2B18E355DF /* PlanRecord.swift */; };
@@ -396,6 +397,9 @@
 		14F6266D2E8A4BE44760550D /* MealPlanCasesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 506A7FE6BC5D62B41D28A928 /* MealPlanCasesTests.swift */; };
 		4365008465A81C98146178FC /* CookbookFoodsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FE0348BDE8A9943B328CF08 /* CookbookFoodsTests.swift */; };
 		490EC335E88B9800DF2A9853 /* PlanFactsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC15A8ED9CBC13E029871FC4 /* PlanFactsTests.swift */; };
+		64D3240B8E0EBC8CC19E9931 /* PlateServingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78B320C86596F7D90E6FE904 /* PlateServingTests.swift */; };
+		13705311796FC47A157159BF /* PlateScreenTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F07225C09E002E14C8CAC6D /* PlateScreenTests.swift */; };
+		D2ABA949DA5CA3349D93BD83 /* PlanGuestTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 903148F57AD31C4CAA68C830 /* PlanGuestTests.swift */; };
 		D70129BF2D88B35DF70F9382 /* ProgressPosterRenderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88F252794ED5E0B0DE25795D /* ProgressPosterRenderTests.swift */; };
 		D93E34A4FC70F325479895B9 /* FoodHydration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01407BB294D6CEF9BD33078A /* FoodHydration.swift */; };
 		D9EE9331F901E52E12342BEE /* AccessRecoveryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7118DC71D00CAEE614F45BA6 /* AccessRecoveryView.swift */; };
@@ -414,6 +418,27 @@
 		E26EF9F3303A85464243B2CF /* AdaptiveMealPlanEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3155391EAD03EBC5E9C93E63 /* AdaptiveMealPlanEngine.swift */; };
 		E56AE4DFDCB1970EE8214CFE /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E95C814C0119931140528180 /* SettingsView.swift */; };
 		799BC95B214FA8111C37F532 /* GuideView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72466AF6A879E4D5B07C13F4 /* GuideView.swift */; };
+		87806BF39DB62D1D5BF0FE80 /* PlateServing.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6CDDCE1687005A17B84361F /* PlateServing.swift */; };
+		CDCD1AB3C8A9CA33F64CF2EA /* IngredientSheetMissing.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6B498E7F7F9B642AD896F88 /* IngredientSheetMissing.swift */; };
+		D9E163BDD38C1DE3540BFE80 /* IngredientSheetRow.swift in Sources */ = {isa = PBXBuildFile; fileRef = A770CB4690B4C9C0A876BAEA /* IngredientSheetRow.swift */; };
+		B6E0DA64AEC559D31063342E /* IngredientSheetPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B1D4D6E3CBA77C6DBBE520C /* IngredientSheetPage.swift */; };
+		79CC09F14DF479EAA82D6996 /* IngredientSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = C3D76C87F1803232F68FF776 /* IngredientSheet.swift */; };
+		FFD190ED266742055EA92B37 /* PlateDishes.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEF5FDD95DC5B2AF0465383A /* PlateDishes.swift */; };
+		613858D5704CA4A496E85817 /* PlateEater.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98C83F95D8C58F63CCB461A7 /* PlateEater.swift */; };
+		762AF900E5F494B456A17A6C /* PlateSheets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 080927907D8F1802622A52A2 /* PlateSheets.swift */; };
+		484C036344CB416500F83DD1 /* PlateExtras.swift in Sources */ = {isa = PBXBuildFile; fileRef = DBF40A480B8AB6F6A6BDFD43 /* PlateExtras.swift */; };
+		4826BB2D6A5B683706BEF854 /* PlateKitchens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FC38565F823EC0EA3E714E4 /* PlateKitchens.swift */; };
+		E87180723046C22CB16F5415 /* PlatePanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A3D71A1DF7CF23A495BB27 /* PlatePanel.swift */; };
+		89EA54C658FF5AAEF08A987A /* PlateSmall.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57D518A4632945CE8C1055D1 /* PlateSmall.swift */; };
+		C458EEA3D628D3A2B7DF0025 /* PlateDish.swift in Sources */ = {isa = PBXBuildFile; fileRef = B950256608C48C797775542F /* PlateDish.swift */; };
+		7CC159374A24100CFD095A01 /* PlateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67BC873424ADE2EA08DA0A43 /* PlateView.swift */; };
+		BA89719B688D92719132F69E /* PlateModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8ECDD06CB9F12F14C1AB8D1A /* PlateModel.swift */; };
+		0386E372EBC5E0494387B2C7 /* PlateSay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 771550E1D8BE4CC1A747D376 /* PlateSay.swift */; };
+		BADC5C87B25DE5E3E595334F /* PlateSlider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25411FC3A5235635B03CCF6F /* PlateSlider.swift */; };
+		9DA802B2B58CCD8959F524AC /* PlateLight.swift in Sources */ = {isa = PBXBuildFile; fileRef = 089EE9BC7D65549AF2709C55 /* PlateLight.swift */; };
+		6B68C5D21CA89731AF70E64D /* DishPhoto.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED3C6525CFFF011B4B182667 /* DishPhoto.swift */; };
+		A746341BE9A8C580106B4C1C /* PlateStage.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBECA8C2FCC02AB01415F368 /* PlateStage.swift */; };
+		35C42A470857DEB73FF0F6C1 /* PlatePhotos.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28CAF25C083E972A06B23C94 /* PlatePhotos.swift */; };
 		05EAE76B253188D7D1DFF0D1 /* PlanReasonLine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65A391B0788F3C3ABF97735D /* PlanReasonLine.swift */; };
 		060C1519B37E8CA58184518C /* GuideCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC05E700C4EA7736B3D92960 /* GuideCards.swift */; };
 		E94460FC8F8E257F80BBF2D7 /* APEXWatchWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = BC8F8BACCB5750C03A6A431F /* APEXWatchWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
@@ -771,6 +796,7 @@
 		23527CD5DABD00413E91F559 /* PlanEater.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanEater.swift; sourceTree = "<group>"; };
 		2870212C6E1A7FF9EF6CD572 /* PlanPlate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanPlate.swift; sourceTree = "<group>"; };
 		95024C4D467B146A27850643 /* PlanGoal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanGoal.swift; sourceTree = "<group>"; };
+		7C861CA14866EC99AE823873 /* PlanGuest.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanGuest.swift; sourceTree = "<group>"; };
 		38AF284A911DB3F6EE0C853C /* PlanNumbers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanNumbers.swift; sourceTree = "<group>"; };
 		87E08C7CC908F9A6EE53D70E /* MealPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealPlan.swift; sourceTree = "<group>"; };
 		1ABF9C9A54899C2B18E355DF /* PlanRecord.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanRecord.swift; sourceTree = "<group>"; };
@@ -793,6 +819,9 @@
 		506A7FE6BC5D62B41D28A928 /* MealPlanCasesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealPlanCasesTests.swift; sourceTree = "<group>"; };
 		5FE0348BDE8A9943B328CF08 /* CookbookFoodsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookbookFoodsTests.swift; sourceTree = "<group>"; };
 		EC15A8ED9CBC13E029871FC4 /* PlanFactsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanFactsTests.swift; sourceTree = "<group>"; };
+		78B320C86596F7D90E6FE904 /* PlateServingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlateServingTests.swift; sourceTree = "<group>"; };
+		1F07225C09E002E14C8CAC6D /* PlateScreenTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlateScreenTests.swift; sourceTree = "<group>"; };
+		903148F57AD31C4CAA68C830 /* PlanGuestTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanGuestTests.swift; sourceTree = "<group>"; };
 		83C81170E47FE2EB52032F4E /* legs_bump.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = legs_bump.jpg; sourceTree = "<group>"; };
 		83CB8593ABFEA904B505BC65 /* FoodRegionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoodRegionTests.swift; sourceTree = "<group>"; };
 		840094548F0DA24D2ADA77C0 /* legs_dif.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = legs_dif.jpg; sourceTree = "<group>"; };
@@ -966,6 +995,27 @@
 		E8FA24DAE259E669A2244F79 /* EnergyEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EnergyEngineTests.swift; sourceTree = "<group>"; };
 		E95C814C0119931140528180 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		72466AF6A879E4D5B07C13F4 /* GuideView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuideView.swift; sourceTree = "<group>"; };
+		E6CDDCE1687005A17B84361F /* PlateServing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlateServing.swift; sourceTree = "<group>"; };
+		A6B498E7F7F9B642AD896F88 /* IngredientSheetMissing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IngredientSheetMissing.swift; sourceTree = "<group>"; };
+		A770CB4690B4C9C0A876BAEA /* IngredientSheetRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IngredientSheetRow.swift; sourceTree = "<group>"; };
+		1B1D4D6E3CBA77C6DBBE520C /* IngredientSheetPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IngredientSheetPage.swift; sourceTree = "<group>"; };
+		C3D76C87F1803232F68FF776 /* IngredientSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = IngredientSheet.swift; sourceTree = "<group>"; };
+		FEF5FDD95DC5B2AF0465383A /* PlateDishes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlateDishes.swift; sourceTree = "<group>"; };
+		98C83F95D8C58F63CCB461A7 /* PlateEater.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlateEater.swift; sourceTree = "<group>"; };
+		080927907D8F1802622A52A2 /* PlateSheets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlateSheets.swift; sourceTree = "<group>"; };
+		DBF40A480B8AB6F6A6BDFD43 /* PlateExtras.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlateExtras.swift; sourceTree = "<group>"; };
+		6FC38565F823EC0EA3E714E4 /* PlateKitchens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlateKitchens.swift; sourceTree = "<group>"; };
+		C1A3D71A1DF7CF23A495BB27 /* PlatePanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlatePanel.swift; sourceTree = "<group>"; };
+		57D518A4632945CE8C1055D1 /* PlateSmall.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlateSmall.swift; sourceTree = "<group>"; };
+		B950256608C48C797775542F /* PlateDish.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlateDish.swift; sourceTree = "<group>"; };
+		67BC873424ADE2EA08DA0A43 /* PlateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlateView.swift; sourceTree = "<group>"; };
+		8ECDD06CB9F12F14C1AB8D1A /* PlateModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlateModel.swift; sourceTree = "<group>"; };
+		771550E1D8BE4CC1A747D376 /* PlateSay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlateSay.swift; sourceTree = "<group>"; };
+		25411FC3A5235635B03CCF6F /* PlateSlider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlateSlider.swift; sourceTree = "<group>"; };
+		089EE9BC7D65549AF2709C55 /* PlateLight.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlateLight.swift; sourceTree = "<group>"; };
+		ED3C6525CFFF011B4B182667 /* DishPhoto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DishPhoto.swift; sourceTree = "<group>"; };
+		BBECA8C2FCC02AB01415F368 /* PlateStage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlateStage.swift; sourceTree = "<group>"; };
+		28CAF25C083E972A06B23C94 /* PlatePhotos.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlatePhotos.swift; sourceTree = "<group>"; };
 		65A391B0788F3C3ABF97735D /* PlanReasonLine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanReasonLine.swift; sourceTree = "<group>"; };
 		FC05E700C4EA7736B3D92960 /* GuideCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuideCards.swift; sourceTree = "<group>"; };
 		E9A4CAE0CFB875168841DC32 /* WorkoutReceiptTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutReceiptTests.swift; sourceTree = "<group>"; };
@@ -1136,6 +1186,7 @@
 				780C5A2FB42715A7CCA16148 /* Orbit */,
 				B8EBD70D74777BEE4E9795ED /* Portal */,
 				AB50457378B448CCAF174FB2 /* Guide */,
+				0157F4EA80F3F0A002374323 /* MealPlan */,
 				A24A6A09937428075783B26D /* Settings */,
 				25D617FE2D61F08C303D71EC /* Training */,
 			);
@@ -1326,6 +1377,9 @@
 				506A7FE6BC5D62B41D28A928 /* MealPlanCasesTests.swift */,
 				5FE0348BDE8A9943B328CF08 /* CookbookFoodsTests.swift */,
 				EC15A8ED9CBC13E029871FC4 /* PlanFactsTests.swift */,
+				78B320C86596F7D90E6FE904 /* PlateServingTests.swift */,
+				1F07225C09E002E14C8CAC6D /* PlateScreenTests.swift */,
+				903148F57AD31C4CAA68C830 /* PlanGuestTests.swift */,
 				CB1B8829B779CC0DD5CA6D4C /* MealProtocolGuideTests.swift */,
 				FAB2550085FA9EB994446FBC /* MealTimingAndRecoveryTests.swift */,
 				FCA69789408B0833425C9ADB /* OrbitCampaignEngineTests.swift */,
@@ -1467,6 +1521,34 @@
 				AD6202F7E305DB4FFDCF5464 /* MuscleMap */,
 			);
 			path = Resources;
+			sourceTree = "<group>";
+		};
+		0157F4EA80F3F0A002374323 /* MealPlan */ = {
+			isa = PBXGroup;
+			children = (
+				E6CDDCE1687005A17B84361F /* PlateServing.swift */,
+				A6B498E7F7F9B642AD896F88 /* IngredientSheetMissing.swift */,
+				A770CB4690B4C9C0A876BAEA /* IngredientSheetRow.swift */,
+				1B1D4D6E3CBA77C6DBBE520C /* IngredientSheetPage.swift */,
+				C3D76C87F1803232F68FF776 /* IngredientSheet.swift */,
+				FEF5FDD95DC5B2AF0465383A /* PlateDishes.swift */,
+				98C83F95D8C58F63CCB461A7 /* PlateEater.swift */,
+				080927907D8F1802622A52A2 /* PlateSheets.swift */,
+				DBF40A480B8AB6F6A6BDFD43 /* PlateExtras.swift */,
+				6FC38565F823EC0EA3E714E4 /* PlateKitchens.swift */,
+				C1A3D71A1DF7CF23A495BB27 /* PlatePanel.swift */,
+				57D518A4632945CE8C1055D1 /* PlateSmall.swift */,
+				B950256608C48C797775542F /* PlateDish.swift */,
+				67BC873424ADE2EA08DA0A43 /* PlateView.swift */,
+				8ECDD06CB9F12F14C1AB8D1A /* PlateModel.swift */,
+				771550E1D8BE4CC1A747D376 /* PlateSay.swift */,
+				25411FC3A5235635B03CCF6F /* PlateSlider.swift */,
+				089EE9BC7D65549AF2709C55 /* PlateLight.swift */,
+				ED3C6525CFFF011B4B182667 /* DishPhoto.swift */,
+				BBECA8C2FCC02AB01415F368 /* PlateStage.swift */,
+				28CAF25C083E972A06B23C94 /* PlatePhotos.swift */,
+			);
+			path = MealPlan;
 			sourceTree = "<group>";
 		};
 		AB50457378B448CCAF174FB2 /* Guide */ = {
@@ -1637,6 +1719,7 @@
 				23527CD5DABD00413E91F559 /* PlanEater.swift */,
 				2870212C6E1A7FF9EF6CD572 /* PlanPlate.swift */,
 				95024C4D467B146A27850643 /* PlanGoal.swift */,
+				7C861CA14866EC99AE823873 /* PlanGuest.swift */,
 				38AF284A911DB3F6EE0C853C /* PlanNumbers.swift */,
 				87E08C7CC908F9A6EE53D70E /* MealPlan.swift */,
 				1ABF9C9A54899C2B18E355DF /* PlanRecord.swift */,
@@ -2216,6 +2299,7 @@
 				86782C03C2CDE87FF17143CE /* PlanEater.swift in Sources */,
 				DC47D30D0E64FB4849DA267C /* PlanPlate.swift in Sources */,
 				BADF241C15F96E257162EFA8 /* PlanGoal.swift in Sources */,
+				7B83C7D33B5C18987DA7575C /* PlanGuest.swift in Sources */,
 				1F2EC2E8EA9912FAF9EDA8B5 /* PlanNumbers.swift in Sources */,
 				5D0FA517D1C19F2670E5AEE8 /* MealPlan.swift in Sources */,
 				15A0D58D68DA049BD8334CD9 /* PlanRecord.swift in Sources */,
@@ -2290,6 +2374,27 @@
 				FF6E7B8235214E585BC86A80 /* SessionBriefingSheet.swift in Sources */,
 				E56AE4DFDCB1970EE8214CFE /* SettingsView.swift in Sources */,
 				799BC95B214FA8111C37F532 /* GuideView.swift in Sources */,
+				87806BF39DB62D1D5BF0FE80 /* PlateServing.swift in Sources */,
+				CDCD1AB3C8A9CA33F64CF2EA /* IngredientSheetMissing.swift in Sources */,
+				D9E163BDD38C1DE3540BFE80 /* IngredientSheetRow.swift in Sources */,
+				B6E0DA64AEC559D31063342E /* IngredientSheetPage.swift in Sources */,
+				79CC09F14DF479EAA82D6996 /* IngredientSheet.swift in Sources */,
+				FFD190ED266742055EA92B37 /* PlateDishes.swift in Sources */,
+				613858D5704CA4A496E85817 /* PlateEater.swift in Sources */,
+				762AF900E5F494B456A17A6C /* PlateSheets.swift in Sources */,
+				484C036344CB416500F83DD1 /* PlateExtras.swift in Sources */,
+				4826BB2D6A5B683706BEF854 /* PlateKitchens.swift in Sources */,
+				E87180723046C22CB16F5415 /* PlatePanel.swift in Sources */,
+				89EA54C658FF5AAEF08A987A /* PlateSmall.swift in Sources */,
+				C458EEA3D628D3A2B7DF0025 /* PlateDish.swift in Sources */,
+				7CC159374A24100CFD095A01 /* PlateView.swift in Sources */,
+				BA89719B688D92719132F69E /* PlateModel.swift in Sources */,
+				0386E372EBC5E0494387B2C7 /* PlateSay.swift in Sources */,
+				BADC5C87B25DE5E3E595334F /* PlateSlider.swift in Sources */,
+				9DA802B2B58CCD8959F524AC /* PlateLight.swift in Sources */,
+				6B68C5D21CA89731AF70E64D /* DishPhoto.swift in Sources */,
+				A746341BE9A8C580106B4C1C /* PlateStage.swift in Sources */,
+				35C42A470857DEB73FF0F6C1 /* PlatePhotos.swift in Sources */,
 				05EAE76B253188D7D1DFF0D1 /* PlanReasonLine.swift in Sources */,
 				060C1519B37E8CA58184518C /* GuideCards.swift in Sources */,
 				4E8109D8E62DD0784BBFDF3A /* SimpleHomeView.swift in Sources */,
@@ -2405,6 +2510,9 @@
 				14F6266D2E8A4BE44760550D /* MealPlanCasesTests.swift in Sources */,
 				4365008465A81C98146178FC /* CookbookFoodsTests.swift in Sources */,
 				490EC335E88B9800DF2A9853 /* PlanFactsTests.swift in Sources */,
+				64D3240B8E0EBC8CC19E9931 /* PlateServingTests.swift in Sources */,
+				13705311796FC47A157159BF /* PlateScreenTests.swift in Sources */,
+				D2ABA949DA5CA3349D93BD83 /* PlanGuestTests.swift in Sources */,
 				8E2A71F45ACBC6FA812BA569 /* MealProtocolGuideTests.swift in Sources */,
 				42E86BB09FB92823D375B95F /* MealTimingAndRecoveryTests.swift in Sources */,
 				32D893E92DA3F60F1C311EC1 /* OrbitCampaignEngineTests.swift in Sources */,
