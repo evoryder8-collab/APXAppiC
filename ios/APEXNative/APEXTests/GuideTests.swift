@@ -143,6 +143,16 @@ final class GuideTests: XCTestCase {
 
     // MARK: - Where it leads
 
+    @MainActor
+    func testEveryHintAndEveryCardLeadsToAPageThatExists() {
+        let guide = Guide(.english)
+        for id in GuideCards.topics + GuideCards.clever + [Guide.advantageTopic] { XCTAssertNotNil(guide.topic(id), id) }
+        XCTAssertEqual(Set(GuideCards.clever).count, 5)
+        let tips: [Tip] = [.usualMeal, .waterButton, .mealTime, .mealReminder, .favourite]
+        for tip in tips { XCTAssertTrue(tip.topic.map { guide.topic($0) != nil } ?? true, tip.rawValue) }
+        XCTAssertEqual(tips.compactMap(\.topic).count, 4)
+    }
+
     /// A finger needs 44 points, and at the largest letters a line may grow but never be cut.
     @MainActor
     func testTheReasonLineIsHighEnoughForAFinger() {
