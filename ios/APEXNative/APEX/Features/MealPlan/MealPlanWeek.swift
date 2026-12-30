@@ -198,6 +198,7 @@ struct MealPlanDayCard: View {
 
     var body: some View {
         let today = session.data.accountDay(), spots = table.meals(plan, day)
+        let main = spots.last { PlanLimits.isMain($0.meal, table.facts.enabled) } ?? spots.last
         VStack(alignment: .leading, spacing: 0) {
             Button(action: toggle) {
                 HStack(alignment: .center, spacing: 12) {
@@ -205,14 +206,14 @@ struct MealPlanDayCard: View {
                         Text(MealPlanNames.day(day, today: today))
                             .font(APEXFont.display(22, weight: .bold, cap: 34))
                             .foregroundStyle(PlateColor.text)
-                        Text(isOpen ? facts(spots, today) : dinner(spots))
+                        Text(isOpen ? facts(spots, today) : main.map(name) ?? "")
                             .font(APEXFont.body(15, cap: 30))
                             .foregroundStyle(PlateColor.soft)
                     }
                     .multilineTextAlignment(.leading)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    if !isOpen, let photo = spots.last(where: { hasPhoto($0) }), let dish = plan.days[day]?[photo.meal]?.dish {
+                    if !isOpen, let main, let dish = plan.days[day]?[main.meal]?.dish {
                         DishPhoto(dish: dish, book: table.book, size: 54)
                     }
                     Image(systemName: "chevron.down")
@@ -238,16 +239,9 @@ struct MealPlanDayCard: View {
         .mealPlanGlass()
     }
 
-    private func hasPhoto(_ spot: MealPlanFlow.Spot) -> Bool {
-        let dish = plan.days[spot.day]?[spot.meal]?.dish
-        return table.book.dishes.first { $0.id == dish }?.photo != nil
-    }
-
-    private func dinner(_ spots: [MealPlanFlow.Spot]) -> String {
-        let main = spots.last { PlanLimits.isMain($0.meal, table.facts.enabled) } ?? spots.last
-        guard let main else { return "" }
+    private func name(_ spot: MealPlanFlow.Spot) -> String {
         let names = MealPlanNames(plan, table.words, foods: session.planFoods)
-        return plan.days[main.day]?[main.meal].map { names.dish($0.dish) } ?? table.usual(plan, main).map(names.usual) ?? ""
+        return plan.days[spot.day]?[spot.meal].map { names.dish($0.dish) } ?? table.usual(plan, spot).map(names.usual) ?? ""
     }
 
     /// Minutes and calories of the day, for today of what is still to come.

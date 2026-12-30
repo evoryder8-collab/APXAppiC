@@ -89,7 +89,7 @@ struct MealPlanFooter<Content: View>: View {
             .padding(.bottom, 8)
             .frame(maxWidth: .infinity)
             .background {
-                LinearGradient(colors: [PlateColor.night.opacity(0), PlateColor.night.opacity(0.92)], startPoint: .top,
+                LinearGradient(colors: [PlateColor.night.opacity(0), PlateColor.night], startPoint: .top,
                                endPoint: UnitPoint(x: 0.5, y: 0.45))
                     .ignoresSafeArea()
                     .allowsHitTesting(false)

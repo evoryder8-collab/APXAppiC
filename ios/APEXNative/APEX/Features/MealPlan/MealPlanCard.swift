@@ -50,7 +50,8 @@ struct MealPlanCard: View {
 
     private func door(_ stored: StoredPlan, _ table: MealPlanDesk.Table) -> some View {
         let goal = table.facts.goal, kitchen = MealPlan.draft(for: goal, in: language.language, seed: 1).answers.kitchens.first
-        let dish = table.book.dishes.first { $0.kitchen == kitchen && $0.stop == 1 && $0.photo != nil }?.id
+        // The main dinner of the kitchen. Breakfasts and lunches have photos too.
+        let dish = kitchen.flatMap { kitchen in table.book.dishes.first { $0.photo == "\(kitchen)-1" }?.id }
         return VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top, spacing: 8) {
                 Text(language.format("Your day is %1$@ kcal with %2$@ g protein. Let's make it easy to eat.",
