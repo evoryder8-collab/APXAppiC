@@ -238,6 +238,22 @@ describe('a plan on this device and on the server', () => {
     assert.equal(phone.load().unsent?.plan.seed, 8)
   })
 
+  test('a plan that lost a part of itself is not shown and not changed, but can be ended', async () => {
+    const { answers: { guests: _, ...answers }, ...rest } = START, { recipes: _recipes, ...noRecipes } = START, { days: _days, ...noDays } = START
+    for (const damaged of [{ v: 1 }, { ...rest, answers }, noRecipes, noDays]) {
+      const { server, phone, laptop } = await twoDevices()
+      server.row = { ...server.row!, revision: 2, plan: damaged as unknown as MealPlan }
+      await phone.sync()
+      assert.deepEqual([phone.sees.plan, phone.sees.isBroken, phone.sees.needsNewerApp], [null, true, false])
+      phone.change({ seed: 8 })
+      assert.equal(phone.load().unsent, null)
+      phone.end()
+      await phone.sync()
+      assert.deepEqual([server.row, phone.sees.isBroken], [null, false])
+      assert.equal(laptop.sees.isBroken, false)
+    }
+  })
+
   test('the gate closes: nothing is saved, nothing is lost, and it goes out when the gate opens', async () => {
     const { server, phone } = await twoDevices()
     server.closed = true

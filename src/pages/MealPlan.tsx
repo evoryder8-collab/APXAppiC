@@ -4,7 +4,7 @@ import { FLOW_WORDS } from '../components/plan/flowWords'
 import { PlanReady } from '../components/plan/PlanReady'
 import { PlanSetup } from '../components/plan/PlanSetup'
 import { PlanWeek } from '../components/plan/PlanWeek'
-import { PlanStop, Waiting } from '../components/plan/Room'
+import { PlanStop, Unreadable, Waiting } from '../components/plan/Room'
 import { think } from '../components/plan/think'
 import { usePlan } from '../components/plan/usePlan'
 
@@ -15,7 +15,7 @@ export function MealPlan() {
   // Where in the browser's history the person is, which they may change while the week is made. '' once they left.
   const { key } = useLocation(), place = useRef(key)
   useEffect(() => { place.current = key; return () => { place.current = '' } }, [key])
-  if (stored.needsNewerApp) return <PlanStop title={words.newerApp} text={words.newerAppText} />
+  if (stored.needsNewerApp || stored.isBroken) return <Unreadable desk={desk} />
   if (!kit || !known) return <Waiting desk={desk} />
   if (step === 'making') return <PlanStop title={words.making} />
   if (!running && !stored.isKnown) return <PlanStop title={words.notYet} text={words.notYetText} />

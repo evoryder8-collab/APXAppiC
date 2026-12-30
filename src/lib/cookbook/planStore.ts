@@ -31,18 +31,23 @@ export type PlanRecord = {
 export const NO_PLAN: PlanRecord = { row: null, unsent: null, ending: [], ahead: null, allowed: true, isKnown: false }
 
 /** What a screen sees. Until `isKnown`, no plan here does not mean that there is none. */
-export type StoredPlan = { plan: MealPlan | null; needsNewerApp: boolean; waiting: boolean; allowed: boolean; isKnown: boolean }
+export type StoredPlan = { plan: MealPlan | null; needsNewerApp: boolean; isBroken: boolean; waiting: boolean; allowed: boolean; isKnown: boolean }
+
+/** Everything a page reads without asking. The server takes any plan, so a damaged one must not lock the page that ends it. */
+const isWhole = ({ answers, days, swaps, recipes, bought }: Partial<MealPlan>): boolean =>
+  !!days && !!bought && [swaps, recipes, answers?.kitchens, answers?.appliances, answers?.leaveOut, answers?.guests].every(Array.isArray)
 
 export function storedPlan({ row, unsent, ending, ahead, allowed, isKnown }: PlanRecord): StoredPlan {
   const now = unsent ?? (row && !ending.includes(row.id) ? row : null)
   const needsNewerApp = [now, ahead].some((each) => each && each.plan.v > VERSION)
-  return { plan: needsNewerApp ? null : now?.plan ?? null, needsNewerApp, waiting: !!unsent || ending.length > 0, allowed, isKnown }
+  const isBroken = !needsNewerApp && !!now && !isWhole(now.plan)
+  return { plan: needsNewerApp || isBroken ? null : now?.plan ?? null, needsNewerApp, isBroken, waiting: !!unsent || ending.length > 0, allowed, isKnown }
 }
 
 /** `edit` gets the plan as it stands now, or null when none is running, and answers null when nothing should change. `today` is a day key. */
 export function changePlan(record: PlanRecord, edit: (plan: MealPlan | null) => MealPlan | null, today: string): PlanRecord {
-  const { plan, needsNewerApp } = storedPlan(record)
-  if (needsNewerApp) return record
+  const { plan, needsNewerApp, isBroken } = storedPlan(record)
+  if (needsNewerApp || isBroken) return record
   const id = record.unsent?.id ?? (plan && record.row ? record.row.id : crypto.randomUUID())
   const next = edit(plan)
   if (!next || next === plan) return record
@@ -54,8 +59,8 @@ export function changePlan(record: PlanRecord, edit: (plan: MealPlan | null) => 
 }
 
 export function endPlan(record: PlanRecord): PlanRecord {
-  const id = (record.unsent ?? record.row)?.id
-  return id && storedPlan(record).plan ? { ...record, unsent: null, ending: [...record.ending, id] } : record
+  const id = (record.unsent ?? record.row)?.id, { plan, isBroken } = storedPlan(record)
+  return id && (plan || isBroken) ? { ...record, unsent: null, ending: [...record.ending, id] } : record
 }
 
 /** Takes over what a read found, unless this device moved on since the read began (`before`). */
