@@ -72,6 +72,18 @@ test('no name calls the roast chicken bought', () => {
   }
 })
 
+test('a name promises coffee, vanilla or a cheese only when the list holds it', () => {
+  const names = read<{ dishes: Record<string, string> }>('names/en').dishes
+  const promised: Record<string, RegExp> = {
+    coffee_instant: /coffee(?! ceremony)|espresso/i, vanilla: /vanilla/i, orange_blossom_water: /orange blossom/i, chipotle: /chipotle/i,
+    quince_paste: /quince paste/i, zaatar: /za'atar/i, gruyere: /gruy/i, soy_drink: /glass of soy/i,
+    // No food of the book, so no name may promise them.
+    none: /comté|curry lea|lovage|\bcress|hogweed|golpar|poppy|annatto|achiote|ginseng|jujube|baby chicken|pretzel/i,
+  }
+  assert.deepEqual(dishes.flatMap(dish => Object.entries(promised)
+    .filter(([key, word]) => word.test(names[dish.id]) && !dish.foods.some(([food]) => food === key)).map(([key]) => `${dish.id} ${key}`)), [])
+})
+
 test('tags are known and do not contradict each other', () => {
   assert.deepEqual(wrongFoods(food => food.tags.some(tag => !TAGS.includes(tag)) || new Set(food.tags).size < food.tags.length), [])
   assert.deepEqual(wrongFoods((food, has) => has('veg') && (has('fruit') || food.kind === 'pulse' || food.kind === 'starch')), [])

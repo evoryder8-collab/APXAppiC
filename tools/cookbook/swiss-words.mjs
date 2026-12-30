@@ -23,7 +23,7 @@ const WORDS = [
   // Meat and fish
   ...noun('Hähnchenhack\\b', 'Poulethackfleisch'), ...noun('Hähnchenkeule', 'Pouletschenkel'), ...noun('Hähnchen', 'Poulet'),
   ...noun('Hühnerbrühe', 'Hühnerbouillon'), ...noun('Putenkeule', 'Trutenschenkel'), ...noun('Pute', 'Trute'),
-  ...noun('Lammkeule', 'Lammgigot'), ...noun('Stubenküken', 'Mistkratzerli'),
+  ...noun('Lammkeule', 'Lammgigot'),
   ...noun('Kasseler', 'Rippli'), ...noun('Schweinenacken', 'Schweinshals'), ...noun('Schweinerücken', 'Schweinsnierstück'),
   [/Schweine(?=[a-zäöü])(?!fleisch|schmalz|krusten)/g, 'Schweins'], [/Rinder(?=[a-zäöü])/g, 'Rinds'],
   [/(?<=Rinds|Schweins|Truten|Lamm|Kalbs)hack\b/g, 'hackfleisch'],
