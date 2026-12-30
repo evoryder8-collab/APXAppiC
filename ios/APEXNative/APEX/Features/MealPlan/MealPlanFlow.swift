@@ -225,7 +225,8 @@ enum MealPlanFlow {
         let table = PlanTable(next, facts, book)
         for (spot, planned) in toCome(plan, today: today, facts) where planned.dish == PlanTable.ownDish(recipe).id {
             var planned = planned
-            planned.hand = planned.hand?.filter { food in recipe.foods.contains { $0.food == food } }
+            let hand = planned.hand?.filter { food in recipe.foods.contains { $0.food == food } }
+            planned.hand = hand?.isEmpty == true ? nil : hand
             next.days[spot.day]?[spot.meal] = table.weighAgain(planned, PlanGoal.goalOf(spot.day, spot.meal, facts), nil)
         }
         return next

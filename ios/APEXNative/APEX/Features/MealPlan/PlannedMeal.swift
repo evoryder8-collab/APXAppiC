@@ -88,7 +88,7 @@ extension AppSession {
 
 extension Cookbook {
     /// With the foods this plan has from a search or a scan, so its dishes and recipes can be weighed. Nobody knows what is in
-    /// them, so each one counts as every allergen.
+    /// them, so each one counts as every allergen and as meat.
     func knowing(_ foods: [Food], in plan: MealPlan?) -> Cookbook {
         guard let plan else { return self }
         let used = plan.recipes.flatMap(\.foods) + plan.days.values.flatMap { $0.values.flatMap(\.foods) }
@@ -101,8 +101,8 @@ extension Cookbook {
         var next = self
         next.foods[food.id.lowercased()] = Ingredient(
             id: label.id, state: "ready", kind: .other, kcal: label.kcal, protein: label.protein, carbs: label.carbs, fat: label.fat,
-            salt: label.salt, fibre: label.fibre, sugar: label.sugar, saturated: label.saturated, step: 5, max: 600, tags: Cookbook.allergens,
-            source: label.source
+            salt: label.salt, fibre: label.fibre, sugar: label.sugar, saturated: label.saturated, step: 5, max: 600,
+            tags: Cookbook.allergens + ["meat", "pork"], source: label.source
         )
         return next
     }

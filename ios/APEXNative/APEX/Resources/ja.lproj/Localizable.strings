@@ -6803,3 +6803,5 @@
 "A dish from a newer app" = "新しいアプリの料理";
 "This phone does not know everything in here yet. The dish stays as it is." = "この端末には、まだわからないものが入っています。料理はそのままにしておきます。";
 "This phone does not know every food of these days yet, so the list may miss one." = "この端末には、まだわからない食品があります。リストから抜けているものがあるかもしれません。";
+"We could not look yet" = "まだ確認できていません";
+"You may already have a plan from another phone or the website. With a connection it opens here by itself." = "ほかの端末やウェブサイトで作ったプランがあるかもしれません。インターネットにつながると、ここに自動で開きます。";

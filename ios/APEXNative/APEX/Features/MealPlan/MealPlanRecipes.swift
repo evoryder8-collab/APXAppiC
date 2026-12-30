@@ -276,8 +276,11 @@ struct MealPlanRecipeEditor: View {
         .accessibilityIdentifier("meal-plan-found")
     }
 
+    /// A food without a salt value cannot be in a plan, because nobody could keep the salt of its day.
+    private func canWeigh(_ food: Food) -> Bool { food.salt100 != nil && PlanPlate.OtherFood(food) != nil }
+
     private func take(_ food: Food, _ grams: Double) {
-        guard PlanPlate.OtherFood(food) != nil else {
+        guard canWeigh(food) else {
             desk.failure = language.text("This label is not complete, so the plan cannot weigh it.")
             return
         }
@@ -293,7 +296,7 @@ struct MealPlanRecipeEditor: View {
         try? await Task.sleep(for: .milliseconds(350))
         guard !Task.isCancelled, let operation = session.accountOperationLease(),
               let foods = try? await session.searchFoods(query: typed, operation: operation), !Task.isCancelled else { return }
-        found = foods.filter { $0.providerProductID?.hasPrefix("fitr-kitchen:") != true && PlanPlate.OtherFood($0) != nil }
+        found = foods.filter { $0.providerProductID?.hasPrefix("fitr-kitchen:") != true && canWeigh($0) }
     }
 
     private func read(_ text: String) {

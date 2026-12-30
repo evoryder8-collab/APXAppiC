@@ -289,6 +289,22 @@ final class MealPlanFlowTests: XCTestCase {
         XCTAssertTrue(MealPlanFlow.without(plan, recipe: "abc").recipes.isEmpty)
     }
 
+    /// Nobody knows what is in it, so it is only for whoever eats everything.
+    func testAScannedFoodCountsAsWhatAnyoneLeavesOut() throws {
+        let scanned = Food(id: UUID().uuidString.lowercased(), ownerUserID: nil, name: "Pie", namesI18n: [:], source: "open_food_facts",
+                           nutritionBasis: "per_100g", preparationState: "as_sold", kcal100: 240, protein100: 9, carbs100: 25, fat100: 11, confidence: "complete")
+        let book = try book().adding(scanned)
+        let dish = PlanTable.ownDish(.init(id: "abc", name: "Pie", serves: 1, meal: "lunch", foods: [.init(scanned.id, 200)]))
+        func isOffered(_ change: (inout MealPlan.Answers) -> Void) -> Bool {
+            var answers = MealPlan.Answers()
+            change(&answers)
+            return PlanEater.mayEat(dish, answers, hidden: [], book)
+        }
+        XCTAssertTrue(isOffered { _ in })
+        for diet in MealPlan.Diet.allCases where diet != .everything { XCTAssertFalse(isOffered { $0.diet = diet }, "\(diet)") }
+        for allergen in Cookbook.allergens { XCTAssertFalse(isOffered { $0.leaveOut = [allergen] }, allergen) }
+    }
+
     func testAPastedRecipeIsReadInTheLanguageOfTheApp() throws {
         let book = try book()
         func read(_ text: String, _ language: AppLanguage) throws -> MealPlanFoodFinder.Reading {
@@ -298,7 +314,7 @@ final class MealPlanFlowTests: XCTestCase {
         XCTAssertEqual(english.title, "Tomato pasta")
         func grams(_ reading: MealPlanFoodFinder.Reading, _ part: String) -> Double? { reading.lines.first { $0.food?.contains(part) == true }?.grams }
         XCTAssertEqual(grams(english, "pasta"), 200)
-        XCTAssertEqual(grams(english, "tomato"), 400)
+        XCTAssertEqual(grams(english, "pelati"), 400)
         XCTAssertEqual(try XCTUnwrap(grams(english, "olive_oil")), 27, accuracy: 4)
         XCTAssertEqual(english.lines.first { $0.food?.contains("pasta") == true }?.isGuess, false)
         let german = try read("250 g Reis\n2 Eier\n1 EL Olivenöl\n0,5 kg Hähnchenbrust", .german)

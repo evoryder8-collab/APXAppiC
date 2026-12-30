@@ -26,12 +26,12 @@ struct MealPlanCard: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if let stored = session.mealPlan, !stored.needsNewerApp, let table = desk.table, session.coachClientPolicy.canUseNutrition,
+            if let stored = session.mealPlan, let table = desk.table, session.coachClientPolicy.canUseNutrition,
                date.apexDateKey == session.data.accountDay() {
                 Group {
                     if let plan = stored.plan {
                         running(plan, table)
-                    } else if !isAway {
+                    } else if stored.isKnown, !stored.needsNewerApp, !isAway {
                         door(stored, table)
                     } else if place == .nutrition {
                         row(table)
@@ -115,7 +115,7 @@ struct MealPlanCard: View {
         .accessibilityIdentifier("meal-plan-next")
     }
 
-    /// The way back for whoever put the card away.
+    /// The way in for whoever put the card away, and for a plan this phone cannot show yet: the page behind it says why.
     private func row(_ table: MealPlanDesk.Table) -> some View {
         Button { isOpen = true } label: {
             GlassCard(radius: 24, padding: 16) {
