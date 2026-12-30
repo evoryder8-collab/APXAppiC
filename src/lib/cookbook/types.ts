@@ -113,7 +113,7 @@ export type PlanAnswers = {
   stop: Stop
   kitchens: string[] // the first counts most
   way: Way
-  kitchen: Appliance[]
+  appliances: Appliance[]
   guests: Guest[]
 }
 

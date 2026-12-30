@@ -16,6 +16,6 @@ export const mealsOf = (...meals) => (meals.length ? meals : ['breakfast', 'lunc
 export const EVERYTHING = ['kettle', 'microwave', 'hob', 'oven', 'grill', 'air_fryer', 'rice_cooker', 'blender']
 
 export const newPlan = (goal, answers = {}, seed = 7) => ({
-  v: 1, answers: { diet: 'everything', leaveOut: [], stop: 1, kitchens: ['mediterranean'], way: 'tailored', kitchen: EVERYTHING, guests: [], ...answers },
+  v: 1, answers: { diet: 'everything', leaveOut: [], stop: 1, kitchens: ['mediterranean'], way: 'tailored', appliances: EVERYTHING, guests: [], ...answers },
   madeFor: goal, seed, days: {}, swaps: [], recipes: [], bought: {},
 })
