@@ -33,7 +33,7 @@ extension AppSession {
         guard let operation = accountOperationLease() else { throw CancellationError() }
         try await updateMealPlan(operation, change)
         guard !isDeveloperSandbox, !APEXRuntimeEnvironment.usesLocalUITestFixture() else { return }
-        Task { await flushPendingChanges(for: operation.ownerID) }
+        Task { await sendWaitingChanges(for: operation.ownerID) }
     }
 
     /// The plan comes and goes with the rest of the account's data.

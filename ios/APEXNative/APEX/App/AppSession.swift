@@ -9833,7 +9833,10 @@ final class AppSession {
         await refreshFailedSyncOperations()
     }
 
-    func flushPendingChanges(for userID: UUID, waitForActiveDrain: Bool = false, afterSave: Bool = false) async {
+    /// The way in for AppSession+MealPlan.swift, whose plan goes out with every drain.
+    func sendWaitingChanges(for ownerID: UUID) async { await flushPendingChanges(for: ownerID) }
+
+    private func flushPendingChanges(for userID: UUID, waitForActiveDrain: Bool = false, afterSave: Bool = false) async {
         guard syncDrainGate.begin(for: userID) else {
             // begin already requested another pass. Only edits and removals need the refusal before returning.
             if waitForActiveDrain {
