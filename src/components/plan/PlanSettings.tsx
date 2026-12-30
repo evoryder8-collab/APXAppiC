@@ -35,7 +35,7 @@ export function PlanSettings({ desk, plan, onReason, onCards, onClose }: { desk:
           <ReasonLine topic="swapped_away" text={words.away} onOpen={onReason} />
           <ul>
             {away.foods.map((food) => <Away key={food} name={names.foods[food] ?? food} bring={words.bring} onBring={() => desk.change((now) => broughtBack(now, { food }))} />)}
-            {away.dishes.map((dish) => <Away key={dish} name={dishName(dish, plan, names)} bring={words.bring} onBring={() => desk.change((now) => broughtBack(now, { dish }))} />)}
+            {away.dishes.map((dish) => <Away key={dish} name={dishName(dish, plan, names, all)} bring={words.bring} onBring={() => desk.change((now) => broughtBack(now, { dish }))} />)}
           </ul>
         </section>
       )}
