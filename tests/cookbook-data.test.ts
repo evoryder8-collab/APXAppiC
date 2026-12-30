@@ -1,0 +1,94 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+import type { CookbookDish, CookbookFood } from '../src/lib/cookbook/types.ts'
+
+const read = <T,>(name: string): T => JSON.parse(readFileSync(new URL(`../shared/cookbook/${name}.json`, import.meta.url), 'utf8'))
+const foods = read<Record<string, CookbookFood>>('foods')
+const dishes = read<CookbookDish[]>('dishes')
+
+const ALLERGENS = 'gluten crustacean egg fish peanut soy milk nuts celery mustard sesame sulphite lupin mollusc'.split(' ')
+const FLESH = ['meat', 'fish', 'crustacean', 'mollusc']
+const TAGS = [...ALLERGENS, ...'meat beef pork veg fruit honey alcohol rennet favism red processed whole oily sweet ultra'.split(' ')]
+/** Every tag that a dish must own up to: those of its foods, and what the dish itself may hold. */
+const holds = (dish: CookbookDish) => new Set([...dish.contains, ...dish.foods.flatMap(([key]) => foods[key].tags)])
+const wrongFoods = (wrong: (food: CookbookFood, has: (tag: string) => boolean) => boolean) =>
+  Object.entries(foods).filter(([, food]) => wrong(food, tag => food.tags.includes(tag))).map(([key]) => key)
+const wrongDishes = (wrong: (dish: CookbookDish, has: Set<string>) => boolean) =>
+  dishes.filter(dish => wrong(dish, holds(dish))).map(dish => dish.id)
+
+test('every food of a dish is known and has an amount', () => {
+  assert.ok(dishes.length > 2000)
+  assert.deepEqual(dishes.flatMap(dish => dish.foods.filter(([key, grams]) => !foods[key] || !(grams > 0)).map(([key]) => `${dish.id} ${key}`)), [])
+})
+
+test('a dish names every allergen of its foods', () => {
+  assert.deepEqual(dishes.flatMap(dish => [...holds(dish)].filter(tag => ALLERGENS.includes(tag) && !dish.contains.includes(tag)).map(tag => `${dish.id} ${tag}`)), [])
+  assert.deepEqual(wrongDishes(dish => dish.contains.some(tag => !ALLERGENS.includes(tag))), [])
+})
+
+test('a vegetarian dish holds no flesh, a vegan dish nothing of an animal', () => {
+  const animal = [...FLESH, 'milk', 'egg', 'honey']
+  assert.deepEqual(wrongDishes((dish, has) => !!dish.diet && FLESH.some(tag => has.has(tag))), [])
+  assert.deepEqual(wrongDishes((dish, has) => dish.diet === 'vegan' && (animal.some(tag => has.has(tag)) || dish.foods.some(([key]) => foods[key].animal))), [])
+  assert.deepEqual(wrongDishes((dish, has) => !dish.diet && !FLESH.some(tag => has.has(tag))), [], 'a dish without flesh says so')
+  assert.deepEqual(wrongFoods((food, has) => !!food.animal !== animal.some(has)), [])
+})
+
+test('rennet, broad beans and alcohol in a food are flags on the dish', () => {
+  assert.deepEqual(wrongDishes((dish, has) => has.has('rennet') !== !!dish.rennet), [])
+  assert.deepEqual(wrongDishes((dish, has) => has.has('favism') && !dish.broadBeans), [])
+  assert.deepEqual(wrongDishes((dish, has) => has.has('alcohol') && !dish.alcohol), [])
+})
+
+test('tags are known and do not contradict each other', () => {
+  assert.deepEqual(wrongFoods(food => food.tags.some(tag => !TAGS.includes(tag)) || new Set(food.tags).size < food.tags.length), [])
+  assert.deepEqual(wrongFoods((food, has) => has('veg') && (has('fruit') || food.kind === 'pulse' || food.kind === 'starch')), [])
+  for (const key of ['potato', 'chickpeas', 'lentils', 'orange_juice', 'raisins', 'dates']) {
+    assert.ok(foods[key] && !foods[key].tags.some(tag => tag === 'veg' || tag === 'fruit'), `${key} does not count towards the 400 g`)
+  }
+  // A meat stock or a spoon of lard is no portion of red meat.
+  assert.deepEqual(wrongFoods((_, has) => (has('beef') || has('pork')) && !has('red')).sort(), ['bone_broth_ns', 'curry_roux', 'lard', 'okonomi_sauce'])
+  assert.deepEqual(wrongFoods((_, has) => (has('red') || has('processed')) && !has('meat')), [])
+  assert.deepEqual(wrongFoods((_, has) => has('oily') && !has('fish')), [])
+  assert.deepEqual(wrongFoods((food, has) => has('sweet') && !(food.sugar === undefined || food.sugar > 0)), [])
+})
+
+test('energy adds up, or the reason is known', () => {
+  const known = {
+    alcohol: ['wine_red', 'wine_white', 'beer', 'cider', 'sake', 'mirin', 'fondue_mix'],
+    acids: ['vinegar', 'rice_vinegar', 'wine_vinegar', 'lemon_juice', 'lime_juice'],
+    ownFactors: ['mung_cooked', 'black_beans_tin', 'pinto_tin', 'papad', 'moringa', 'pepper_black', 'nettle_blanched', 'yellowtail_raw'],
+    noFibreInTable: ['lemongrass', 'methi_leaves'],
+    roundedLabel: ['roasted_pepper_jar', 'curry_paste_vegan', 'bean_paste'],
+  }
+  const off = wrongFoods(food => {
+    const parts = 4 * food.protein + 4 * food.carbs + 9 * food.fat + 2 * food.fibre
+    return Math.abs(food.kcal - parts) > Math.max(10, 0.1 * food.kcal)
+  })
+  assert.deepEqual(off.sort(), Object.values(known).flat().sort())
+})
+
+test('the values of a food are possible', () => {
+  assert.deepEqual(wrongFoods(food => [food.kcal, food.protein, food.carbs, food.fat, food.fibre, food.salt].some(value => !(value >= 0))
+    || food.protein + food.carbs + food.fat + food.fibre + food.salt > 101
+    || (food.sugar ?? 0) > food.carbs + 0.05 || (food.saturated ?? 0) > food.fat + 0.05), [])
+  assert.ok(foods.rice_cooked.salt < 0.05 && foods.chicken_leg_roast.salt > 0.8 && foods.branza_vaci.salt < 0.2)
+})
+
+test('a source is a table we may use, or the food says that it is an estimate', () => {
+  const tables = ['Swiss Food Composition Database (FSVO)', 'Canadian Nutrient File', 'Standard Tables of Food Composition in Japan (MEXT)',
+    'USDA FoodData Central', 'BLS 4.0, Max Rubner-Institut', 'Norwegian Food Composition Table (Matvaretabellen)', 'UK CoFID 2021',
+    'Livsmedelsdatabasen, Swedish Food Agency', 'Fineli, THL', 'New Zealand Food Composition Database', 'Frida, DTU National Food Institute',
+    'Australian Food Composition Database', 'ISGEM, Matís', 'TACO, Tabela Brasileira de Composição de Alimentos (NEPA, UNICAMP)']
+  const plain = ['Pure fat, by definition', 'Salt, by definition']
+  assert.deepEqual(wrongFoods(({ source }) => !source.startsWith('Estimate ') && !plain.includes(source)
+    && !tables.some(table => source.startsWith(`${table}: `) && source.length > table.length + 2)), [])
+})
+
+test('a pack is a shop size with the days it keeps', () => {
+  assert.deepEqual(wrongFoods(({ pack }) => !!pack && !(pack.grams >= 20 && pack.grams <= 1500 && Number.isInteger(pack.days) && pack.days >= 1 && pack.days <= 21)), [])
+  assert.deepEqual(wrongFoods(food => (food.unit === 'tin' || food.unit === 'pouch' && food.pack !== undefined) && food.pack?.grams !== food.unitGrams), [])
+  for (const key of ['chickpeas_tin', 'yog', 'feta', 'cream', 'coconut_milk', 'parsley', 'cabbage']) assert.ok(foods[key].pack, `${key} comes in a pack`)
+  for (const key of ['rice_dry', 'oil', 'salt', 'pepper_black']) assert.equal(foods[key].pack, undefined)
+})
