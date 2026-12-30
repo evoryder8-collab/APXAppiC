@@ -1,4 +1,4 @@
-import { knowing, minutesOf, type Spot } from '../../lib/cookbook/flow'
+import { isUnknown, knowing, minutesOf, type Spot } from '../../lib/cookbook/flow'
 import { loadCookbook, loadWords } from '../../lib/cookbook/load'
 import { totals } from '../../lib/cookbook/plate'
 import { foodRow, mealItems } from '../../lib/cookbook/serving'
@@ -6,15 +6,16 @@ import { cookedAt } from '../../lib/cookbook/tools'
 import type { MealPlan, PlanMeal } from '../../lib/cookbook/types'
 import { mealTotals, type ComposerFoodItem, type FoodRecord } from '../../lib/food'
 import type { IntroLanguage } from '../../lib/introLanguage'
+import { dishName } from './dayWords'
+import { FLOW_WORDS } from './flowWords'
 import type { LoggedDish } from './IngredientsSheet'
 import type { PlateKit } from './kit'
 
-/** A meal of the plan as something to show and to log. Undefined when nothing is planned there. */
-export function plannedMeal({ book, names }: Pick<PlateKit, 'book' | 'names'>, plan: MealPlan, day: string, meal: PlanMeal, rows: readonly FoodRecord[] = []) {
+/** A meal of the plan as something to show and to log. Undefined when nothing is planned there, or a dish this version does not know. */
+export function plannedMeal({ book, names, language }: Pick<PlateKit, 'book' | 'names' | 'language'>, plan: MealPlan, day: string, meal: PlanMeal, rows: readonly FoodRecord[] = []) {
   const planned = plan.days[day]?.[meal]
-  if (!planned) return undefined
-  const dish = cookedAt(planned.dish, plan, book)
-  const name = names.dishes[planned.dish] ?? plan.recipes.find(({ id }) => `own:${id}` === planned.dish)?.name ?? planned.dish
+  if (!planned || isUnknown(planned, plan, book)) return undefined
+  const dish = cookedAt(planned.dish, plan, book), name = dishName(planned.dish, plan, names, FLOW_WORDS[language])
   const foods = planned.foods.filter(([key]) => book.foods[key])
   return {
     day, meal, planned, dish, name, totals: totals(foods, book), minutes: minutesOf(planned, plan, book),

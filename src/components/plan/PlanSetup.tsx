@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { draftPlan } from '../../lib/cookbook/facts'
 import { nextMain } from '../../lib/cookbook/flow'
 import { lastTools } from '../../lib/cookbook/planStore'
-import type { Allergen, Diet, Guest, MealPlan, PlanAnswers, Stop } from '../../lib/cookbook/types'
+import { ALLERGENS, type Allergen, type Diet, type Guest, type MealPlan, type PlanAnswers, type Stop } from '../../lib/cookbook/types'
 import { supabase } from '../../lib/supabase'
 import { ChevronLeftIcon } from '../Icons'
 import { GuestForm } from './EaterSheet'
@@ -18,8 +18,8 @@ const STEPS = ['tools', 'eat', 'safety', 'who', 'plate'] as const
 
 /** Five questions before the first dinner. Whoever eats everything and eats alone answers each with one tap. Nothing is saved
  * before "Make my week", and the browser's own way back works between the questions. */
-export function PlanSetup({ desk, onMake }: { desk: PlanDesk; onMake: (plan: MealPlan, steps: number) => void }) {
-  const { language, kit, known, food } = desk, words = FLOW_WORDS[language]
+export function PlanSetup({ desk, onMake }: { desk: PlanDesk; onMake: (plan: MealPlan, stepOf: (key: string) => number) => void }) {
+  const { language, kit, known } = desk, words = FLOW_WORDS[language]
   const [draft, setDraft] = useState<MealPlan>(() => draftPlan(known!.facts.goal, language, Math.floor(Math.random() * 2 ** 30)))
   const change = (answers: Partial<PlanAnswers>) => setDraft((now) => ({ ...now, answers: { ...now.answers, ...answers } }))
   const [meal] = useState(() => nextMain(known!.today, known!.facts))
@@ -35,9 +35,12 @@ export function PlanSetup({ desk, onMake }: { desk: PlanDesk; onMake: (plan: Mea
   const { key, pathname } = useLocation(), navigate = useNavigate(), steps = useRef(new Map([[key, 0]])), wanted = useRef(0)
   if (!steps.current.has(key)) steps.current.set(key, wanted.current)
   const at = steps.current.get(key)!, step = STEPS[at]
-  const next = () => { wanted.current = at + 1; void navigate(pathname) }
+  // The button stays where it was, so the second half of a double tap would answer a question nobody has read.
+  const since = useRef(0), once = (answer: () => void) => { if (performance.now() - since.current >= 500) answer() }
+  const next = () => once(() => { wanted.current = at + 1; void navigate(pathname) })
   const page = useRef<HTMLDivElement>(null), first = useRef(true)
   useLayoutEffect(() => {
+    since.current = performance.now()
     if (first.current) { first.current = false; return }
     window.scrollTo(0, 0)
     page.current?.querySelector<HTMLElement>('h1')?.focus()
@@ -70,9 +73,8 @@ export function PlanSetup({ desk, onMake }: { desk: PlanDesk; onMake: (plan: Mea
         </Room>
       )}
       {step === 'plate' && (
-        <Plate isSetUp kit={kit!} plan={draft} facts={known!.facts} wants={known!.wants} day={known!.today} meal={meal} find={desk.find} onAnswers={change}
-          onAdd={(dish) => desk.log(dish, known!.today)} onTakeOut={(id) => food.deleteMeal(id)} isLogged={(id) => food.meals.some((each) => each.id === id)}
-          footer={(stop: Stop) => <div className="flow-ends"><button type="button" className="main-button" onClick={() => onMake({ ...draft, answers: { ...draft.answers, stop } }, at)}>{words.make}</button></div>} />
+        <Plate kit={kit!} plan={draft} facts={known!.facts} wants={known!.wants} day={known!.today} meal={meal} onAnswers={change}
+          footer={(stop: Stop) => <div className="flow-ends"><button type="button" className="main-button" onClick={() => once(() => onMake({ ...draft, answers: { ...draft.answers, stop } }, (each) => steps.current.get(each) ?? 0))}>{words.make}</button></div>} />
       )}
     </div>
   )
@@ -94,7 +96,7 @@ export function DietQuestion({ words, answers: { diet, leaveOut }, onChange }: {
       {choosing && (
         <ul className="ticks">
           {(Object.entries(words.hides) as [Allergen, [string, string]][]).map(([each, [name, where]]) => (
-            <li key={each}><label><input type="checkbox" checked={leaveOut.includes(each)} onChange={({ target }) => onChange({ leaveOut: target.checked ? [...leaveOut, each] : leaveOut.filter((one) => one !== each) })} /><span><b>{name}</b> <span>{where}</span></span></label></li>
+            <li key={each}><label><input type="checkbox" checked={leaveOut.includes(each)} onChange={({ target }) => onChange({ leaveOut: ALLERGENS.filter((one) => one === each ? target.checked : leaveOut.includes(one)) })} /><span><b>{name}</b> <span>{where}</span></span></label></li>
           ))}
         </ul>
       )}

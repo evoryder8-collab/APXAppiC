@@ -22,6 +22,7 @@ import {
   clearAllLocal,
   loadCache,
   loadPlanRecord,
+  watchPlanRecord,
   loadQueue,
   saveCache,
   saveCacheAndQueueAtomically,
@@ -216,7 +217,8 @@ interface StoreValue {
   setSettings: (patch: Partial<Settings>, options?: SyncWriteOptions) => void
   setHydrationPreferences: (patch: Partial<HydrationPreferences>) => void
   recordFitnessEvidence: (evidence: NormalizedFitnessEvidence) => void
-  mealPlan: StoredPlan
+  /** `isHeard`: another tab of this browser wrote the plan last. */
+  mealPlan: StoredPlan & { isHeard: boolean }
   /** `edit` gets the plan as it stands now, or null when none is running. */
   changeMealPlan: (edit: (plan: MealPlan | null) => MealPlan | null) => void
   endMealPlan: () => void
@@ -507,6 +509,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     isLocalMode ? loadQueue(LOCAL_USER).length : 0,
   )
   const [planRecord, setPlanRecord] = useState(() => isLocalMode ? loadPlanRecord(LOCAL_USER) : NO_PLAN)
+  const [isPlanHeard, setIsPlanHeard] = useState(false)
   const planSync = useRef({ running: false, again: false })
   const [online, setOnline] = useState(navigator.onLine)
   const [hydrationRetry, setHydrationRetry] = useState(0)
@@ -1148,8 +1151,15 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   /* ---------- meal plan ---------- */
   const storePlanRecord = useCallback((record: PlanRecord, scope: string) => {
     savePlanRecord(record, scope)
-    if (scopeRef.current === scope) setPlanRecord(record)
+    if (scopeRef.current !== scope) return
+    setPlanRecord(record)
+    setIsPlanHeard(false)
   }, [])
+
+  useEffect(() => watchPlanRecord(() => scopeRef.current, () => {
+    setPlanRecord(loadPlanRecord(scopeRef.current))
+    setIsPlanHeard(true)
+  }), [])
 
   const syncMealPlan = useCallback(async (): Promise<void> => {
     const scope = scopeRef.current
@@ -1947,7 +1957,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   }, [adoptSession])
 
   // Without a server there is nobody to ask.
-  const mealPlan = useMemo(() => storedPlan({ ...planRecord, isKnown: planRecord.isKnown || isLocalMode }), [planRecord])
+  const mealPlan = useMemo(() => ({ ...storedPlan({ ...planRecord, isKnown: planRecord.isKnown || isLocalMode }), isHeard: isPlanHeard }), [planRecord, isPlanHeard])
   const syncStatus: SyncStatus = isLocalMode ? 'local'
     : queueLen > 0 || mealPlan.waiting && mealPlan.allowed || !online ? 'queued' : 'synced'
 

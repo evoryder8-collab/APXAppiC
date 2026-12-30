@@ -44,14 +44,60 @@ test('with fewer than three days left the plan goes on by itself, and the days t
   }
 })
 
-test('a plan with a food only another device knows is left alone', () => {
+test('a dish or a food only another app knows stays as it is, and the rest of the plan goes on', () => {
+  const early = { ...facts, now: '06:00' }, whole = made({}, early), day = (later: number) => addDays(today, later)
+  assert.equal(flow.againOn(whole, { day: day(3), meal: 'dinner' }), null, 'a dinner nobody eats again')
+  const strange = (planned: PlannedDish, at = 3, from = whole): MealPlan => ({ ...from, days: { ...from.days, [day(at)]: { ...from.days[day(at)], dinner: planned } } })
+  for (const planned of [
+    { dish: 'ZZ99', foods: [['moon_rice', 200]], way: 'tailored', mine: true }, { dish: 'ZZ99', foods: [['pasta_dry', 80]], way: 'tailored' },
+    { ...whole.days[day(3)].dinner!, foods: [...whole.days[day(3)].dinner!.foods, ['moon_rice', 20]] },
+  ] as PlannedDish[]) {
+    const plan = strange(planned)
+    assert.ok(flow.isUnknown(planned, plan, book))
+    assert.deepEqual(flow.tended(plan, today, early, book), { plan, gaveWay: [] }, 'and nothing around it moves')
+    const later = flow.tended(plan, day(5), early, book).plan
+    assert.equal(flow.daysAhead(later, day(5)).length, 7, 'the plan goes on')
+    assert.deepEqual(later.days[day(3)].dinner, planned)
+    for (const change of [{ stop: 3 }, { way: 'original' }, { kitchens: ['thai'] }, { appliances: ['kettle'] }] as Partial<PlanAnswers>[]) {
+      const next = flow.answered(plan, change, today, early, book)
+      assert.deepEqual(next.days[day(3)].dinner, planned, JSON.stringify(change))
+      assert.deepEqual(flow.tended(next, today, early, book).plan, next, JSON.stringify(change))
+    }
+    assert.deepEqual(flow.paused(plan, today, 1, early, book).days[day(3)].dinner, planned)
+    assert.deepEqual(flow.resumed(strange(planned, 3, flow.paused(whole, today, 2, early, book)), today, early, book).days[day(3)].dinner, planned)
+    for (const change of [{ leaveOut: ['nuts'] }, { diet: 'vegetarian' }] as Partial<PlanAnswers>[]) {
+      const { dinner } = flow.answered(plan, change, today, early, book).days[day(3)]
+      assert.ok(dinner && dinner.dish !== planned.dish || dinner && dinner.foods.every(([food]) => book.foods[food]), 'nobody here knows what is in it')
+    }
+  }
+  // Whoever leaves something out: a new dish may stay, a food nobody knows may not.
+  const strict = made({ diet: 'vegetarian' }, early), pasta: PlannedDish = { dish: 'ZZ99', foods: [['pasta_dry', 80]], way: 'tailored' }
+  const mixed = strange({ ...strict.days[day(4)].dinner!, foods: [['moon_rice', 20]] }, 4, strange(pasta, 3, strict)), safe = flow.tended(mixed, today, early, book).plan
+  assert.deepEqual(safe.days[day(3)].dinner, pasta)
+  assert.ok(safe.days[day(4)].dinner!.foods.every(([food]) => book.foods[food]))
+  assert.equal(flow.isUnknown({ ...pasta, dish: 'own:gone' }, whole, book), false, 'a recipe that was deleted makes room for another dish')
+})
+
+test('no lunch finishes a pot that was never cooked', () => {
+  const early = { ...facts, now: '06:00' }, strange: PlannedDish = { dish: 'ZZ99', foods: [['pasta_dry', 80]], way: 'tailored', mine: true }
+  let pots = 0
+  for (let seed = 1; seed <= 12; seed++) {
+    const whole = flow.tended({ ...newPlan(goal, { stop: 1 }) as MealPlan, seed }, today, early, book).plan
+    pots += Object.values(whole.days).filter(({ lunch }) => lunch?.from).length
+    const dinners = Object.fromEntries(Object.entries(whole.days).map(([day]) => [day, { dinner: strange }]))
+    const plan = flow.tended({ ...whole, days: dinners }, today, early, book).plan
+    for (const [day, { lunch }] of Object.entries(plan.days)) assert.equal(lunch?.from, undefined, `${seed} ${day}`)
+    assert.deepEqual(flow.tended(plan, today, early, book).plan, plan)
+  }
+  assert.ok(pots > 0, 'with dinners this app knows there are some')
+})
+
+test('a food of a scan has its name once its row is there', () => {
   const recipe = { id: 'a', name: 'Moussaka', serves: 2, meal: 'dinner' as const, foods: [['00000000-0000-4000-8000-0000000000aa', 300]] as [string, number][] }
-  const strange = { ...plan, recipes: [recipe] }
-  assert.equal(flow.tended(strange, addDays(today, 9), facts, book).plan, strange)
   const row = { id: recipe.foods[0][0].toUpperCase(), name: 'Lamb mince', names_i18n: {}, nutrition_basis: 'per_100g', kcal_100: 250, protein_100: 18, carbs_100: 0, fat_100: 20, source: 'user' } as unknown as FoodRecord
-  const kit = flow.knowing({ book, names: read('names/en'), language: 'en' as const }, strange, [row])
+  const kit = flow.knowing({ book, names: read('names/en'), language: 'en' as const }, { ...plan, recipes: [recipe] }, [row])
   assert.equal(kit.names.foods[recipe.foods[0][0]], 'Lamb mince')
-  assert.ok(flow.daysAhead(flow.tended(strange, addDays(today, 9), facts, kit.book).plan, addDays(today, 9)).length === 7)
+  assert.equal(flow.daysAhead(flow.tended({ ...plan, recipes: [recipe] }, addDays(today, 9), facts, book).plan, addDays(today, 9)).length, 7, 'and without it the plan goes on')
 })
 
 test('new answers fill the days again, but not what was chosen or is over, and one more person changes no dish', () => {
@@ -156,6 +202,14 @@ test('a break has no meals until its last day, and the plan does not fill it', (
   assert.deepEqual(early.days[back], rest.days[back])
 })
 
+test('a meal the plan leaves to a habit is no break', () => {
+  const same = [1, 2, 3, 4, 5].map((back) => ({ ...eaten(addDays(today, -back), 'dinner', [['pasta_dry', 80]]) })), known: PlanFacts = { ...facts, now: '18:00', eaten: same }
+  const { dinner: _, ...rest } = plan.days[today], left: MealPlan = { ...plan, days: { ...plan.days, [today]: rest } }
+  const evening: MealPlan = { ...left, days: Object.fromEntries(Object.entries(left.days).filter(([day]) => day > today)) }
+  assert.equal(flow.startsAgain(evening, today, { ...known, meals: mealsOf('dinner') }), null)
+  assert.equal(flow.startsAgain(evening, today, { ...facts, now: '18:00', meals: mealsOf('dinner') }), addDays(today, 1), 'without the habit it is one')
+})
+
 test('the list stays the same list for a week, and what was eaten instead opened no pack', () => {
   const list = flow.crossed(flow.crossed(plan, 'egg', today), 'milk', today)
   assert.deepEqual(list.bought, { [today]: ['egg', 'milk'] })
@@ -167,6 +221,11 @@ test('the list stays the same list for a week, and what was eaten instead opened
   const need = (from: MealPlan) => shoppingList(from, day, 1, book).find((each) => each.food === food)?.need ?? 0
   const pizza: PlanFacts = { ...facts, eaten: [eaten(day, 'dinner', [['pizza', 400]])] }
   assert.ok(need(plan) - need(flow.forTheShop(plan, pizza)) >= grams - 1e-6)
+  // What was eaten instead is gone from the cupboard, but nobody buys it afterwards.
+  const salmon: PlanFacts = { ...facts, eaten: [eaten(today, 'dinner', [['salmon_raw', 200], [plan.days[today].dinner!.foods[0][0], 70]])] }, dinner = plan.days[today].dinner!.foods[0][0]
+  const only = { ...plan, days: { [today]: { dinner: plan.days[today].dinner! } } }
+  assert.deepEqual(shoppingList(flow.forTheShop(only, salmon, today), today, 1, book).map((each) => [each.food, each.need]), [[book.foods[dinner].buyAs ?? dinner, 70]])
+  assert.deepEqual(flow.forTheShop(only, salmon, day).days[today].dinner!.foods.map(([key]) => key), ['salmon_raw', dinner], 'a list from tomorrow counts what today opened')
   const guest = { id: 'g', name: '', sex: 'male' as const, kg: 80, goal: 'maintain' as const, level: 'light' }
   assert.ok(need(flow.forTheShop({ ...plan, answers: { ...plan.answers, guests: [guest] } }, facts)) > need(plan) + grams * .6)
 })
@@ -200,6 +259,9 @@ test('a pot names the meal that finishes it, and an overnight dish asks for some
   assert.deepEqual(evening({ from: today }), [])
   const [beans] = tonight[0].foods, tinned = soaks.foods.map(([key, grams]): [string, number] => [key === beans ? 'chickpeas_tin' : key, grams])
   assert.deepEqual(evening({ foods: tinned, instead: { [beans]: 'chickpeas_tin' } }).flatMap(({ foods }) => foods), tonight[0].foods.slice(1), 'nobody soaks a tin')
+  const dry = Object.keys(book.foods).find((key) => book.foods[key].state === 'dry' && key !== beans && !soaks.foods.some(([on]) => on === key))!
+  assert.deepEqual(evening({ foods: soaks.foods.map(([key, grams]): [string, number] => [key === beans ? dry : key, grams]), instead: { [beans]: dry } })[0].foods[0], dry, 'other dry beans need the water too')
+  assert.deepEqual(evening({ foods: soaks.foods.filter(([key]) => key !== beans), hand: [beans] }).flatMap(({ foods }) => foods), tonight[0].foods.slice(1), 'nor what was taken off')
 })
 
 test('someone who only plans dinner hears that it is half the day', () => {

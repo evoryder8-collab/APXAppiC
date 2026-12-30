@@ -311,4 +311,3 @@ struct PlateView: View {
 - `PlateView` builds the dinner of today, `IngredientSheet` and the dish picture `DishPhoto(dish:book:size:)`. The week uses `DishPhoto` and `IngredientSheet` too, so both stay in files of their own.
 - The flow owns `MealPlanHome`, the one door every other screen opens: it shows the setup without a plan and the week with one. `save` ends in `session.changeMealPlan`, `log` in the way a planned meal is logged today.
 - After `save` in `setUp` or `change` the flow fills the week (`PlanWeek.fillPlan`) away from the main actor.
-- Until both parts are merged, the flow works with a plain stand-in of `PlateView` in a file `PlateStandIn.swift`, which goes at the merge.

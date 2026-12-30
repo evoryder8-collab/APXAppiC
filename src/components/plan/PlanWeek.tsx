@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { aheadOf, daysAhead, listStart, mealsOn, minutesOf, nextMeal, placed, remembered, startsAgain, type Spot } from '../../lib/cookbook/flow'
+import { aheadOf, daysAhead, forTheShop, isUnknown, listStart, mealsOn, minutesOf, nextMeal, placed, remembered, startsAgain, type Spot } from '../../lib/cookbook/flow'
 import { isMain } from '../../lib/cookbook/limits'
 import { totals } from '../../lib/cookbook/plate'
 import { forTonight, guestFacts, servePlanned } from '../../lib/cookbook/serving'
@@ -46,8 +46,10 @@ export function PlanWeek({ desk, plan }: { desk: PlanDesk; plan: MealPlan }) {
   const first = next && days.includes(next.day) ? next : null, open = chosen === undefined || (chosen && !plan.days[chosen.day]?.[chosen.meal]) ? first : chosen
   const [sheet, setSheet] = useState<Sheet>(null), [guide, onReason] = useReason()
   const [read, setRead] = useState(false), last = ahead.at(-1), wentTo = !read && planMark('goes-on', owner) === last ? last : null
-  const start = listStart(plan, today), [pack] = openPacks(plan, today, book), back = startsAgain(plan, today, facts), tonight = aheadOf(plan, today, facts, book)
+  const start = listStart(plan, today), [pack] = openPacks(forTheShop(plan, facts), today, book), back = startsAgain(plan, today, facts), tonight = aheadOf(plan, today, facts, book)
   const meal = open && shownMeal(desk, plan, open)
+  // The other phone took a break, or put a dish there that this page cannot show.
+  if (sheet && 'spot' in sheet && !shownMeal(desk, plan, sheet.spot)) setSheet(null)
   const turn = (day: string) => setTurned((now) => { const all = new Set(now); if (!all.delete(day)) all.add(day); return all })
 
   const detail = meal && open && (
@@ -76,7 +78,7 @@ export function PlanWeek({ desk, plan }: { desk: PlanDesk; plan: MealPlan }) {
               <button type="button" className="shut" aria-label={words.close} onClick={() => { savePlanMark('goes-on', owner!, null); setRead(true) }}>×</button>
             </div>
           )}
-          {tonight.map(({ dish, what, foods }) => <p key={dish} className="reason">{what === 'start' ? words.startTonight(dishName(dish, plan, names)) : words[what](foodList(foods, names, words))}</p>)}
+          {tonight.map(({ dish, what, foods }) => <p key={dish} className="reason">{what === 'start' ? words.startTonight(dishName(dish, plan, names, words)) : words[what](foodList(foods, names, words))}</p>)}
           <PlanNotes desk={desk} gaveWay={gaveWay} onReason={onReason} />
         </div>
         {stored.allowed && (
@@ -111,8 +113,10 @@ function DayCard({ desk, plan, day, isOpen, open, onTurn, onPick, onReason, deta
 }) {
   const { kit, known, usual, language } = desk, { today, facts } = known!, { book, names } = kit!, words = FLOW_WORDS[language], plate = PLATE_WORDS[language]
   const meals = mealsOfDay(plan, day, desk), planned = mealsOn(plan, day, facts), left = meals.filter((meal) => !isOver({ day, meal }, desk))
-  const time = plate.time(left.reduce((sum, meal) => sum + (plan.days[day][meal] ? minutesOf(plan.days[day][meal], plan, book) ?? 0 : 0), 0))
-  const kcal = count(left.reduce((sum, meal) => sum + (plan.days[day][meal] ? totals(plan.days[day][meal].foods, book).kcal : usual.get(meal)!.kcal), 0), language)
+  // A dish this version does not know has no figures.
+  const seen = left.flatMap((meal) => { const dish = plan.days[day][meal]; return dish && !isUnknown(dish, plan, book) ? [dish] : [] })
+  const time = plate.time(seen.reduce((sum, dish) => sum + (minutesOf(dish, plan, book) ?? 0), 0))
+  const kcal = count(seen.reduce((sum, { foods }) => sum + totals(foods, book).kcal, 0) + left.reduce((sum, meal) => sum + (plan.days[day][meal] ? 0 : usual.get(meal)!.kcal), 0), language)
   const main = planned.filter((meal) => isMain(meal, planned)).at(-1) ?? planned.at(-1)
   const says = !left.length ? words.allDone : left.length < meals.length ? words.toCome(time, kcal) : words.cooking(time, kcal)
   return (
@@ -120,7 +124,7 @@ function DayCard({ desk, plan, day, isOpen, open, onTurn, onPick, onReason, deta
       <h2>
         <button type="button" aria-expanded={isOpen} onClick={onTurn}>
           <span className="day-name">{dayName(day, today, language, words)}</span>
-          <span className="day-says">{isOpen ? says : main && dishName(plan.days[day][main]!.dish, plan, names)}</span>
+          <span className="day-says">{isOpen ? says : main && dishName(plan.days[day][main]!.dish, plan, names, words)}</span>
           {!isOpen && <span className="day-time">{time}</span>}
           <ChevronRightIcon className="day-arrow" />
         </button>
@@ -129,6 +133,18 @@ function DayCard({ desk, plan, day, isOpen, open, onTurn, onPick, onReason, deta
         <ul className="day-meals">
           {meals.map((meal) => {
             const spot = { day, meal }, shown = shownMeal(desk, plan, spot), isPicked = isAt(open, spot), isEaten = facts.eaten?.some((each) => each.day === day && each.meal === meal)
+            if (!shown && plan.days[day][meal]) {
+              return (
+                <li key={meal}>
+                  <div className="meal-row">
+                    <span className="kicker">{timeOf(spot, desk)}</span>
+                    <b>{dishName(plan.days[day][meal].dish, plan, names, words)}</b>
+                    {isEaten && <Tick label={words.eaten} />}
+                  </div>
+                  <p className="reason">{words.newerDishText}</p>
+                </li>
+              )
+            }
             if (!shown) return <li key={meal}><UsualRow desk={desk} usual={usual.get(meal)!} spot={spot} isEaten={isEaten} onReason={onReason} /></li>
             return (
               <li key={meal} data-over={(isOver(spot, desk) && !isPicked) || undefined}>
@@ -152,18 +168,26 @@ function DayCard({ desk, plan, day, isOpen, open, onTurn, onPick, onReason, deta
 /** Logs something and takes it back, and says so. */
 function useLogged({ language, food }: PlanDesk) {
   const words = FLOW_WORDS[language], [mine, setMine] = useState<string | null>(null), [busy, setBusy] = useState(false), [failed, setFailed] = useState(false)
-  const isLogged = !!mine && food.meals.some(({ id }) => id === mine)
+  const isLogged = !!mine && food.meals.some(({ id }) => id === mine), button = useRef<HTMLButtonElement>(null), undo = useRef<HTMLButtonElement>(null), isMoving = useRef(false)
+  // The button that was pressed makes room for the other one, which takes over the focus. Or the keyboard would start at the top.
+  useEffect(() => {
+    const next = isLogged ? undo.current : button.current
+    if (!isMoving.current || busy || !next) return
+    isMoving.current = false
+    if (document.activeElement === document.body) next.focus()
+  })
   const save = async (action: () => Promise<string | null>) => {
+    isMoving.current = true
     setBusy(true)
     setFailed(false)
     try { setMine(await action()) } catch { setFailed(true) }
     setBusy(false)
   }
   return {
-    isLogged, busy, log: (action: () => Promise<string>) => void save(action),
+    isLogged, busy, button, log: (action: () => Promise<string>) => void save(action),
     line: (
       <>
-        <p className="logged" role="status">{isLogged && <><Tick label="" />{words.saved}<button type="button" className="quiet-link" disabled={busy} onClick={() => void save(async () => { await food.deleteMeal(mine!); return null })}>{words.undo}</button></>}</p>
+        <p className="logged" role="status">{isLogged && <><Tick label="" />{words.saved}<button ref={undo} type="button" className="quiet-link" disabled={busy} onClick={() => void save(async () => { await food.deleteMeal(mine!); return null })}>{words.undo}</button></>}</p>
         {failed && <p className="failed" role="alert">{PLATE_WORDS[language].notSaved}</p>}
       </>
     ),
@@ -173,7 +197,7 @@ function useLogged({ language, food }: PlanDesk) {
 /** What the person always has here. The plan leaves it alone, and says so. */
 function UsualRow({ desk, usual, spot, isEaten, onReason }: { desk: PlanDesk; usual: UsualMeal; spot: Spot; isEaten?: boolean; onReason: (topic: string) => void }) {
   const { kit, known, language } = desk, words = FLOW_WORDS[language], { name, totals: sum } = usualSays(usual, desk), why = kit!.reason({ kind: 'your_habit' })
-  const { isLogged, busy, log, line } = useLogged(desk)
+  const { isLogged, busy, button, log, line } = useLogged(desk)
   return (
     <>
       <div className="meal-row">
@@ -184,7 +208,7 @@ function UsualRow({ desk, usual, spot, isEaten, onReason }: { desk: PlanDesk; us
       </div>
       {why && <ReasonLine {...why} onOpen={onReason} />}
       {!isEaten && !isLogged && spot.day === known!.today && (
-        <div className="meal-ends"><button type="button" className="main-button quiet" disabled={busy} onClick={() => log(() => desk.logItems(spot.meal, usual.name, usual.items, spot.day))}>{words.log}</button></div>
+        <div className="meal-ends"><button ref={button} type="button" className="main-button quiet" disabled={busy} onClick={() => log(() => desk.logItems(spot.meal, usual.name, usual.items, spot.day))}>{words.log}</button></div>
       )}
       {line}
     </>
@@ -195,7 +219,7 @@ function UsualRow({ desk, usual, spot, isEaten, onReason }: { desk: PlanDesk; us
 function MealDetail({ desk, plan, spot, wide, onReason, onStay, onFoods, onSwap }: {
   desk: PlanDesk; plan: MealPlan; spot: Spot; wide: boolean; onReason: (topic: string) => void; onStay: () => void; onFoods: () => void; onSwap: () => void
 }) {
-  const { known, language } = desk, words = FLOW_WORDS[language], meal = shownMeal(desk, plan, spot)!, { today, facts } = known!, { isLogged, busy, log, line } = useLogged(desk)
+  const { known, language } = desk, words = FLOW_WORDS[language], meal = shownMeal(desk, plan, spot)!, { today, facts } = known!, { isLogged, busy, button, log, line } = useLogged(desk)
   const isEaten = isLogged || facts.eaten?.some((each) => each.day === spot.day && each.meal === spot.meal)
   return (
     <div className="meal-detail">
@@ -205,7 +229,7 @@ function MealDetail({ desk, plan, spot, wide, onReason, onStay, onFoods, onSwap 
       <MealReasons meal={meal} plan={plan} desk={desk} onReason={onReason} />
       <div className="meal-ends">
         <button type="button" className="main-button" aria-haspopup="dialog" onClick={onFoods}>{PLATE_WORDS[language].ingredients}</button>
-        {!isEaten && spot.day === today && <button type="button" className="main-button quiet" disabled={busy} onClick={() => {
+        {!isEaten && spot.day === today && <button ref={button} type="button" className="main-button quiet" disabled={busy} onClick={() => {
           onStay() // or the next meal opens here and takes the way back with it
           log(() => desk.log(meal.logged, spot.day))
         }}>{words.log}</button>}
@@ -219,9 +243,10 @@ function MealDetail({ desk, plan, spot, wide, onReason, onStay, onFoods, onSwap 
 /** The ingredients of a planned meal. What a hand changes here is for this one meal. */
 function PlannedFoods({ desk, plan, spot, onReason, onClose }: { desk: PlanDesk; plan: MealPlan; spot: Spot; onReason: (topic: string) => void; onClose: () => void }) {
   const { kit, known, language, food } = desk, { today, facts } = known!, table = setTable(plan, facts, kit!.book)
-  const planned = plan.days[spot.day]![spot.meal]!, dish = table.dish(planned.dish), name = dishName(planned.dish, plan, kit!.names)
-  // Logged from the week a moment ago, it can be taken out here and not added twice.
-  const [mine, setMine] = useState(() => food.meals.find((each) => each.local_date === spot.day && loggedKind(each) === spot.meal && each.display_name === name)?.id ?? null)
+  const { planned, logged: { name, foods } } = shownMeal(desk, plan, spot)!, dish = table.dish(planned.dish)
+  // Logged from the week a moment ago, or in another language, it can be taken out here and not added twice.
+  const [mine, setMine] = useState(() => food.meals.find((each) => each.local_date === spot.day && loggedKind(each) === spot.meal && (each.display_name === name
+    || foods.length > 0 && foods.every(({ row }) => food.entries.some((entry) => entry.meal_id === each.id && entry.food_id === row.id))))?.id ?? null)
   // Opened once, it stays with what it was opened on.
   const start = useRef(dish && servePlanned(table, dish, planned, spot.day, spot.meal))
   useEffect(() => { if (!start.current) onClose() }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -231,7 +256,7 @@ function PlannedFoods({ desk, plan, spot, onReason, onClose }: { desk: PlanDesk;
       find={desk.find} isAdded={!!mine && food.meals.some(({ id }) => id === mine)} isTonight={spot.day === today && spot.meal === 'dinner'}
       onAdd={async (each, serving) => { desk.change((now) => remembered(now, spot, forTonight(serving), facts, kit!.book)); setMine(await desk.log(each, spot.day)) }} onTakeOut={() => food.deleteMeal(mine!)}
       onTake={(next) => { desk.change((now) => placed(remembered(now, spot, next, facts, kit!.book), spot, next)); onClose() }}
-      onWay={() => {}} onReason={onReason} onClose={onClose} />
+      onReason={onReason} onClose={onClose} />
   )
 }
 

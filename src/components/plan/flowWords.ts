@@ -39,7 +39,7 @@ export type FlowWords = {
     week: Record<'variety' | 'same_dish' | 'salt_week' | 'processed_meat' | 'red_meat' | 'saturated', string>; day: Record<OfADay, (day: string) => string>; help: Record<Help, string>
   }
   follows: string
-  young: string; newerApp: string; newerAppText: string; notYet: string; notYetText: string
+  young: string; newerApp: string; newerAppText: string; newerDish: string; newerDishText: string; newerFoods: string; broken: string; brokenText: string; notYet: string; notYetText: string
 }
 
 const en: FlowWords = {
@@ -107,6 +107,9 @@ const en: FlowWords = {
   follows: 'What you change here changes your week too.',
   young: 'You are still growing, so we do not set food targets. Eat regular meals, and talk to a parent or your doctor if you have questions about food.',
   newerApp: 'This plan needs a newer app', newerAppText: 'It was changed with a newer version of FITR MAX. Reload this page and it is here again. Nothing is lost.',
+  newerDish: 'A dish from a newer app', newerDishText: 'This page does not know everything in here yet. The dish stays as it is.',
+  newerFoods: 'This page does not know every food of these days yet, so the list may miss one.',
+  broken: 'This plan cannot be opened', brokenText: 'A part of it is missing. End it and make a new one. What you logged stays.',
   notYet: 'We could not look yet', notYetText: 'You may already have a plan from another device. With a connection it opens here by itself.',
 }
 
@@ -178,6 +181,9 @@ const ro: FlowWords = {
   follows: 'Ce schimbi aici îți schimbă și săptămâna.',
   young: 'Încă mai crești, așa că nu îți punem ținte la mâncare. Mănâncă regulat și vorbește cu un părinte sau cu medicul tău dacă ai întrebări despre mâncare.',
   newerApp: 'Planul are nevoie de o aplicație mai nouă', newerAppText: 'A fost schimbat cu o versiune mai nouă a FITR MAX. Reîncarcă pagina și îl ai din nou. Nu s-a pierdut nimic.',
+  newerDish: 'Un fel dintr-o aplicație mai nouă', newerDishText: 'Pagina aceasta nu cunoaște încă tot ce e aici. Felul rămâne așa cum e.',
+  newerFoods: 'Pagina aceasta nu cunoaște încă toate alimentele din aceste zile, așa că din listă poate lipsi ceva.',
+  broken: 'Planul acesta nu se poate deschide', brokenText: 'Îi lipsește o parte. Încheie-l și fă unul nou. Ce ai notat rămâne.',
   notYet: 'Încă nu am putut verifica', notYetText: 'Poate ai deja un plan de pe alt dispozitiv. Cu o conexiune, se deschide aici singur.',
 }
 
@@ -246,6 +252,9 @@ const th: FlowWords = {
   follows: 'สิ่งที่เปลี่ยนตรงนี้ สัปดาห์ของคุณจะเปลี่ยนตามด้วย',
   young: 'คุณยังอยู่ในวัยเติบโต เราจึงไม่ตั้งเป้าเรื่องอาหารให้ กินให้ครบมื้อ และคุยกับพ่อแม่หรือแพทย์ถ้ามีคำถามเรื่องอาหาร',
   newerApp: 'แผนนี้ต้องใช้แอปเวอร์ชันใหม่กว่า', newerAppText: 'แผนถูกแก้ด้วย FITR MAX เวอร์ชันใหม่กว่า โหลดหน้านี้ใหม่แล้วแผนจะกลับมา ไม่มีอะไรหาย',
+  newerDish: 'จานจากแอปรุ่นใหม่กว่า', newerDishText: 'หน้านี้ยังไม่รู้จักทุกอย่างในจานนี้ จานจะอยู่เหมือนเดิม',
+  newerFoods: 'หน้านี้ยังไม่รู้จักอาหารทุกอย่างของวันเหล่านี้ รายการจึงอาจขาดบางอย่าง',
+  broken: 'เปิดแผนนี้ไม่ได้', brokenText: 'แผนขาดไปบางส่วน จบแผนนี้แล้วทำแผนใหม่ได้ สิ่งที่บันทึกไว้แล้วยังอยู่',
   notYet: 'เรายังตรวจดูไม่ได้', notYetText: 'คุณอาจมีแผนจากอุปกรณ์เครื่องอื่นอยู่แล้ว เมื่อมีอินเทอร์เน็ต แผนจะเปิดที่นี่เอง',
 }
 
