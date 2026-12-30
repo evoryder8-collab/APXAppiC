@@ -52,6 +52,8 @@ main:has(.plate-room) { overflow-x: clip; }
 .main-button.quiet { background: rgba(255, 255, 255, .1); border-color: rgba(255, 255, 255, .2); border-top-color: rgba(255, 255, 255, .42); box-shadow: none; color: #f4f6fa; }
 .main-button:disabled { opacity: .55; }
 .quiet-link { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 44px; padding: 0 10px; color: var(--tint); font-size: 14px; font-weight: 620; text-wrap: balance; }
+.quiet-link.equipment { display: block; margin-inline: auto; }
+.equipment .link-arrow { display: inline; margin-left: 4px; vertical-align: -3px; }
 .dish-links { display: flex; justify-content: center; gap: 0 8px; margin: -3px 0 -6px; }
 .link-arrow { flex: none; width: 15px; height: 15px; }
 .reason { display: block; position: relative; z-index: 1; max-width: 42ch; margin: 4px auto 0 !important; color: #dfe4ec; font-size: 13.5px; text-align: center; text-wrap: balance; }
@@ -86,8 +88,8 @@ button.reason::after { content: ''; position: absolute; inset: -13px 0; }
 .for-whom u { text-decoration-color: var(--tint); text-underline-offset: 3px; }
 
 /* the kitchens */
-.regions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 20px; margin-top: 10px; }
-.regions button { position: relative; min-height: 44px; padding: 0 3px; color: var(--soft); font-weight: 560; }
+.regions { margin: 10px -10px 0; text-align: center; text-wrap: balance; }
+.regions button { position: relative; min-height: 44px; margin: 0 10px; padding: 0 3px; vertical-align: top; color: var(--soft); font-weight: 560; }
 .regions button[aria-pressed=true] { color: #fff; }
 .regions button[aria-pressed=true]::after { content: ''; position: absolute; inset: auto 0 7px; height: 3px; border-radius: 2px; background: linear-gradient(90deg, var(--b), var(--a)); }
 .chips { display: flex; flex-wrap: wrap; align-content: flex-start; justify-content: center; gap: 8px; min-height: 148px; margin-top: 4px; }
@@ -181,6 +183,7 @@ html:has(.plan-sheet[open]) { overflow: hidden; }
 .moods button:first-child { background: var(--go); color: #0d0f13; }
 .day { margin-top: 12px !important; line-height: 1.45; color: #dfe4ec; }
 .day b { color: var(--tint); font-weight: 640; }
+.day span { white-space: nowrap; }
 .plan-sheet .ask-one { color: #dfe4ec; font-size: 14px; }
 .weight { display: grid; grid-template-columns: 1fr auto; margin-top: 14px; color: #dfe4ec; font-size: 14px; }
 .weight b { color: #fff; font-size: 16px; font-variant-numeric: tabular-nums; }
@@ -195,7 +198,6 @@ html:has(.plan-sheet[open]) { overflow: hidden; }
   /* the dinner stays in sight while someone goes through the kitchens */
   .plate-side:first-of-type { position: sticky; top: 84px; }
   .plate { width: min(100%, 54dvh); }
-  .regions { column-gap: 12px; }
   .chips { min-height: 96px; }
   .dish h1 { font-size: 30px; line-height: 36px; }
   .dish h1[data-size=middle] { font-size: 27px; line-height: 33px; }

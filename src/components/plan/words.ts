@@ -37,8 +37,8 @@ export type PlateWords = {
   missing: string; missingHint: string; leaveOut: string; takeThese: string; search: string; scan: string; searching: string; nothing: string; unknownCode: string
   cooking: string; degrees: (count: number) => string; source: (host: string) => string; eatenRaw: string; ahead: string
   forWhom: string; who: Record<Eats, string>; yourGoal: string; wants: Record<Guest['goal'], string>; yourMeal: string; theirMeal: string
-  numbers: (goal: { kcal: number; protein: number; carbs: number; fat: number }) => string
-  change: string; sex: Record<Guest['sex'], string>; weight: string; theyWant: string; theyMove: string
+  numbers: (goal: { kcal: number; protein: number; carbs: number; fat: number }) => string[]
+  change: string; sex: Record<Guest['sex'], string>; weight: string; kg: string; theyWant: string; theyMove: string
   goalOf: Record<Guest['goal'], string>; moves: Record<'sedentary' | 'light' | 'moderate', string>; remembered: string
   shares: (mine: number, theirs: number) => string; pot: string
 }
@@ -84,7 +84,7 @@ const en: PlateWords = {
   tonight: 'Take this one tonight', notSaved: 'This did not save. Try again.',
   goals: { protein: 'Protein', carbs: 'Carbs', fat: 'Fat', kcal: 'Calories' }, goalIs: (amount) => `goal ${amount}`,
   right: { self: 'Right on your goal.', guest: 'Right on their goal.', both: 'Right on your goal, both of you.' },
-  close1: 'As close as this dish gets.', far: 'This dish cannot quite do it. Balance it later today, or take another one.',
+  close1: 'As close as this dish gets.', far: 'This dish cannot quite match your goal. Balance it later today, or take another one.',
   fitsToo: { self: 'It fits your goal too.', guest: 'It fits their goal too.', both: 'It fits both goals too.' }, asItIs: 'The recipe as it is, in the right size.',
   apart: (grams, what, more) => `${grams} g ${more ? 'more' : 'less'} ${what} than the goal.`,
   still: { self: 'Still on your goal.', guest: 'Still on their goal.', both: 'Still on the goal.' }, short: 'Now it is short on protein.', tooMuch: 'Now it is more than this meal needs.', tooLittle: 'Now it is less than this meal needs.',
@@ -96,8 +96,8 @@ const en: PlateWords = {
   cooking: 'How to cook it', degrees: (count) => `${count} °C`, source: (host) => `Recipe from ${host}`, eatenRaw: 'This one is eaten raw. Buy it very fresh, and made for that.', ahead: 'Something soaks or rests overnight. Start the evening before.',
   forWhom: 'Who is this for?', who: { self: 'Myself', guest: 'Someone else', both: 'Both of us' },
   yourGoal: 'Your goal from your profile', wants: { recomp: 'lose fat', maintain: 'keep your weight', bulk: 'build muscle' }, yourMeal: 'This meal', theirMeal: 'Their meal',
-  numbers: ({ kcal, protein, carbs, fat }) => `${kcal} kcal, ${protein} g protein, ${carbs} g carbs, ${fat} g fat`,
-  change: 'Change your goal in Settings and every plate changes with it.', sex: { female: 'Woman', male: 'Man' }, weight: 'Body weight', theyWant: 'What do they want?', theyMove: 'How much do they move?',
+  numbers: ({ kcal, protein, carbs, fat }) => [`${kcal} kcal,`, `${protein} g protein,`, `${carbs} g carbs,`, `${fat} g fat`],
+  change: 'Change your goal in Settings and every plate changes with it.', sex: { female: 'Woman', male: 'Man' }, weight: 'Body weight', kg: 'kg', theyWant: 'What do they want?', theyMove: 'How much do they move?',
   goalOf: { recomp: 'Lose fat', maintain: 'Keep weight', bulk: 'Build muscle' }, moves: { sedentary: 'Little', light: 'Some', moderate: 'A lot' },
   remembered: 'You set this once. Their food does not go into your own day.',
   shares: (mine, theirs) => `One pot. ${mine} % of it is yours, ${theirs} % is for the other one.`, pot: 'In the pot',
@@ -136,7 +136,7 @@ const ro: PlateWords = {
   tonight: 'Asta mănânc diseară', notSaved: 'Nu s-a salvat. Încearcă din nou.',
   goals: { protein: 'Proteine', carbs: 'Carbohidrați', fat: 'Grăsimi', kcal: 'Calorii' }, goalIs: (amount) => `din ${amount}`,
   right: { self: 'Exact pe obiectivul tău.', guest: 'Exact pe obiectivul lor.', both: 'Exact pe obiectivele voastre.' },
-  close1: 'Mai aproape de atât nu ajunge mâncarea asta.', far: 'Mâncarea asta nu ajunge chiar la obiectiv. Echilibrează mai târziu azi sau alege alta.',
+  close1: 'Mai aproape de atât nu ajunge mâncarea asta.', far: 'Mâncarea asta nu se potrivește chiar cu obiectivul. Echilibrează mai târziu azi sau alege alta.',
   fitsToo: { self: 'Se potrivește și cu obiectivul tău.', guest: 'Se potrivește și cu obiectivul lor.', both: 'Se potrivește și cu obiectivele voastre.' }, asItIs: 'Rețeta așa cum este, în mărimea potrivită.',
   apart: (grams, what, more) => `Cu ${grams} g ${{ protein: ['mai puține proteine', 'mai multe proteine'], carbs: ['mai puțini carbohidrați', 'mai mulți carbohidrați'], fat: ['mai puține grăsimi', 'mai multe grăsimi'] }[what][more ? 1 : 0]} decât obiectivul.`,
   still: { self: 'Tot pe obiectivul tău.', guest: 'Tot pe obiectivul lor.', both: 'Tot pe obiectiv.' }, short: 'Acum are prea puține proteine.', tooMuch: 'Acum este mai mult decât cere masa asta.', tooLittle: 'Acum este mai puțin decât cere masa asta.',
@@ -148,8 +148,8 @@ const ro: PlateWords = {
   cooking: 'Cum se gătește', degrees: (count) => `${count} °C`, source: (host) => `Rețetă de la ${host}`, eatenRaw: 'Se mănâncă crud. Cumpără foarte proaspăt și potrivit pentru asta.', ahead: 'Ceva stă la înmuiat sau la odihnit peste noapte. Începe cu o seară înainte.',
   forWhom: 'Pentru cine este?', who: { self: 'Pentru mine', guest: 'Altcineva', both: 'Amândoi' },
   yourGoal: 'Obiectivul tău din profil', wants: { recomp: 'să slăbești', maintain: 'să îți păstrezi greutatea', bulk: 'să pui masă musculară' }, yourMeal: 'Masa asta', theirMeal: 'Masa lor',
-  numbers: ({ kcal, protein, carbs, fat }) => `${kcal} kcal, ${protein} g proteine, ${carbs} g carbohidrați, ${fat} g grăsimi`,
-  change: 'Schimbă obiectivul în Setări și fiecare farfurie se schimbă odată cu el.', sex: { female: 'Femeie', male: 'Bărbat' }, weight: 'Greutate', theyWant: 'Ce își doresc?', theyMove: 'Cât de mult se mișcă?',
+  numbers: ({ kcal, protein, carbs, fat }) => [`${kcal} kcal,`, `${protein} g proteine,`, `${carbs} g carbohidrați,`, `${fat} g grăsimi`],
+  change: 'Schimbă obiectivul în Setări și fiecare farfurie se schimbă odată cu el.', sex: { female: 'Femeie', male: 'Bărbat' }, weight: 'Greutate', kg: 'kg', theyWant: 'Ce își doresc?', theyMove: 'Cât de mult se mișcă?',
   goalOf: { recomp: 'Să slăbească', maintain: 'Să se mențină', bulk: 'Mușchi' }, moves: { sedentary: 'Puțin', light: 'Destul', moderate: 'Mult' },
   remembered: 'Alegi o singură dată. Mâncarea lor nu intră în ziua ta.',
   shares: (mine, theirs) => `O singură oală. ${mine} % este partea ta, ${theirs} % a celeilalte persoane.`, pot: 'În oală',
@@ -187,7 +187,7 @@ const th: PlateWords = {
   tonight: 'คืนนี้กินจานนี้', notSaved: 'บันทึกไม่สำเร็จ ลองอีกครั้ง',
   goals: { protein: 'โปรตีน', carbs: 'คาร์บ', fat: 'ไขมัน', kcal: 'แคลอรี' }, goalIs: (amount) => `เป้า ${amount}`,
   right: { self: 'ตรงเป้าหมายของคุณพอดี', guest: 'ตรงเป้าหมายของเขาพอดี', both: 'ตรงเป้าหมายของทั้งสองคนพอดี' },
-  close1: 'ใกล้ที่สุดเท่าที่จานนี้ทำได้', far: 'จานนี้ยังไปไม่ถึงเป้า ค่อยปรับในมื้อต่อไปวันนี้ หรือเลือกจานอื่น',
+  close1: 'ใกล้ที่สุดเท่าที่จานนี้ทำได้', far: 'จานนี้ปรับให้ตรงเป้าพอดีไม่ได้ ค่อยปรับในมื้อต่อไปวันนี้ หรือเลือกจานอื่น',
   fitsToo: { self: 'และตรงเป้าหมายของคุณด้วย', guest: 'และตรงเป้าหมายของเขาด้วย', both: 'และตรงเป้าหมายของทั้งสองคนด้วย' }, asItIs: 'สูตรเดิม ในขนาดที่พอดี',
   apart: (grams, what, more) => `${th.goals[what]}${more ? 'มากกว่า' : 'น้อยกว่า'}เป้า ${grams} ก.`,
   still: { self: 'ยังตรงเป้าหมายของคุณ', guest: 'ยังตรงเป้าหมายของเขา', both: 'ยังตรงเป้าหมาย' }, short: 'ตอนนี้โปรตีนน้อยไป', tooMuch: 'ตอนนี้มากกว่าที่มื้อนี้ต้องการ', tooLittle: 'ตอนนี้น้อยกว่าที่มื้อนี้ต้องการ',
@@ -199,8 +199,8 @@ const th: PlateWords = {
   cooking: 'วิธีทำ', degrees: (count) => `${count} °C`, source: (host) => `สูตรจาก ${host}`, eatenRaw: 'จานนี้กินดิบ เลือกของสดมากที่ขายสำหรับกินดิบ', ahead: 'มีบางอย่างต้องแช่หรือพักข้ามคืน เริ่มตั้งแต่เย็นวันก่อน',
   forWhom: 'จานนี้สำหรับใคร', who: { self: 'ตัวฉัน', guest: 'คนอื่น', both: 'เราสองคน' },
   yourGoal: 'เป้าหมายจากโปรไฟล์ของคุณ', wants: { recomp: 'ลดไขมัน', maintain: 'รักษาน้ำหนัก', bulk: 'สร้างกล้ามเนื้อ' }, yourMeal: 'มื้อนี้', theirMeal: 'มื้อของเขา',
-  numbers: ({ kcal, protein, carbs, fat }) => `${kcal} แคลอรี โปรตีน ${protein} ก. คาร์บ ${carbs} ก. ไขมัน ${fat} ก.`,
-  change: 'เปลี่ยนเป้าหมายในการตั้งค่า แล้วทุกจานจะเปลี่ยนตาม', sex: { female: 'ผู้หญิง', male: 'ผู้ชาย' }, weight: 'น้ำหนักตัว', theyWant: 'เขาต้องการอะไร', theyMove: 'เขาขยับตัวแค่ไหน',
+  numbers: ({ kcal, protein, carbs, fat }) => [`${kcal} แคลอรี`, `โปรตีน ${protein} ก.`, `คาร์บ ${carbs} ก.`, `ไขมัน ${fat} ก.`],
+  change: 'เปลี่ยนเป้าหมายในการตั้งค่า แล้วทุกจานจะเปลี่ยนตาม', sex: { female: 'ผู้หญิง', male: 'ผู้ชาย' }, weight: 'น้ำหนักตัว', kg: 'กก.', theyWant: 'เขาต้องการอะไร', theyMove: 'เขาขยับตัวแค่ไหน',
   goalOf: { recomp: 'ลดไขมัน', maintain: 'รักษาน้ำหนัก', bulk: 'สร้างกล้าม' }, moves: { sedentary: 'น้อย', light: 'ปานกลาง', moderate: 'มาก' },
   remembered: 'ตั้งครั้งเดียวพอ อาหารของเขาไม่เข้าไปในวันของคุณ',
   shares: (mine, theirs) => `ทำหม้อเดียว ของคุณ ${mine}% อีกคน ${theirs}%`, pot: 'ในหม้อ',
