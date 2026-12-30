@@ -23,7 +23,7 @@ This is the reference for the iPhone app and the website. Both read the same fil
 | `shared/cookbook/foods.json` | food key to values per 100 g, unit, tags, pack, source (type `CookbookFood`) |
 | `shared/cookbook/dishes.json` | dishes with foods in grams for one portion and their allergens (`CookbookDish`) |
 | `shared/cookbook/steps.json` | dish id to its cooking steps (`CookbookStep[]`), joined from `tools/cookbook/steps/<kitchen>.json` |
-| `shared/cookbook/kitchens.json` | thirty kitchens, their region, light and what lies next to a dish |
+| `shared/cookbook/kitchens.json` | thirty kitchens and Pure, their region, light and what lies next to a dish |
 | `shared/cookbook/actions.json` | cooking actions: id to the appliance they need and whether they cook food through |
 | `shared/cookbook/names/<lang>.json` | names of foods, dishes, kitchens, regions, actions, units, `how`, tips |
 | `shared/cookbook/cases.json` | inputs and expected results, written by the TypeScript engine, checked by Swift |
@@ -44,6 +44,34 @@ sugar), `ultra` (highly processed). `veg` and `fruit` count towards the 400 g; p
 
 `pack`: grams the shop sells and the days it keeps once open, only for foods bought in a pack that is often left half full:
 tins, yoghurt, cheese, cream, coconut milk, fresh herbs, a cabbage. Not for rice, oil, spices.
+
+## Pure
+
+A thirty-first kitchen, `pure`, in a region of its own that stands first. "Whole food, nothing added." For people who want
+nothing processed and no additives. It is called Pure and never "clean" or "healthy", because that calls the other food dirty.
+
+A food is `pure` when it is one thing: fresh, frozen, dried, plainly cooked, pressed (olive oil) or cultured (plain yoghurt).
+A tin or jar is pure only when nothing but the food, water, olive oil or salt is in it. Never pure: smoked, cured and sliced
+meat or fish, bought roast chicken, stock cubes, ready sauces, bought bread, sweetened or light products, refined seed oils.
+A dish is pure when all its foods are. The kitchen offers its own dishes and every dish of the other thirty that passes; there
+olive oil takes the place of other oils. Herbs, spices and lemon carry the taste and are part of the dish, with their grams.
+
+Pure also leaves out what official advice for pregnancy leaves out: raw or smoked fish, raw egg, raw sprouts, soft cheese,
+liver, swordfish and other large predatory fish. The app never says that Pure is for pregnant women or patients.
+No text claims that additives cause cancer or that Pure prevents anything.
+
+Grill: over medium heat, turned often, nothing black on the plate, marinated in lemon, garlic and herbs.
+
+## Recommend me
+
+One button under the plate, in every kitchen. It asks one question, "What do you feel like?", with at most five answers. Then it
+shows one dish, already weighed, and "Another one".
+
+Every dish has one `mood`. Lunch and dinner: `soup`, `fresh`, `grill`, `hearty`. Breakfast and snack: `sweet`, `savoury`. The first
+answer is always "Surprise me". An answer without a dish that fits this person is not shown.
+
+`recommend(plan, day, meal, mood?, seen, facts, book)`: the best fit for this meal at this stop and kitchen: open packs first, then what
+was not eaten for the longest time. When nothing is left at this stop, the next simpler or harder one, and the app says so.
 
 ## Cooking steps
 
@@ -138,7 +166,7 @@ Answers to the safety question (pregnant or breastfeeding, insulin, kidney disea
 2. **What you eat.** Diet and what to leave out.
 3. **Safety.** "Does any of this apply to you?" None is one tap.
 4. **Who else eats?** "Just me" is chosen.
-5. **The plate.** Slider with four stops, kitchens, one plate that changes. Two lines: the score with the minutes, which
+5. **The plate.** Slider with four stops, kitchens, one plate that changes, "Recommend me". Two lines: the score with the minutes, which
    moves; "For you, goal tailored", which does not. Ingredients, more dishes, tips, own kitchen equipment.
 6. **Ready.** The next meal first, then the cards: each meal with its numbers, where to find it, the whole week, swap
    anything, and what the plan does by itself.
@@ -163,7 +191,7 @@ Reached from Settings, from the plan, and from every line that explains somethin
 
 | Chapter | Topics |
 |---|---|
-| Your meal plan | `slider`, `kitchens`, `every_gram`, `two_ways`, `next_to_it`, `fit_the_rest`, `one_tap`, `someone_else`, `both_of_us`, `whole_week`, `swap`, `tonight_only`, `predefined_list`, `everywhere` |
+| Your meal plan | `slider`, `kitchens`, `pure`, `recommend_me`, `every_gram`, `two_ways`, `next_to_it`, `fit_the_rest`, `one_tap`, `someone_else`, `both_of_us`, `whole_week`, `swap`, `tonight_only`, `predefined_list`, `everywhere` |
 | It thinks along | `leftovers`, `cook_twice`, `bigger_meal`, `your_hand`, `habit`, `swapped_away`, `training_day`, `short_night`, `goal_moved`, `second_kitchen` |
 | In the kitchen | `no_scale`, `weigh_dry`, `missing_food`, `own_recipe`, `friend_tips`, `unfair_advantage`, `shopping_list` |
 | What it never does | `limits`, `less_salt`, `allergies`, `not_for_everyone` |

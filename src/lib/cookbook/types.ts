@@ -7,6 +7,7 @@ export type Allergen =
   | 'sesame' | 'sulphite' | 'lupin' | 'mollusc'
 export type Diet = 'everything' | 'no_pork' | 'pescatarian' | 'vegetarian' | 'vegan'
 export type Appliance = 'kettle' | 'microwave' | 'hob' | 'oven' | 'grill' | 'air_fryer' | 'rice_cooker' | 'blender'
+export type Mood = 'soup' | 'fresh' | 'grill' | 'hearty' | 'sweet' | 'savoury'
 export type PlanMeal = 'breakfast' | 'lunch' | 'dinner' | 'snack' | 'post_workout'
 
 /** Amounts are per 100 g of the food in the state it is weighed in. */
@@ -37,6 +38,8 @@ export type CookbookFood = {
   /** Bread or cooked rice that lies next to the food anyway. */
   free?: boolean
   family?: string
+  /** One thing with nothing added, see "Pure" in docs/MEAL-PLAN.md. */
+  pure?: boolean
   /** What the shop sells, and how many days it keeps once open. */
   pack?: { grams: number; days: number }
   source: string
@@ -57,6 +60,7 @@ export type CookbookDish = {
   rennet?: boolean
   broadBeans?: boolean
   alcohol?: boolean
+  mood?: Mood
   needs?: Appliance[]
   /** Meant to be eaten raw: ceviche, sashimi, tartare. */
   raw?: boolean
