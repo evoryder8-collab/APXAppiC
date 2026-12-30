@@ -31,6 +31,7 @@ struct SettingsView: View {
     @State private var showAccessRecovery = false
     @State private var showLogout = false
     @State private var showFoodDataAcknowledgements = false
+    @State private var showMealPlanSources = false
     @State private var showGuide = false
     @State private var pendingNewbieMode = false
     @State private var confirmRestorePlan = false
@@ -904,31 +905,38 @@ struct SettingsView: View {
                     "Legal & data",
                     subtitle: "Licensing, attribution and provenance stay here instead of cluttering individual nutrient rows."
                 )
-                Button {
+                sourceRow("Food data acknowledgements", "See where FITR MAX food data comes from and how it is adapted.") {
                     showFoodDataAcknowledgements = true
-                } label: {
-                    StackingRow(spacing: 12) {
-                        Image(systemName: "checkmark.seal.fill")
-                            .foregroundStyle(APEXColor.violet)
-                        VStack(alignment: .leading, spacing: 3) {
-                            Text(language.text("Food data acknowledgements"))
-                                .font(APEXFont.body(14, weight: .bold, cap: 32))
-                            Text(language.text("See where FITR MAX food data comes from and how it is adapted."))
-                                .font(APEXFont.body(11))
-                                .foregroundStyle(APEXColor.secondaryInk)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        if !textSize.isAccessibilitySize { Spacer(minLength: 8) }
-                        Image(systemName: "chevron.right")
-                            .foregroundStyle(APEXColor.secondaryInk)
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
                 .accessibilityIdentifier("settings-food-data-acknowledgements")
+                sourceRow("Where the numbers come from", "The foods of the meal plan") { showMealPlanSources = true }
+                    .accessibilityIdentifier("settings-meal-plan-sources")
+                    .sheet(isPresented: $showMealPlanSources) { MealPlanSourcesView() }
             }
         }
+    }
+
+    private func sourceRow(_ title: String, _ detail: String, open: @escaping () -> Void) -> some View {
+        Button(action: open) {
+            StackingRow(spacing: 12) {
+                Image(systemName: "checkmark.seal.fill")
+                    .foregroundStyle(APEXColor.violet)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(language.text(title))
+                        .font(APEXFont.body(14, weight: .bold, cap: 32))
+                    Text(language.text(detail))
+                        .font(APEXFont.body(11))
+                        .foregroundStyle(APEXColor.secondaryInk)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                if !textSize.isAccessibilitySize { Spacer(minLength: 8) }
+                Image(systemName: "chevron.right")
+                    .foregroundStyle(APEXColor.secondaryInk)
+            }
+            .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     /// Written as TestFlight writes it, so a tester can say which build they have.

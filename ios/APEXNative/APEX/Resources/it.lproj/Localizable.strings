@@ -791,6 +791,7 @@
 "Meal reminder" = "Promemoria pasto";
 "Supplement reminder" = "Promemoria integratori";
 "Your usual: %@, %d kcal" = "Il tuo solito: %@, %d kcal";
+"From your plan: %@, %d kcal" = "Dal tuo piano: %@, %d kcal";
 "What are you having?" = "Cosa mangi?";
 "Log it" = "Registra";
 "Taken" = "Preso";
@@ -3652,6 +3653,9 @@
 "Linoleic acid (LA)" = "Acido linoleico (LA)";
 "Other nutrient" = "Altro nutriente";
 "Food data acknowledgements" = "Riconoscimenti dei dati alimentari";
+"Where the numbers come from" = "Da dove vengono i numeri";
+"The foods of the meal plan" = "Gli alimenti del piano pasti";
+"The values come from these tables. FITR MAX rounded them and took the fibre out of the carbohydrate where a table counts it in. None of these institutions endorses FITR MAX." = "I valori vengono da queste tabelle. FITR MAX li ha arrotondati e ha tolto le fibre dai carboidrati dove una tabella le include. Nessuna di queste istituzioni sostiene FITR MAX.";
 "Legal & data" = "Aspetti legali e dati";
 "Licensing, attribution and provenance stay here instead of cluttering individual nutrient rows." = "Licenze, attribuzioni e provenienza restano qui, senza appesantire le singole righe dei nutrienti.";
 "See where FITR MAX food data comes from and how it is adapted." = "Scopri da dove provengono i dati alimentari di FITR MAX e come vengono adattati.";
@@ -5658,6 +5662,7 @@
 "Not now" = "Non ora";
 "Log it once and next time it takes one tap." = "Registralo una volta e la prossima basterà un tocco.";
 "Your usual" = "Il tuo solito";
+"From your plan" = "Dal tuo piano";
 "Last time, %@" = "L'ultima volta, %@";
 "UI Mode" = "Modalità interfaccia";
 "Individual subscribed user" = "Utente individuale abbonato";
@@ -6569,6 +6574,7 @@
 "lower-body" = "parte inferiore";
 "Nothing was saved." = "Non è stato salvato nulla.";
 "Logged: %@" = "Registrato: %@";
+"Logged from your plan: %@" = "Registrato dal tuo piano: %@";
 "Your account is still loading. Try again in a moment." = "Il tuo account si sta ancora caricando. Riprova tra un momento.";
 "You are signed out of FITR MAX." = "Non hai effettuato l’accesso a FITR MAX.";
 "Your account is not set up yet." = "Il tuo account non è ancora configurato.";
