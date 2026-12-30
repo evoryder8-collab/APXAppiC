@@ -125,6 +125,12 @@ struct Cookbook: Sendable {
     /// By dish id, in cooking order.
     let steps: [String: [Step]]
 
+    static let allergens = ["gluten", "crustacean", "egg", "fish", "peanut", "soy", "milk", "nuts", "celery", "mustard",
+                            "sesame", "sulphite", "lupin", "mollusc"]
+    static let appliances = ["kettle", "microwave", "hob", "oven", "grill", "air_fryer", "rice_cooker", "blender"]
+    /// What someone can feel like, for lunch and dinner and for breakfast and snacks.
+    static let moods = (main: ["soup", "fresh", "grill", "hearty"], light: ["sweet", "savoury"])
+
     /// Read once, on first use. That takes a moment, so a screen asks `open` first.
     static let shared = load()
 
