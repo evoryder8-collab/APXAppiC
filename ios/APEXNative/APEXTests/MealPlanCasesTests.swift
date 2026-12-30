@@ -96,6 +96,12 @@ final class MealPlanCasesTests: XCTestCase {
         case "sidesFor":
             let answers = try given.answers(), mine = try PlanEater.dishFor(dish(given.read("dish")), answers, book)
             return try json(PlanEater.sidesFor(mine, answers, hidden: Set(given.read("hidden", [String].self)), book))
+        case "cautions":
+            var plates = try [dish(given.read("dish"))]
+            for swap in try given.read("swaps", [[String]].self) {
+                plates.append(PlanPlate.replaceFood(plates[plates.count - 1], swap[0], with: swap[1], book: book).dish)
+            }
+            return try json(plates.map { book.cautions(of: $0.foods.map(\.food)) })
         case "change":
             let plan: MealPlan = try given.read("plan"), day: String = try given.read("day"), meal: String = try given.read("meal")
             let facts = try given.facts(), table = PlanTable(plan, facts, book), aim = PlanGoal.goalOf(day, meal, facts)

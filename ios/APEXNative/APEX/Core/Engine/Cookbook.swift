@@ -27,6 +27,8 @@ struct Cookbook: Sendable {
         /// Cooked grams from one gram.
         var cooked: Double?
         let tags: [String]
+        /// One of `cautions`.
+        var caution: String?
         var animal: Bool?
         /// Only stands beside a dish without animal food.
         var plain: Bool?
@@ -57,7 +59,6 @@ struct Cookbook: Sendable {
         var contains: [String]
         var diet: String?
         var rennet: Bool?
-        var broadBeans: Bool?
         var alcohol: Bool?
         /// What it feels like: soup, fresh, grill, hearty; for breakfast and snacks sweet or savoury.
         var mood: String?
@@ -133,9 +134,16 @@ struct Cookbook: Sendable {
 
     static let allergens = ["gluten", "crustacean", "egg", "fish", "peanut", "soy", "milk", "nuts", "celery", "mustard",
                             "sesame", "sulphite", "lupin", "mollusc"]
+    /// Warnings that no answer filters out, in the order they are shown.
+    static let cautions = ["broad_beans", "blood_thinners", "grapefruit", "iodine", "vitamin_a", "choking"]
     static let appliances = ["kettle", "microwave", "hob", "oven", "grill", "air_fryer", "rice_cooker", "blender"]
     /// What someone can feel like, for lunch and dinner and for breakfast and snacks.
     static let moods = (main: ["soup", "fresh", "grill", "hearty"], light: ["sweet", "savoury"])
+
+    /// The warnings of what lies on the plate now, each once and always in the same order.
+    func cautions(of foods: [String]) -> [String] {
+        Self.cautions.filter { caution in foods.contains { self.foods[$0]?.caution == caution } }
+    }
 
     /// Read once, on first use. That takes a moment, so a screen asks `open` first.
     static let shared = load()

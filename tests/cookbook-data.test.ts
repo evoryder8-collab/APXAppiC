@@ -1,15 +1,16 @@
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import test from 'node:test'
-import { ALLERGENS, type CookbookDish, type CookbookFood } from '../src/lib/cookbook/types.ts'
+import { ALLERGENS, CAUTIONS, type CookbookDish, type CookbookFood } from '../src/lib/cookbook/types.ts'
 import { cookbookFoodsSQL, foodsSQL, target } from '../tools/cookbook/foods-sql.mjs'
 
 const read = <T,>(name: string): T => JSON.parse(readFileSync(new URL(`../shared/cookbook/${name}.json`, import.meta.url), 'utf8'))
 const foods = read<Record<string, CookbookFood>>('foods')
 const dishes = read<CookbookDish[]>('dishes')
 
+const LANGUAGES = ['de', 'de-CH', 'en', 'es', 'it', 'ja', 'pt', 'ro', 'th']
 const FLESH = ['meat', 'fish', 'crustacean', 'mollusc']
-const TAGS = [...ALLERGENS, ...'meat beef pork veg fruit honey alcohol rennet favism red processed whole oily sweet ultra'.split(' ')]
+const TAGS = [...ALLERGENS, ...'meat beef pork veg fruit honey alcohol rennet red processed whole oily sweet ultra'.split(' ')]
 /** Every tag that a dish must own up to: those of its foods, and what the dish itself may hold. */
 const holds = (dish: CookbookDish) => new Set([...dish.contains, ...dish.foods.flatMap(([key]) => foods[key].tags)])
 const wrongFoods = (wrong: (food: CookbookFood, has: (tag: string) => boolean) => boolean) =>
@@ -35,22 +36,52 @@ test('a vegetarian dish holds no flesh, a vegan dish nothing of an animal', () =
   assert.deepEqual(wrongFoods((food, has) => !!food.animal !== animal.some(has)), [])
 })
 
-test('rennet, broad beans and alcohol in a food are flags on the dish', () => {
+test('rennet and alcohol in a food are flags on the dish', () => {
   assert.deepEqual(wrongDishes((dish, has) => has.has('rennet') !== !!dish.rennet), [])
-  assert.deepEqual(wrongDishes((dish, has) => has.has('favism') && !dish.broadBeans), [])
   assert.deepEqual(wrongDishes((dish, has) => has.has('alcohol') && !dish.alcohol), [])
 })
 
-test('every language warns of broad beans, and none calls the roast chicken bought', () => {
+test('every food that needs a caution has it, and every language has the sentence', () => {
+  const kinds: Record<string, RegExp> = {
+    broad_beans: /broad bean|falafel/i, blood_thinners: /natto/i, grapefruit: /grapefruit|pomelo/i, iodine: /^dashi|kombu|wakame|hijiki/i,
+    vitamin_a: /liver|haggis/i, choking: /(peanuts|almonds|walnuts|pecans|cashews|hazelnuts|brazil nuts|pistachios)$|popcorn|mochi/i,
+  }
+  assert.deepEqual(Object.keys(kinds), [...CAUTIONS])
+  const names = read<{ foods: Record<string, string> }>('names/en').foods
+  for (const [kind, name] of Object.entries(kinds)) {
+    assert.deepEqual(Object.keys(foods).filter(key => name.test(names[key]) && foods[key].caution !== kind), [], kind)
+  }
+  assert.deepEqual(wrongFoods(({ caution }) => !!caution && !CAUTIONS.includes(caution)), [])
+  for (const language of LANGUAGES) {
+    const { cautions } = read<{ cautions: Record<string, string> }>(`names/${language}`)
+    assert.deepEqual(Object.keys(cautions), [...CAUTIONS], language)
+    assert.match(cautions.broad_beans, /G6PD/, language)
+  }
+  // A note is English only, and it stays when the food is swapped away.
+  assert.deepEqual(wrongDishes(({ note = '' }) => /favism|G6PD|blood thinner|warfarin|medicine|iodine|thyroid|vitamin A\b|\bchok|under five/i.test(note)), [])
+})
+
+test('no name calls the roast chicken bought', () => {
   // Whoever leaves out gluten, milk, soy, mustard or celery gets plain cooked breast in these dishes.
   const chicken = dishes.filter(dish => dish.foods.some(([key]) => ['rot_breast', 'rot_thigh', 'rotisserie_all', 'chicken_shop'].includes(key)))
   assert.ok(chicken.length > 100)
-  for (const language of ['de', 'de-CH', 'en', 'es', 'it', 'ja', 'pt', 'ro', 'th']) {
-    const names = read<{ dishes: Record<string, string>; cautions: Record<string, string> }>(`names/${language}`)
-    assert.match(names.cautions.broad_beans, /G6PD/, language)
+  for (const language of LANGUAGES) {
+    const names = read<{ dishes: Record<string, string> }>(`names/${language}`)
     assert.deepEqual(chicken.map(({ id }) => names.dishes[id]).filter(name =>
       /bought|rotisserie|gekauft|grillhähnchen|grillpoulet|comprad|comprat|de compra|rotisor|市販|お店|จากร้าน/i.test(name)), [], language)
   }
+})
+
+test('a name promises coffee, vanilla or a cheese only when the list holds it', () => {
+  const names = read<{ dishes: Record<string, string> }>('names/en').dishes
+  const promised: Record<string, RegExp> = {
+    coffee_instant: /coffee(?! ceremony)|espresso/i, vanilla: /vanilla/i, orange_blossom_water: /orange blossom/i, chipotle: /chipotle/i,
+    quince_paste: /quince paste/i, zaatar: /za'atar/i, gruyere: /gruy/i, soy_drink: /glass of soy/i,
+    // No food of the book, so no name may promise them.
+    none: /comté|curry lea|lovage|\bcress|hogweed|golpar|poppy|annatto|achiote|ginseng|jujube|baby chicken|pretzel/i,
+  }
+  assert.deepEqual(dishes.flatMap(dish => Object.entries(promised)
+    .filter(([key, word]) => word.test(names[dish.id]) && !dish.foods.some(([food]) => food === key)).map(([key]) => `${dish.id} ${key}`)), [])
 })
 
 test('tags are known and do not contradict each other', () => {
@@ -133,9 +164,9 @@ test('the food search leaves the cookbook rows out and is otherwise the one befo
   assert.equal(now.replace(condition, ''), body('20261108181100_spicy_pork_leg_soup.sql'))
 })
 
-test('every photo belongs to one dinner of its place, and the second of a place holds no meat', () => {
+test('every photo belongs to one dish: a dinner of its place, the meat-free second one, or the dish it is named after', () => {
   const shown = dishes.filter(dish => dish.photo), files = shown.map(dish => `${dish.photo}.avif`)
-  assert.deepEqual(wrongDishes(({ photo, kitchen, stop, diet }) => !!photo && photo !== `${kitchen}-${stop}` && !(photo === `${kitchen}-${stop}v` && diet)), [])
+  assert.deepEqual(wrongDishes(({ id, photo, kitchen, stop, diet }) => !!photo && photo !== `${kitchen}-${stop}` && !(photo === `${kitchen}-${stop}v` && diet) && photo !== id.toLowerCase()), [])
   assert.equal(new Set(files).size, files.length)
   const there = readdirSync(new URL('../public/meal-photos/', import.meta.url))
   assert.deepEqual(there.filter(name => name.endsWith('.avif')).sort(), files.sort())

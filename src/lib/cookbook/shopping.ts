@@ -55,7 +55,8 @@ function aisleOf(food: CookbookFood | undefined): Aisle {
   if (food.unit === 'tin' || food.state === 'dry') return 'dry_tins'
   if (food.kind === 'taste') return food.state === 'raw' ? 'produce' : 'sauces_spices'
   if (has('meat', 'fish', 'crustacean', 'mollusc')) return 'meat_fish'
-  if (has('milk', 'egg')) return 'dairy_eggs'
+  // Milk or egg baked into granola, crackers or toast does not put them next to the yoghurt.
+  if (has('milk', 'egg') && !(food.kind === 'starch' && food.state === 'ready')) return 'dairy_eggs'
   if (food.family === 'bread') return 'bread'
   return has('veg', 'fruit') || food.state === 'raw' ? 'produce' : 'dry_tins'
 }
