@@ -217,6 +217,60 @@ describe('the way into the meal plan, the week and its pages', () => {
     await page.context().close()
   })
 
+  const label = (id: string, over = {}) => ({
+    id: `00000000-0000-4000-8000-00000000${id}`, owner_user_id: null, name: 'Satay sauce', names_i18n: {}, brand: null, barcode: null, source: 'open_food_facts', provider_product_id: `off:${id}`, external_image_url: null,
+    package_quantity: null, nutrition_basis: 'per_100g', preparation_state: 'as_sold', kcal_100: 250, protein_100: 8, carbs_100: 16, fat_100: 17, fibre_100: 2, sugar_100: 10, saturated_fat_100: 4, salt_100: 1.8, water_ml_100: null,
+    serving_amount: null, serving_unit: null, serving_grams_or_ml: null, piece_grams_or_ml: null, provider_updated_at: null, confidence: 'complete', created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z', ...over,
+  })
+
+  it('keeps a line nobody found a food for, says why the recipe stays off the table, and lets a food take its place', async () => {
+    const { backend, saved } = planBackend(plannedWeek({ leaveOut: ['milk'] })), page = await open(backend, '/meal-plan/recipes'), line = '6 tbsp satay sauce'
+    const own = () => saved.at(-1)?.recipes[0], says = page.getByText(words.recipe.nobodyKnows(line)), jar = label('5a7a')
+    backend.replies['food-lookup'] = { results: [label('5a7b', { name: 'Satay sauce, no salt told', salt_100: null }), jar] }
+    await page.press(words.recipe.add)
+    await page.press(words.recipe.paste)
+    await page.locator('.paste').fill(`Satay rice\n200 g rice\n${line}\n200 ml water\nSalt to taste`)
+    await page.press(words.recipe.read)
+    await says.waitFor()
+    await page.press(words.recipe.save)
+    await until(() => !!own())
+    assert.deepEqual([own()!.foods.map(([food]) => food), own()!.unknown], [['rice_dry', 'salt'], [line]], 'the line is kept, and water and salt are no riddle')
+    await page.getByRole('button', { name: new RegExp(`^${words.recipe.serve}`) }).click()
+    await says.waitFor()
+
+    await page.getByRole('button', { name: /^Satay rice/ }).click()
+    const find = `${words.recipe.findIt}: ${line}`, field = page.getByRole('searchbox', { name: words.recipe.find })
+    await page.press(find)
+    assert.equal(await field.inputValue(), 'satay sauce')
+    await page.press(/^Satay sauce, no salt told/)
+    await page.getByRole('alert').getByText(words.recipe.noLabel).waitFor()
+    await page.press(find)
+    await page.press(/^Satay sauce\s*100/)
+    assert.equal(await page.getByRole('spinbutton', { name: words.recipe.grams('Satay sauce') }).inputValue(), '78', 'six spoons, as the line said')
+    assert.equal(await page.getByRole('button', { name: find }).count(), 0)
+    await page.press(words.recipe.save)
+    await until(() => own()!.foods.length === 3)
+    assert.deepEqual([own()!.foods.map(([food]) => food), 'unknown' in own()!], [['rice_dry', 'salt', jar.id], false])
+    await page.getByRole('button', { name: new RegExp(`^${words.recipe.serve}`) }).click()
+    await page.getByText(words.recipe.cannot).waitFor()
+    assert.ok(!Object.values(saved.at(-1)!.days).some((day) => Object.values(day).some(({ dish }) => dish.startsWith('own:'))), 'milk is left out, and nobody knows what is in the jar')
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
+  it('knows the name of a food from the shared catalogue that only a recipe of another device names', async () => {
+    const jar = label('5a7a', { name: 'Jar from the corner shop' }), recipe = { id: 'r', name: 'Satay rice', serves: 2, meal: 'dinner' as const, foods: [['rice_dry', 200], [jar.id, 78]] as [string, number][] }
+    const { backend } = planBackend({ ...plannedWeek(), recipes: [recipe] })
+    // The first request for foods brings the thousand newest, and this one is not among them.
+    backend.rows('foods').push(jar, ...Array.from({ length: 1000 }, (_, i) => label(`${1000 + i}`, { name: `Pantry ${i}`, updated_at: '2026-12-01T00:00:00Z' })))
+    const page = await open(backend, '/meal-plan/recipes')
+    await page.getByRole('button', { name: /^Satay rice/ }).click()
+    await page.getByRole('spinbutton', { name: words.recipe.grams(jar.name) }).waitFor()
+    assert.equal(await page.getByText(jar.id).count(), 0)
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
   it('leaves the breakfast someone always has to them, and says so under the shopping list', async () => {
     const plan = plannedWeek(), { backend } = planBackend({ ...plan, days: Object.fromEntries(Object.entries(plan.days).map(([day, { breakfast: _, ...rest }]) => [day, rest])) })
     for (const back of [1, 2, 3, 4, 5, 6]) {

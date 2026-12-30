@@ -393,7 +393,7 @@ enum PlanPlate {
         return next
     }
 
-    /// A food from the search or a scan, with the values of its label. Nobody knows its allergens, so it counts as all of them.
+    /// A food from the search or a scan, with the values of its label. Nobody knows what is in it, so it counts as everything.
     struct OtherFood: Sendable {
         /// Its row on the server when it has one.
         var id = UUID()
@@ -414,7 +414,7 @@ enum PlanPlate {
             next.foods[key] = Cookbook.Ingredient(
                 id: label.id, state: "ready", kind: old?.kind ?? .other, kcal: label.kcal, protein: label.protein, carbs: label.carbs,
                 fat: label.fat, salt: label.salt, fibre: label.fibre, sugar: label.sugar, saturated: label.saturated,
-                step: old?.whole == true ? 5 : old?.step ?? 5, max: old?.max ?? 300, tags: Cookbook.allergens, animal: true, source: label.source
+                step: old?.whole == true ? 5 : old?.step ?? 5, max: old?.max ?? 300, tags: Cookbook.anything, animal: true, source: label.source
             )
         }
         guard next.foods[key] != nil, key != food else { return (dish, next) }

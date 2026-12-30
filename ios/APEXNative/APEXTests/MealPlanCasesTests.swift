@@ -174,8 +174,35 @@ final class MealPlanCasesTests: XCTestCase {
                 seen: given.read("seen"), given.facts(), book
             )
             return try .object(["moods": json(found.moods), "pick": json(found.pick)])
+        case "ownRecipeFor":
+            let recipe: MealPlan.Recipe = try given.read("recipe"), scanned: [String] = given.has("scanned") ? try given.read("scanned") : []
+            let known = scanned.reduce(book) { $0.adding(Food(
+                id: $1, ownerUserID: nil, name: "Scanned", namesI18n: [:], source: "open_food_facts", nutritionBasis: "per_100g", preparationState: "as_sold",
+                kcal100: 200, protein100: 10, carbs100: 20, fat100: 8, salt100: 1, confidence: "complete"
+            )) }
+            return try .array(given.read("people", [JSONValue].self).map { each in
+                let answers = try Given(fields: ["answers": each]).answers()
+                return try .object(["may": json(PlanEater.mayEat(PlanTable.ownDish(recipe), answers, hidden: [], known)), "line": json(MealPlanFlow.lineInTheWay(recipe, answers, known))])
+            })
+        case "withRecipe":
+            return try json(MealPlanFlow.with(given.read("plan"), recipe: given.read("recipe"), today: given.read("today"), given.facts(), book).days)
+        case "readRecipe":
+            let reading = try finder(given.read("language"), book).read(given.read("text"), serves: given.read("serves"))
+            return try .object(["title": json(reading.title), "lines": .array(reading.lines.map {
+                try .object(["text": json($0.text), "food": json($0.food), "isUnsure": json($0.isUnsure), "grams": json($0.grams), "isGuess": json($0.isGuess)])
+            })])
+        case "readLines":
+            let language: String = try given.read("language"), finder = try finder(language, book)
+            let lines = try XCTUnwrap(JSONDecoder().decode([String: [[String]]].self, from: data("recipe-lines"))[language])
+            return try json(lines.map { line in
+                finder.read(line[0], serves: 2).lines.map { ($0.food ?? "") + ($0.isUnsure ? "?" : "") }.joined(separator: " + ")
+            })
         default: return nil
         }
+    }
+
+    private static func finder(_ language: String, _ book: Cookbook) throws -> MealPlanFoodFinder {
+        try MealPlanFoodFinder(book, XCTUnwrap(AppLanguage(rawValue: language).flatMap(Cookbook.words)))
     }
 
     // MARK: - Reading the questions

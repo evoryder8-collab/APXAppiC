@@ -6696,6 +6696,8 @@
 "What goes in" = "Cosa ci va dentro";
 "The amounts for the whole recipe, weighed raw." = "Le quantità per tutta la ricetta, pesate a crudo.";
 "Not found: %@" = "Non trovato: %@";
+"You wrote “%@”. Check the food and the amount." = "Hai scritto \"%@\". Controlla l'alimento e la quantità.";
+"We do not know what is in “%@”. Find the food, or leave the line out if it is fine for you." = "Non sappiamo cosa c'è in \"%@\". Cerca l'alimento, oppure lascia fuori la riga se per te va bene.";
 "Leave it out" = "Lascia fuori";
 "Paste a recipe" = "Incolla una ricetta";
 "Scan a pack" = "Scansiona una confezione";

@@ -6695,6 +6695,8 @@
 "What goes in" = "材料";
 "The amounts for the whole recipe, weighed raw." = "レシピ全体の分量を、生の重さで入れてください。";
 "Not found: %@" = "見つかりません：%@";
+"You wrote “%@”. Check the food and the amount." = "「%@」と書かれています。食品と分量を確認してください。";
+"We do not know what is in “%@”. Find the food, or leave the line out if it is fine for you." = "「%@」に何が入っているかわかりません。食品を探すか、食べても問題なければこの行を外してください。";
 "Leave it out" = "入れない";
 "Paste a recipe" = "レシピを貼り付ける";
 "Scan a pack" = "パッケージを読み取る";

@@ -7,7 +7,7 @@ import { emptyDraft, RecipeEditor, type Draft } from '../components/plan/RecipeE
 import { PageTop, Room, RunningPlan } from '../components/plan/Room'
 import { think } from '../components/plan/think'
 import type { PlanDesk } from '../components/plan/usePlan'
-import { placed, placeFor, withoutRecipe } from '../lib/cookbook/flow'
+import { lineInTheWay, placed, placeFor, withoutRecipe } from '../lib/cookbook/flow'
 import type { MealPlan, OwnRecipe } from '../lib/cookbook/types'
 
 /** The person's own recipes. The plan fits them like every other dish, and a tap puts one on the table. */
@@ -32,7 +32,8 @@ function Recipes({ desk, plan }: { desk: PlanDesk; plan: MealPlan }) {
     const offer = spot && !isThere ? (await think(kit!.book, 'alternatives', plan, spot.day, spot.meal, facts)).find(({ planned }) => planned.dish === dish) : null
     if (spot && offer) desk.change((now) => placed(now, spot, offer.planned))
     setBusy(null)
-    setSaid({ ...said, [own.id]: spot && (offer || isThere) ? recipe.served(dayName(spot.day, today, language, words), words.meal[spot.meal]) : recipe.cannot })
+    const line = lineInTheWay(own, plan.answers, kit!.book)
+    setSaid({ ...said, [own.id]: spot && (offer || isThere) ? recipe.served(dayName(spot.day, today, language, words), words.meal[spot.meal]) : line ? recipe.nobodyKnows(line) : recipe.cannot })
   }
   return (
     <Room desk={desk} footer={<button type="button" className="main-button" aria-haspopup="dialog" onClick={() => edit(isSaved(draft.id) ? emptyDraft() : draft)}>{recipe.add}</button>}>
@@ -40,7 +41,7 @@ function Recipes({ desk, plan }: { desk: PlanDesk; plan: MealPlan }) {
       <ul className="recipes">
         {plan.recipes.map((own) => (
           <li key={own.id}>
-            <h2><button type="button" aria-haspopup="dialog" onClick={() => edit({ ...own, rows: own.foods.map(([food, grams]) => ({ id: food, food, grams })), unknown: [], added: [] })}>
+            <h2><button type="button" aria-haspopup="dialog" onClick={() => edit({ ...own, rows: own.foods.map(([food, grams]) => ({ id: food, food, grams })), unknown: own.unknown ?? [], added: [] })}>
               {own.name}<span>{words.meal[own.meal]}, {recipe.foodCount(own.foods.length)}</span><ChevronRightIcon className="link-arrow" />
             </button></h2>
             <div className="meal-ends">

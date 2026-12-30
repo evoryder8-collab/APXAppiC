@@ -1,5 +1,5 @@
 import { clamp, inOrder, round } from './numbers.ts'
-import { ALLERGENS, type Cookbook, type CookbookDish, type CookbookFood, type FoodKind, type Goal, type Hit, type PlannedDish, type Way } from './types.ts'
+import { ALLERGENS, ANYTHING, type Cookbook, type CookbookDish, type CookbookFood, type FoodKind, type Goal, type Hit, type PlannedDish, type Way } from './types.ts'
 
 /** Weighs one dish for one person. Every ingredient gets its own grams, and the dish stays the dish. */
 
@@ -305,7 +305,7 @@ export function replaceFood(dish: CookbookDish, food: string, other: string | Ot
   let { foods } = book
   if (typeof other !== 'string') {
     const like: CookbookFood = {
-      state: 'ready', kind: old?.kind ?? 'other', step: old?.whole ? 5 : old?.step ?? 5, max: old?.max ?? 300, tags: [...ALLERGENS], ...other.food,
+      state: 'ready', kind: old?.kind ?? 'other', step: old?.whole ? 5 : old?.step ?? 5, max: old?.max ?? 300, tags: [...ANYTHING], ...other.food,
     }
     foods = { ...foods, [key]: { ...like, animal: isAnimal(like) } }
   }

@@ -1,14 +1,15 @@
 import { displayFoodName, type FoodRecord } from '../food.ts'
 import type { IntroLanguage } from '../introLanguage.ts'
 import { bend } from './day.ts'
+import { mayEat } from './eater.ts'
 import { goalOf, inTime, mealShare, stillToCome, type PlanFacts } from './goal.ts'
 import { isMain, type GaveWay } from './limits.ts'
 import { addDays, daysBetween, inOrder, minuteOfDay } from './numbers.ts'
 import { guestFacts, otherFood } from './serving.ts'
 import { MEALS } from './shopping.ts'
-import { setTable, swappedAway, weighAgain } from './table.ts'
+import { ownDish, setTable, swappedAway, weighAgain } from './table.ts'
 import { cookedAt, keepsDishes } from './tools.ts'
-import { ALLERGENS, type Cookbook, type CookbookWords, type MealPlan, type OwnRecipe, type PlanAnswers, type PlanMeal, type PlannedDish } from './types.ts'
+import { ANYTHING, type Cookbook, type CookbookWords, type MealPlan, type OwnRecipe, type PlanAnswers, type PlanMeal, type PlannedDish } from './types.ts'
 import { clearPlan, fillPlan } from './week.ts'
 
 /** What the screens around the plate decide: which meal comes next, when the plan goes on by itself, and what a swap or a break
@@ -166,17 +167,26 @@ export const placeFor = (recipe: OwnRecipe, plan: MealPlan, today: string, facts
   return day ? { day, meal: recipe.meal } : null
 }
 
-/** A changed recipe is weighed anew where it already stands in the week. Grams set by hand stay for the foods still in it. */
+/** The line nobody found a food for, when it alone keeps this recipe off the table: it may hold what the person leaves out. */
+export function lineInTheWay(recipe: OwnRecipe, answers: PlanAnswers, book: Cookbook): string | undefined {
+  const may = (unknown?: string[]) => mayEat(ownDish({ ...recipe, unknown }), answers, new Set(), book)
+  return may() && !may(recipe.unknown) ? recipe.unknown?.[0] : undefined
+}
+
+/** A changed recipe is weighed anew where it already stands in the week. Grams set by hand and replaced foods stay, unless their
+ * food left the recipe. */
 export function withRecipe(plan: MealPlan, recipe: OwnRecipe, today: string, facts: PlanFacts, book: Cookbook): MealPlan {
-  const isKnown = plan.recipes.some(({ id }) => id === recipe.id)
-  const next = { ...plan, recipes: isKnown ? plan.recipes.map((each) => each.id === recipe.id ? recipe : each) : [...plan.recipes, recipe], days: { ...plan.days } }
-  const table = isKnown ? setTable(next, facts, book) : null
+  const old = plan.recipes.find(({ id }) => id === recipe.id), kept = recipe.foods.map(([food]) => food), left = (old?.foods ?? []).map(([food]) => food).filter((food) => !kept.includes(food))
+  const next = { ...plan, recipes: old ? plan.recipes.map((each) => each.id === recipe.id ? recipe : each) : [...plan.recipes, recipe], days: { ...plan.days } }
+  const table = old ? setTable(next, facts, book) : null
   for (const day of table ? daysAhead(plan, today) : []) {
     for (const meal of MEALS) {
       const planned = plan.days[day][meal]
       if (planned?.dish === `own:${recipe.id}` && (day > today || stillToCome(day, meal, facts))) {
-        const hand = planned.hand?.filter((food) => recipe.foods.some(([key]) => key === food))
-        next.days[day] = { ...next.days[day], [meal]: weighAgain({ ...planned, hand: hand?.length ? hand : undefined }, goalOf(day, meal, facts), null, table!) }
+        const { instead: replaced = {}, hand: set = [], ...rest } = planned, instead = Object.fromEntries(Object.entries(replaced).filter(([food]) => !left.includes(food)))
+        const gone = [...left, ...Object.values(replaced).filter((food) => !Object.values(instead).includes(food))].filter((food) => !kept.includes(food)), hand = set.filter((food) => !gone.includes(food))
+        const now = { ...rest, ...(Object.keys(instead).length && { instead }), ...(hand.length && { hand }) }
+        next.days[day] = { ...next.days[day], [meal]: weighAgain(now, goalOf(day, meal, facts), null, table!) }
       }
     }
   }
@@ -245,7 +255,7 @@ const unknownFoods = (plan: MealPlan, book: Pick<Cookbook, 'foods'>, today: stri
 }
 
 /** The cookbook with the foods a search or a scan brought into this plan. Nobody knows what is in them, so each one counts as
- * every allergen. */
+ * everything a person can leave out or not eat. */
 export function knowing<Kit extends { book: Cookbook; names: CookbookWords; language: IntroLanguage }>(kit: Kit, plan: MealPlan | null, rows: readonly FoodRecord[]): Kit {
   const missing = plan ? new Set(unknownFoods(plan, kit.book, '')) : new Set<string>()
   if (!missing.size) return kit
@@ -253,7 +263,7 @@ export function knowing<Kit extends { book: Cookbook; names: CookbookWords; lang
   for (const row of rows) {
     const key = row.id.toLowerCase(), label = missing.has(key) && otherFood(row)
     if (!label) continue
-    foods[key] = { ...label.food, state: 'ready', kind: 'other', step: 5, max: 600, tags: [...ALLERGENS] }
+    foods[key] = { ...label.food, state: 'ready', kind: 'other', step: 5, max: 600, tags: [...ANYTHING] }
     names[key] = displayFoodName(row, kit.language)
   }
   return { ...kit, book: { ...kit.book, foods }, names: { ...kit.names, foods: names } }

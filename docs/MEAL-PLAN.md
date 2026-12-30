@@ -15,7 +15,8 @@ This is the reference for the iPhone app and the website. Both read the same fil
    second one (`<kitchen>-<stop>v`), any other dish with a photo (`photo` is the dish id in small letters), any dish.
 4. **What the person set by hand stands.** The app moves the other foods, never that one.
 5. **An unknown allergen counts as "contains".** So a food nobody knows, a scanned one for example, stays in a planned meal
-   only while nothing is left out and the diet is everything. A food without a salt value cannot be in a plan.
+   only while nothing is left out and the diet is everything. The same goes for a line of an own recipe that nobody found a food
+   for. A food without a salt value cannot be in a plan.
 6. **No blame.** No red number, no "you went over", no praise for eating less, no streak.
 7. **The plan proposes, the log is the truth.** A plan never writes into `logged_meals` by itself.
 
@@ -28,7 +29,8 @@ This is the reference for the iPhone app and the website. Both read the same fil
 | `shared/cookbook/steps.json` | dish id to its cooking steps (`CookbookStep[]`). A dish's `needs` follows from them |
 | `shared/cookbook/kitchens.json` | thirty kitchens and Pure, their region, light and what lies next to a dish |
 | `shared/cookbook/actions.json` | cooking actions: id to the appliance they need, whether they cook food through, and which other appliance can do the same (`instead`) |
-| `shared/cookbook/names/<lang>.json` | names of foods, dishes, kitchens, regions, actions, units, `how`, tips, `cautions` |
+| `shared/cookbook/names/<lang>.json` | names of foods, dishes, kitchens, regions, actions, units, `how`, tips, `cautions`, and under `recipe` how people write a recipe |
+| `shared/cookbook/recipe-lines.json` | lines of real recipes and the foods each may become, checked on both platforms |
 | `shared/cookbook/cases.json` | inputs and expected results, written by the TypeScript engine, checked by Swift |
 | `shared/guide/topics.json`, `shared/guide/<lang>.json` | the guide: order, chapter, reasons, then the words |
 | `public/meal-photos/` | dinners (`<kitchen>-<stop>.avif`, and `<kitchen>-<stop>v.avif` for whoever cannot eat the first), the plate, the appliances (`tool-<appliance>.avif`) |
@@ -203,11 +205,24 @@ The names are the same in both languages; Swift puts them into enums `PlanPlate`
   new food is part of the dish. A bigger lunch, a new target or the other way weigh it like any other; the old one never returns.
 - Grams set by hand and foods taken off stand in `hand`. A key in `hand` that is missing from `foods` was taken off.
 - Only a food the person replaced or took off, or a dish they swapped, goes into `swaps`. What "Fit the rest" lets go does not.
-- An own recipe that was changed: its planned meals are weighed again, and grams set by hand stay for foods still in it.
+- An own recipe that was changed: its planned meals are weighed again. Grams set by hand and foods in `instead` stay, unless
+  their food left the recipe.
 - The shopping list knows what was really eaten, and everyone who eats along.
 - A plan with a dish or a food this version does not know stays as it is: not weighed, not replaced, not thrown away.
 - A food from the search or a scan goes into the meal that is logged, and into own recipes, as the lowercase `id` of its row in
-  `foods`. A planned dish keeps to the foods of the cookbook.
+  `foods`. A planned dish keeps to the foods of the cookbook. Every device asks for the rows the plan names. On the plate a food
+  without a salt value may be logged, where its salt stays unknown, and the plan never counts it.
+
+**Read a recipe** (`finder.ts`, `MealPlanFoodFinder.swift`)
+- A line becomes a food only by whole words. One word in one and many (`endings`) is the same word, similar spelling is not, so
+  paste is no pasta. `also` holds what else a food is called.
+- When the line says more than the name of the food, or the name more than the line, the row says so (`isUnsure`) and shows the
+  line. When what it says more is a food itself, nothing is found: cashew butter is no butter.
+- Water, headings and the method are left out. Everything else nobody knows is shown, and saved in the recipe as `unknown`, a
+  list of lines as they were typed. The field is only there when there are any. Such a recipe stays off the table of whoever
+  leaves something out or does not eat everything, and `lineInTheWay` names the line. A food found for it takes its place.
+- `recipe-lines.json` is the measure: no line may become the wrong food, or go missing, without a sign. A line that was read
+  wrong goes in there first. After a change to the German words run `node tools/cookbook/swiss-words.mjs`.
 
 **Shopping** (`shopping.ts`)
 - `shoppingList(plan, from, days, book)`: every food once, summed, in packs the shop sells, by aisle. A food with `buyAs` is bought

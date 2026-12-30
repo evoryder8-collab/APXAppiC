@@ -68,6 +68,7 @@ enum PlanEater {
 
     /// Diet, allergens and the foods the person hid, for a dish that went through `dishFor`.
     static func mayEat(_ dish: Cookbook.Dish, _ answers: MealPlan.Answers, hidden: Set<String>, _ book: Cookbook) -> Bool {
+        if dish.unknown == true, !answers.leaveOut.isEmpty || answers.diet != .everything { return false }
         if isLeftOut(answers.leaveOut, dish.contains) { return false }
         // The label also covers what the usual recipe or the shop version holds. A person's own recipe has none.
         if !dish.id.hasPrefix("own:") {
