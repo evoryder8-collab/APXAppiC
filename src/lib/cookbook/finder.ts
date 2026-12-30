@@ -8,6 +8,8 @@ type Entry = {
   /** The words before a comma or a bracket: "rice" of "Rice, dry". */
   core: string[]
   rest: string[]
+  /** The "10" of "Greek yoghurt 10 %". */
+  percent?: string
   state: CookbookFood['state']
   /** Dishes of the cookbook that use it. */
   uses: number
@@ -34,7 +36,13 @@ const SHORT: Record<string, string[]> = {
 }
 const PARTS: Record<string, number> = { '½': 0.5, '¼': 0.25, '¾': 0.75, '⅓': 0.33, '⅔': 0.67 }
 
-const fold = (text: string) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+const WATER = ['water', 'apa', 'น้ำ']
+
+const fold = (text: string) => {
+  const word = text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  return word === 'cepe' ? 'ceapa' : word // the one everyday plural that no rule finds
+}
+const percentIn = (text: string) => /(\d+(?:[.,]\d+)?)\s*%/.exec(text)?.[1].replace(',', '.')
 
 /** The same word in one and many: tomato and tomatoes, ceapă and cepe. */
 function isSame(a: string, b: string): boolean {
@@ -59,7 +67,7 @@ export function foodFinder({ foods, dishes }: Pick<Cookbook, 'foods' | 'dishes'>
   const entries = Object.entries(foods).map(([key, food]): Entry => {
     const name = names.foods[key] ?? key, end = name.search(/[,(]/), had = (portions.get(key) ?? []).sort((a, b) => a - b)
     return {
-      key, core: wordsOf(end < 0 ? name : name.slice(0, end)), rest: end < 0 ? [] : wordsOf(name.slice(end)), state: food.state,
+      key, core: wordsOf(end < 0 ? name : name.slice(0, end)), rest: end < 0 ? [] : wordsOf(name.slice(end)), percent: percentIn(name), state: food.state,
       uses: had.length, usual: had[had.length >> 1] ?? food.unitGrams ?? 50,
     }
   })
@@ -107,8 +115,14 @@ export function foodFinder({ foods, dishes }: Pick<Cookbook, 'foods' | 'dishes'>
   /** The food whose whole name stands in the line, the longest first: "chopped spring onion" is spring onion. Without one, a food
    * that has every word of the line: "flour" is wheat flour. */
   function foodIn(line: string, unit: string | undefined): string | undefined {
-    const said = wordsOf(line), isSaid = (word: string) => said.some((each) => isSame(each, word)), length = (words: string[]) => words.join('').length
-    if (!said.length) return undefined
+    // "Onion, chopped as fine as the celery" is an onion.
+    return foodNamed(line.split(/[,(]/)[0], line, unit) ?? foodNamed(line, line, unit)
+  }
+
+  function foodNamed(part: string, line: string, unit: string | undefined): string | undefined {
+    const said = wordsOf(part), all = wordsOf(line), percent = percentIn(line), isSaid = (word: string) => said.some((each) => isSame(each, word))
+    // Water is no tuna in water.
+    if (!said.length || said.every((word) => WATER.includes(word))) return undefined
     const tinned = unit === 'tin' ? entries.filter(({ key, core }) => foods[key].unit === 'tin' && core.some(isSaid)
       && core.every((word) => word.length < 3 || isSaid(word) || tin.some((each) => word.startsWith(each)))) : []
     const whole = tinned.length ? tinned : entries.filter(({ core }) => core.length && core.every(isSaid)), exact = (words: string[]) => words.filter((word) => said.includes(word)).length
@@ -116,8 +130,17 @@ export function foodFinder({ foods, dishes }: Pick<Cookbook, 'foods' | 'dishes'>
       return entries.filter(({ core }) => said.every((word) => core.some((each) => isSame(each, word))))
         .sort((a, b) => exact(b.core) - exact(a.core) || b.uses - a.uses)[0]?.key
     }
-    return whole.sort((a, b) => length(b.core) - length(a.core) || b.rest.filter(isSaid).length - a.rest.filter(isSaid).length
-      || STATES.indexOf(a.state) - STATES.indexOf(b.state) || b.uses - a.uses)[0].key
+    // How well a name fits, the first difference decides: the letters of the line it covers, what stands behind its comma, the words
+    // to the letter ("salt" is no salami), and raw before cooked.
+    const fit = ({ core, rest, percent: has, state, uses }: Entry) => {
+      const more = rest.filter((word) => all.some((each) => isSame(each, word))).length
+      return [said.filter((word) => core.some((each) => isSame(each, word))).join('').length, more, more - rest.length, Number(has === percent), exact(core), -STATES.indexOf(state), uses]
+    }
+    const best = whole.map((each) => ({ key: each.key, fit: fit(each) })).sort((a, b) => {
+      const at = a.fit.findIndex((value, i) => value !== b.fit[i])
+      return at < 0 ? 0 : b.fit[at] - a.fit[at]
+    })
+    return best[0].key
   }
 
   function read(text: string, serves: number): { title?: string; lines: RecipeLine[] } {
@@ -131,7 +154,7 @@ export function foodFinder({ foods, dishes }: Pick<Cookbook, 'foods' | 'dishes'>
       if (!index && count === undefined && hasAmounts) { title = line; return [] }
       // "2 eggs": the unit is the food itself.
       const food = (unit === 'egg' || unit === 'tortilla') && foodIn(`${word} ${rest}`, unit) || foodIn(rest, unit)
-      if (!food && count === undefined) return []
+      if (!food && (count === undefined || wordsOf(rest).every((each) => WATER.includes(each)))) return []
       const grams = food && count !== undefined ? gramsOf(food, count, unit) : undefined
       return [{ text: line, food, grams: Math.round(grams ?? (food ? usual(food) * Math.max(1, serves) : 0)), isGuess: grams === undefined }]
     })

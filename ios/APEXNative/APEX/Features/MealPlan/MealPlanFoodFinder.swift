@@ -209,7 +209,8 @@ struct MealPlanFoodFinder: Sendable {
     }
 
     private static func fold(_ word: String) -> String {
-        word.folding(options: [.diacriticInsensitive, .caseInsensitive, .widthInsensitive], locale: Locale(identifier: "en"))
+        let plain = word.folding(options: [.diacriticInsensitive, .caseInsensitive, .widthInsensitive], locale: Locale(identifier: "en"))
+        return plain == "cepe" ? "ceapa" : plain // the one everyday plural that no rule finds
     }
 
     /// Words with a letter in them, also where a language writes none apart.

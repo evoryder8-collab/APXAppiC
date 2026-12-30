@@ -31,8 +31,11 @@ struct PlateDish: View {
                 .toolSign(dinner?.serving.dish, on: size)
                 .accessibilityHidden(true) // the name stands below
             title.padding(.top, 14)
-            buttons.padding(.top, 12)
-            links
+            // The last question before the first plan is only how simple, and which kitchens.
+            if model.purpose != .setUp {
+                buttons.padding(.top, 12)
+                links
+            }
         }
     }
 

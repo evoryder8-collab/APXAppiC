@@ -1,5 +1,5 @@
 import { addDays, daysBetween, inOrder } from './numbers.ts'
-import type { Cookbook, CookbookFood, MealPlan, PlanMeal } from './types'
+import { ALLERGENS, type Cookbook, type CookbookFood, type MealPlan, type PlanMeal } from './types.ts'
 
 /** Meals in the order of a day, for sums that must not depend on the order of keys. */
 export const MEALS: readonly PlanMeal[] = ['breakfast', 'lunch', 'snack', 'dinner', 'post_workout']
@@ -66,6 +66,8 @@ export type ShoppingItem = { food: string; aisle: Aisle; need: number; buy: numb
 function aisleOf(food: CookbookFood | undefined): Aisle {
   if (!food) return 'dry_tins'
   if (lasts(food)) return 'sauces_spices'
+  // A scanned food counts as every allergen, which says nothing about its shelf.
+  if (ALLERGENS.every((tag) => food.tags.includes(tag))) return food.kind === 'veg' ? 'produce' : food.kind === 'protein' ? 'meat_fish' : 'dry_tins'
   const has = (...tags: string[]) => tags.some((tag) => food.tags.includes(tag))
   if (food.unit === 'tin' || food.state === 'dry') return 'dry_tins'
   if (food.kind === 'taste') return 'produce'

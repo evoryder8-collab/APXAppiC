@@ -262,7 +262,7 @@ final class MealPlanFlowTests: XCTestCase {
         XCTAssertFalse(text.contains("- \(names.food(items[0].food)),"))
         XCTAssertTrue(text.contains("Obst und Gemüse\n- "))
         XCTAssertEqual(Set(MealPlanShopping.aisles.map(\.0)).isSuperset(of: Set(items.map(\.aisle))), true, "Every aisle has a place on the list")
-        for (food, grams, said) in [("pepper", 110.0, "1 Stück"), ("pepper", 150, "1 Stück"), ("pepper", 160, "2 Stück"), ("garlic", 1, "1 Zehe")] {
+        for (food, grams, said) in [("pepper", 110.0, "etwa 1 Stück"), ("pepper", 150, "etwa 1 Stück"), ("pepper", 160, "etwa 2 Stück"), ("garlic", 1, "1 Zehe")] {
             let item = PlanShopping.Item(food: food, aisle: .produce, need: grams, buy: grams, packs: nil)
             XCTAssertEqual(names.basket(item, book), said.unbroken, "Nobody buys three quarters of a pepper")
         }
@@ -384,7 +384,7 @@ final class MealPlanFlowTests: XCTestCase {
         // The nearest name is the right one: salt is no salami, and what an onion is cut like is no food.
         for (line, language, food) in [
             ("1 onion, chopped as fine as the celery", .english, "onion"), ("1 Zwiebel", .german, "onion"), ("2 Zwiebeln", .german, "onion"), ("3 Knoblauchzehen", .german, "garlic"),
-            ("200 g Mehl", .german, "flour"), ("2 EL Öl", .german, "oil"), ("1 cebolla", .spanish, "onion"), ("100 g Greek yoghurt 10 %", .english, "greek10"),
+            ("200 g Mehl", .german, "flour"), ("2 EL Öl", .german, "oil"), ("1 cebolla", .spanish, "onion"), ("3 cepe", .romanian, "onion"), ("100 g Greek yoghurt 10 %", .english, "greek10"),
         ] as [(String, AppLanguage, String)] {
             XCTAssertEqual(try read(line, language).lines.map(\.food), [food], line)
         }

@@ -58,7 +58,7 @@ struct MealPlanNames {
     /// "½ tin" or "2 eggs", and grams where a kitchen has to weigh.
     func amount(_ food: String, _ grams: Double, _ book: Cookbook) -> String {
         let say = PlateSay(words: words)
-        return book.foods[food].flatMap { say.measure(food, $0, grams) } ?? say.grams(grams)
+        return book.foods[food].flatMap { say.measure(food, $0, grams)?.unbroken } ?? say.grams(grams)
     }
 
     /// "Chickpeas, ½ tin"

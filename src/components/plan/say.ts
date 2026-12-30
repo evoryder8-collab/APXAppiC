@@ -13,7 +13,7 @@ export const amount = (grams: number, language: IntroLanguage): string =>
   new Intl.NumberFormat(NUMBER[language], { maximumFractionDigits: 1 }).format(grams < 10 ? Math.round(grams * 2) / 2 : Math.round(grams))
 
 const PART: Record<number, string> = { 0: '', 0.25: '¼', 0.5: '½', 0.75: '¾' }
-const pieces = (count: number): string => `${Math.floor(count) || ''}${PART[count % 1]}`
+export const pieces = (count: number): string => `${Math.floor(count) || ''}${PART[count % 1]}`
 
 /** Breaks a line only between the facts, never inside of one. */
 const listed = (parts: unknown[]): string => parts.filter((part) => typeof part === 'string' && part).map((part) => (part as string).replaceAll(' ', '\u00a0')).join(', ')

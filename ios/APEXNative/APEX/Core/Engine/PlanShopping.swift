@@ -84,6 +84,8 @@ enum PlanShopping {
     private static func aisle(of food: Cookbook.Ingredient?) -> Aisle {
         guard let food else { return .dryTins }
         if lasts(food) { return .saucesSpices }
+        // A scanned food counts as every allergen, which says nothing about its shelf.
+        if Cookbook.allergens.allSatisfy(food.tags.contains) { return food.kind == .veg ? .produce : food.kind == .protein ? .meatFish : .dryTins }
         func has(_ tags: String...) -> Bool { food.tags.contains(where: tags.contains) }
         if food.unit == "tin" || food.state == "dry" { return .dryTins }
         if food.kind == .taste { return .produce }

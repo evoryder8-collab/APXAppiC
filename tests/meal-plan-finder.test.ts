@@ -18,6 +18,18 @@ test('a pasted recipe becomes foods and grams, and what is a guess says so', () 
   assert.equal(lines[5].text, '300 g dragon scales', 'what nobody knows is shown, not dropped')
 })
 
+test('the nearest name is the right one, and water is no food', () => {
+  const foods = (language: IntroLanguage, line: string) => finder(language).read(line, 2).lines.map(({ food }) => food)
+  for (const [language, line, food] of [['en', '1 onion, chopped as fine as the celery', 'onion'], ['en', '100 g Greek yoghurt 10 %', 'greek10'], ['en', '100 g celery', 'celery'],
+    ['ro', '3 cepe', 'onion'], ['ro', '100 g mango', 'mango']] as const) assert.deepEqual(foods(language, line), [food], line)
+  for (const [language, line] of [['en', '200 ml water'], ['ro', '200 ml apă'], ['th', 'น้ำ 200 มล']] as const) assert.deepEqual(foods(language, line), [], line)
+  for (const language of ['en', 'ro', 'th'] as const) {
+    const names = read(`names/${language}`).foods as Record<string, string>
+    const wrong = Object.keys(names).filter((key) => names[foods(language, `100 g ${names[key]}`)[0] ?? ''] !== names[key])
+    assert.ok(wrong.length <= 1, `${language}: ${wrong.join(' ')}`)
+  }
+})
+
 test('Romanian and Thai recipes are read too', () => {
   const foods = (language: IntroLanguage, text: string) => finder(language).read(text, 2).lines.map(({ food, grams }) => [food, grams])
   assert.deepEqual(foods('ro', '1 conservă de roșii\n2 căței de usturoi\n0,5 kg piept de pui\n2 ouă'), [['pelati', 400], ['garlic', 8], ['chicken_breast_raw', 500], ['egg', 110]])
