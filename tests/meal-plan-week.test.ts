@@ -10,10 +10,9 @@ import { MEALS } from '../src/lib/cookbook/shopping.ts'
 import type { Cookbook, MealPlan, PlanAnswers, PlannedDish } from '../src/lib/cookbook/types.ts'
 import { clearPlan, dayMinutes, fillPlan } from '../src/lib/cookbook/week.ts'
 import { dayOf, mealsOf, newPlan } from '../tools/cookbook/people.mjs'
-import { standIn } from '../tools/cookbook/stand-in.mjs'
 
 const read = (name: string) => JSON.parse(readFileSync(new URL(`../shared/cookbook/${name}.json`, import.meta.url), 'utf8'))
-const book: Cookbook = standIn({ foods: read('foods'), dishes: read('dishes'), kitchens: read('kitchens'), steps: {} }, read('names/en').dishes)
+const book: Cookbook = { foods: read('foods'), dishes: read('dishes'), kitchens: read('kitchens'), steps: {} }
 const first = '2027-01-04', last = '2027-01-10', none = new Set<string>()
 
 const man = { sex: 'man', kg: 80, cm: 179, age: 32, level: 'light', goal: 'lose' }
