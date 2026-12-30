@@ -95,7 +95,7 @@ final class GuideTests: XCTestCase {
         XCTAssertEqual(line(.shortNight), "Short night, 5 hours. Here is the simplest dinner.")
         XCTAssertEqual(line(.shortNight) { $0.minutes = 330 }, "Short night, 5.5 hours. Here is the simplest dinner.")
         XCTAssertEqual(line(.secondKitchen), "From the Mexican kitchen. Your first one has too few dishes this simple.")
-        XCTAssertEqual(line(.swappedAway), "Chickpeas stays away. You swapped it out twice.")
+        XCTAssertEqual(line(.swappedAway), "No more chickpeas. You swapped it out twice.")
         XCTAssertEqual(line(.yourHand) { $0.food = "greek" }, "You usually take another amount of Greek yoghurt 2 %. From now on the plan does too.")
         XCTAssertEqual(Guide(.german).topic(for: .leftover)?.id, "leftovers")
     }
