@@ -48,7 +48,7 @@ test('tags are known and do not contradict each other', () => {
     assert.ok(foods[key] && !foods[key].tags.some(tag => tag === 'veg' || tag === 'fruit'), `${key} does not count towards the 400 g`)
   }
   // A meat stock or a spoon of lard is no portion of red meat.
-  assert.deepEqual(wrongFoods((_, has) => (has('beef') || has('pork')) && !has('red')).sort(), ['bone_broth_ns', 'curry_roux', 'lard', 'okonomi_sauce'])
+  assert.deepEqual(wrongFoods((_, has) => (has('beef') || has('pork')) && !has('red')).sort(), ['bone_broth_ns', 'curry_roux', 'lard', 'okonomi_sauce', 'ramen'])
   assert.deepEqual(wrongFoods((_, has) => (has('red') || has('processed')) && !has('meat')), [])
   assert.deepEqual(wrongFoods((_, has) => has('oily') && !has('fish')), [])
   assert.deepEqual(wrongFoods((food, has) => has('sweet') && !(food.sugar === undefined || food.sugar > 0)), [])
