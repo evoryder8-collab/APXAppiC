@@ -11,6 +11,9 @@ struct Guide: Sendable {
         let text: String
         fileprivate let page: Page
 
+        /// The first sentence. Thai marks no end of a sentence, so there it is the whole text.
+        var opening: String { text.firstRange(of: /[.!?](?=\s)|[。！？]/).map { String(text[..<$0.upperBound]) } ?? text }
+
         /// The everyday case, with the person's own numbers in it. Nil when it needs a number that is not known.
         func example(_ target: [String: String]) -> String? { Guide.fill(page.example, target) }
     }
@@ -50,7 +53,7 @@ struct Guide: Sendable {
         guard let line = topic.page.moments?[key] else { return topic.title }
         let locale = language.locale
         var values: [String: String] = [:]
-        values["food"] = reason.food.flatMap { names?.foods[$0] }.map { line.hasPrefix("{food}") ? $0 : inSentence($0) }
+        values["food"] = reason.food.flatMap { names?.foods[$0] }.map { inSentence($0, first: line.hasPrefix("{food}")) }
         values["amount"] = amount ?? reason.grams.map { locale.format("%d g", [Int($0.rounded())]).unbroken }
         values["day"] = reason.day.flatMap(APEXDateMath.date(from:)).map {
             $0.formatted(Date.FormatStyle(locale: locale, calendar: APEXDateMath.calendar, timeZone: .gmt).weekday(.wide))
@@ -101,9 +104,11 @@ struct Guide: Sendable {
         return full.contains("{") ? nil : full
     }
 
-    /// The cookbook writes every food with a capital, as on a label. Within a sentence only German keeps it.
-    private func inSentence(_ food: String) -> String {
-        if language == .german || language == .swissGerman { return food }
+    /// The cookbook writes a food as on a label, "Chickpeas, cooked". A sentence wants "chickpeas"; only German keeps the
+    /// capital there.
+    private func inSentence(_ label: String, first: Bool) -> String {
+        let food = label.prefix { !",(、（".contains($0) }.trimmingCharacters(in: .whitespaces)
+        if first || language == .german || language == .swissGerman { return food }
         if language == .english, let first = food.split(separator: " ").first, Guide.properNames.contains(String(first)) { return food }
         return food.prefix(1).lowercased(with: language.locale) + food.dropFirst()
     }

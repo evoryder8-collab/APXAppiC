@@ -13,7 +13,7 @@ final class GuideTests: XCTestCase {
     }
 
     private let names = Cookbook.Words(
-        foods: ["chickpeas": "Chickpeas", "greek": "Greek yoghurt 2 %", "rice": "Rice, dry"], dishes: [:], how: [:],
+        foods: ["chickpeas": "Chickpeas, cooked", "greek": "Greek yoghurt 2 %", "rice": "Rice, dry"], dishes: [:], how: [:],
         kitchens: ["mexican": "Mexican"], regions: [:], tips: [:], actions: [:], units: [:]
     )
 
@@ -97,6 +97,12 @@ final class GuideTests: XCTestCase {
         XCTAssertEqual(line(.swappedAway), "Chickpeas stays away. You swapped it out twice.")
         XCTAssertEqual(line(.yourHand) { $0.food = "greek" }, "You usually take another amount of Greek yoghurt 2 %. From now on the plan does too.")
         XCTAssertEqual(Guide(.german).topic(for: .leftover)?.id, "leftovers")
+    }
+
+    func testACardShowsTheFirstSentenceWhole() {
+        let guide = Guide(.english)
+        XCTAssertEqual(guide.topic("usual_meal")?.opening, "Eat something twice and the app knows it.")
+        for topic in guide.topics { XCTAssertTrue(topic.text.hasPrefix(topic.opening) && topic.opening.count > 8, topic.id) }
     }
 
     func testAMissingValueNeverLeavesABrace() {
