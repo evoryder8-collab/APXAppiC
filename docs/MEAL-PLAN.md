@@ -55,6 +55,7 @@ A tin or jar is pure only when nothing but the food, water, olive oil or salt is
 meat or fish, bought roast chicken, stock cubes, ready sauces, bought bread, sweetened or light products, refined seed oils.
 A dish is pure when all its foods are. The kitchen offers its own dishes and every dish of the other thirty that passes; there
 olive oil takes the place of other oils. Herbs, spices and lemon carry the taste and are part of the dish, with their grams.
+`docs/PURE-FOODS.md` says which borderline foods are in, which are out, and why.
 
 Pure also leaves out what official advice for pregnancy leaves out: raw or smoked fish, raw egg, raw sprouts, soft cheese,
 liver, swordfish and other large predatory fish. The app never says that Pure is for pregnant women or patients.

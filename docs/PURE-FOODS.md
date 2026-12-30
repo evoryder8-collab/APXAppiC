@@ -1,6 +1,6 @@
-# Borderline foods in the Pure kitchen
+# Which foods are pure
 
-A food is pure when it is one thing: fresh, frozen, dried, plainly cooked, pressed or cultured. A tin or jar only counts when nothing but the food, water, olive oil or salt is in it. When in doubt it is not pure. `pure-foods.json` is the list.
+A food is pure when it is one thing: fresh, frozen, dried, plainly cooked, pressed or cultured. A tin or jar only counts when nothing but the food, water, olive oil or salt is in it. When in doubt it is not pure. The list is `"pure": true` in `shared/cookbook/foods.json`, and `tests/cookbook-pure.test.ts` watches over it.
 
 The numbers say how many of about 100 shop products name no additive at all (Open Food Facts, December 2026). A tin or jar is in when at least half of them do, so one look at the label settles it.
 
@@ -25,7 +25,7 @@ The numbers say how many of about 100 shop products name no additive at all (Ope
 - Wholemeal, rye, buckwheat, chickpea, millet and barley flour (wholemeal: 92): in.
 - Tempeh (89): in. Soybeans and a culture.
 - Cider vinegar (72), plain and rice vinegar: in, without sulphites.
-- Paprika (94) and curry powder (89): in, when only spices are on the label. Some curry powders hold salt.
+- Paprika (94), curry powder (89) and five-spice: in, when only spices are on the label. Some curry powders hold salt.
 - Rice cakes (74) and popcorn: in, plain.
 - Unsalted stock from bones or from kombu: in when you cook it yourself. Cubes and cartons never.
 - Orange juice: in, freshly pressed.
@@ -46,9 +46,11 @@ The numbers say how many of about 100 shop products name no additive at all (Ope
 - Tuna, fresh or tinned, swordfish, halibut, monkfish, redfish, eel, bonito, yellowtail: out. Large hunters collect mercury.
 - Feta, mozzarella, halloumi, ricotta, cottage cheese, paneer, cream cheese and every soft or blue cheese: out, whatever the label says.
 - Liver and liver sausage: out.
+- Soba, somen and ramen noodles: out. Salt is in the dough. Rice noodles are in.
+- Berbere: out. The mix often holds salt. Its spices one by one are in.
 - Raw sprouts: out. Cooked bean sprouts are in.
 - Natto: out. The packs come with a sachet of sauce. Tempeh is in.
-- Roast chicken, turkey, beef, pork or duck from the shop: out. Salted, and often with sugar or starch.
+- Chicken breast that is sold cooked, and roast chicken, turkey, beef, pork or duck from the shop: out. Salted, and often with sugar or starch.
 - Smoked, cured or salted fish and meat, anchovies, dried shrimp: out.
 - Mustard (27), capers (76), gherkins, miso (81), soy and fish sauce: out. Mostly salt, sulphites or a long list.
 - Tinned sweetcorn, peas and beetroot: out. Sugar is usually in it. Frozen ones are in.
