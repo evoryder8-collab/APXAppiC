@@ -112,3 +112,12 @@ test('a server row keeps its quotes, its unit and its gaps', () => {
   assert.match(sql, /'spoon', .*, 15, null, 'Table/)
   assert.deepEqual(unnamed, ['new'])
 })
+
+test('the food search leaves the cookbook rows out and is otherwise the one before', () => {
+  const body = (file: string) => readFileSync(new URL(`../supabase/migrations/${file}`, import.meta.url), 'utf8')
+    .match(/create or replace function public\.search_food_catalog[\s\S]*?\$function\$;/)![0]
+  const condition = "      and coalesce(f.provider_product_id, '') not like 'fitr-kitchen:%'\n"
+  const now = body('20261230131000_search_leaves_out_kitchen_rows.sql')
+  assert.ok(now.includes(condition))
+  assert.equal(now.replace(condition, ''), body('20261108181100_spicy_pork_leg_soup.sql'))
+})

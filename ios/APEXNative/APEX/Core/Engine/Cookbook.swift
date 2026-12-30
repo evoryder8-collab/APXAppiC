@@ -64,6 +64,8 @@ struct Cookbook: Sendable {
         let needs: [String]?
         /// Meant to be eaten raw: ceviche, sashimi, tartare.
         let raw: Bool?
+        /// Something soaks or rests overnight, so it starts the evening before.
+        let ahead: Bool?
         let photo: String?
         let own: String?
         let latin: String?

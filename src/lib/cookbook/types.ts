@@ -64,6 +64,8 @@ export type CookbookDish = {
   needs?: Appliance[]
   /** Meant to be eaten raw: ceviche, sashimi, tartare. */
   raw?: boolean
+  /** Something soaks or rests overnight, so it starts the evening before. */
+  ahead?: boolean
   photo?: string
   own?: string
   latin?: string

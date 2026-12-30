@@ -16,7 +16,7 @@ The app must show the attribution lines of this list. Licences without a note co
 | Canadian Nutrient File, Health Canada | 235 | Open Government Licence, Canada 2.0 | Canadian Nutrient File, Health Canada. |
 | Standard Tables of Food Composition in Japan 2020, MEXT | 92 | Japan Government Standard Terms of Use 2.0 | Standard Tables of Food Composition in Japan, MEXT. |
 | FoodData Central, USDA | 81 | CC0 1.0 | U.S. Department of Agriculture, Agricultural Research Service, FoodData Central, 2026. |
-| Bundeslebensmittelschlüssel (BLS) 4.0, Max Rubner-Institut | 52 | Not confirmed, see below | Bundeslebensmittelschlüssel (BLS) 4.0, Max Rubner-Institut. |
+| Bundeslebensmittelschlüssel (BLS) 4.0, Max Rubner-Institut | 52 | CC BY 4.0 (https://blsdb.de/download, read on 30 December 2026) | Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version 4.0 — Deutsche Nährstoffdatenbank. Karlsruhe. DOI: 10.25826/Data20251217-134202-0. CC BY 4.0. |
 | Norwegian Food Composition Table 2024 | 43 | NLOD 2.0 | Norwegian Food Composition Table 2024. The Norwegian Food Safety Authority. www.matvaretabellen.no |
 | CoFID 2021, UK | 29 | OGL 3.0 | Contains public sector information licensed under the Open Government Licence v3.0. |
 | Swedish Food Composition Database | 18 | Swedish Food Agency open-data terms | Swedish Food Composition Database, Swedish Food Agency. |
@@ -34,15 +34,6 @@ counts it in. One sentence below the list in the app covers this.
 
 ### Not confirmed
 
-- **BLS 4.0.** The database has been free of charge since December 2025, as [heise](https://heise.de/-11123877) reports.
-  The first version of our data noted CC BY 4.0. The page with the terms, blsdb.de, refused to open, so nobody has
-  checked that note. Read the terms there before the release. If they forbid the use, these 52 foods need another row:
-  skyr, harzer, herring_tom, krabben, klosse, gouda_light, gouda, rote_gruetze, pumpernickel, tripe_cooked,
-  lentil_sprouts, seafood_mix, ricotta, tortilla_chips, gruenkern_dry, tortellini_meat_dry, chickpea_flour, quince_raw,
-  mackerel_smoked, ghee, ayran, flatbread_wheat, fig_fresh, saithe_raw, plaice_raw, venison_raw, krautsalat, brathering,
-  cherries_jar, kasseler, goose_leg, mash, remoulade_light, quark_remoulade, semmelknoedel, red_cabbage_c,
-  red_cabbage_jar, linseed_ground, chives, dickmilch, tilsiter, carp_raw, pikeperch_raw, turkey_leg_raw, vendace_raw,
-  plum_butter, boletus_raw, boletus_dry, pumpkin_seed_oil, haddock_smoked, maultaschen, wine_vinegar.
 - **ÍSGEM.** One food, hangikjot. Matís publishes the tables openly, but no licence text was found.
 - **TACO.** One food, acai_pulp. The permission stands in copies of the book on university sites. The page of the
   publisher was not read.

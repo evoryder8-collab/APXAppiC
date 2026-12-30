@@ -1,0 +1,16 @@
+[
+{"name": "Swiss Food Composition Database 7.1, FSVO", "foods": 286, "credit": "Swiss Food Composition Database, FSVO, version 7.1."},
+{"name": "Canadian Nutrient File, Health Canada", "foods": 235, "credit": "Canadian Nutrient File, Health Canada."},
+{"name": "Standard Tables of Food Composition in Japan 2020, MEXT", "foods": 92, "credit": "Standard Tables of Food Composition in Japan, MEXT."},
+{"name": "FoodData Central, USDA", "foods": 81, "credit": "U.S. Department of Agriculture, Agricultural Research Service, FoodData Central, 2026."},
+{"name": "Bundeslebensmittelschlüssel (BLS) 4.0, Max Rubner-Institut", "foods": 52, "credit": "Max Rubner-Institut (2025): Bundeslebensmittelschlüssel (BLS), Version 4.0 — Deutsche Nährstoffdatenbank. Karlsruhe. DOI: 10.25826/Data20251217-134202-0. CC BY 4.0."},
+{"name": "Norwegian Food Composition Table 2024", "foods": 43, "credit": "Norwegian Food Composition Table 2024. The Norwegian Food Safety Authority. www.matvaretabellen.no"},
+{"name": "CoFID 2021, UK", "foods": 29, "credit": "Contains public sector information licensed under the Open Government Licence v3.0."},
+{"name": "Swedish Food Composition Database", "foods": 18, "credit": "Swedish Food Composition Database, Swedish Food Agency."},
+{"name": "Fineli, Release 20, Finland", "foods": 8, "credit": "Fineli, Finnish Institute for Health and Welfare, Release 20."},
+{"name": "Frida 6.1, Denmark", "foods": 3, "credit": "Marija Langwagen, Jette Jakobsen and Anders Poulsen: The Danish Food Composition Database, version 6.1, May 2026, National Food Institute, Technical University of Denmark."},
+{"name": "New Zealand Food Composition Database, Concise Tables, 14th edition", "foods": 2, "credit": "New Zealand Food Composition Database Concise Tables, 14th edition."},
+{"name": "Australian Food Composition Database, Release 3", "foods": 2, "credit": "Australian Food Composition Database, Food Standards Australia New Zealand, Release 3."},
+{"name": "ÍSGEM 5.0, Matís, Iceland", "foods": 1, "credit": "ÍSGEM, the Icelandic Food Composition Database, Matís ohf."},
+{"name": "TACO, 4th edition, Brazil", "foods": 1, "credit": "Tabela Brasileira de Composição de Alimentos (TACO), 4ª edição. NEPA, UNICAMP, 2011."}
+]
