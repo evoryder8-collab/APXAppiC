@@ -12,6 +12,7 @@ import { brokenWeek, countPlate, helpsFor } from '../../src/lib/cookbook/limits.
 import { addDays, daysBetween, dice, inOrder, round } from '../../src/lib/cookbook/numbers.ts'
 import { measure, refitPlate, replaceFood, servePlate, sharePlate, totals, verdict } from '../../src/lib/cookbook/plate.ts'
 import { openPacks, shoppingList } from '../../src/lib/cookbook/shopping.ts'
+import { putInstead, setTable, swappedAway, takeOff, weighAgain } from '../../src/lib/cookbook/table.ts'
 import { clearPlan, dayMinutes, fillPlan } from '../../src/lib/cookbook/week.ts'
 import { mealsOf, newPlan } from './people.mjs'
 
@@ -42,13 +43,23 @@ export const CALLS = {
   servePlate: ({ dish, goal, ...how }, { book, find }) => servePlate(find(dish), goal, { ...how, book }),
   refitPlate: ({ planned, goal, sides }, { book, find }) => refitPlate(planned, find(planned.dish), goal, { sides, book }),
   sharePlate: ({ dish, goals, ...how }, { book, find }) => sharePlate(find(dish), goals, { ...how, book }),
-  replaceFood: ({ dish, food, other }, { book, find }) => { const { dish: { foods, contains } } = replaceFood(find(dish), food, other.food ? other : { key: other.key, food: book.foods[other.key] }, book); return { foods, contains } },
+  replaceFood: ({ dish, food, other }, { book, find }) => { const { dish: { foods, contains, instead } } = replaceFood(find(dish), food, other.food ? other : { key: other.key, food: book.foods[other.key] }, book); return { foods, contains, instead } },
   measure: ({ amounts }, { book }) => amounts.map(([food, grams]) => measure(book.foods[food], grams)),
-  dishFor: ({ dish, answers }, { book, find }) => { const { foods, contains } = dishFor(find(dish), answers, book); return { foods, contains } },
+  dishFor: ({ dish, answers }, { book, find }) => { const { foods, contains, instead } = dishFor(find(dish), answers, book); return { foods, contains, instead } },
   isPure: ({ dishes }, { book, find }) => dishes.map((id) => isPure(find(id), book)),
   mayEat: ({ dishes, answers, hidden }, { book, find }) => dishes.map((id) => mayEat(dishFor(find(id), answers, book), answers, new Set(hidden), book)),
   canCook: ({ dishes, answers }, { find }) => dishes.map((id) => canCook(find(id), answers)),
   sidesFor: ({ dish, answers, hidden }, { book, find }) => sidesFor(dishFor(find(dish), answers, book), answers, new Set(hidden), book),
+  /** A person changes one meal step by step: another food, a food taken off, another goal, the other way. */
+  change: ({ plan, day, meal, steps, facts }, { book }) => {
+    const table = setTable(plan, facts, book), aim = goalOf(day, meal, facts)
+    let now = plan.days[day][meal]
+    return steps.map(({ instead, off, goal, way }) => {
+      now = instead ? putInstead(now, ...instead, aim, table) : off ? takeOff(now, off, aim, table)
+        : weighAgain({ ...now, ...(way && { way }) }, goal ?? aim, goal ? { kind: 'goal_moved' } : null, table)
+      return { now, swaps: swappedAway(table, day, meal, now) }
+    })
+  },
   countPlate: ({ foods }, { book }) => countPlate(foods, book),
   brokenWeek: ({ plan, last, facts }, { book }) => brokenWeek(plan, last, facts, book),
   helpsFor: ({ limits, plan, facts }) => limits.map((limit) => helpsFor(limit, plan, facts)),
@@ -194,12 +205,33 @@ function questions() {
   next('yesterday\'s pot with tuna, vegetarian since today', { diet: 'vegetarian' })
   next('yesterday\'s pot with tuna, tuna hidden since today', {}, { hidden: ['tuna'] })
   fill('the goal moved', small, 1, facts(BUILDER), undefined, D[1])
+  const withPot = (dinner, over) => ({ ...cooked(over), days: { ...cooked(over).days, [D[1]]: { lunch: plate('ME116', cooked().days[D[0]].dinner.foods, { from: D[0] }) }, [D[0]]: { dinner: { ...cooked().days[D[0]].dinner, ...dinner } } } })
+  const noTuna = { foods: cooked().days[D[0]].dinner.foods.map(([key, grams]) => key === 'tuna' ? ['tofu', 150] : [key, grams]), instead: { tuna: 'tofu' }, mine: true }
+  fill('the pot was changed before it is eaten again', { ...cooked(), days: { [D[0]]: { dinner: { ...cooked().days[D[0]].dinner, ...noTuna } } } }, 1, facts(MAN), 'pot', D[1])
+  fill('the second half follows what was changed on the pot', withPot(noTuna), 2, facts(MAN), 'pot')
+  fill('the second half without the egg', withPot({ foods: noTuna.foods.filter(([key]) => key !== 'egg'), hand: ['egg'], instead: { tuna: 'tofu' }, mine: true }), 2, facts(MAN), 'pot')
+  books.roast = { only: ['RO103', 'ME06'] }
+  fill('plain chicken in the plan, and why', newPlan(MAN, { stop: 1, kitchens: ['romanian'], leaveOut: ['milk'] }), 2, { ...facts(MAN), meals: mealsOf('dinner') }, 'roast')
   fill('Pure, with few dishes', newPlan(MAN, { stop: 1, kitchens: ['pure', 'italian'] }), 4, { ...facts(MAN), meals: mealsOf('lunch', 'dinner') }, 'pure')
 
   const day = D[1], now = facts(MAN, { now: '14:00' }), lunch = (by) => ate(day, 'lunch', [], { kcal: 674 * by, protein: 49 * by, carbs: 77 * by, fat: 19 * by })
   ask('after a bigger lunch', 'bend', { plan: small, day, eaten: [lunch(1.5)], facts: now })
   ask('after a small lunch', 'bend', { plan: small, day, eaten: [lunch(0.4)], facts: now })
   ask('a little more moves nothing', 'bend', { plan: small, day, eaten: [lunch(1.1)], facts: now })
+  const change = (name, planned, steps, given = {}, over = {}) => ask(name, 'change', { plan: { ...newPlan(MAN, over), days: { [day]: { dinner: planned } } }, day, meal: 'dinner', steps, facts: facts(MAN, given) })
+  const couscous = plate('ME06', COUSCOUS)
+  change('no sardines: tuna, and it stays tuna', couscous, [{ instead: ['sardine_oil', 'tuna'] }, { goal: BIG }, { goal: SMALL }, { way: 'original' }, { way: 'tailored' }])
+  change('tuna, then tofu, then sardines again', couscous, [{ instead: ['sardine_oil', 'tuna'] }, { instead: ['tuna', 'tofu'] }, { instead: ['pepper', 'tuna'] }, { instead: ['tofu', 'sardine_oil'] }])
+  change('no chickpeas at all', couscous, [{ off: 'chickpeas_tin' }, { goal: BIG }, { way: 'original' }, { instead: ['tomato', 'chickpeas_tin'] }, { off: 'chickpeas_tin' }])
+  change('something else next to it', plate('ME06', [...COUSCOUS, ['apple', 150]], { sides: ['apple'] }), [{ instead: ['apple', 'orange'] }, { goal: BIG }, { goal: SMALL }, { way: 'original' }, { off: 'orange' }])
+  change('150 g of chickpeas set by hand, and no sardines', plate('ME06', COUSCOUS.map(([key, grams]) => [key, key === 'chickpeas_tin' ? 150 : grams]), { hand: ['chickpeas_tin'] }), [{ instead: ['sardine_oil', 'tuna'] }, { goal: SMALL }, {}])
+  change('less salt, but not what was set by hand', plate('TH08', shared.dishes.find(({ id }) => id === 'TH08').foods, { hand: ['soy_sauce_low'], why: [{ kind: 'less_salt' }, { kind: 'leftover', food: 'cucumber', grams: 100, day: D[0] }] }), [{}, { goal: BIG }, { off: 'cucumber' }])
+  const roast = plate('RO103', shared.dishes.find(({ id }) => id === 'RO103').foods), noMustard = { leaveOut: ['mustard'] }
+  change('plain chicken for someone without mustard, then tuna', roast, [{}, { goal: BIG }, { instead: ['chicken_breast_cooked', 'tuna'] }, { goal: SMALL }], {}, noMustard)
+  change('tuna for the bought chicken, and mustard left out since then', { ...roast, foods: roast.foods.map(([key, grams]) => key === 'rotisserie_all' ? ['tuna', 160] : [key, grams]), instead: { rotisserie_all: 'tuna' }, mine: true }, [{}, { goal: BIG }], {}, noMustard)
+  ask('plain chicken tonight, and why', 'tonight', { plan: { ...newPlan(MAN, { stop: 1, kitchens: ['romanian'], ...noMustard }), days: { [day]: { dinner: plate('ME06', COUSCOUS) } } }, day, meal: 'dinner', stop: 0, facts: now }, 'roast')
+  const swapped = { ...small, days: { ...small.days, [day]: { ...small.days[day], dinner: { ...couscous, foods: COUSCOUS.map(([key, grams]) => key === 'sardine_oil' ? ['tuna', 100] : [key, grams]), instead: { sardine_oil: 'tuna' }, mine: true } } } }
+  ask('no sardines, then a bigger lunch', 'bend', { plan: swapped, day, eaten: [lunch(1.5)], facts: now })
   ask('almost no cooking tonight', 'tonight', { plan: small, day, meal: 'dinner', stop: 0, facts: now })
   ask('a short night', 'tonight', { plan: small, day, meal: 'dinner', stop: 0, facts: now, because: { kind: 'short_night', minutes: 40 } })
   ask('the best three to swap to', 'alternatives', { plan: small, day, meal: 'dinner', facts: now, first: 3 })

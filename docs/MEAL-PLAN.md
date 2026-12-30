@@ -107,7 +107,16 @@ The names are the same in both languages; Swift puts them into enums `PlanPlate`
 - `refitPlate(plate, ...)`: "Fit the rest" after the person set something.
 - `sharePlate(dish, goals[], ...)`: one pot for several people, and who takes how much.
 - `replaceFood(dish, food, other)`: "I don't have sardines". The other food may come from search or a scan.
+- `changedDish(dish, planned, book)`: the recipe the way the person changed it. For someone else at the table weigh this one.
 - `measure(food, grams)`: "2 eggs", "half a tin", so nobody needs a scale.
+
+**Table** (`table.ts`): `setTable(plan, facts, book)` / `PlanTable(plan, facts, book)`, made anew for every change of the plan
+- `serve(dish, goal, planned?)`: weighs a dish with the amounts the person usually takes, and with everything they changed on it.
+- `putInstead(planned, food, other, goal, table)` and `takeOff(planned, food, goal, table)`: another food in a planned meal, or
+  none in its place. Both weigh the meal again and set `mine`.
+- `weighAgain(planned, goal, reason, table)`: the same meal for another goal or way. Without a reason it is "Fit the rest".
+- `swappedAway(table, day, meal, now)`: what belongs into `plan.swaps` when the person saves a changed meal. The table is the one
+  of the plan before the change.
 
 **Goal** (`goal.ts`)
 - `mealGoal(day, meal, enabled)`: the meal's share of the day in kcal, protein, carbs, fat. Same weights as
@@ -116,7 +125,9 @@ The names are the same in both languages; Swift puts them into enums `PlanPlate`
 **Eater** (`eater.ts`)
 - `mayEat(dish, answers, hidden, book)`: diet, allergens (food tags and the dish's `contains`), foods the person hid.
   Whoever leaves out peanut gets no lupin either, because many react to both.
-- Bought roast chicken becomes plain cooked breast for anyone who leaves out gluten, milk, soy, mustard or celery.
+- `dishFor(dish, answers, book)`: bought roast chicken becomes plain cooked breast for anyone who leaves out gluten, milk, soy,
+  mustard or celery (`plain_chicken`), and Pure cooks in olive oil. Both stand in `instead` of the planned meal, so the steps
+  name the food that is on the plate.
 - `sidesFor(dish, answers, hidden, book)`: what may lie next to a dish, under the same rules.
 
 **Week** (`week.ts`)

@@ -71,10 +71,8 @@ enum PlanDay {
 
     private static func offer(_ dish: Cookbook.Dish, _ goal: Goal, _ why: [MealPlan.Reason], _ table: PlanTable) -> Offer {
         let plate = table.serve(dish, goal), all = why + plate.learned.map { .init(kind: .yourHand, food: $0) }
-        let planned = MealPlan.Dish(
-            dish: dish.id, foods: plate.foods, sides: plate.sides.isEmpty ? nil : plate.sides, way: table.plan.answers.way, mine: true,
-            why: all.isEmpty ? nil : all
-        )
+        var planned = table.intoPlan(dish, plate, table.plan.answers.way, all)
+        planned.mine = true
         return Offer(planned: planned, stop: dish.stop, totals: plate.totals, hit: plate.hit)
     }
 

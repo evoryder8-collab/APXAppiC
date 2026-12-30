@@ -115,7 +115,8 @@ test('nobody is offered what they do not eat', () => {
 
 test('bought roast chicken gives way to plain breast, but a sauce with the same allergen does not', () => {
   const who = answers({ leaveOut: ['celery'] })
-  const plain = dishFor(dish('JP11'), who, book)
+  const plain = dishFor(dish('JP11'), who, book), bought = dish('JP11').foods.find(([key]) => !plain.foods.some(([each]) => each === key))![0]
+  assert.deepEqual(plain.instead, { [bought]: 'chicken_breast_cooked' }, 'the steps name what is on the plate')
   assert.ok(plain.foods.every(([key]) => !book.foods[key].tags.includes('celery')))
   assert.equal(mayEat(plain, who, none, book), true)
   assert.equal(dishFor(dish('JP11'), answers(), book), dish('JP11'), 'everyone else keeps the dish as it is')
