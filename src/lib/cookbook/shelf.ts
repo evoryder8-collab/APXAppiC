@@ -62,7 +62,7 @@ export function openShelf(table: Table, first: string, roll: (sides: number) => 
   const recent = new Map<string, number>() // what the two weeks before had costs more, and last week costs most
   for (let i = 14; i >= 1; i--) for (const meal of MEALS) {
     const dish = plan.days[addDays(first, -i)]?.[meal]?.dish
-    if (dish) recent.set(dish, i > 7 ? 0.2 : 0.45)
+    if (dish) recent.set(dish, i > 7 ? 0.3 : 0.8)
   }
   const option = (dish: CookbookDish, plate: Option['plate'], goal: Goal, far: number, less: boolean): Option => {
     let hero = '', most = 0
