@@ -1,0 +1,143 @@
+/* The screens around the plate: the questions, the week, the shopping list, the recipes and the guide. Same room, same light,
+   but words lead here, so everything starts at the left. */
+.flow-room {
+  --warm: .72; --above: 78px; display: flex; flex-direction: column; min-height: calc(100dvh - var(--above)); padding-bottom: 8px;
+  :is(h1, h2) { outline: 0; }
+  h1 { margin: 10px 0 0; font-size: 34px; font-weight: 720; line-height: 1.06; letter-spacing: -.032em; text-wrap: balance; }
+  > h2 { margin: 30px 0 0; font-size: 21px; font-weight: 680; line-height: 1.18; letter-spacing: -.02em; text-wrap: balance; }
+  .reason { max-width: none; width: 100%; margin: 0 !important; padding: 6px 0; font-size: 14.5px; line-height: 1.36; text-align: left; text-wrap: pretty; }
+  button.reason { min-height: 44px; }
+  button.reason::after { inset: 0; }
+  .kicker { font-size: 13.5px; }
+}
+.lead { margin-top: 10px !important; color: #cdd4de; font-size: 17px; line-height: 1.42; text-wrap: pretty; }
+.small { margin-top: 20px !important; color: var(--soft); font-size: 13.5px; line-height: 1.45; text-wrap: pretty; }
+.round { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border: 1px solid rgba(255, 255, 255, .16); border-top-color: rgba(255, 255, 255, .36); border-radius: 50%; background: rgba(255, 255, 255, .09); }
+.round-icon { width: 20px; height: 20px; }
+
+/* what to press stays in reach, over a night that thickens towards the bottom */
+.flow-ends { position: sticky; bottom: 0; z-index: 3; display: grid; justify-items: stretch; gap: 2px; margin-top: auto; padding: 34px 0 max(18px, env(safe-area-inset-bottom)); pointer-events: none; }
+.flow-ends::before { content: ''; position: absolute; inset: 0 calc(50% - 50vw); z-index: -1; background: linear-gradient(transparent, rgba(10, 12, 17, .9) 44%); }
+.flow-ends > * { pointer-events: auto; }
+.flow-ends .main-button { min-height: 54px; border-radius: 27px; font-size: 17px; }
+main:has(.flow-ends) { padding-bottom: 0; }
+/* a clipped page would be the box that something sticky sticks to */
+main:has(.plate-room) { overflow-x: clip; overflow-y: visible; }
+
+/* the questions */
+.flow-top { position: relative; z-index: 2; display: flex; align-items: center; gap: 14px; width: min(100%, 440px); margin: -18px auto 22px; }
+.flow-steps { display: grid; flex: 1; grid-auto-columns: 1fr; grid-auto-flow: column; gap: 6px; margin-right: 58px; }
+.flow-steps i { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .2); transition: background .35s; }
+.flow-steps i[data-done] { background: #f4f6fa; }
+.flow-top button { color: #f4f6fa; cursor: pointer; }
+.flow-top button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.flow-top ~ .plate-room { --above: 162px; margin-top: 0; }
+/* under the way back the plate leaves room for the slider, which stands above the button */
+.flow-top ~ .plate-room:not(.flow-room) .plate { width: min(80%, 26dvh); min-width: 170px; }
+.flow-top ~ .plate-room .dish { min-height: 96px; }
+.picks { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 18px; }
+.picks button { min-height: 50px; padding: 8px 20px; border: 1px solid rgba(255, 255, 255, .15); border-top-color: rgba(255, 255, 255, .32); border-radius: 25px; background: rgba(255, 255, 255, .08); font-size: 16px; font-weight: 580; line-height: 1.2; text-align: left; }
+.picks button[aria-pressed=true] { border-color: rgba(255, 255, 255, .6); background: var(--go); box-shadow: 0 8px 26px color-mix(in oklab, var(--b) 34%, transparent); color: #0d0f13; }
+.picks.tall { display: grid; }
+.picks.tall button { display: grid; align-content: center; min-height: 68px; border-radius: 24px; }
+.picks.tall b { font-size: 18px; font-weight: 640; }
+.picks.tall span { color: var(--soft); font-size: 14px; }
+.picks.tall button[aria-pressed=true] span { color: rgba(13, 15, 19, .82); }
+.ticks { margin: 14px 0 0; padding: 0; list-style: none; }
+.ticks li { border-bottom: 1px solid var(--line); }
+.ticks label { display: grid; grid-template-columns: 26px 1fr; align-items: center; gap: 14px; min-height: 58px; padding: 9px 0; cursor: pointer; }
+.ticks input { appearance: none; display: grid; place-items: center; width: 26px; height: 26px; margin: 0; border: 1.5px solid rgba(255, 255, 255, .42); border-radius: 9px; background: rgba(0, 0, 0, .2); cursor: pointer; }
+.ticks input::before { content: ''; width: 13px; height: 7px; margin-top: -4px; border: solid #0d0f13; border-width: 0 0 2.6px 2.6px; rotate: -45deg; opacity: 0; }
+.ticks input:checked { border-color: rgba(255, 255, 255, .6); background: var(--go); }
+.ticks input:checked::before { opacity: 1; }
+@media (forced-colors: active) { .ticks input { appearance: auto; } }
+.ticks b { display: block; font-size: 16px; font-weight: 620; }
+.ticks span span { color: var(--soft); font-size: 13.5px; }
+.answers { margin-top: 22px; }
+.answers button { min-height: 60px; }
+
+/* the plan is ready */
+.first-meal { margin-top: 20px; padding: 16px 16px 20px; border: 1px solid var(--line); border-top-color: rgba(255, 255, 255, .34); border-radius: 30px; background: linear-gradient(180deg, rgba(255, 255, 255, .1), rgba(255, 255, 255, .04)); box-shadow: 0 18px 40px rgba(0, 0, 0, .36); text-align: center; }
+.first-meal .kicker { font-size: 16px; }
+.first-meal .plate { width: min(78%, 32dvh); margin-top: 8px; }
+.first-meal h2 { margin-top: 12px; font-size: 24px; }
+.figures { margin-top: 6px !important; color: #cdd4de; font-size: 15px; }
+
+/* the week */
+.week-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.week h1 { margin: 0; }
+.notes { display: grid; margin-top: 10px; }
+.notes > * + * { border-top: 1px solid var(--line); }
+.break { display: grid; justify-items: start; gap: 12px; padding: 6px 0 14px; font-size: 17px; line-height: 1.35; }
+.went { display: flex; align-items: center; justify-content: space-between; }
+.shut { flex: none; width: 44px; height: 44px; color: var(--soft); font-size: 22px; }
+.shop-row { display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: 14px; min-height: 64px; margin-top: 14px; padding: 10px 16px; border: 1px solid var(--line); border-top-color: rgba(255, 255, 255, .34); border-radius: 22px; background: rgba(255, 255, 255, .08); }
+.shop-row b { display: block; font-size: 16.5px; font-weight: 640; }
+.shop-row span span { color: var(--soft); font-size: 13.5px; }
+.basket { width: 25px; height: 25px; color: var(--tint); }
+.days { margin: 10px 0 0; padding: 0; list-style: none; }
+.day-card { border-bottom: 1px solid var(--line); }
+.day-card[data-open] { margin: 10px -12px; padding: 0 12px; border: 1px solid var(--line); border-top-color: rgba(255, 255, 255, .34); border-radius: 26px; background: linear-gradient(180deg, rgba(255, 255, 255, .1), rgba(255, 255, 255, .035)); box-shadow: 0 18px 40px rgba(0, 0, 0, .32); }
+.day-card h2 { margin: 0; }
+.day-card h2 button { display: grid; grid-template-columns: 1fr auto 18px; align-items: center; column-gap: 12px; width: 100%; min-height: 70px; padding: 12px 0; text-align: left; }
+.day-name { grid-column: 1; font-size: 22px; font-weight: 700; letter-spacing: -.025em; }
+.day-says { grid-column: 1; color: var(--soft); font-size: 14.5px; font-weight: 450; letter-spacing: 0; line-height: 1.32; }
+.day-time { grid-area: 1 / 2 / 3; color: var(--tint); font-size: 14.5px; font-weight: 640; letter-spacing: 0; white-space: nowrap; }
+.day-arrow { grid-area: 1 / 3 / 3; width: 17px; height: 17px; color: var(--soft); rotate: 90deg; transition: rotate .25s; }
+.day-card[data-open] .day-arrow { rotate: -90deg; }
+.day-meals { margin: 0; padding: 0 0 12px; list-style: none; }
+.day-meals > li { border-top: 1px solid var(--line); }
+.day-meals > li[data-over] { opacity: .66; }
+.meal-row { display: grid; grid-template-columns: 1fr auto; column-gap: 12px; width: 100%; min-height: 72px; padding: 11px 0; text-align: left; }
+.meal-row b { grid-column: 1; margin-top: 1px; font-size: 17px; font-weight: 620; line-height: 1.24; letter-spacing: -.012em; text-wrap: balance; }
+.meal-row > span:not(.kicker) { grid-column: 1; margin-top: 2px; color: var(--soft); font-size: 14px; }
+.meal-row .tick { grid-area: 1 / 2 / 4; align-self: center; width: 28px; height: 28px; }
+.tick { flex: none; width: 20px; height: 20px; }
+.meal-detail { padding: 2px 0 14px; }
+.meal-detail .plate { width: min(74%, 32dvh); margin: 4px auto 12px; }
+.meal-ends { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.logged { display: flex; align-items: center; gap: 8px; margin-top: 6px !important; font-size: 15px; font-weight: 600; }
+.logged:empty { display: none; }
+
+/* the five cards */
+.cards { display: grid; grid-auto-columns: 100%; grid-auto-flow: column; gap: 0; margin: 4px -22px 0; overflow: auto hidden; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.cards > section { min-width: 0; padding: 4px 22px 0; outline: 0; scroll-snap-align: start; scroll-snap-stop: always; }
+.cards h3 { margin: 6px 0 0; color: #f4f6fa; font-size: 27px; font-weight: 720; line-height: 1.12; letter-spacing: -.028em; text-wrap: balance; }
+.card-meals { margin: 8px 0 0; padding: 0; list-style: none; }
+.card-meals li { display: grid; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.card-meals b { font-size: 16.5px; font-weight: 620; line-height: 1.25; }
+.card-meals span { color: var(--soft); font-size: 13.5px; }
+.card-meals strong { color: #f4f6fa; font-weight: 660; }
+.card-dots { display: flex; justify-content: center; gap: 7px; }
+.card-dots i { width: 7px; height: 7px; border-radius: 4px; background: rgba(255, 255, 255, .28); transition: width .25s, background .25s; }
+.card-dots i[data-now] { width: 28px; background: var(--tint); }
+
+/* the guide */
+.guide-text { margin-top: 10px !important; font-size: 17px; line-height: 1.5; }
+.guide-example { margin-top: 18px; padding: 14px 18px 16px; border-radius: 22px 22px 22px 6px; background: rgba(255, 255, 255, .1); }
+.guide-example :is(h3, h4) { margin: 0; color: var(--tint); font-size: 14px; font-weight: 640; letter-spacing: 0; }
+.guide-example p { margin-top: 3px; font-size: 16px; line-height: 1.45; }
+
+.rows a { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 14px; padding: 11px 0; border-bottom: 1px solid var(--line); }
+.rows :is(a, button) { min-height: 56px; }
+.away ul { margin: 0; padding: 0; list-style: none; }
+.away li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; border-bottom: 1px solid var(--line); }
+.end-plan { margin: 16px auto 0; }
+.to-week { padding-bottom: 8px; text-align: center; }
+.to-week p { margin-top: 14px; color: var(--soft); font-size: 13.5px; }
+
+@media (min-width: 900px) and (min-height: 600px) {
+  .plate-room.flow-room { display: flex; width: min(100%, 560px); }
+  .flow-top { width: min(100%, 560px); }
+  .flow-room h1 { font-size: 44px; }
+  .plate-room.week { display: grid; align-content: start; grid-template-columns: 1fr 1.02fr; column-gap: 72px; width: min(100%, 1120px); }
+  .week-meal { position: sticky; top: 92px; }
+  .week-meal .meal-detail { padding: 0; }
+  .week-meal .plate { width: min(100%, 50dvh); margin: 0 auto 14px; }
+  .week-meal h2 { margin: 2px 0 0; font-size: 30px; line-height: 1.12; }
+  .meal-row[data-picked] { background: linear-gradient(90deg, rgba(255, 255, 255, .1), transparent); box-shadow: -14px 0 0 rgba(255, 255, 255, .1); border-radius: 4px; }
+  .plate-room > .to-week, .plate-room > .flow-ends { grid-column: 1 / -1; }
+  .plate-room:not(.flow-room) > .flow-ends { justify-items: center; }
+  .plate-room:not(.flow-room) > .flow-ends .main-button { min-width: 320px; }
+}
+@media (prefers-reduced-motion: reduce) { .flow-top *, .cards * { transition: none !important; animation: none !important; } }

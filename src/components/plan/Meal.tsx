@@ -1,0 +1,70 @@
+import { useState } from 'react'
+import { againOn, halfADay, type Spot } from '../../lib/cookbook/flow'
+import { inTime, stillToCome } from '../../lib/cookbook/goal'
+import type { GaveWay } from '../../lib/cookbook/limits'
+import type { MealPlan, PlanMeal } from '../../lib/cookbook/types'
+import { displayFoodName, mealTotals } from '../../lib/food'
+import type { UsualMeal } from '../../lib/usualMeal'
+import { dayName, figures, weekday } from './dayWords'
+import { FLOW_WORDS, limitLine } from './flowWords'
+import { GuideSheet } from './GuideSheet'
+import { PlatePhoto } from './PlatePhoto'
+import { ReasonLine } from './ReasonLine'
+import { amount } from './say'
+import { plannedMeal, type PlanDesk, type ShownMeal } from './usePlan'
+import { PLATE_WORDS } from './words'
+
+/** What the ready screen, the week and the cards show of one meal of the plan. */
+
+export const timeOf = ({ meal }: Pick<Spot, 'meal'>, { known, language }: PlanDesk): string =>
+  [FLOW_WORDS[language].meal[meal], known!.facts.meals.find((each) => each.meal === meal)?.time].filter(Boolean).join(', ')
+
+export const shownMeal = ({ kit, food }: PlanDesk, plan: MealPlan, { day, meal }: Spot): ShownMeal | undefined => plannedMeal(kit!, plan, day, meal, food.foods)
+
+/** The photo of the dish, or in large letters what is on it. */
+export function MealPicture({ meal, desk: { kit, language } }: { meal: ShownMeal; desk: PlanDesk }) {
+  const { book } = kit!, lines = meal.planned.foods.flatMap(([key, grams]) => {
+    const row = meal.logged.foods.find((each) => each.row.id.toLowerCase() === key || each.row.provider_product_id === `fitr-kitchen:${key}`)?.row
+    return !book.foods[key] || book.foods[key].kind === 'taste' ? [] : [{ key, name: kit!.names.foods[key] ?? (row ? displayFoodName(row, language) : key), amount: `${amount(grams, language)} ${PLATE_WORDS[language].gram}` }]
+  }).slice(0, 7)
+  return <PlatePhoto dish={meal.planned.dish} photo={meal.dish?.photo} title={meal.name} lines={lines} layers={kit!.layers} near={[]} />
+}
+
+export const mealFigures = (meal: ShownMeal, { language }: PlanDesk): string => figures(meal.minutes, meal.totals, PLATE_WORDS[language])
+
+/** Why this meal stands there, each reason one line that opens its page of the guide. */
+export function MealReasons({ meal, plan, desk: { kit, language }, onReason }: { meal: ShownMeal; plan: MealPlan; desk: PlanDesk; onReason: (topic: string) => void }) {
+  const words = FLOW_WORDS[language], again = againOn(plan, meal), lines = (meal.planned.why ?? []).flatMap((why) => kit!.reason(why) ?? [])
+  if (again) lines.unshift({ topic: 'cook_twice', text: words.pot(weekday(again.day, language), words.meal[again.meal].toLocaleLowerCase(language)) })
+  return lines.map((line) => <ReasonLine key={line.text} {...line} onOpen={onReason} />)
+}
+
+/** What the plan could not do, and what it leaves to the person: one sentence for each, never a list of failures. */
+export function PlanNotes({ desk: { known, language }, gaveWay, onReason }: { desk: PlanDesk; gaveWay: readonly GaveWay[]; onReason: (topic: string) => void }) {
+  const words = FLOW_WORDS[language], { today, facts } = known!, half = halfADay(facts)
+  const limit = limitLine(gaveWay, today, (day) => dayName(day, today, language, words), words)
+  return (
+    <>
+      {limit && <ReasonLine topic="limits" text={limit} onOpen={onReason} />}
+      {half && <p className="reason">{words.half(words.meal[half])}</p>}
+    </>
+  )
+}
+
+/** A page of the guide over this screen, and the way to ask for one. */
+export function useReason() {
+  const [topic, setTopic] = useState<string | null>(null)
+  return [topic && <GuideSheet key={topic} topic={topic} onClose={() => setTopic(null)} />, setTopic] as const
+}
+
+export const isOver = ({ day, meal }: Spot, { known }: PlanDesk): boolean => day === known!.today && !stillToCome(day, meal, known!.facts)
+
+/** The meals of a day in the order they are eaten, with the ones the plan leaves to a habit of the person. */
+export const mealsOfDay = (plan: MealPlan, day: string, { known, usual }: PlanDesk): PlanMeal[] =>
+  inTime(known!.facts).map(({ meal }) => meal).filter((meal) => plan.days[day]?.[meal] || usual.has(meal))
+
+/** What a habit is made of, and what it brings. */
+export const usualSays = (usual: UsualMeal, { language }: PlanDesk) => {
+  const { kcal, protein_g: protein, carbs_g: carbs, fat_g: fat } = mealTotals(usual.items)
+  return { name: usual.items.map(({ food }) => displayFoodName(food, language)).join(', '), totals: { kcal, protein, carbs, fat } }
+}

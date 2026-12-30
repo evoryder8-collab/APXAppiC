@@ -17,9 +17,9 @@ export type LoggedDish = { name: string; meal: PlanMeal; foods: { row: FoodRecor
 export type OpenedServing = Serving & { others?: Record<string, FoodRecord>; instead?: Record<string, string> }
 
 /** One dish, gram by gram. Everything in it can be changed, and "Fit the rest" moves what the person did not touch. */
-export function IngredientsSheet({ kit, words, table, start, day, meal, eats, guest, back, find, isAdded, onAdd, onTakeOut, onTonight, onWay, onReason, onClose }: {
+export function IngredientsSheet({ kit, words, table, start, day, meal, eats, guest, back, find, isAdded, onAdd, onTakeOut, isTonight, onTake, onWay, onReason, onClose }: {
   kit: PlateKit; words: PlateWords; table: Table; start: OpenedServing; day: string; meal: PlanMeal; eats: Eats; guest: PlanFacts; back?: string; find: Finder
-  isAdded: boolean; onAdd: (dish: LoggedDish, serving: OpenedServing) => Promise<void>; onTakeOut: () => Promise<void>; onTonight?: (dish: PlannedDish) => void
+  isAdded: boolean; onAdd: (dish: LoggedDish, serving: OpenedServing) => Promise<void>; onTakeOut: () => Promise<void>; isTonight?: boolean; onTake?: (dish: PlannedDish, instead: Record<string, string>) => void
   onWay: (way: Way) => void; onReason?: (topic: string) => void; onClose: () => void
 }) {
   const { names, language } = kit, { dish } = start
@@ -106,8 +106,8 @@ export function IngredientsSheet({ kit, words, table, start, day, meal, eats, gu
               {isAdded ? words.takeOut[meal] : now.pot ? words.addShare(meal) : words.add(now.foods.length, meal)}
             </button>
           )}
-          {onTonight && Object.keys(others).length === 0 && (
-            <button type="button" className="main-button quiet" onClick={() => onTonight(forTonight(now))}>{words.tonight}</button>
+          {onTake && !isAdded && Object.keys(others).length === 0 && (
+            <button type="button" className="main-button quiet" onClick={() => onTake(forTonight(now, isTonight), instead)}>{isTonight ? words.tonight : words.takeIt}</button>
           )}
         </>
       )}>

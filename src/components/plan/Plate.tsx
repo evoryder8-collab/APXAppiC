@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { goalOf, type PlanFacts } from '../../lib/cookbook/goal'
 import { recommend, tonight } from '../../lib/cookbook/day'
@@ -9,6 +9,7 @@ import type { CookbookDish, Goal, Guest, MealPlan, Mood, PlanAnswers, PlanMeal, 
 import { ChevronRightIcon } from '../Icons'
 import { DishesSheet, type ListedDish } from './DishesSheet'
 import { EaterSheet } from './EaterSheet'
+import { GuideSheet } from './GuideSheet'
 import { IngredientsSheet, type LoggedDish, type OpenedServing } from './IngredientsSheet'
 import { Kitchens } from './Kitchens'
 import type { PlateKit } from './kit'
@@ -24,7 +25,7 @@ import './plate.css'
 /** What cooking like this comes to on an ordinary day: the dinner, and the small meals of the plan. */
 const MINUTES = [20, 25, 40, 60] as const
 /** Whom the app starts from when it asks about someone else for the first time. */
-const SOMEONE: Omit<Guest, 'id'> = { name: '', sex: 'female', kg: 65, goal: 'maintain', level: 'light' }
+export const SOMEONE: Omit<Guest, 'id'> = { name: '', sex: 'female', kg: 65, goal: 'maintain', level: 'light' }
 
 export type PlateProps = {
   kit: PlateKit
@@ -36,23 +37,24 @@ export type PlateProps = {
   meal: PlanMeal
   find: Finder
   onAnswers: (change: Partial<PlanAnswers>) => void
-  onAdd: (dish: LoggedDish) => Promise<string>
+  onAdd: (dish: LoggedDish, serving: OpenedServing) => Promise<string>
   onTakeOut: (id: string) => Promise<void>
   isLogged: (id: string) => boolean
-  /** Opens a page of the guide. */
-  onReason?: (topic: string) => void
   /** The dish of the plan this plate was opened on, and the way to put another one there for this one meal. */
-  planned?: { dish: PlannedDish; onChange: (dish: PlannedDish) => void }
+  planned?: { dish: PlannedDish; isTonight: boolean; onChange: (dish: PlannedDish, instead?: Record<string, string>) => void }
+  /** The way on from here. It gets the stop, which the plan only hears of once the slider has rested. */
+  footer?: (stop: Stop) => ReactNode
 }
 
 type Sheet = 'dishes' | 'eater' | 'moods' | 'equipment' | 'advantage' | null
 type Picked = { dish: CookbookDish; because: PlanReason[]; mood?: Mood; seen: string[] }
 
-export function Plate({ kit, plan, facts, wants, day, meal, find, onAnswers, onAdd, onTakeOut, isLogged, onReason, planned }: PlateProps) {
+export function Plate({ kit, plan, facts, wants, day, meal, find, onAnswers, onAdd, onTakeOut, isLogged, planned, footer }: PlateProps) {
   const { book, names, language } = kit, words = PLATE_WORDS[language], { answers } = plan
   const [stop, setStop] = useState<Stop>(answers.stop)
   const [eats, setEats] = useState<Eats>('self'), [sheet, setSheet] = useState<Sheet>(null)
   const [open, setOpen] = useState<{ start: OpenedServing; meal: PlanMeal; back?: string } | null>(null)
+  const [topic, onReason] = useState<string | null>(null)
   const [picked, setPicked] = useState<Picked | null>(null), [noneLeft, setNoneLeft] = useState(false)
   const [tipAt, setTipAt] = useState(0), [advantageAt, setAdvantageAt] = useState(0)
   const [added, setAdded] = useState<Record<string, { id: string; eats: Eats; serving: OpenedServing }>>({})
@@ -134,9 +136,9 @@ export function Plate({ kit, plan, facts, wants, day, meal, find, onAnswers, onA
     <button type="button" className={planned ? 'quiet-link' : 'main-button quiet'} aria-haspopup={hasMoods && !picked ? 'dialog' : undefined}
       onClick={() => picked && !noneLeft ? pick(picked.mood, picked.seen) : askMood()}>{picked && !noneLeft ? words.another : words.recommend}</button>
   )
-  const takeTonight = (next: PlannedDish) => {
+  const takeTonight = (next: PlannedDish, instead?: Record<string, string>) => {
     navigator.vibrate?.([10, 40, 14])
-    planned?.onChange(next)
+    planned?.onChange(next, instead)
     setPicked(null)
     setOpen(null)
   }
@@ -162,7 +164,7 @@ export function Plate({ kit, plan, facts, wants, day, meal, find, onAnswers, onA
           {noneLeft && <p className="reason">{words.noneLeft}</p>}
         </div>
         <div className="dish-ends">
-          {isOther && serving && <button type="button" className="main-button" onClick={() => takeTonight(forTonight(serving))}>{words.tonight}</button>}
+          {isOther && serving && <button type="button" className="main-button" onClick={() => takeTonight(forTonight(serving, planned.isTonight))}>{planned.isTonight ? words.tonight : words.takeIt}</button>}
           <button type="button" className={isOther ? 'main-button quiet' : 'main-button'} aria-haspopup="dialog" disabled={!dish} onClick={() => serving && setOpen({ start: serving, meal })}>{words.ingredients}</button>
           {!planned && recommendMe}
         </div>
@@ -207,10 +209,12 @@ export function Plate({ kit, plan, facts, wants, day, meal, find, onAnswers, onA
         onGuest={(next) => onAnswers({ guests: [next, ...answers.guests.slice(1)], stop })} />}
       {open && <IngredientsSheet key={open.start.dish.id} kit={kit} words={words} table={table} start={open.start} day={day} meal={open.meal} eats={eats} guest={theirs}
         back={open.back} find={find} isAdded={!!inDay(open.start.dish.id)}
-        onAdd={async (each, serving) => { const id = await onAdd(each); setAdded((now) => ({ ...now, [open.start.dish.id]: { id, eats, serving } })) }}
+        onAdd={async (each, serving) => { const id = await onAdd(each, serving); setAdded((now) => ({ ...now, [open.start.dish.id]: { id, eats, serving } })) }}
         onTakeOut={() => onTakeOut(added[open.start.dish.id].id)} onWay={(way) => onAnswers({ way, stop })}
-        onTonight={planned && open.meal === meal && eats === 'self' ? takeTonight : undefined}
+        isTonight={planned?.isTonight} onTake={planned && open.meal === meal && eats === 'self' ? takeTonight : undefined}
         onReason={onReason} onClose={() => setOpen(null)} />}
+      {topic && <GuideSheet topic={topic} onClose={() => onReason(null)} />}
+      {footer?.(stop)}
     </div>
   )
 }

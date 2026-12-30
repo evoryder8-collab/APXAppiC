@@ -26,7 +26,7 @@ export type PlateWords = {
   mains: string; breakfasts: string; snacks: string; allDishes: string
   feel: string; moods: Record<Mood | 'any', string>; otherStop: (from: string, to: string) => string; noneLeft: string
   meals: PerMeal; yours: PerMeal; inYours: PerMeal; guests: PerMeal; ours: PerMeal
-  add: (count: number, meal: PlanMeal) => string; addShare: (meal: PlanMeal) => string; takeOut: PerMeal; tonight: string; notSaved: string
+  add: (count: number, meal: PlanMeal) => string; addShare: (meal: PlanMeal) => string; takeOut: PerMeal; tonight: string; takeIt: string; notSaved: string
   goals: Record<keyof Goal, string>; goalIs: (amount: string) => string
   right: Record<Eats, string>; close1: string; far: string; fitsToo: Record<Eats, string>; asItIs: string
   apart: (grams: number, what: Nutrient, more: boolean) => string
@@ -81,7 +81,7 @@ const en: PlateWords = {
   ours: { breakfast: 'Breakfast for both of you', lunch: 'Lunch for both of you', dinner: 'Dinner for both of you', snack: 'A snack for both of you', post_workout: 'A meal for both of you' },
   add: (count, meal) => `Add all ${count} foods to ${en.meals[meal]}`, addShare: (meal) => `Add your part to ${en.meals[meal]}`,
   takeOut: { breakfast: 'Take it out of breakfast again', lunch: 'Take it out of lunch again', dinner: 'Take it out of dinner again', snack: 'Take it out of your snack again', post_workout: 'Take it out again' },
-  tonight: 'Take this one tonight', notSaved: 'This did not save. Try again.',
+  tonight: 'Take this one tonight', takeIt: 'Take this one', notSaved: 'This did not save. Try again.',
   goals: { protein: 'Protein', carbs: 'Carbs', fat: 'Fat', kcal: 'Calories' }, goalIs: (amount) => `goal ${amount}`,
   right: { self: 'Right on your goal.', guest: 'Right on their goal.', both: 'Right on your goal, both of you.' },
   close1: 'As close as this dish gets.', far: 'This dish cannot quite match your goal. Balance it later today, or take another one.',
@@ -133,7 +133,7 @@ const ro: PlateWords = {
   ours: { breakfast: 'Mic dejun pentru amândoi', lunch: 'Prânz pentru amândoi', dinner: 'Cină pentru amândoi', snack: 'Gustare pentru amândoi', post_workout: 'Masă pentru amândoi' },
   add: (count, meal) => `Adaugă cele ${roCount(count, 'aliment', 'alimente')} la ${ro.meals[meal]}`, addShare: (meal) => `Adaugă partea ta la ${ro.meals[meal]}`,
   takeOut: { breakfast: 'Scoate din micul dejun', lunch: 'Scoate din prânz', dinner: 'Scoate din cină', snack: 'Scoate din gustare', post_workout: 'Scoate din masă' },
-  tonight: 'Asta mănânc diseară', notSaved: 'Nu s-a salvat. Încearcă din nou.',
+  tonight: 'Asta mănânc diseară', takeIt: 'O iau pe asta', notSaved: 'Nu s-a salvat. Încearcă din nou.',
   goals: { protein: 'Proteine', carbs: 'Carbohidrați', fat: 'Grăsimi', kcal: 'Calorii' }, goalIs: (amount) => `din ${amount}`,
   right: { self: 'Exact pe obiectivul tău.', guest: 'Exact pe obiectivul lor.', both: 'Exact pe obiectivele voastre.' },
   close1: 'Mai aproape de atât nu ajunge mâncarea asta.', far: 'Mâncarea asta nu se potrivește chiar cu obiectivul. Echilibrează mai târziu azi sau alege alta.',
@@ -184,7 +184,7 @@ const th: PlateWords = {
   ours: { breakfast: 'มื้อเช้าสำหรับคุณทั้งสองคน', lunch: 'มื้อกลางวันสำหรับคุณทั้งสองคน', dinner: 'มื้อเย็นสำหรับคุณทั้งสองคน', snack: 'ของว่างสำหรับคุณทั้งสองคน', post_workout: 'มื้อสำหรับคุณทั้งสองคน' },
   add: (count, meal) => `เพิ่มอาหารทั้ง ${count} อย่างลงใน${th.meals[meal]}`, addShare: (meal) => `เพิ่มส่วนของคุณลงใน${th.meals[meal]}`,
   takeOut: { breakfast: 'เอาออกจากมื้อเช้า', lunch: 'เอาออกจากมื้อกลางวัน', dinner: 'เอาออกจากมื้อเย็น', snack: 'เอาออกจากของว่าง', post_workout: 'เอาออกจากมื้อนี้' },
-  tonight: 'คืนนี้กินจานนี้', notSaved: 'บันทึกไม่สำเร็จ ลองอีกครั้ง',
+  tonight: 'คืนนี้กินจานนี้', takeIt: 'เอาจานนี้', notSaved: 'บันทึกไม่สำเร็จ ลองอีกครั้ง',
   goals: { protein: 'โปรตีน', carbs: 'คาร์บ', fat: 'ไขมัน', kcal: 'แคลอรี' }, goalIs: (amount) => `เป้า ${amount}`,
   right: { self: 'ตรงเป้าหมายของคุณพอดี', guest: 'ตรงเป้าหมายของเขาพอดี', both: 'ตรงเป้าหมายของทั้งสองคนพอดี' },
   close1: 'ใกล้ที่สุดเท่าที่จานนี้ทำได้', far: 'จานนี้ปรับให้ตรงเป้าพอดีไม่ได้ ค่อยปรับในมื้อต่อไปวันนี้ หรือเลือกจานอื่น',

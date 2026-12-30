@@ -1,28 +1,47 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { accountAccessHasSponsoredAccess, clientPolicyForAccount } from '../../lib/coachAccess'
 import { planFacts, type KnownFacts } from '../../lib/cookbook/facts'
-import { knowing } from '../../lib/cookbook/flow'
+import { daysAhead, knowing, minutesOf, wentOn } from '../../lib/cookbook/flow'
+import { habit } from '../../lib/cookbook/learn'
 import type { GaveWay } from '../../lib/cookbook/limits'
 import { sameJSON } from '../../lib/cookbook/mergePlan'
 import { totals } from '../../lib/cookbook/plate'
-import { reasonLine } from '../../lib/cookbook/reasons'
 import { foodRow, mealItems } from '../../lib/cookbook/serving'
-import type { MealPlan, PlanMeal } from '../../lib/cookbook/types'
-import { displayFoodName, foodNeedsPrivateMaterialization, isPlannedPrescriptionFood, rankFoods, type FoodRecord } from '../../lib/food'
+import type { Cookbook, MealPlan, PlanMeal } from '../../lib/cookbook/types'
+import { displayFoodName, foodNeedsPrivateMaterialization, isPlannedPrescriptionFood, rankFoods, type ComposerFoodItem, type FoodRecord } from '../../lib/food'
 import { useLanguage } from '../../lib/i18n'
 import { mealBlockIdempotencyKey, mealSlotForBlock } from '../../lib/mealBlocks'
+import { usualMeals, type UsualMeal } from '../../lib/usualMeal'
 import { useStore } from '../../store/AppStore'
 import { useFoodStore } from '../../store/FoodStore'
 import type { LoggedDish } from './IngredientsSheet'
-import { loadKit, type PlateKit } from './kit'
+import { loadKit, withReasons, type PlateKit } from './kit'
 import type { Finder } from './MissingFood'
+import { savePlanMark } from './planMarks'
 import { think } from './think'
+
+/** What the app knows about the person, in the form the plan needs. Null until it is read, and without a daily target. */
+export function useFacts(foods: Cookbook['foods'] | undefined): KnownFacts | null {
+  const { data, appAccess, coachContext } = useStore(), food = useFoodStore()
+  // A page left open over night wakes up on the next day.
+  const [now, setNow] = useState(() => new Date())
+  useEffect(() => {
+    const look = () => { if (!document.hidden) setNow(new Date()) }
+    document.addEventListener('visibilitychange', look)
+    return () => document.removeEventListener('visibilitychange', look)
+  }, [])
+  const policy = clientPolicyForAccount(appAccess, coachContext)
+  const sponsored = accountAccessHasSponsoredAccess(appAccess) && !policy.can_create_custom_workouts
+  return useMemo(() => foods && food.ready
+    ? planFacts({ data, meals: food.meals, entries: food.entries, preferences: food.preferences, foods, policy, sponsored, now }) : null,
+  [foods, food.ready, data, food.meals, food.entries, food.preferences, policy.can_follow_coach_plan, policy.can_create_custom_workouts, sponsored, now]) // eslint-disable-line react-hooks/exhaustive-deps
+}
 
 /** What every place shares that shows the plan: the cookbook in this language, what the app knows about the person, and the plan
  * itself, which this keeps up to today. */
 export function usePlan() {
   const { language } = useLanguage()
-  const { data, appAccess, coachContext, mealPlan, changeMealPlan } = useStore(), food = useFoodStore(), running = mealPlan.plan
+  const { data, mealPlan, changeMealPlan } = useStore(), food = useFoodStore(), running = mealPlan.plan, owner = data.profile?.user_id
   const [read, setRead] = useState<PlateKit | null>(null), [failed, setFailed] = useState(false), [tries, setTries] = useState(0)
   useEffect(() => {
     let active = true
@@ -32,21 +51,15 @@ export function usePlan() {
   }, [language, tries])
   const kit = useMemo((): PlateKit | null => {
     const next = read && knowing(read, running, food.foods)
-    return next && next !== read ? { ...next, reason: (reason) => reasonLine(reason, next.guide, next.names, next.language) } : next
+    return next && next !== read ? withReasons(next) : next
   }, [read, running, food.foods])
 
-  // A page left open over night wakes up on the next day.
-  const [now, setNow] = useState(() => new Date())
-  useEffect(() => {
-    const look = () => { if (!document.hidden) setNow(new Date()) }
-    document.addEventListener('visibilitychange', look)
-    return () => document.removeEventListener('visibilitychange', look)
-  }, [])
-  const policy = clientPolicyForAccount(appAccess, coachContext)
-  const sponsored = accountAccessHasSponsoredAccess(appAccess) && !policy.can_create_custom_workouts, foods = kit?.book.foods
-  const known = useMemo((): KnownFacts | null => foods && food.ready
-    ? planFacts({ data, meals: food.meals, entries: food.entries, preferences: food.preferences, foods, policy, sponsored, now }) : null,
-  [foods, food.ready, data, food.meals, food.entries, food.preferences, policy.can_follow_coach_plan, policy.can_create_custom_workouts, sponsored, now]) // eslint-disable-line react-hooks/exhaustive-deps
+  const known = useFacts(kit?.book.foods)
+
+  /** What the person always has in a meal. The plan leaves that meal empty on purpose. */
+  const usual = useMemo(() => new Map((known?.facts.meals ?? []).filter(({ meal }) => habit(known!.facts.eaten ?? [], meal)).flatMap(({ meal }) =>
+    usualMeals({ kind: meal, date: known!.today, owner: owner ?? null, meals: food.meals, entries: food.entries, foods: new Map(food.foods.map((row) => [row.id, row])), preferences: food.preferences, limit: 1 })
+      .map((found): [PlanMeal, UsualMeal] => [meal, found]))), [known, owner, food.meals, food.entries, food.foods, food.preferences])
 
   const [gaveWay, setGaveWay] = useState<GaveWay[]>([]), book = kit?.book
   useEffect(() => {
@@ -55,13 +68,23 @@ export function usePlan() {
     void think(book, 'tended', running, known.today, known.facts).then((news) => {
       if (!active) return
       setGaveWay(news.gaveWay)
+      if (owner && wentOn(running, news.plan, known.today)) savePlanMark('goes-on', owner, daysAhead(news.plan, known.today).at(-1)!)
       // Changed or ended meanwhile: then this runs again, or there is nothing to keep up.
       if (!sameJSON(news.plan, running)) changeMealPlan((plan) => plan && sameJSON(plan, running) ? news.plan : plan)
     })
     return () => { active = false }
-  }, [running, known, book, changeMealPlan])
+  }, [running, known, book, changeMealPlan, owner])
   /** Changes the plan that runs. Without one nothing happens. */
   const change = useCallback((edit: (plan: MealPlan) => MealPlan) => changeMealPlan((plan) => plan && edit(plan)), [changeMealPlan])
+  /** No meals for this many days, or the end of a break with 0. When the plan moved on while this was worked out, it is done again. */
+  const takeBreak = async (days: number) => {
+    const { today, facts } = known!
+    for (let before = running; before;) {
+      const next = await (days ? think(book!, 'paused', before, today, days, facts) : think(book!, 'resumed', before, today, facts)), old = before
+      before = null
+      change((now) => { if (sameJSON(now, old)) return next; before = now; return now })
+    }
+  }
 
   const { widerSearch, lookupBarcode } = food
   const search = useCallback(async (query: string) => {
@@ -87,10 +110,11 @@ export function usePlan() {
     for (const { row } of dish.foods) rows.set(row.id, await rowOf(row))
     const items = mealItems(dish.foods.map(({ row, grams }) => [row.id, grams]), (id) => rows.get(id)!)
       .map((item) => ({ ...item, food: { ...item.food, name: displayFoodName(item.food, language) } }))
-    const { id } = await food.logMeal({ date: day, slot: mealSlotForBlock(dish.meal), name: dish.name, items, loggedAs: 'custom', idempotencyKey: mealBlockIdempotencyKey(crypto.randomUUID(), dish.meal) })
-    return id
+    return logItems(dish.meal, dish.name, items, day)
   }
-  return { language, kit, known, failed, again: () => setTries(tries + 1), stored: mealPlan, running, gaveWay, change, find, rowOf, log, food }
+  const logItems = async (meal: PlanMeal, name: string, items: ComposerFoodItem[], day: string): Promise<string> =>
+    (await food.logMeal({ date: day, slot: mealSlotForBlock(meal), name, items, loggedAs: 'custom', idempotencyKey: mealBlockIdempotencyKey(crypto.randomUUID(), meal) })).id
+  return { owner, language, kit, known, failed, again: () => setTries(tries + 1), stored: mealPlan, running, usual, gaveWay, begin: changeMealPlan, change, takeBreak, find, rowOf, log, logItems, food }
 }
 export type PlanDesk = ReturnType<typeof usePlan>
 
@@ -102,7 +126,7 @@ export function plannedMeal(kit: PlateKit, plan: MealPlan, day: string, meal: Pl
   const name = names.dishes[planned.dish] ?? plan.recipes.find(({ id }) => `own:${id}` === planned.dish)?.name ?? planned.dish
   const foods = planned.foods.filter(([key]) => book.foods[key])
   return {
-    day, meal, planned, dish, name, totals: totals(foods, book),
+    day, meal, planned, dish, name, totals: totals(foods, book), minutes: minutesOf(planned, book),
     logged: { name, meal, foods: foods.map(([key, grams]) => ({ row: rows.find(({ id }) => id.toLowerCase() === key) ?? foodRow(key, book.foods[key], names.foods[key] ?? key), grams })) } satisfies LoggedDish,
   }
 }
