@@ -9,7 +9,7 @@ struct IngredientSheet: View {
     let book: Cookbook
     let words: Cookbook.Words
     let save: (MealPlan) -> Void
-    let log: ([MealPlan.Portion], _ meal: String) -> Void
+    let log: PlateView.Log
 
     @State private var opened: (table: PlanTable, serving: PlateServing)?
     @State private var isAdded = false
@@ -24,10 +24,7 @@ struct IngredientSheet: View {
                         start: opened.serving, table: opened.table, day: day, meal: meal, eats: .myself, say: PlateSay(words: words), recipes: plan.recipes,
                         isAdded: isAdded, changeWay: { way in keep { $0.answers.way = way } },
                         changed: { serving in keep { Self.put(serving, day, meal, into: &$0, facts, book) } },
-                        add: { serving in
-                            log(serving.mine, meal)
-                            isAdded = true
-                        }
+                        add: { serving in isAdded = await log(serving.mine, meal, PlateSay(words: words).dish(serving.dish, recipes: plan.recipes)) }
                     )
                 }
             }

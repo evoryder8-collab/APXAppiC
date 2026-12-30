@@ -161,10 +161,10 @@ struct MealPlanWeek: View {
         switch page {
         case .foods(let spot):
             IngredientSheet(day: spot.day, meal: spot.meal, plan: plan, facts: table.facts, book: table.book, words: table.words,
-                            save: replace, log: { log($0, $1, spot.day) })
+                            save: replace, log: { await log($0, $1, $2, on: spot.day) })
         case .simpler(let spot):
             PlateView(purpose: .single(day: spot.day, meal: spot.meal), plan: plan, facts: table.facts, book: table.book, words: table.words,
-                      save: replace, log: { log($0, $1, spot.day) }, done: { self.page = nil })
+                      today: today, save: replace, log: { await log($0, $1, $2, on: spot.day) }, done: { self.page = nil })
                 .apexTaskSheet()
         case .swap(let spot): MealPlanSwap(desk: desk, table: table, plan: plan, spot: spot)
         case .shopping: MealPlanShopping(desk: desk, table: table, plan: plan)
@@ -178,15 +178,15 @@ struct MealPlanWeek: View {
             if PlanTools.keepsDishes(opened.answers, next.answers) {
                 await desk.change(session) { PlanMerge.plan(from: opened, to: next, onto: $0, book: book) }
             } else { // a tool that is gone can leave meals behind that nobody here can cook
-                await desk.plan(session) {
-                    MealPlanFlow.answered($0, PlanMerge.plan(from: opened, to: next, onto: $0, book: book).answers, today: today, facts, book)
-                }
+                await desk.plan(session) { MealPlanFlow.answered($0, from: opened, to: next, today: today, facts, book) }
             }
         }
     }
 
-    private func log(_ portions: [MealPlan.Portion], _ meal: String, _ day: String) {
-        Task { if await desk.log(session, portions, as: meal, on: day) { page = nil } }
+    private func log(_ portions: [MealPlan.Portion], _ meal: String, _ name: String, on day: String) async -> Bool {
+        let isIn = await desk.log(session, portions, named: name, as: meal, on: day)
+        if isIn { page = nil }
+        return isIn
     }
 
     private func change(_ edit: () -> Void) { withAnimation(reduceMotion ? nil : .snappy(duration: 0.3), edit) }

@@ -64,19 +64,24 @@ final class MealPlanDesk {
         guard let plan = draft ?? session.mealPlan?.plan else { return false }
         isPlanning = true
         defer { isPlanning = false }
-        let next = await Task.detached(priority: .userInitiated) { fill(plan) }.value
+        var done = (from: plan, filled: await Task.detached(priority: .userInitiated) { fill(plan) }.value)
+        // Another change came in meanwhile.
+        while draft == nil, let now = session.mealPlan?.plan, now != done.from {
+            done = (now, await Task.detached(priority: .userInitiated) { fill(now) }.value)
+        }
+        let (start, next) = done
         guard await keep(session, { now in
             guard let now else { return draft == nil ? nil : next.plan }
-            return now == plan ? next.plan : fill(now).plan
+            return now == start ? next.plan : fill(now).plan
         }) else { return false }
         gaveWay = next.gaveWay
         return true
     }
 
-    func log(_ session: AppSession, _ portions: [MealPlan.Portion], as meal: String, on day: String) async -> Bool {
+    func log(_ session: AppSession, _ portions: [MealPlan.Portion], named name: String, as meal: String, on day: String) async -> Bool {
         guard let table else { return false }
         do {
-            try await session.logPlannedMeal(portions, as: meal, on: day, table.book, table.words)
+            try await session.logPlannedMeal(portions, named: name, as: meal, on: day, table.book, table.words)
             return true
         } catch {
             tell(error)

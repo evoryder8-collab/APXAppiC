@@ -6,7 +6,7 @@ struct PlateSheets: View {
     let model: PlateModel
     let say: PlateSay
     @Binding var advantage: Int
-    let log: ([MealPlan.Portion], _ meal: String) -> Void
+    let log: PlateView.Log
     let take: (MealPlan.Dish) -> Void
 
     var body: some View {

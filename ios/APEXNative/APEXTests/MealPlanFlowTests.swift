@@ -152,6 +152,23 @@ final class MealPlanFlowTests: XCTestCase {
         XCTAssertNil(MealPlanFlow.tended(next, today: today, known, book).goesOnUntil)
     }
 
+    /// The oven goes, and on the same plate another dish is taken for tomorrow. One new week holds both.
+    func testADishTakenTogetherWithNewAnswersStaysInTheNewWeek() throws {
+        let known = facts(at: "09:00"), book = try book(), opened = try week(known), spot = MealPlanFlow.Spot(day: day(1), meal: "dinner")
+        var poor = opened
+        poor.answers.appliances.removeAll { $0 == "oven" }
+        XCTAssertFalse(PlanTools.keepsDishes(opened.answers, poor.answers))
+        var taken = try XCTUnwrap(PlanDay.alternatives(poor, spot.day, spot.meal, known, book).last { $0.missing == nil }).planned
+        taken.mine = true
+        let next = MealPlanFlow.swapped(poor, spot, to: taken), now = MealPlanFlow.crossed(opened, "chickpeas_tin", on: today)
+        let done = MealPlanFlow.answered(now, from: opened, to: next, today: today, known, book).plan
+        XCTAssertEqual(done.days[spot.day]?[spot.meal], taken)
+        XCTAssertEqual(done.swaps, next.swaps)
+        XCTAssertEqual(done.answers, next.answers)
+        XCTAssertEqual(done.bought, now.bought, "What another device changed meanwhile stays")
+        XCTAssertTrue(done.days.values.flatMap(\.values).allSatisfy { PlanTools.cooked($0.dish, done, book)?.missing == nil }, "And the rest of the week can be cooked")
+    }
+
     func testADishOfANewerAppStaysAsItIs() throws {
         let known = facts(at: "09:00"), book = try book()
         var plan = try week(known)

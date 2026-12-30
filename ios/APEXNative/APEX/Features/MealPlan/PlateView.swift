@@ -18,15 +18,20 @@ struct PlateView: View {
         var id: Self { self }
     }
 
+    /// Puts a plate into the food log as this meal, under the name of its dish. False when that did not work.
+    typealias Log = @MainActor (_ portions: [MealPlan.Portion], _ meal: String, _ name: String) async -> Bool
+
     let purpose: Purpose
     let plan: MealPlan
     let facts: PlanFacts
     let book: Cookbook
     let words: Cookbook.Words
+    /// The day of the account, which is not always the one of the phone.
+    let today: String
     /// After every choice of the person, the plan with the choice in it.
     let save: (MealPlan) -> Void
     /// "Add all 9 foods to dinner"
-    let log: ([MealPlan.Portion], _ meal: String) -> Void
+    let log: Log
     let done: () -> Void
 
     @State private var model: PlateModel
@@ -38,11 +43,10 @@ struct PlateView: View {
     @State private var isPlateGone = false
     @State private var language = LanguageState.shared
 
-    init(purpose: Purpose, plan: MealPlan, facts: PlanFacts, book: Cookbook, words: Cookbook.Words, save: @escaping (MealPlan) -> Void,
-         log: @escaping ([MealPlan.Portion], _ meal: String) -> Void, done: @escaping () -> Void) {
-        (self.purpose, self.plan, self.facts, self.book, self.words) = (purpose, plan, facts, book, words)
+    init(purpose: Purpose, plan: MealPlan, facts: PlanFacts, book: Cookbook, words: Cookbook.Words, today: String, save: @escaping (MealPlan) -> Void,
+         log: @escaping Log, done: @escaping () -> Void) {
+        (self.purpose, self.plan, self.facts, self.book, self.words, self.today) = (purpose, plan, facts, book, words, today)
         (self.save, self.log, self.done) = (save, log, done)
-        let today = Date.now.formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day())
         _model = State(initialValue: PlateModel(purpose, plan, facts, book, today: today, save: save))
     }
 
@@ -108,7 +112,7 @@ struct PlateView: View {
                 .modifier(PlateRoomLight(light: model.light))
         }
         .task { model.open() }
-        .onChange(of: plan) { _, next in model.adopt(next) }
+        .onChange(of: plan) { _, next in model.adopt(next, save: save) }
         .onDisappear { model.rest() }
     }
 

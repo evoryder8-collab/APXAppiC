@@ -93,6 +93,32 @@ final class PlateScreenTests: XCTestCase {
         XCTAssertEqual(kept.days["2026-12-31"], plan.days["2026-12-31"])
     }
 
+    /// The way to keep a choice knows the plan it was made on, and the plan changes while the plate is open.
+    func testAPlanThatComesBackBringsItsOwnWayToKeepAChoice() async throws {
+        let model = await model(.single(day: Self.day, meal: "dinner"))
+        model.choose(appliances: ["hob"])
+        XCTAssertEqual(saved.count, 1)
+        var later: [MealPlan] = []
+        model.adopt(try XCTUnwrap(saved.last)) { later.append($0) }
+        let dish = try XCTUnwrap(model.shown?.serving.chosen())
+        model.take(dish)
+        XCTAssertEqual(saved.count, 1, "The way of the old plan would put the old week back")
+        XCTAssertEqual(later.last?.days[Self.day]?["dinner"], dish)
+        XCTAssertEqual(later.last?.answers.appliances, ["hob"])
+    }
+
+    func testALateRecommendationDoesNotCoverWhatWasChosenMeanwhile() async throws {
+        let model = await model()
+        let asking = Task { await model.recommend(nil, seen: []) }
+        while !model.isLooking { await Task.yield() }
+        model.choose(kitchens: ["thai"])
+        await asking.value
+        XCTAssertNil(model.picked)
+        XCTAssertFalse(model.isLooking)
+        await laid(model) { $0.shown?.serving.dish.kitchen == "thai" }
+        XCTAssertEqual(model.shown?.serving.dish.kitchen, "thai")
+    }
+
     func testRecommendMeShowsOneDishAndNeverTheSameTwice() async throws {
         let model = await model()
         let moods = await model.moods()

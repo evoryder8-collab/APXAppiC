@@ -441,6 +441,24 @@ final class MealPlanStoreTests: XCTestCase {
         await app.signOut()
     }
 
+    /// The plan has another dish for this evening than the one that was open on the plate.
+    func testWhatIsLoggedHasTheNameOfTheDishThatWasOpenAndEveryFoodOfIt() async throws {
+        let phone = try await StubPhone(signInAge: 600), app = try await start(phone), old = plan("AR136")
+        let (book, words) = (try XCTUnwrap(Cookbook.shared), try XCTUnwrap(Cookbook.words(.english)))
+        try await app.changeMealPlan { _ in old }
+        let shelf = Food(id: UUID().uuidString.lowercased(), ownerUserID: nil, name: "From the shelf", namesI18n: [:], source: "open_food_facts",
+                         nutritionBasis: "per_100g", preparationState: "as_sold", kcal100: 350, protein100: 12, carbs100: 70, fat100: 2, confidence: "complete")
+        app.keepPlanFood(shelf)
+        app.data.foods = [] // what a server load does to a food that nobody has logged yet
+        let day = app.data.accountDay(), before = Set(app.data.loggedMeals.map(\.id))
+        try await app.logPlannedMeal([.init("pasta_dry", 80), .init(shelf.id, 50)], named: "Sunday pasta", as: "dinner", on: day, book, words)
+        let logged = try XCTUnwrap(app.data.loggedMeals.first { !before.contains($0.id) })
+        XCTAssertEqual(logged.displayName, "Sunday pasta")
+        let foods = app.data.loggedFoodEntries.filter { $0.mealID == logged.id }.map(\.snapshotName)
+        XCTAssertTrue(foods.count == 2 && foods.contains("From the shelf"), "\(foods)")
+        await app.signOut()
+    }
+
     /// Two people, one phone. The second one gets neither the plan nor the "there is none" of the first.
     func testTheNextAccountOnThisPhoneStartsWithoutAnAnswer() async throws {
         let first = plan("AR136"), next = UUID(), phone = try await StubPhone(signInAge: 600)

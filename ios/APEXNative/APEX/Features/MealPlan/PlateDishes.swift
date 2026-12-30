@@ -8,7 +8,7 @@ struct PlateDishes: View {
     @State private var opened: Cookbook.Dish?
     let model: PlateModel
     let say: PlateSay
-    let log: ([MealPlan.Portion], _ meal: String) -> Void
+    let log: PlateView.Log
     let take: (MealPlan.Dish) -> Void
 
     private static let groups = [(name: "Lunch and dinner", meals: ["lunch", "dinner"]), (name: "Breakfast", meals: ["breakfast"]), (name: "Snacks", meals: ["snack"])]
@@ -43,7 +43,7 @@ struct PlateDishes: View {
         .navigationDestination(isPresented: Binding { opened != nil } set: { if !$0 { opened = nil } }) {
             if let opened { PlateIngredients(dish: opened, model: model, say: say, log: log, take: take) }
         }
-        .task { await weigh(dishes) }
+        .task(id: model.room?.table.plan.answers) { await weigh(dishes) }
     }
 
     private func weigh(_ dishes: [Cookbook.Dish]) async {
@@ -93,7 +93,7 @@ struct PlateIngredients: View {
     let dish: Cookbook.Dish
     let model: PlateModel
     let say: PlateSay
-    let log: ([MealPlan.Portion], _ meal: String) -> Void
+    let log: PlateView.Log
     let take: (MealPlan.Dish) -> Void
 
     var body: some View {
@@ -107,8 +107,7 @@ struct PlateIngredients: View {
                     // The dish the plan already has here was taken knowingly.
                     have: model.planned?.dish == dish.id ? nil : { model.choose(appliances: $0) },
                     add: { serving in
-                        log(serving.mine, meal)
-                        model.added(serving, as: dish.id)
+                        if await log(serving.mine, meal, say.dish(dish, recipes: model.plan.recipes)) { model.added(serving, as: dish.id) }
                     },
                     take: model.isSingle && model.eats == .myself && meal == model.meal ? take : nil, isTonight: model.isTonight
                 )

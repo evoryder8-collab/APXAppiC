@@ -305,13 +305,16 @@ struct PlateView: View {
     let facts: PlanFacts
     let book: Cookbook
     let words: Cookbook.Words
+    let today: String                          // the day of the account
     let save: (MealPlan) -> Void               // after every choice of the person, the plan with the choice in it
-    let log: ([MealPlan.Portion], _ meal: String) -> Void // "Add all 9 foods to dinner"
+    let log: Log                               // "Add all 9 foods to dinner": the foods, the meal and the name of the dish that was open.
+                                               // It answers whether that worked, and only then the page says "Added"
     let done: () -> Void
 }
 ```
 
 - `PlateView` builds the dinner of today, `IngredientSheet` and the dish picture `DishPhoto(dish:book:size:)`. The week uses `DishPhoto` and `IngredientSheet` too, so both stay in files of their own.
+- `save` knows the plan it was made on, so with every new `plan` the plate takes the new `save` as well.
 - The flow owns `MealPlanHome`, the one door every other screen opens: it shows the setup without a plan and the week with one. `save` ends in `session.changeMealPlan`, `log` in the way a planned meal is logged today.
 - After `save` in `setUp` or `change` the flow fills the week (`PlanWeek.fillPlan`) away from the main actor.
 - Until both parts are merged, the flow works with a plain stand-in of `PlateView` in a file `PlateStandIn.swift`, which goes at the merge.

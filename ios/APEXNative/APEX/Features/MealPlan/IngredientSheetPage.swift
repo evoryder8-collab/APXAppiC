@@ -12,12 +12,14 @@ struct IngredientPage: View {
     let say: PlateSay
     var recipes: [MealPlan.Recipe] = []
     let isAdded: Bool
-    let changeWay: (MealPlan.Way) -> Void
+    /// The plate this page belongs to takes the way of cooking over. Without one it is for this meal only.
+    var changeWay: ((MealPlan.Way) -> Void)?
     /// Takes the tools at home when the person has a missing one after all. Without it the page only says what is missing.
     var have: (([String]) -> Void)?
     /// After every change.
     var changed: ((PlateServing) -> Void)?
-    let add: (PlateServing) -> Void
+    /// Comes back once the plate is in the day, or when that failed.
+    let add: @MainActor (PlateServing) async -> Void
     /// Puts the dish into the plan for this one meal.
     var take: ((MealPlan.Dish) -> Void)?
     var isTonight = true
@@ -30,14 +32,16 @@ struct IngredientPage: View {
     /// The way the tools at home cook it, also one that was named here.
     @State private var dish: Cookbook.Dish
     @State private var isTakenAnyway = false
+    /// On its way into the day. Nothing moves until it is there.
+    @State private var isAdding = false
     /// Foods from the search or a scan, by the key they have on this plate.
     @State private var others: [String: Food] = [:]
 
     private struct Missing: Hashable { let food: String }
 
     init(start: PlateServing, table: PlanTable, day: String, meal: String, eats: PlateEats, guest: PlanFacts? = nil, say: PlateSay,
-         recipes: [MealPlan.Recipe] = [], isAdded: Bool, changeWay: @escaping (MealPlan.Way) -> Void, have: (([String]) -> Void)? = nil,
-         changed: ((PlateServing) -> Void)? = nil, add: @escaping (PlateServing) -> Void,
+         recipes: [MealPlan.Recipe] = [], isAdded: Bool, changeWay: ((MealPlan.Way) -> Void)? = nil, have: (([String]) -> Void)? = nil,
+         changed: ((PlateServing) -> Void)? = nil, add: @escaping @MainActor (PlateServing) async -> Void,
          take: ((MealPlan.Dish) -> Void)? = nil, isTonight: Bool = true) {
         (self.start, self.table, self.day, self.meal, self.eats, self.guest) = (start, table, day, meal, eats, guest)
         (self.say, self.recipes, self.isAdded, self.changeWay, self.changed) = (say, recipes, isAdded, changeWay, changed)
@@ -61,6 +65,7 @@ struct IngredientPage: View {
             if !cautions.isEmpty { PlateCautions(texts: cautions).padding(.top, 14) }
             cooking
         } footer: { ends }
+        .disabled(isAdding)
         .navigationDestination(item: $missing) { gone in
             IngredientMissing(name: name(gone.food), standIns: table.standIns(for: gone.food, in: now), book: table.book, say: say) { found in
                 missing = nil
@@ -222,8 +227,14 @@ struct IngredientPage: View {
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("ingredients-added")
         } else if eats != .guest {
-            Button(now.pot == nil ? say.add(now.foods.count, to: meal) : say.addPart(to: meal)) { add(now) }
-                .accessibilityIdentifier("ingredients-add")
+            Button(now.pot == nil ? say.add(now.foods.count, to: meal) : say.addPart(to: meal)) {
+                isAdding = true
+                Task {
+                    await add(now)
+                    isAdding = false
+                }
+            }
+            .accessibilityIdentifier("ingredients-add")
         }
         if let take, others.isEmpty {
             Button(language.text(isTonight ? "Take this one tonight" : "Take this one")) { take(now.chosen(isTonight: isTonight)) }
@@ -247,7 +258,7 @@ struct IngredientPage: View {
 
     private func choose(_ way: MealPlan.Way) {
         guard way != now.way else { return }
-        changeWay(way)
+        changeWay?(way)
         guard now.pot != nil, let guest else { return change(now.fitted(table, way: way)) }
         change(table.with(way).serving(start.dish, day, meal, with: guest))
     }

@@ -92,8 +92,14 @@ struct MealPlanSettings: View {
         })
         switch page {
         case .cooking:
-            PlateView(purpose: .change, plan: changed ?? plan, facts: table.facts, book: table.book, words: table.words, save: { changed = $0 },
-                      log: { portions, meal in Task { await desk.log(session, portions, as: meal, on: session.data.accountDay()) } }, done: { self.page = nil })
+            PlateView(purpose: .change, plan: changed ?? plan, facts: table.facts, book: table.book, words: table.words,
+                      today: session.data.accountDay(),
+                      save: {
+                          changed = $0
+                          // The slider's last move is told once the page is gone, after `onDismiss`.
+                          if self.page == nil { apply() }
+                      },
+                      log: { await desk.log(session, $0, named: $2, as: $1, on: session.data.accountDay()) }, done: { self.page = nil })
                 .apexTaskSheet()
         case .tools:
             MealPlanPage(title: language.text("What's in your kitchen?"),
@@ -112,11 +118,7 @@ struct MealPlanSettings: View {
         changed = nil
         guard next.answers != plan.answers else { return }
         let (today, facts, book) = (session.data.accountDay(), table.facts, table.book)
-        Task {
-            await desk.plan(session) {
-                MealPlanFlow.answered($0, PlanMerge.plan(from: opened, to: next, onto: $0, book: book).answers, today: today, facts, book)
-            }
-        }
+        Task { await desk.plan(session) { MealPlanFlow.answered($0, from: opened, to: next, today: today, facts, book) } }
     }
 
     private func pause(_ days: Int) {

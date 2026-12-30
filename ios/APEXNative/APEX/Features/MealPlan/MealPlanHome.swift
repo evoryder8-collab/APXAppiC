@@ -79,8 +79,8 @@ struct MealPlanHome: View {
         }
     }
 
-    private func log(_ portions: [MealPlan.Portion], _ meal: String) {
-        Task { await desk.log(session, portions, as: meal, on: session.data.accountDay()) }
+    private func log(_ portions: [MealPlan.Portion], _ meal: String, _ name: String) async -> Bool {
+        await desk.log(session, portions, named: name, as: meal, on: session.data.accountDay())
     }
 
     private func light(of plan: MealPlan?) -> PlateLight {

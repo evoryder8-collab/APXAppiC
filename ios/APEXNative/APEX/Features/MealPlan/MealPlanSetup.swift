@@ -13,7 +13,7 @@ struct MealPlanSetup: View {
     @State private var hasTicked = false
     let table: MealPlanDesk.Table
     @Binding var draft: MealPlan
-    let log: ([MealPlan.Portion], _ meal: String) -> Void
+    let log: PlateView.Log
     let make: () -> Void
     let close: () -> Void
 
@@ -43,7 +43,7 @@ struct MealPlanSetup: View {
                 case .table:
                     page { MealPlanGuestQuestion(guests: $draft.answers.guests) } footer: { next() }
                 case .plate:
-                    PlateView(purpose: .setUp, plan: draft, facts: table.facts, book: table.book, words: table.words,
+                    PlateView(purpose: .setUp, plan: draft, facts: table.facts, book: table.book, words: table.words, today: session.data.accountDay(),
                               save: { draft = $0 }, log: log, done: make)
                 }
             }
