@@ -7,7 +7,7 @@ import { addDays, daysBetween, inOrder, minuteOfDay } from './numbers.ts'
 import { guestFacts, otherFood } from './serving.ts'
 import { MEALS } from './shopping.ts'
 import { setTable, weighAgain } from './table.ts'
-import type { Allergen, Cookbook, CookbookWords, MealPlan, PlanAnswers, PlanMeal, PlannedDish } from './types.ts'
+import type { Allergen, Cookbook, CookbookWords, MealPlan, OwnRecipe, PlanAnswers, PlanMeal, PlannedDish } from './types.ts'
 import { clearPlan, fillPlan } from './week.ts'
 
 /** What the screens around the plate decide: which meal comes next, when the plan goes on by itself, and what a swap or a break
@@ -99,14 +99,24 @@ export const halfADay = (facts: PlanFacts): PlanMeal | undefined => {
   return on.reduce((sum, meal) => sum + mealShare(meal, on), 0) < 1 - 1e-6 ? on.find((meal) => mealShare(meal, on) === 0.5) : undefined
 }
 
-/** Puts another dish there. The old one, or a food that was taken off the same dish, counts as swapped away (learn.ts). */
-export function swapped(plan: MealPlan, { day, meal }: Spot, to: PlannedDish): MealPlan {
+/** A food that was taken off a planned dish counts as swapped away, once a meal (learn.ts). */
+export function tookOff(plan: MealPlan, { day, meal }: Spot, foods: PlannedDish['foods']): MealPlan {
   const old = plan.days[day]?.[meal]
-  const gone = !old ? [] : old.dish !== to.dish ? [undefined] : old.foods.map(([food]) => food).filter((food) => !to.foods.some(([key]) => key === food))
-  return {
-    ...plan, swaps: [...plan.swaps, ...gone.map((food) => ({ day, meal, dish: old!.dish, ...(food && { food }) }))],
-    days: { ...plan.days, [day]: { ...plan.days[day], [meal]: to } },
-  }
+  const gone = (old?.foods ?? []).map(([food]) => food).filter((food) => !foods.some(([key]) => key === food)
+    && !plan.swaps.some((swap) => swap.day === day && swap.meal === meal && swap.food === food))
+  return gone.length ? { ...plan, swaps: [...plan.swaps, ...gone.map((food) => ({ day, meal, dish: old!.dish, food }))] } : plan
+}
+
+/** Puts a dish there, only this once. */
+export function placed(plan: MealPlan, spot: Spot, to: PlannedDish): MealPlan {
+  const { day, meal } = spot, next = plan.days[day]?.[meal]?.dish === to.dish ? tookOff(plan, spot, to.foods) : plan
+  return { ...next, days: { ...plan.days, [day]: { ...plan.days[day], [meal]: to } } }
+}
+
+/** Another dish, because the person does not want this one. After the second time the plan stops offering it (learn.ts). */
+export function swapped(plan: MealPlan, spot: Spot, to: PlannedDish): MealPlan {
+  const old = plan.days[spot.day]?.[spot.meal]?.dish, next = placed(plan, spot, to)
+  return old && old !== to.dish ? { ...next, swaps: [...next.swaps, { ...spot, dish: old }] } : next
 }
 
 /** Something that was swapped away may come again. */
@@ -120,15 +130,47 @@ export function paused(plan: MealPlan, today: string, days: number, facts: PlanF
   return fillPlan({ ...plan, days: kept }, back, WEEK, { ...facts, now: undefined }, book).plan
 }
 
-/** The day the plan starts again, while today has no meals and a later day has. */
-export const startsAgain = (plan: MealPlan, today: string): string | null => {
+/** The day the plan starts again, during a break: today has nothing although there is still something to eat. */
+export const startsAgain = (plan: MealPlan, today: string, facts: PlanFacts): string | null => {
   const [first] = daysAhead(plan, today)
-  return first && first > today ? first : null
+  return first && first > today && facts.meals.some(({ meal }) => stillToCome(today, meal, facts)) ? first : null
+}
+
+/** The break ends now. The days that were planned for later stay. */
+export function resumed(plan: MealPlan, today: string, facts: PlanFacts, book: Cookbook): MealPlan {
+  const [first] = daysAhead(plan, today)
+  return first && first > today ? fillPlan(plan, today, daysBetween(today, first), facts, book).plan : plan
+}
+
+/** The next meal of the week this recipe is for. */
+export const placeFor = (recipe: OwnRecipe, plan: MealPlan, today: string, facts: PlanFacts): Spot | null => {
+  const day = daysAhead(plan, today).find((each) => plan.days[each][recipe.meal] && (each > today || stillToCome(each, recipe.meal, facts)))
+  return day ? { day, meal: recipe.meal } : null
+}
+
+/** A changed recipe is weighed anew where it already stands in the week. */
+export function withRecipe(plan: MealPlan, recipe: OwnRecipe, today: string, facts: PlanFacts, book: Cookbook): MealPlan {
+  const isKnown = plan.recipes.some(({ id }) => id === recipe.id)
+  const next = { ...plan, recipes: isKnown ? plan.recipes.map((each) => each.id === recipe.id ? recipe : each) : [...plan.recipes, recipe], days: { ...plan.days } }
+  const table = isKnown ? setTable(next, facts, book) : null
+  for (const day of table ? daysAhead(plan, today) : []) {
+    for (const meal of MEALS) {
+      const planned = plan.days[day][meal]
+      if (planned?.dish === `own:${recipe.id}` && (day > today || stillToCome(day, meal, facts))) {
+        next.days[day] = { ...next.days[day], [meal]: weighAgain({ ...planned, hand: undefined }, goalOf(day, meal, facts), null, table!) }
+      }
+    }
+  }
+  return next
 }
 
 /** The first day of the list the person is working on. A list started on Wednesday is the same list on Friday. */
 export const listStart = (plan: MealPlan, today: string): string =>
   Object.keys(plan.bought).filter((day) => plan.bought[day].length && day <= today && daysBetween(day, today) < WEEK).sort(inOrder).at(-1) ?? today
+
+/** A fresh list from today. What was crossed off the old one is at home by now. */
+export const newList = (plan: MealPlan, today: string): MealPlan =>
+  ({ ...plan, bought: Object.fromEntries(Object.entries(plan.bought).filter(([day]) => day >= today)) })
 
 export function crossed(plan: MealPlan, food: string, list: string): MealPlan {
   const { [list]: before = [], ...others } = plan.bought

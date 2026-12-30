@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import * as flow from '../src/lib/cookbook/flow.ts'
+import { alternatives } from '../src/lib/cookbook/day.ts'
 import { goalOf, type EatenMeal, type PlanFacts } from '../src/lib/cookbook/goal.ts'
 import { learnSwaps } from '../src/lib/cookbook/learn.ts'
 import { addDays } from '../src/lib/cookbook/numbers.ts'
@@ -66,23 +67,31 @@ test('new answers fill the days again, but not what was chosen or is over, and o
 test('a swap is remembered, a food that was taken off counts by itself, and both can come back', () => {
   const spot = { day: today, meal: 'dinner' as const }, old = plan.days[today].dinner!, food = old.foods[0][0]
   const without: PlannedDish = { ...old, foods: old.foods.slice(1) }
-  let next = flow.swapped(plan, spot, { ...old, dish: 'mediterranean-0', mine: true })
+  const next = flow.swapped(plan, spot, { ...old, dish: 'mediterranean-0', mine: true })
   assert.deepEqual(next.swaps, [{ day: today, meal: 'dinner', dish: old.dish }])
-  next = flow.swapped(flow.swapped(flow.swapped(next, spot, old), spot, without), spot, old)
-  next = flow.swapped(next, spot, without)
-  assert.deepEqual(learnSwaps(next).foods, [food])
-  assert.deepEqual(learnSwaps(flow.broughtBack(next, { food })).foods, [])
-  const twice = flow.swapped(flow.swapped(next, spot, { ...old, dish: 'x' }), spot, old)
-  assert.ok(learnSwaps({ ...twice, swaps: [...twice.swaps, { day: today, meal: 'dinner', dish: old.dish }] }).dishes.includes(old.dish))
-  assert.deepEqual(learnSwaps(flow.broughtBack(twice, { dish: old.dish })).foods, [food], 'bringing back a dish leaves the foods')
+  assert.deepEqual(flow.placed(plan, spot, { ...old, dish: 'mediterranean-0' }).swaps, [], 'only tonight is no swap')
+  const once = flow.tookOff(flow.placed(plan, spot, without), spot, without.foods)
+  assert.deepEqual(once.swaps, [{ day: today, meal: 'dinner', dish: old.dish, food }], 'the same dinner counts once')
+  assert.deepEqual(learnSwaps(once).foods, [])
+  const other = { day: addDays(today, 1), meal: 'dinner' as const }
+  const twice = flow.placed({ ...once, days: { ...once.days, [other.day]: { dinner: old } } }, other, without)
+  assert.deepEqual(learnSwaps(twice).foods, [food])
+  assert.deepEqual(learnSwaps(flow.broughtBack(twice, { food })).foods, [])
+  const again = { ...twice, swaps: [...twice.swaps, ...next.swaps, ...next.swaps] }
+  assert.deepEqual(learnSwaps(again).dishes, [old.dish])
+  assert.deepEqual(learnSwaps(flow.broughtBack(again, { dish: old.dish })), { foods: [food], dishes: [] }, 'bringing back a dish leaves the foods')
 })
 
 test('a break has no meals until its last day, and the plan does not fill it', () => {
   const rest = flow.paused(plan, today, 5, facts, book), back = addDays(today, 5)
-  assert.equal(flow.startsAgain(rest, today), back)
+  assert.equal(flow.startsAgain(rest, today, facts), back)
   assert.deepEqual(flow.daysAhead(rest, today), Array.from({ length: 7 }, (_, i) => addDays(back, i)))
-  assert.equal(flow.startsAgain(flow.tended(rest, addDays(today, 2), facts, book).plan, addDays(today, 2)), back)
-  assert.equal(flow.startsAgain(plan, today), null)
+  const later = addDays(today, 2), still = flow.tended(rest, later, facts, book).plan
+  assert.equal(flow.startsAgain(still, later, facts), back)
+  assert.equal(flow.startsAgain(plan, today, facts), null)
+  const early = flow.resumed(still, later, facts, book)
+  assert.deepEqual(flow.daysAhead(early, later).slice(0, 3), [later, addDays(later, 1), addDays(later, 2)])
+  assert.deepEqual(early.days[back], rest.days[back])
 })
 
 test('the list stays the same list for a week, and what was eaten instead opened no pack', () => {
@@ -90,6 +99,7 @@ test('the list stays the same list for a week, and what was eaten instead opened
   assert.deepEqual(list.bought, { [today]: ['egg', 'milk'] })
   assert.equal(flow.listStart(list, addDays(today, 2)), today)
   assert.equal(flow.listStart(list, addDays(today, 7)), addDays(today, 7))
+  assert.deepEqual(flow.newList(list, addDays(today, 2)).bought, {})
   assert.deepEqual(flow.crossed(flow.crossed(list, 'egg', today), 'milk', today).bought, {})
   const day = addDays(today, 1), [food, grams] = plan.days[day].dinner!.foods[0]
   const need = (from: MealPlan) => shoppingList(from, day, 1, book).find((each) => each.food === food)?.need ?? 0
@@ -97,6 +107,20 @@ test('the list stays the same list for a week, and what was eaten instead opened
   assert.ok(need(plan) - need(flow.forTheShop(plan, pizza)) >= grams - 1e-6)
   const guest = { id: 'g', name: '', sex: 'male' as const, kg: 80, goal: 'maintain' as const, level: 'light' }
   assert.ok(need(flow.forTheShop({ ...plan, answers: { ...plan.answers, guests: [guest] } }, facts)) > need(plan) + grams * .6)
+})
+
+test('a changed recipe is weighed again where it stands, and an own recipe goes onto its next meal', () => {
+  const recipe = { id: 'r', name: 'Moussaka', serves: 6, meal: 'dinner' as const, foods: [['aubergine', 1200], ['beef_mince_raw', 900], ['potato_raw', 900], ['greek0', 500]] as [string, number][] }
+  for (const [food] of recipe.foods) assert.ok(book.foods[food], food)
+  const known = flow.withRecipe(plan, recipe, today, facts, book), spot = flow.placeFor(recipe, known, today, facts)!
+  assert.deepEqual(spot, { day: today, meal: 'dinner' })
+  assert.deepEqual(flow.placeFor(recipe, known, today, { ...facts, now: '23:00' }), { day: addDays(today, 1), meal: 'dinner' })
+  const mine = alternatives(known, spot.day, spot.meal, facts, book).find(({ planned }) => planned.dish === 'own:r')!
+  assert.ok(Math.abs(mine.totals.kcal / goalOf(spot.day, spot.meal, facts).kcal - 1) < .25)
+  const cooked = flow.swapped(known, spot, mine.planned), less = { ...recipe, foods: recipe.foods.slice(0, 3) }
+  const next = flow.withRecipe(cooked, less, today, facts, book)
+  assert.deepEqual(next.days[today].dinner!.foods.map(([food]) => food).filter((food) => food === 'greek0'), [])
+  assert.deepEqual(next.days[addDays(today, 1)], cooked.days[addDays(today, 1)])
 })
 
 test('a pot names the meal that finishes it, and an overnight dish asks for something tonight', () => {
