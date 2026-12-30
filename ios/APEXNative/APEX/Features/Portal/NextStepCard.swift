@@ -35,6 +35,7 @@ struct NextStepCard: View {
 
     private struct Inputs: Equatable {
         let revision: UInt64
+        let plan: Int
         let isToday: Bool
     }
 
@@ -106,7 +107,7 @@ struct NextStepCard: View {
             let middle = card.size.height / 2
             return card.bounds(of: .scrollView).map { $0.minY <= middle && middle <= $0.maxY } ?? true
         } action: { isInView = $0 }
-        .onChange(of: Inputs(revision: session.dataRevision, isToday: isToday), initial: true) { refresh() }
+        .onChange(of: Inputs(revision: session.dataRevision, plan: session.planRevision, isToday: isToday), initial: true) { refresh() }
         .task {
             // The hour decides what is due, so the step is worked out again with every new minute.
             while !Task.isCancelled {

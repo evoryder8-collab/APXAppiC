@@ -271,7 +271,7 @@ final class NudgeCenter {
     /// would keep its window open that long.
     @discardableResult
     func refresh(
-        _ nudges: [DailyNudges.Nudge], slots: [MealReminders.Slot] = [], data: DashboardData = .empty,
+        _ nudges: [DailyNudges.Nudge], slots: [MealReminders.Slot] = [], data: DashboardData = .empty, plan: PlanMenu? = nil,
         now: Date = .now, timeZone: TimeZone = .current
     ) -> Task<Void, Never>? {
         /* Set without suspending, so what the bell shows is always the
@@ -307,7 +307,7 @@ final class NudgeCenter {
             if !due.isEmpty {
                 self.registerCategories()
                 let usual = await MealReminders.usualMeals(
-                    for: due.map(\.slot), ownerID: ownerID, data: data, language: LanguageState.shared.language
+                    for: due.map(\.slot), ownerID: ownerID, data: data, plan: plan, language: LanguageState.shared.language
                 )
                 requests += due.map { self.request($0, usual: usual[$0.slot.key], data: data, ownerID: ownerID) }
             }

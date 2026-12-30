@@ -109,7 +109,8 @@ extension AppSession {
         case .usual(let suggestion):
             words.eyebrow = if case .usual = suggestion.basis { language.text(block.usualTitle) }
                 else { "\(name) · \(suggestion.reason(on: day, language: language))" }
-            words.title = language.list(suggestion.items.foodNames(in: data.foods, language: language.language))
+            words.title = suggestion.planned != nil ? suggestion.name
+                : language.list(suggestion.items.foodNames(in: data.foods, language: language.language))
             words.detail = language.format("%d kcal", Int(suggestion.kcal.rounded()))
         case .planned(let meal):
             words.eyebrow = "\(language.text("Planned meal")) · \(name)"

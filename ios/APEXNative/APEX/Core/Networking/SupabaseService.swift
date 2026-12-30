@@ -556,7 +556,6 @@ actor SupabaseService {
                 }
                 return rows.first
             }
-            load(\.foundMealPlan) { try await self.findMealPlan(client: client, ownerID: ownerID) }
             load(\.events) { try await client.from("events").select().order("start_date", ascending: false).limit(180).execute().value }
             load(\.mealPresets) {
                 let rows: [MealPreset] = try await self.loadOwnedRows(client: client, table: "meal_presets", ownerID: ownerID)
@@ -602,8 +601,9 @@ actor SupabaseService {
             load(\.orbitCampaigns) { try await client.from("orbit_campaigns").select().order("updated_at", ascending: false).limit(20).execute().value }
             load(\.orbitCampaignSessions) { try await client.from("orbit_campaign_sessions").select().order("date").limit(800).execute().value }
             group.addTask {
-                let (foods, preferences, presetItems, entries) = try await self.loadFoods(client: client, ownerID: ownerID)
+                let (foods, preferences, presetItems, entries, plan) = try await self.loadFoods(client: client, ownerID: ownerID)
                 return {
+                    $0.foundMealPlan = plan
                     $0.foods = foods
                     $0.foodPreferences = preferences
                     $0.mealPresetItems = presetItems
@@ -619,22 +619,27 @@ actor SupabaseService {
         }
     }
 
-    /// The newest foods, and every older one that a favourite, a saved meal or a logged meal still names.
+    /// The newest foods, and every older one that a favourite, a saved meal, a logged meal or the meal plan still names.
     private func loadFoods(
         client: SupabaseClient, ownerID: UUID
-    ) async throws -> (foods: [Food], preferences: [FoodPreference], presetItems: [MealPresetItem], entries: [LoggedFoodEntry]) {
+    ) async throws -> (
+        foods: [Food], preferences: [FoodPreference], presetItems: [MealPresetItem], entries: [LoggedFoodEntry], plan: FoundMealPlan?
+    ) {
         async let recentFoods: [Food] = client.from("foods").select().order("updated_at", ascending: false).order("id").limit(250).execute().value
         async let foodPreferences: [FoodPreference] = loadOwnedRows(client: client, table: "food_preferences", ownerID: ownerID)
         async let mealPresetItems: [MealPresetItem] = loadOwnedRows(client: client, table: "meal_preset_items", ownerID: ownerID)
         async let loggedFoodEntries: [LoggedFoodEntry] = loadOwnedRows(client: client, table: "logged_food_entries", ownerID: ownerID)
+        async let mealPlan = findMealPlan(client: client, ownerID: ownerID)
 
         let preferences = try await foodPreferences
         let presetItems = try await mealPresetItems
         let foodEntries = try await loggedFoodEntries
+        let plan = try await mealPlan
         let requiredFoodIDs = Set(
             preferences.filter { $0.userID == ownerID }.map(\.foodID)
                 + presetItems.filter { $0.userID == ownerID }.map(\.foodID)
                 + foodEntries.filter { $0.userID == ownerID }.compactMap(\.foodID)
+                + ((plan?.row?.plan).flatMap(PlanRecord.read)?.foreignFoods ?? [])
         )
         let foods = try await FoodLibraryHydration.complete(
             initial: recentFoods, ownerID: ownerID, referencedIDs: requiredFoodIDs
@@ -651,7 +656,7 @@ actor SupabaseService {
                 .range(from: request.range.lowerBound, to: request.range.upperBound)
                 .execute().value
         }
-        return (foods, preferences, presetItems, foodEntries)
+        return (foods, preferences, presetItems, foodEntries, plan)
     }
 
     private func findMealPlan(client: SupabaseClient, ownerID: UUID) async throws -> FoundMealPlan? {
