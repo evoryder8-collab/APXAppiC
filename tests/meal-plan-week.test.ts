@@ -159,6 +159,9 @@ test('what is planned stays, and only the empty meals are filled', () => {
   assert.ok(full.days['2027-01-06'].lunch)
   assert.deepEqual({ ...full.days['2027-01-06'], lunch: undefined }, holes.days['2027-01-06'])
   assert.deepEqual({ ...full.days, '2027-01-06': undefined }, { ...plan.days, '2027-01-06': undefined })
+  // Nobody knows what is in the scanned food, so it goes once it matters.
+  const dinner = (answers: Partial<PlanAnswers>) => fillPlan({ ...holes, answers: { ...holes.answers, ...answers } }, first, 7, facts, book).plan.days['2027-01-06'].dinner
+  for (const answers of [{ leaveOut: ['lupin'] }, { diet: 'no_pork' }] as Partial<PlanAnswers>[]) assert.ok(!dinner(answers)?.foods.some(([key]) => key === 'scan:7610'))
   // New answers: what nobody touched goes, and the dish of the person stays.
   const cleared = clearPlan(holes, '2027-01-05')
   assert.deepEqual(Object.keys(cleared.days), [first, '2027-01-06'])

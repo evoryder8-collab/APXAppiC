@@ -34,7 +34,7 @@
 {"id": "shopping_list", "chapter": "kitchen", "symbol": "cart"},
 {"id": "limits", "chapter": "limits", "symbol": "shield"},
 {"id": "less_salt", "chapter": "limits", "symbol": "water.waves", "reasons": ["less_salt"]},
-{"id": "allergies", "chapter": "limits", "symbol": "exclamationmark.triangle"},
+{"id": "allergies", "chapter": "limits", "symbol": "exclamationmark.triangle", "reasons": ["plain_chicken"]},
 {"id": "not_for_everyone", "chapter": "limits", "symbol": "heart"},
 {"id": "usual_meal", "chapter": "day", "symbol": "fork.knife"},
 {"id": "next_card", "chapter": "day", "symbol": "arrow.forward.circle"},

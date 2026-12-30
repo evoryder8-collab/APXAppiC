@@ -96,12 +96,12 @@ enum PlanMerge {
         let keys = (meal["foods"]?.arrayValue ?? []).compactMap { $0.arrayValue?.first?.stringValue }
             + (meal["sides"]?.arrayValue ?? []).compactMap(\.stringValue)
         let foods = keys.map { book.foods[$0] }
-        if foods.contains(where: { food in answers.leaveOut.contains { food?.tags.contains($0) == true } }) { return false }
+        if foods.contains(where: { PlanEater.isLeftOut(answers.leaveOut, $0?.tags ?? []) }) { return false }
         let added = answers.leaveOut.filter { each in planned.contains { !$0.leaveOut.contains(each) } }
         let isStricter = planned.contains { rank($0.diet) < rank(answers.diet) }
         if added.isEmpty, !isStricter { return true }
         if !own {
-            guard let dish = book.dishes.first(where: { $0.id == name }), !added.contains(where: dish.contains.contains) else { return false }
+            guard let dish = book.dishes.first(where: { $0.id == name }), !PlanEater.isLeftOut(added, dish.contains) else { return false }
             if isStricter, answers.diet == "vegan" && dish.diet != "vegan" || answers.diet == "vegetarian" && dish.diet == nil { return false }
         }
         return foods.allSatisfy { food in food.map { !(isStricter && forbids(answers.diet, $0)) } ?? false }

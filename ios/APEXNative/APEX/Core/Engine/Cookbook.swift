@@ -72,6 +72,9 @@ struct Cookbook: Sendable {
         var place: String?
         var source: String?
         var note: String?
+        /// What `dishFor` and the person changed: old food to new food, and what was taken off.
+        var instead: [String: String]?
+        var off: [String]?
     }
 
     /// `[action, foods, minutes?, degrees?]` in the file. The words of an action stand in names/<lang>.json.
