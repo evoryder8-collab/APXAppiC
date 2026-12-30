@@ -7,6 +7,7 @@ import { addDays, daysBetween, inOrder, minuteOfDay } from './numbers.ts'
 import { guestFacts, otherFood } from './serving.ts'
 import { MEALS } from './shopping.ts'
 import { setTable, swappedAway, weighAgain } from './table.ts'
+import { cookedAt } from './tools.ts'
 import { ALLERGENS, type Cookbook, type CookbookWords, type MealPlan, type OwnRecipe, type PlanAnswers, type PlanMeal, type PlannedDish } from './types.ts'
 import { clearPlan, fillPlan } from './week.ts'
 
@@ -101,9 +102,9 @@ export function nextMain(today: string, facts: PlanFacts): PlanMeal {
   return mains.find((meal) => stillToCome(today, meal, facts)) ?? mains.at(-1) ?? 'dinner'
 }
 
-/** Hands-on minutes of one meal. Nothing for a recipe of the person, whose minutes nobody knows. */
-export const minutesOf = (planned: PlannedDish, book: Cookbook): number | undefined =>
-  planned.from ? 2 : book.dishes.find(({ id }) => id === planned.dish)?.work
+/** Hands-on minutes of one meal with the tools at home. Nothing for a recipe of the person, whose minutes nobody knows. */
+export const minutesOf = (planned: PlannedDish, plan: Pick<MealPlan, 'answers'>, book: Cookbook): number | undefined =>
+  planned.from ? 2 : cookedAt(planned.dish, plan, book)?.work
 
 /** The meal that finishes the pot of this one, a day or two later. */
 export function againOn(plan: MealPlan, { day, meal }: Spot): Spot | null {

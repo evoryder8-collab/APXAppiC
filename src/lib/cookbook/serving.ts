@@ -5,6 +5,7 @@ import { guestDay } from './guest.ts'
 import { inOrder } from './numbers.ts'
 import { miss, replaceFood, servePlate, sharePlate, totals, verdict, type Amount, type OtherFood } from './plate.ts'
 import { chickenWhy, intoPlan, kindOf, kitchensAround, putInstead, setTable, suits, takeOff, weighAgain, type Table } from './table.ts'
+import { lacks } from './tools.ts'
 import type { Cookbook, CookbookDish, CookbookFood, Goal, Guest, Hit, PlanMeal, PlannedDish, PlanReason, Stop, Way } from './types.ts'
 
 /** What stands on the plate, for whom it is weighed, and what a hand may change on it. */
@@ -14,9 +15,9 @@ export const guestFacts = (guest: Guest, { meals, hidden, now }: PlanFacts): Pla
   goal: guestDay(guest), lowest: guest.sex === 'female' ? 1200 : 1500, meals, now, hidden,
 })
 
-const offeredAt = (table: Table, meal: PlanMeal, stop: Stop): CookbookDish[] => {
+const listedAt = (table: Table, meal: PlanMeal, stop: Stop): CookbookDish[] => {
   const kind = kindOf(meal, table.facts.meals.map((each) => each.meal))
-  return table.offered.filter((dish) => dish.stop === stop && suits(dish, kind))
+  return table.listed.filter((dish) => dish.stop === stop && suits(dish, kind))
 }
 
 /** The best fit of a few likely ones. Weighing takes some milliseconds a dish, so the plain recipe sorts them first. */
@@ -41,24 +42,28 @@ const rankOf = ({ kitchen, stop, photo }: CookbookDish, kitchens: readonly strin
   return place >= 0 ? place : photo ? 2 : 3
 }
 
-/** The dish of this stop: the highest rank this person may eat in this kitchen, then the next kitchens. */
+/** The dish of this stop: the highest rank this person may eat in this kitchen, then the next kitchens. One that lacks a tool comes
+ * only when nobody has one that can be cooked. */
 export function dishAt(table: Table, day: string, meal: PlanMeal, stop: Stop): Shown | null {
-  const goal = goalOf(day, meal, table.facts), here = offeredAt(table, meal, stop), [chosen, region, others] = kitchensAround(table.plan.answers, table.book)
-  for (const kitchens of [...chosen.map((kitchen) => [kitchen]), region, others]) {
-    const found = here.filter((dish) => kitchens.some((kitchen) => table.isOf(dish, kitchen))), highest = Math.min(...found.map((dish) => rankOf(dish, kitchens)))
-    const first = found.filter((dish) => rankOf(dish, kitchens) === highest), dish = first.length === 1 ? first[0] : bestOf(first, goal, table)
-    if (dish) return kitchens[0] === chosen[0] ? { dish } : { dish, from: dish.kitchen }
+  const goal = goalOf(day, meal, table.facts), all = listedAt(table, meal, stop), [chosen, region, others] = kitchensAround(table.plan.answers, table.book)
+  for (const missing of [...new Set(all.map(lacks))].sort((a, b) => a - b)) {
+    const here = all.filter((dish) => lacks(dish) === missing)
+    for (const kitchens of [...chosen.map((kitchen) => [kitchen]), region, others]) {
+      const found = here.filter((dish) => kitchens.some((kitchen) => table.isOf(dish, kitchen))), highest = Math.min(...found.map((dish) => rankOf(dish, kitchens)))
+      const first = found.filter((dish) => rankOf(dish, kitchens) === highest), dish = first.length === 1 ? first[0] : bestOf(first, goal, table)
+      if (dish) return kitchens[0] === chosen[0] ? { dish } : { dish, from: dish.kitchen }
+    }
   }
   return null
 }
 
-/** Every other dish of the chosen kitchens at this stop, with the meal it is for. */
+/** Every other dish of the chosen kitchens at this stop, with the meal it is for. What the tools at home can cook comes first. */
 export function moreAt(table: Table, stop: Stop, not: string): { dish: CookbookDish; meal: 'breakfast' | 'main' | 'snack' }[] {
   const [chosen] = kitchensAround(table.plan.answers, table.book), on = table.facts.meals.map((each) => each.meal)
   const place = (dish: CookbookDish) => chosen.findIndex((kitchen) => table.isOf(dish, kitchen))
-  return table.offered.filter((dish) => dish.stop === stop && dish.id !== not && dish.kitchen !== 'own' && place(dish) >= 0
+  return table.listed.filter((dish) => dish.stop === stop && dish.id !== not && dish.kitchen !== 'own' && place(dish) >= 0
     && (dish.meal === 'lunch' || dish.meal === 'dinner' || on.includes(dish.meal)))
-    .sort((a, b) => place(a) - place(b) || b.score - a.score || inOrder(a.id, b.id))
+    .sort((a, b) => lacks(a) - lacks(b) || place(a) - place(b) || b.score - a.score || inOrder(a.id, b.id))
     .map((dish) => ({ dish, meal: dish.meal === 'breakfast' || dish.meal === 'snack' ? dish.meal : 'main' }))
 }
 

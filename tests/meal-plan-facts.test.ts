@@ -13,7 +13,7 @@ import { addDays } from '../src/lib/cookbook/numbers.ts'
 import type { Cookbook, CookbookWords } from '../src/lib/cookbook/types.ts'
 
 const read = (name: string) => JSON.parse(readFileSync(new URL(`../shared/cookbook/${name}.json`, import.meta.url), 'utf8'))
-const book: Cookbook = { foods: read('foods'), dishes: read('dishes'), kitchens: read('kitchens'), steps: read('steps') }
+const book: Cookbook = { foods: read('foods'), dishes: read('dishes'), kitchens: read('kitchens'), steps: read('steps'), actions: read('actions') }
 const words: CookbookWords = read('names/en')
 
 function person(changes: Parameters<typeof newAccount>[1] = {}) {

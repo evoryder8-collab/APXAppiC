@@ -78,6 +78,14 @@ export type CookbookDish = {
   /** What `dishFor` and the person changed: old food to new food, and what was taken off. */
   instead?: Record<string, string>
   off?: string[]
+  /** Fits into one basket of an air fryer, without liquid and in pieces. Every dish with this mark was looked at. */
+  airFryer?: true
+  /** How the microwave steps of this one dish go on the stove, before what actions.json says. */
+  stove?: StoveWay[]
+  /** What `inKitchen` found out: the tools that are missing, who stands in for whom, and the steps for the tools at home. */
+  missing?: Appliance[]
+  madeWith?: Partial<Record<Appliance, Appliance>>
+  steps?: CookbookStep[]
 }
 
 /** The words of one language. A unit has its singular and its plural. */
@@ -95,12 +103,25 @@ export type CookbookWords = {
 /** The words of an action stand in names/<lang>.json. */
 export type CookbookStep = [action: string, foods: string[], minutes?: number | null, degrees?: number]
 
+/** What foods become on the stove: minutes of the whole piece, then of the cut one. The first way that knows a food of the step
+ * takes all of them, or with `apart` only those it knows. "" is for a food nobody named. */
+export type StoveWay = [action: string, minutes: Record<string, number[]>, apart?: 'apart']
+export type StandIn = {
+  tool: Appliance; action?: string; ways?: StoveWay[]
+  /** On the minutes of the step, and its degrees. */
+  times?: number; more?: number; warmer?: number; degrees?: number
+  /** Minutes beside the step: at the pot, and until the water boils. */
+  work?: number; wait?: number
+}
+export type CookbookAction = { needs?: Appliance; cooks?: boolean; /** Which tool does it when that one is missing, the best first. */ instead?: StandIn[] }
+
 export type Cookbook = {
   foods: Record<string, CookbookFood>
   dishes: CookbookDish[]
   kitchens: CookbookKitchen[]
   /** By dish id, in cooking order. */
   steps: Record<string, CookbookStep[]>
+  actions: Record<string, CookbookAction>
 }
 
 export type CookbookKitchen = { id: string; region: string; light: [string, string]; sides: string[] }

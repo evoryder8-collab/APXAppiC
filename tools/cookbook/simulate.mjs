@@ -1,6 +1,7 @@
 /** Plans whole weeks for made-up people and counts which limits hold.
  *
  *   node tools/cookbook/simulate.mjs [weeks per group] [processes]     whole weeks
+ *   WITHOUT=microwave node tools/cookbook/simulate.mjs 16 5            the same people without one tool, or two with a comma
  *   node tools/cookbook/simulate.mjs plates                            every main dish for 36 people */
 import { fork } from 'node:child_process'
 import { readFileSync } from 'node:fs'
@@ -14,9 +15,10 @@ import { ALLERGENS } from '../../src/lib/cookbook/types.ts'
 import { dayOf, mealsOf, newPlan } from './people.mjs'
 
 const read = (name) => JSON.parse(readFileSync(new URL(`../../shared/cookbook/${name}.json`, import.meta.url)))
-const book = { foods: read('foods'), dishes: read('dishes'), kitchens: read('kitchens'), steps: {} }
+const book = { foods: read('foods'), dishes: read('dishes'), kitchens: read('kitchens'), steps: read('steps'), actions: read('actions') }
 
 const KITCHENS = book.kitchens.map(({ id }) => id).filter((id) => id !== 'pure'), THIN = ['argentinian', 'brazilian', 'indonesian', 'mexican', 'peruvian', 'turkish']
+const TOOLS = ['kettle', 'microwave', 'hob', 'oven', 'blender'].filter((tool) => !process.env.WITHOUT?.split(',').includes(tool))
 const SMALL = { sex: 'woman', kg: 50, cm: 156, age: 58, level: 'sedentary', goal: 'lose' }, LARGE = { sex: 'man', kg: 105, cm: 194, age: 26, level: 'very', goal: 'build' }
 
 /** Every group plans the same kind of week for other people. */
@@ -52,7 +54,7 @@ function week(group, no) {
   }
   const { who = anyone, meals = [], ...answers } = GROUPS[group](pick, some)
   const { goal, lowest } = dayOf(who), facts = { goal, lowest, meals: mealsOf(...meals) }
-  const plan = newPlan(goal, { stop: no % 4, kitchens: some(KITCHENS, 1 + roll(3)), ...answers }, 1 + no), first = '2027-01-04', start = process.cpuUsage().user // the machine may be busy with other things
+  const plan = newPlan(goal, { stop: no % 4, kitchens: some(KITCHENS, 1 + roll(3)), appliances: TOOLS, ...answers }, 1 + no), first = '2027-01-04', start = process.cpuUsage().user // the machine may be busy with other things
   const done = fillPlan(plan, first, 7, facts, book), ms = (process.cpuUsage().user - start) / 1000
   const days = Object.keys(done.plan.days).sort(), counts = days.map((day) => countDay(done.plan, day, facts, book))
   const dishes = days.flatMap((day) => MEALS.flatMap((meal) => done.plan.days[day][meal] ? [{ meal, ...done.plan.days[day][meal] }] : []))

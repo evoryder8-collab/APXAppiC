@@ -4237,7 +4237,14 @@
 "microwave": "Încălzește la microunde",
 "microwave_through": "Gătește la microunde, cu capac",
 "toast": "Prăjește la toaster",
-"marinate_overnight": "Amestecă și lasă la frigider peste noapte"
+"marinate_overnight": "Amestecă și lasă la frigider peste noapte",
+"pour_over_pot": "Fierbe apă într-o oală, toarn-o deasupra, pune capacul",
+"pour_over_cup": "Fierbe apă la microunde cu o lingură de lemn în ea, toarn-o deasupra, pune capacul",
+"warm_lid": "Încălzește în tigaie cu puțină apă, cu capac",
+"cook_lid": "Gătește într-o oală cu puțină apă, cu capac",
+"pop": "Fă floricelele într-o oală cu capac, scutur-o din când în când",
+"rice_cooker": "Gătește în aparatul de orez, cu apă până la linie",
+"air_fry": "Gătește în friteuza cu aer"
 },
 "units": {
 "egg": ["ou", "ouă"],

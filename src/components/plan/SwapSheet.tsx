@@ -32,7 +32,7 @@ export function SwapSheet({ desk, plan, spot, onClose }: { desk: PlanDesk; plan:
         {offers?.map((each) => (
           <li key={each.planned.dish}><button type="button" onClick={() => take(each)}>
             <b>{dishName(each.planned.dish, plan, names)}</b>
-            <span>{figures(minutesOf(each.planned, book), each.totals, PLATE_WORDS[language])}</span>
+            <span>{figures(minutesOf(each.planned, plan, book), each.totals, PLATE_WORDS[language])}</span>
             {each.hit === 2 && <span>{words.off}</span>}
           </button></li>
         ))}

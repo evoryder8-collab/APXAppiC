@@ -15,7 +15,7 @@ import type { FoodRecord } from '../src/lib/food.ts'
 import { dayOf, mealsOf, newPlan } from '../tools/cookbook/people.mjs'
 
 const read = (name: string) => JSON.parse(readFileSync(new URL(`../shared/cookbook/${name}.json`, import.meta.url), 'utf8'))
-const book: Cookbook = { foods: read('foods'), dishes: read('dishes'), kitchens: read('kitchens'), steps: read('steps') }
+const book: Cookbook = { foods: read('foods'), dishes: read('dishes'), kitchens: read('kitchens'), steps: read('steps'), actions: read('actions') }
 const today = '2027-01-04'
 const { goal, lowest } = dayOf({ sex: 'man', kg: 80, cm: 179, age: 32, level: 'light', goal: 'lose' })
 const facts: PlanFacts = { goal, lowest, meals: mealsOf(), now: '17:05' }
@@ -191,7 +191,7 @@ test('a pot names the meal that finishes it, and an overnight dish asks for some
   const pot = { ...plan, days: { [today]: { dinner: cooked }, [day]: { lunch: { ...cooked, from: today } } } }
   assert.deepEqual(flow.againOn(pot, { day: today, meal: 'dinner' }), { day, meal: 'lunch' })
   assert.equal(flow.againOn(pot, { day, meal: 'lunch' }), null)
-  assert.equal(flow.minutesOf(pot.days[day].lunch!, book), 2)
+  assert.equal(flow.minutesOf(pot.days[day].lunch!, pot, book), 2)
   const soaks = book.dishes.find((dish) => dish.ahead && book.steps[dish.id]?.some(([action, foods]) => action === 'soak_overnight' && foods.length))!
   const evening = (planned: Partial<PlannedDish>) => flow.aheadOf({ ...plan, days: { [day]: { dinner: { ...cooked, dish: soaks.id, foods: soaks.foods, ...planned } } } }, today, facts, book), tonight = evening({})
   assert.deepEqual([tonight[0].what, tonight[0].dish, tonight[0].foods.length > 0], ['soak', soaks.id, true])

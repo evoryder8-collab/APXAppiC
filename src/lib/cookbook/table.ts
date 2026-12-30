@@ -1,9 +1,10 @@
-import { canCook, dishFor, isPure, mayEat, plainChicken, sidesFor } from './eater.ts'
+import { dishFor, isPure, mayEat, plainChicken, sidesFor } from './eater.ts'
 import type { PlanFacts } from './goal.ts'
 import { isMain } from './limits.ts'
 import { learnHand, learnSwaps } from './learn.ts'
 import { inOrder, round } from './numbers.ts'
 import { changedDish, lessSalt, servePlate, takenOff, type Amount, type Fixed, type Plate } from './plate.ts'
+import { inKitchen, lacks } from './tools.ts'
 import type { Cookbook, CookbookDish, Goal, MealPlan, PlanMeal, PlannedDish, PlanReason, Stop, Way } from './types'
 
 /** Everything about one person's table that the functions of a plan share. Made anew for every call and never kept. */
@@ -11,8 +12,10 @@ export type Table = {
   plan: MealPlan
   facts: PlanFacts
   book: Cookbook
-  /** The dishes this person may be offered, as they get them. */
+  /** The dishes this person may eat and can cook with the tools at home, as they get them. The app chooses from these. */
   offered: CookbookDish[]
+  /** Those and the dishes that lack a tool, for a list the person looks through. */
+  listed: CookbookDish[]
   /** Foods that stopped coming because they were swapped away. */
   away: string[]
   /** Those and the foods the person hid. */
@@ -37,13 +40,12 @@ export function setTable(plan: MealPlan, facts: PlanFacts, book: Cookbook): Tabl
   const { answers } = plan, swaps = learnSwaps(plan), hands = learnHand(facts.eaten ?? [], plan)
   const hidden = new Set([...facts.hidden ?? [], ...swaps.foods])
   const mine = new Map<string, CookbookDish>()
-  for (const dish of book.dishes) mine.set(dish.id, dishFor(dish, answers, book))
+  for (const dish of book.dishes) mine.set(dish.id, inKitchen(dishFor(dish, answers, book), answers, book))
   for (const recipe of plan.recipes) mine.set(ownDish(recipe).id, ownDish(recipe))
   const pure = new Set(answers.kitchens.includes('pure') ? [...mine.values()].filter((dish) => isPure(dish, book)).map(({ id }) => id) : [])
+  const listed = [...mine.values()].filter((dish) => !swaps.dishes.includes(dish.id) && mayEat(dish, answers, hidden, book))
   return {
-    plan, facts, book, away: swaps.foods, hidden,
-    offered: [...mine.values()].filter((dish) =>
-      !swaps.dishes.includes(dish.id) && canCook(dish, answers) && mayEat(dish, answers, hidden, book)),
+    plan, facts, book, away: swaps.foods, hidden, listed, offered: listed.filter((dish) => !lacks(dish)),
     dish: (id) => mine.get(id),
     isOf: (dish, kitchen) => dish.kitchen === kitchen || (kitchen === 'pure' && pure.has(dish.id)),
     cautions: (foods) => foods.some(([key]) => book.foods[key]?.tags.includes('favism')) ? ['broad_beans'] : [],

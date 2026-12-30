@@ -4237,7 +4237,14 @@
 "microwave": "In der Mikrowelle erhitzen",
 "microwave_through": "Zugedeckt in der Mikrowelle garen",
 "toast": "Toasten",
-"marinate_overnight": "Mischen und über Nacht im Kühlschrank ziehen lassen"
+"marinate_overnight": "Mischen und über Nacht im Kühlschrank ziehen lassen",
+"pour_over_pot": "Wasser im Topf aufkochen, darübergießen, Deckel drauf",
+"pour_over_cup": "Wasser mit einem Holzlöffel darin in der Mikrowelle aufkochen, darübergießen, Deckel drauf",
+"warm_lid": "Mit einem Schuss Wasser in der Pfanne aufwärmen, Deckel drauf",
+"cook_lid": "Mit einem Schuss Wasser im Topf garen, Deckel drauf",
+"pop": "Im Topf mit Deckel aufpoppen lassen, ab und zu rütteln",
+"rice_cooker": "Im Reiskocher garen, Wasser bis zur Linie",
+"air_fry": "In der Heißluftfritteuse garen"
 },
 "units": {
 "egg": ["Ei", "Eier"],

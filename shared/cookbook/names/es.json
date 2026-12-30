@@ -4237,7 +4237,14 @@
 "microwave": "Calentar en el microondas",
 "microwave_through": "Cocer en el microondas, tapado",
 "toast": "Tostar",
-"marinate_overnight": "Mezclar y dejar en la nevera toda la noche"
+"marinate_overnight": "Mezclar y dejar en la nevera toda la noche",
+"pour_over_pot": "Hervir agua en una olla, echarla por encima y tapar",
+"pour_over_cup": "Hervir agua en el microondas con una cuchara de madera dentro, echarla por encima y tapar",
+"warm_lid": "Calentar en la sartén con un chorrito de agua, con tapa",
+"cook_lid": "Cocer en una olla con un chorrito de agua, con tapa",
+"pop": "Hacer las palomitas en una olla con tapa, moviéndola de vez en cuando",
+"rice_cooker": "Cocer en la arrocera, con agua hasta la marca",
+"air_fry": "Hacer en la freidora de aire"
 },
 "units": {
 "egg": ["huevo", "huevos"],

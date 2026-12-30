@@ -110,7 +110,7 @@ function DayCard({ desk, plan, day, isOpen, open, onTurn, onPick, onReason, deta
 }) {
   const { kit, known, usual, language } = desk, { today, facts } = known!, { book, names } = kit!, words = FLOW_WORDS[language], plate = PLATE_WORDS[language]
   const meals = mealsOfDay(plan, day, desk), planned = mealsOn(plan, day, facts), left = meals.filter((meal) => !isOver({ day, meal }, desk))
-  const time = plate.time(left.reduce((sum, meal) => sum + (plan.days[day][meal] ? minutesOf(plan.days[day][meal], book) ?? 0 : 0), 0))
+  const time = plate.time(left.reduce((sum, meal) => sum + (plan.days[day][meal] ? minutesOf(plan.days[day][meal], plan, book) ?? 0 : 0), 0))
   const kcal = count(left.reduce((sum, meal) => sum + (plan.days[day][meal] ? totals(plan.days[day][meal].foods, book).kcal : usual.get(meal)!.kcal), 0), language)
   const main = planned.filter((meal) => isMain(meal, planned)).at(-1) ?? planned.at(-1)
   const says = !left.length ? words.allDone : left.length < meals.length ? words.toCome(time, kcal) : words.cooking(time, kcal)

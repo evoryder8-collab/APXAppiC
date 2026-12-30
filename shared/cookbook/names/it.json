@@ -4237,7 +4237,14 @@
 "microwave": "Scaldare nel microonde",
 "microwave_through": "Cuocere nel microonde, con il coperchio",
 "toast": "Tostare",
-"marinate_overnight": "Mescolare e lasciare in frigo per una notte"
+"marinate_overnight": "Mescolare e lasciare in frigo per una notte",
+"pour_over_pot": "Far bollire l'acqua in una pentola, versarla sopra e mettere il coperchio",
+"pour_over_cup": "Far bollire l'acqua nel microonde con dentro un cucchiaio di legno, versarla sopra e mettere il coperchio",
+"warm_lid": "Scaldare in padella con un goccio d'acqua, con il coperchio",
+"cook_lid": "Cuocere in pentola con un goccio d'acqua, con il coperchio",
+"pop": "Far scoppiare in pentola con il coperchio, scuotendola ogni tanto",
+"rice_cooker": "Cuocere nella cuociriso, con l'acqua fino alla linea",
+"air_fry": "Cuocere nella friggitrice ad aria"
 },
 "units": {
 "egg": ["uovo", "uova"],

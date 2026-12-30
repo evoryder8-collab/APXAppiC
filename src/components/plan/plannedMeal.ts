@@ -16,7 +16,7 @@ export function plannedMeal({ book, names }: Pick<PlateKit, 'book' | 'names'>, p
   const name = names.dishes[planned.dish] ?? plan.recipes.find(({ id }) => `own:${id}` === planned.dish)?.name ?? planned.dish
   const foods = planned.foods.filter(([key]) => book.foods[key])
   return {
-    day, meal, planned, dish, name, totals: totals(foods, book), minutes: minutesOf(planned, book),
+    day, meal, planned, dish, name, totals: totals(foods, book), minutes: minutesOf(planned, plan, book),
     logged: { name, meal, foods: foods.map(([key, grams]) => ({ row: rows.find(({ id }) => id.toLowerCase() === key) ?? foodRow(key, book.foods[key], names.foods[key] ?? key), grams })) } satisfies LoggedDish,
   }
 }

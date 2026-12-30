@@ -1,0 +1,86 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { test } from 'node:test'
+import { alternatives, recommend, tonight } from '../src/lib/cookbook/day.ts'
+import type { PlanFacts } from '../src/lib/cookbook/goal.ts'
+import { dishAt, moreAt } from '../src/lib/cookbook/serving.ts'
+import { setTable } from '../src/lib/cookbook/table.ts'
+import { inKitchen, lacks } from '../src/lib/cookbook/tools.ts'
+import { MOODS, type Appliance, type Cookbook, type PlanAnswers, type Stop } from '../src/lib/cookbook/types.ts'
+import { fillPlan } from '../src/lib/cookbook/week.ts'
+import { dayOf, mealsOf, newPlan } from '../tools/cookbook/people.mjs'
+
+const read = (name: string) => JSON.parse(readFileSync(new URL(`../shared/cookbook/${name}.json`, import.meta.url), 'utf8'))
+const book: Cookbook = { foods: read('foods'), dishes: read('dishes'), kitchens: read('kitchens'), steps: read('steps'), actions: read('actions') }
+const first = '2027-01-04', { goal, lowest } = dayOf({ sex: 'man', kg: 80, cm: 179, age: 32, level: 'light', goal: 'stay' })
+const facts: PlanFacts = { goal, lowest, meals: mealsOf(), now: '06:00' }
+const USUAL: Appliance[] = ['kettle', 'microwave', 'hob', 'oven', 'blender'], less = (...gone: Appliance[]) => USUAL.filter((each) => !gone.includes(each))
+const planFor = (answers: Partial<PlanAnswers>) => newPlan(goal, { stop: 1, kitchens: ['italian'], ...answers }, 7)
+const dish = (id: string) => book.dishes.find((each) => each.id === id)!
+const cookable = (tools: Appliance[]) => book.dishes.filter((each) => !lacks(inKitchen(each, { appliances: tools }, book))).length
+
+test('the usual five tools cook every dish, and a home without one of them loses only what nothing else can do', () => {
+  assert.equal(cookable(USUAL), book.dishes.length)
+  assert.equal(cookable(less('microwave')), book.dishes.length)
+  assert.equal(cookable(less('kettle')), book.dishes.length)
+  const oven = book.dishes.filter(({ needs }) => needs?.includes('oven')).length, basket = book.dishes.filter(({ airFryer }) => airFryer).length
+  assert.equal(cookable(less('oven')), book.dishes.length - oven)
+  assert.equal(cookable([...less('oven'), 'air_fryer']), book.dishes.length - oven + basket)
+})
+
+test('a dish with every tool at home is the dish itself', () => {
+  assert.equal(inKitchen(dish('US205'), { appliances: USUAL }, book), dish('US205'))
+  assert.equal(inKitchen({ ...dish('US205'), needs: undefined }, { appliances: [] }, book).missing, undefined, 'nothing noted, nothing needed')
+})
+
+test('the minutes a card shows are those of the way it is cooked', () => {
+  const potato = dish('US107'), pot = inKitchen(potato, { appliances: ['hob'] }, book)
+  assert.deepEqual(pot.madeWith, { microwave: 'hob' })
+  assert.ok(pot.wait > potato.wait + 15 && pot.work > potato.work, 'a whole sweet potato boils far longer than it stands in the microwave')
+  const chicken = dish('US205'), basket = inKitchen(chicken, { appliances: ['hob', 'air_fryer'] }, book)
+  assert.deepEqual(basket.steps!.find(([action]) => action === 'air_fry')!.slice(2), [32, 180])
+  assert.equal(basket.wait, chicken.wait - 8)
+})
+
+test('a list shows first what can be cooked, then what lacks one tool, then two, and hides nothing', () => {
+  for (const stop of [0, 1, 2, 3] as Stop[]) for (const kitchen of ['italian', 'british', 'indian']) {
+    const all = moreAt(setTable(planFor({ kitchens: [kitchen] }), facts, book), stop, ''), some = moreAt(setTable(planFor({ kitchens: [kitchen], appliances: ['hob', 'kettle'] }), facts, book), stop, '')
+    assert.deepEqual(some.map((each) => each.dish.id).sort(), all.map((each) => each.dish.id).sort(), `${kitchen} ${stop} hides something`)
+    const missing = some.map((each) => lacks(each.dish))
+    assert.deepEqual(missing, [...missing].sort((a, b) => a - b), `${kitchen} ${stop}`)
+    const order = all.map((each) => each.dish.id), can = some.filter((each) => !lacks(each.dish)).map((each) => each.dish.id)
+    assert.deepEqual(can, order.filter((id) => can.includes(id)), 'inside a group the order stays')
+  }
+})
+
+test('the slider stops at a dish that can be cooked, and only shows another when nobody has one', () => {
+  for (const stop of [0, 1, 2, 3] as Stop[]) for (const { id } of book.kitchens) {
+    const shown = dishAt(setTable(planFor({ kitchens: [id], appliances: less('oven') }), facts, book), first, 'dinner', stop)
+    assert.equal(lacks(shown!.dish), 0, `${id} ${stop}`)
+  }
+  const oven = { ...book, dishes: book.dishes.filter(({ needs }) => needs?.includes('oven')) }
+  const table = setTable(planFor({ appliances: ['kettle'] }), facts, oven), shown = dishAt(table, first, 'dinner', 1)!
+  assert.ok(lacks(shown.dish) > 0)
+  assert.equal(lacks(shown.dish), Math.min(...table.listed.filter(({ stop, meal }) => stop === 1 && (meal === 'dinner' || meal === 'lunch')).map(lacks)), 'the fewest missing')
+})
+
+test('what the app chooses by itself can always be cooked, and a dish the person picked stands', () => {
+  for (const appliances of [less('oven'), less('hob'), ['microwave', 'kettle'] as Appliance[]]) {
+    const plan = planFor({ appliances }), can = (id: string) => lacks(inKitchen(dish(id), { appliances }, book)) === 0
+    const week = fillPlan(plan, first, 7, facts, book).plan
+    for (const day of Object.values(week.days)) for (const planned of Object.values(day)) assert.ok(can(planned!.dish), `${appliances}: ${planned!.dish} in the week`)
+    const offers = alternatives(week, first, 'dinner', facts, book)
+    for (const stop of [0, 1, 2, 3] as Stop[]) {
+      const other = tonight(week, first, 'dinner', stop, facts, book)
+      if (other) assert.ok(can(other.planned.dish) && !other.missing, `tonight ${stop}`)
+    }
+    for (const mood of [undefined, ...MOODS.main]) {
+      const { pick, moods } = recommend(week, first, 'dinner', mood, [], facts, book)
+      assert.ok(pick ? can(pick.planned.dish) && !pick.missing : mood && !moods.includes(mood), `recommend ${mood}`)
+    }
+    assert.deepEqual(offers.map((each) => each.missing?.length ?? 0), offers.map((each) => each.missing?.length ?? 0).sort((a, b) => a - b))
+  }
+  const picked = { dish: 'IT20', foods: dish('IT20').foods, mine: true as const }
+  const plan = { ...planFor({ appliances: less('oven') }), days: { [first]: { dinner: picked } } }
+  assert.equal(fillPlan(plan, first, 1, facts, book).plan.days[first].dinner!.dish, 'IT20')
+})
