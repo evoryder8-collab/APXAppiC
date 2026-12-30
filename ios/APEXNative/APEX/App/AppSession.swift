@@ -500,6 +500,11 @@ final class AppSession {
     #endif
     private var customWorkoutMutationGate = CustomWorkoutMutationGate()
     @ObservationIgnored private var serverSettings = ServerSettingsGate()
+    /// False from a start, or a return to the app, until the server has answered. The phone may be behind the website then.
+    var hasServerCopy: Bool {
+        isDeveloperSandbox || APEXRuntimeEnvironment.usesLocalUITestFixture()
+            || authenticatedOwnerID.map(serverSettings.allowsSave) == true
+    }
     @ObservationIgnored private var lastShadowObservationSignature: String?
     @ObservationIgnored private var suspendedAccessOwnerID: UUID?
     /// A refusal of access that waits for the end of a run.

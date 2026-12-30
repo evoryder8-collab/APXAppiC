@@ -252,6 +252,8 @@ final class MealPlanStoreTests: XCTestCase {
 
     private func start(_ phone: StubPhone) async throws -> AppSession {
         let app = phone.app()
+        // These tests are about what is saved, so the plan does not go on by itself here.
+        app.planTending = Task {}
         await app.bootstrap()
         let read = await eventually { app.mealPlan != nil }
         XCTAssertTrue(read, "The saved plan is there without a connection.")

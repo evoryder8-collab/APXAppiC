@@ -53,9 +53,10 @@ extension AppSession {
     }
 
     /// Whatever is eaten bends the rest of the day, also when it was logged without opening the plan. Several changes in a row
-    /// are looked at once, and the work itself runs off the main actor.
+    /// are looked at once, and the work itself runs off the main actor. An older copy waits for the server first: the merge takes
+    /// this phone's save as the later one, so a day filled here would replace the dinner chosen on the website.
     func tendMealPlanSoon() {
-        guard planTending == nil, mealPlan?.plan != nil, planBook != nil else { return }
+        guard planTending == nil, hasServerCopy, mealPlan?.plan != nil, planBook != nil else { return }
         planTending = Task { [weak self] in
             try? await Task.sleep(for: .seconds(1))
             guard let self else { return }

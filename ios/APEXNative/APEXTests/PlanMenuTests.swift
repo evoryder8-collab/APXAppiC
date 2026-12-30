@@ -247,6 +247,8 @@ final class PlanDoorTests: XCTestCase {
 
     func testALunchLoggedAnywhereBendsTheRestOfTheDay() async throws {
         let (session, _) = try await planner(), day = session.data.accountDay()
+        // As after a load from the server.
+        session.debugConfigureSignedInOwner(owner, enableHealthImport: true)
         session.data.settings?.addons["meal_blocks"] = .object(["blocks": .array([
             .object(["id": .string("lunch"), "time": .string("00:00")]), .object(["id": .string("dinner"), "time": .string("23:59")]),
         ])])
@@ -259,6 +261,33 @@ final class PlanDoorTests: XCTestCase {
         ))
         await session.planTending?.value
         XCTAssertNotEqual(session.mealPlan?.plan?.days[day]?["dinner"], before)
+    }
+
+    func testAnOldCopyOfThePlanWaitsForTheServerBeforeItGoesOn() async throws {
+        let phone = try await StubPhone(signInAge: 600), id = UUID(), day = Date().apexDateKey, tomorrow = PlanNumbers.addDays(day, 1)
+        let dinners = try XCTUnwrap(Cookbook.shared).dishes.filter { $0.meal == "dinner" }.prefix(2)
+            .map { MealPlan.Dish(dish: $0.id, foods: $0.foods, way: .original) }
+        var plan = MealPlan.draft(for: .init(kcal: 2_200, protein: 150, carbs: 230, fat: 70), in: .english, seed: 1)
+        plan.days = [day: ["dinner": dinners[0]]]
+        try await phone.store.saveMealPlan(PlanRecord(row: PlanRow(id: id, revision: 1, plan: try XCTUnwrap(PlanRecord.json(plan)))), for: phone.owner)
+        let app = phone.app()
+        await app.bootstrap()
+        await app.readPlanMenu()
+        await app.planTending?.value
+        XCTAssertEqual(app.mealPlan?.plan, plan)
+
+        var chosen = dinners[1]
+        chosen.mine = true
+        plan.days[tomorrow] = ["dinner": chosen]
+        let row = PlanRow(id: id, revision: 2, plan: try XCTUnwrap(PlanRecord.json(plan)))
+        let rows = StubServer.Reply.json(200, String(decoding: try JSONEncoder().encode([row]), as: UTF8.self))
+        try phone.serverAnswers(APEXDebugFixture.dashboard(userID: phone.owner)) { path, _ in path.hasSuffix("/meal_plans") ? rows : nil }
+        await app.refresh()
+        await app.planTending?.value
+        let days = try XCTUnwrap(app.mealPlan?.plan?.days)
+        XCTAssertEqual(days[tomorrow]?["dinner"]?.dish, chosen.dish, "The dinner chosen on the website stays")
+        XCTAssertGreaterThan(days.count, 2, "With the server's copy the plan goes on")
+        await app.signOut()
     }
 
     /// The Watch is what starts the app, and the plan is read from its file before the yes is.
