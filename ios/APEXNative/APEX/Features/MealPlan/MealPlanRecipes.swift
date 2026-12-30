@@ -145,12 +145,15 @@ struct MealPlanRecipeEditor: View {
                     .fixedSize(horizontal: false, vertical: true)
                 ForEach($rows) { row($0) }
                 ForEach(unknown, id: \.self) { line in
-                    StackingRow(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 0) {
                         Text(language.format("Not found: %@", line)).font(APEXFont.body(15, cap: 30)).foregroundStyle(PlateColor.words)
                             .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        Button(language.text("Search")) { query = MealPlanFoodFinder.amount(in: line).rest.trimmingCharacters(in: .whitespaces) }.buttonStyle(PlateLink())
-                        Button(language.text("Leave it out")) { unknown.removeAll { $0 == line } }.buttonStyle(PlateLink())
+                        FlowLayout(spacing: 8) {
+                            Button(language.text("Search")) { query = MealPlanFoodFinder.amount(in: line).rest.trimmingCharacters(in: .whitespaces) }
+                            Button(language.text("Leave it out")) { unknown.removeAll { $0 == line } }
+                        }
+                        .buttonStyle(PlateLink())
+                        .padding(.leading, -10) // the link brings ten points of its own
                     }
                 }
                 search

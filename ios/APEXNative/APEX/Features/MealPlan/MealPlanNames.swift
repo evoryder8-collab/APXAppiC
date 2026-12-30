@@ -76,7 +76,11 @@ struct MealPlanNames {
     /// What goes into the basket: "2 tins", "2 × 450 g", "600 g".
     func basket(_ item: PlanShopping.Item, _ book: Cookbook) -> String {
         let food = book.foods[item.food]
-        guard let packs = item.packs, let pack = food?.pack, food?.unitGrams != pack.grams else { return amount(item.food, item.buy, book) }
+        guard let packs = item.packs, let pack = food?.pack, food?.unitGrams != pack.grams else {
+            // The kitchen uses three quarters of a pepper, the shop sells a whole one.
+            guard let unit = food?.unit, ["piece", "clove"].contains(unit), let piece = food?.unitGrams else { return amount(item.food, item.buy, book) }
+            return amount(item.food, (item.buy / piece - 1e-9).rounded(.up) * piece, book)
+        }
         let one = PlateSay(words: words).grams(pack.grams)
         return packs > 1 ? "\(Int(packs)) × \(one)".unbroken : one
     }

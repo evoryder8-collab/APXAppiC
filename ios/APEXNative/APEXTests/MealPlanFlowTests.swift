@@ -242,6 +242,10 @@ final class MealPlanFlowTests: XCTestCase {
         XCTAssertFalse(text.contains("- \(names.food(items[0].food)),"))
         XCTAssertTrue(text.contains("Obst und Gemüse\n- "))
         XCTAssertEqual(Set(MealPlanShopping.aisles.map(\.0)).isSuperset(of: Set(items.map(\.aisle))), true, "Every aisle has a place on the list")
+        for (food, grams, said) in [("pepper", 110.0, "1 Stück"), ("pepper", 150, "1 Stück"), ("pepper", 160, "2 Stück"), ("garlic", 1, "1 Zehe")] {
+            let item = PlanShopping.Item(food: food, aisle: .produce, need: grams, buy: grams, packs: nil)
+            XCTAssertEqual(names.basket(item, book), said.unbroken, "Nobody buys three quarters of a pepper")
+        }
     }
 
     // MARK: - The evening before, and one plate a day
