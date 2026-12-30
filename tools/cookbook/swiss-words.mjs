@@ -98,7 +98,7 @@ const TEXTS = new Map(Object.entries({
   'Tomaten aus der Dose': 'Pelati aus der Dose',
   'Backofen-Pommes, tiefgekühlt': 'Ofenfrites, tiefgekühlt',
   'Backofen-Pommes, gebacken': 'Ofenfrites, gebacken',
-  Kartoffelchips: 'Pommes Chips',
+  'Kartoffelchips, nur gesalzen': 'Pommes Chips, nur gesalzen',
   'Weiße Rübe': 'Räbe',
   'Weiße Rübe, gekocht': 'Räbe, gekocht',
   'Schweizer Birnbrot': 'Birnbrot',

@@ -41,6 +41,18 @@ test('rennet, broad beans and alcohol in a food are flags on the dish', () => {
   assert.deepEqual(wrongDishes((dish, has) => has.has('alcohol') && !dish.alcohol), [])
 })
 
+test('every language warns of broad beans, and none calls the roast chicken bought', () => {
+  // Whoever leaves out gluten, milk, soy, mustard or celery gets plain cooked breast in these dishes.
+  const chicken = dishes.filter(dish => dish.foods.some(([key]) => ['rot_breast', 'rot_thigh', 'rotisserie_all', 'chicken_shop'].includes(key)))
+  assert.ok(chicken.length > 100)
+  for (const language of ['de', 'de-CH', 'en', 'es', 'it', 'ja', 'pt', 'ro', 'th']) {
+    const names = read<{ dishes: Record<string, string>; cautions: Record<string, string> }>(`names/${language}`)
+    assert.match(names.cautions.broad_beans, /G6PD/, language)
+    assert.deepEqual(chicken.map(({ id }) => names.dishes[id]).filter(name =>
+      /bought|rotisserie|gekauft|grillhähnchen|grillpoulet|comprad|comprat|de compra|rotisor|市販|お店|จากร้าน/i.test(name)), [], language)
+  }
+})
+
 test('tags are known and do not contradict each other', () => {
   assert.deepEqual(wrongFoods(food => food.tags.some(tag => !TAGS.includes(tag)) || new Set(food.tags).size < food.tags.length), [])
   assert.deepEqual(wrongFoods((food, has) => has('veg') && (has('fruit') || food.kind === 'pulse' || food.kind === 'starch')), [])
@@ -48,7 +60,7 @@ test('tags are known and do not contradict each other', () => {
     assert.ok(foods[key] && !foods[key].tags.some(tag => tag === 'veg' || tag === 'fruit'), `${key} does not count towards the 400 g`)
   }
   // A meat stock or a spoon of lard is no portion of red meat.
-  assert.deepEqual(wrongFoods((_, has) => (has('beef') || has('pork')) && !has('red')).sort(), ['bone_broth_ns', 'curry_roux', 'lard', 'okonomi_sauce'])
+  assert.deepEqual(wrongFoods((_, has) => (has('beef') || has('pork')) && !has('red')).sort(), ['bone_broth_ns', 'curry_roux', 'lard', 'okonomi_sauce', 'ramen'])
   assert.deepEqual(wrongFoods((_, has) => (has('red') || has('processed')) && !has('meat')), [])
   assert.deepEqual(wrongFoods((_, has) => has('oily') && !has('fish')), [])
   assert.deepEqual(wrongFoods((food, has) => has('sweet') && !(food.sugar === undefined || food.sugar > 0)), [])

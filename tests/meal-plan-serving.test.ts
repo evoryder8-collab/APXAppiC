@@ -8,7 +8,7 @@ import type { FoodRecord } from '../src/lib/food.ts'
 import type { PlanFacts } from '../src/lib/cookbook/goal.ts'
 import { setTable } from '../src/lib/cookbook/table.ts'
 import type { Cookbook, CookbookWords, PlanAnswers, Stop } from '../src/lib/cookbook/types.ts'
-import { besides, dishAt, fitAgain, foodRow, forTonight, guestFacts, leaveOut, mealItems, moreAt, otherFood, serve, servePlanned, setByHand, standIns, takeInstead } from '../src/lib/cookbook/serving.ts'
+import { dishAt, fitAgain, foodRow, forTonight, guestFacts, leaveOut, mealItems, moreAt, otherFood, serve, servePlanned, setByHand, standIns, takeInstead } from '../src/lib/cookbook/serving.ts'
 import { reasonLine } from '../src/lib/cookbook/reasons.ts'
 
 const read = (name: string) => JSON.parse(readFileSync(new URL(`../shared/cookbook/${name}.json`, import.meta.url), 'utf8'))
@@ -59,7 +59,7 @@ test('a gram moved by hand moves nothing else until the rest is fitted, and then
   assert.deepEqual(now.foods.slice(1), start.foods.slice(1))
   assert.deepEqual(now.hand, [key])
   assert.ok(now.totals.kcal > start.totals.kcal)
-  const fitted = fitAgain(now, besides(table, now.dish))
+  const fitted = fitAgain(now, table)
   assert.equal(fitted.foods.find(([each]) => each === key)![1], grams)
   assert.ok(Math.abs(fitted.totals.kcal - start.goal.kcal) < Math.abs(now.totals.kcal - start.goal.kcal))
 })
@@ -74,35 +74,52 @@ test('a food can not be stepped below its first step or above its limit', () => 
 })
 
 test('a food someone does not have is left out or replaced, and the dish is weighed again', () => {
-  const dish = book.dishes.find((each) => each.photo === 'mediterranean-0')!, start = serve(table, dish, DAY, 'dinner'), sides = besides(table, dish)
+  const dish = book.dishes.find((each) => each.photo === 'mediterranean-0')!, start = serve(table, dish, DAY, 'dinner')
   const fish = dish.foods.map(([key]) => key).find((key) => book.foods[key].tags.includes('fish'))!
-  const without = leaveOut(start, fish, sides)
+  const without = leaveOut(start, fish, table)
   assert.ok(!without.foods.some(([key]) => key === fish))
   assert.ok(without.hand.includes(fish), 'fitting again must not bring it back')
-  assert.ok(!fitAgain(without, sides).foods.some(([key]) => key === fish))
+  assert.ok(!fitAgain(without, table).foods.some(([key]) => key === fish))
 
   const others = standIns(start, fish, table)
   assert.equal(others.length, 5)
   assert.ok(others.every((key) => book.foods[key].kind === 'protein' && !start.foods.some(([on]) => on === key)))
-  const instead = takeInstead(start, fish, others[0], sides)
+  const instead = takeInstead(start, fish, others[0], table)
   assert.ok(instead.foods.some(([key]) => key === others[0]) && !instead.foods.some(([key]) => key === fish))
   assert.ok(near(instead.totals.protein, start.totals.protein, start.goal.protein * .2))
+  assert.equal(instead.instead[fish], others[0], 'the steps name the new food')
+  for (const later of [fitAgain(instead, table), fitAgain(instead, table, 'original'), leaveOut(instead, dish.foods.find(([key]) => key !== fish)![0], table)]) {
+    assert.ok(later.foods.some(([key]) => key === others[0]) && !later.foods.some(([key]) => key === fish), 'the old food never returns')
+  }
+  assert.deepEqual(forTonight(instead).instead, { [fish]: others[0] })
   assert.deepEqual(standIns(serve(tableOf({ diet: 'vegan' }), dinner(), DAY, 'dinner'), fish, tableOf({ diet: 'vegan' })).filter((key) => book.foods[key].animal), [])
 })
 
 test('a scanned food takes the place of another one and is logged with its own row', () => {
   const start = serve(table, dinner(), DAY, 'dinner'), [key] = start.foods[0]
-  const scanned = { ...foodRow('x', book.foods[key], 'From the shelf'), id: 'scanned', kcal_100: 350, protein_100: 12, carbs_100: 70, fat_100: 2 } as FoodRecord
-  const other = otherFood(scanned)!, now = takeInstead(start, key, other, besides(table, start.dish))
-  assert.equal(other.key, 'other:scanned')
+  const scanned = { ...foodRow('x', book.foods[key], 'From the shelf'), id: 'SCANNED', kcal_100: 350, protein_100: 12, carbs_100: 70, fat_100: 2 } as FoodRecord
+  const other = otherFood(scanned)!, now = takeInstead(start, key, other, table)
+  assert.equal(other.key, 'scanned')
   assert.ok(now.foods.some(([each]) => each === other.key))
   assert.equal(otherFood({ ...scanned, fat_100: null }), null)
   assert.equal(otherFood({ ...scanned, nutrition_basis: 'per_100ml' }), null)
   const items = mealItems(now.foods, (each) => each === other.key ? scanned : foodRow(each, book.foods[each], words.foods[each]))
   assert.equal(items.length, now.foods.length)
-  assert.ok(items.some((item) => item.food.id === 'scanned'))
+  assert.ok(items.some((item) => item.food.id === 'SCANNED'))
   const sum = items.reduce((all, { food, quantity }) => all + food.kcal_100! * quantity / 100, 0)
   assert.ok(near(sum, now.totals.kcal, 1), 'what is logged is what the screen says')
+})
+
+test('someone who leaves out milk hears why the chicken is a plain one, also when two eat from the pot', () => {
+  const noMilk = tableOf({ leaveOut: ['milk'] }), dish = noMilk.dish('RO103')!, guest = guestFacts({ id: 'g', name: '', sex: 'female', kg: 60, goal: 'maintain', level: 'light' }, facts)
+  for (const now of [serve(noMilk, dish, DAY, 'dinner'), serve(noMilk, dish, DAY, 'dinner', guest)]) {
+    assert.deepEqual(now.why, [{ kind: 'plain_chicken', food: 'chicken_breast_cooked' }])
+    assert.equal(now.instead.rotisserie_all, 'chicken_breast_cooked', 'the steps name what is on the plate')
+  }
+  const now = serve(noMilk, dish, DAY, 'dinner')
+  assert.deepEqual(forTonight(now).why, [{ kind: 'tonight_only' }, ...now.why])
+  assert.deepEqual(takeInstead(now, 'chicken_breast_cooked', 'tofu', noMilk).why, [], 'and nothing when it is gone')
+  assert.deepEqual(serve(table, table.dish('RO103')!, DAY, 'dinner').why, [])
 })
 
 test('one pot for two: the shares add up to the pot, and each one gets their own goal', () => {

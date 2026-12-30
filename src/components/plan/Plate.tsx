@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { AnimatePresence, motion } from 'framer-motion'
 import { goalOf, type PlanFacts } from '../../lib/cookbook/goal'
 import { recommend, tonight } from '../../lib/cookbook/day'
+import { changedDish } from '../../lib/cookbook/plate'
 import { displayFoodName } from '../../lib/food'
 import { dishAt, forTonight, guestFacts, moreAt, serve, servePlanned, type Serving, type Shown } from '../../lib/cookbook/serving'
 import { setTable } from '../../lib/cookbook/table'
@@ -90,8 +91,11 @@ export function Plate({ kit, plan, facts, wants, day, meal, find, onAnswers, onA
     return nearest.get(at) ?? null
   }, [planned, stays, table, day, meal, plan, facts, book, nearest])
   const usual = useMemo(() => shownAt(stop), [shownAt, stop]), dish = picked?.dish ?? usual?.dish
-  const weighed = useCallback((each: CookbookDish, at: PlanMeal): Serving => planned?.dish.dish === each.id && eats === 'self'
-    ? servePlanned(table, each, planned.dish, day, at) : serve(table, each, day, at, eats === 'both' ? theirs : undefined), [table, day, eats, theirs, planned?.dish]) // eslint-disable-line react-hooks/exhaustive-deps
+  const weighed = useCallback((each: CookbookDish, at: PlanMeal): Serving => {
+    const mine = planned?.dish.dish === each.id ? planned.dish : undefined
+    return mine && eats === 'self' ? servePlanned(table, each, mine, day, at)
+      : serve(table, mine ? changedDish(each, mine, book) : each, day, at, eats === 'both' ? theirs : undefined)
+  }, [table, day, eats, theirs, planned?.dish]) // eslint-disable-line react-hooks/exhaustive-deps
   const fresh = useMemo(() => dish && weighed(dish, meal), [weighed, dish, meal])
   // What was logged is shown as it was logged.
   const logged = (id: string) => { const now = inDay(id); return now?.eats === eats ? now.serving : undefined }
@@ -124,7 +128,7 @@ export function Plate({ kit, plan, facts, wants, day, meal, find, onAnswers, onA
   const [before, who, after] = words.eats[eats]
   const reasons = [
     ...(picked?.because ?? []), ...(!picked && usual?.from ? [{ kind: 'second_kitchen', kitchen: usual.from } as const] : []),
-    ...(planned && dish?.id === planned.dish.dish ? planned.dish.why ?? [] : []),
+    ...(planned && dish?.id === planned.dish.dish ? planned.dish.why ?? [] : serving?.why.filter(({ kind }) => kind === 'plain_chicken') ?? []),
   ].flatMap((reason) => kit.reason(reason) ?? [])
   if (picked && picked.dish.stop !== stop) reasons.push({ topic: 'recommend_me', text: words.otherStop(words.stops[stop], words.stops[picked.dish.stop]) })
 

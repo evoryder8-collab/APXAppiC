@@ -21,14 +21,16 @@ const SAVOURY_SIDES = ['edamame', 'tofu_smoked']
 export const isPure = (dish: CookbookDish, book: Foods): boolean =>
   !dish.raw && dish.foods.every(([key]) => book.foods[key]?.pure)
 
-function withFoods(dish: CookbookDish, change: (key: string) => string): CookbookDish {
-  const foods: CookbookDish['foods'] = []
+/** `other` stands wherever one of these foods stood, with the same grams, and the dish remembers it for its steps. */
+function withFood(dish: CookbookDish, gone: readonly string[], other: string): CookbookDish {
+  const foods: CookbookDish['foods'] = [], instead = { ...dish.instead }
   for (const [key, grams] of dish.foods) {
-    const now = change(key), same = foods.find(([each]) => each === now)
+    const now = gone.includes(key) ? other : key, same = foods.find(([each]) => each === now)
+    if (now !== key) instead[key] = now
     if (same) same[1] += grams
     else foods.push([now, grams])
   }
-  return { ...dish, foods }
+  return { ...dish, foods, ...(Object.keys(instead).length && { instead }) }
 }
 
 /** The dish as this person gets it: without the marinade of bought chicken, and with olive oil when Pure is one of the kitchens. */
@@ -36,20 +38,28 @@ export function dishFor(dish: CookbookDish, answers: Eats & Pick<PlanAnswers, 'k
   let mine = dish
   const breast = PLAIN_BREAST.find((key) => book.foods[key])
   if (breast && answers.leaveOut.some((each) => IN_THE_MARINADE.includes(each)) && dish.foods.some(([key]) => BOUGHT_CHICKEN.includes(key))) {
-    mine = withFoods(dish, (key) => BOUGHT_CHICKEN.includes(key) ? breast : key)
+    mine = withFood(dish, BOUGHT_CHICKEN, breast)
     const still = new Set([...mine.foods.flatMap(([key]) => book.foods[key]?.tags ?? []), ...STAYS[dish.id] ?? []])
     mine.contains = dish.contains.filter((each) => still.has(each) || !IN_THE_MARINADE.includes(each as Allergen))
   }
   if (answers.kitchens.includes('pure')) {
-    const pure = withFoods(mine, (key) => REFINED_OILS.includes(key) ? 'olive_oil' : key)
+    const pure = withFood(mine, REFINED_OILS, 'olive_oil')
     if (isPure(pure, book)) mine = pure
   }
   return mine
 }
 
+/** The plain food `dishFor` put in the place of bought chicken. */
+export const plainChicken = (dish: CookbookDish | undefined): string | undefined =>
+  BOUGHT_CHICKEN.map((key) => dish?.instead?.[key]).find((food) => food)
+
+/** Whether something with these allergens is left out. Many people who react to peanut react to lupin too. */
+export const isLeftOut = (leaveOut: readonly Allergen[], holds: readonly string[]): boolean =>
+  leaveOut.some((each) => holds.includes(each)) || (leaveOut.includes('peanut') && holds.includes('lupin'))
+
 function eats(food: CookbookFood, { diet, leaveOut }: Eats): boolean {
   const has = (...tags: string[]) => tags.some((tag) => food.tags.includes(tag))
-  if (leaveOut.some((each) => has(each))) return false
+  if (isLeftOut(leaveOut, food.tags)) return false
   if (diet === 'no_pork') return !has('pork')
   if (diet === 'everything') return true
   if (has('meat', 'beef', 'pork')) return false
@@ -63,7 +73,7 @@ const isHidden = (key: string, hidden: ReadonlySet<string>, book: Foods): boolea
 
 /** Diet, allergens and the foods the person hid, for a dish that went through `dishFor`. */
 export function mayEat(dish: CookbookDish, answers: Eats, hidden: ReadonlySet<string>, book: Foods): boolean {
-  if (answers.leaveOut.some((each) => dish.contains.includes(each))) return false
+  if (isLeftOut(answers.leaveOut, dish.contains)) return false
   // The label also covers what the usual recipe or the shop version holds. A person's own recipe has none.
   const own = dish.id.startsWith('own:')
   if (!own && answers.diet === 'vegan' && dish.diet !== 'vegan') return false
@@ -86,7 +96,7 @@ export function sidesFor(dish: CookbookDish, answers: Eats & Pick<PlanAnswers, '
   const kitchen = pure ? 'pure' : dish.kitchen === 'own' ? answers.kitchens[0] : dish.kitchen
   return (book.kitchens.find((each) => each.id === kitchen)?.sides ?? []).filter((key) => {
     const food = book.foods[key]
-    if (!food || !eats(food, answers) || isHidden(key, hidden, book) || (pure && !food.pure)) return false
+    if (!food || !eats(food, answers) || isHidden(key, hidden, book) || (pure && !food.pure) || dish.instead?.[key] || dish.off?.includes(key)) return false
     if (light && food.family === 'rice') return false
     return dish.mood !== 'sweet' || (food.kind !== 'starch' && !SAVOURY_SIDES.includes(key))
   })
