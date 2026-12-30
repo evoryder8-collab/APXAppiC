@@ -131,7 +131,7 @@ test('dry beans soak overnight, marinades say how long, and a dish says when it 
   }
 })
 
-test('soups, doughs and whatever drinks water while it cooks get a liquid', () => {
+test('soups, doughs and whatever drinks water or thickens while it cooks get a liquid', () => {
   const names = read('names/en').dishes as Record<string, string>
   const wet = /milk|kefir|yog|greek|quark|drink|broth|stock|dashi|soup|gazpacho|passata|pelati|juice|coconut|wine|beer|cream|^egg|skyr|mentsuyu|mayo|^tomato$/
   const thirsty = /_dal_dry$|lentils_dry$|pea_dry$|rice_dry$|polenta_dry|grits_dry|gruenkern|barley|farro|semolina|^oats$/
@@ -146,6 +146,8 @@ test('soups, doughs and whatever drinks water while it cooks get a liquid', () =
       if (thirst || dough) dry.push(`${dish.id} ${action} ${list}`)
     }
     const pot = steps.some(([action]) => ['simmer', 'add_simmer', 'fall_apart', 'microwave_through', 'boil'].includes(action))
+    const sauce = steps.some(([action, list]) => ['stir_in', 'reduce', 'add_simmer', 'simmer'].includes(action) && list.includes('flour'))
+    if (sauce && !water) dry.push(`${dish.id} flour without a liquid`)
     if (pot && !water && /soup|\bstew\b|broth|porridge/i.test(names[dish.id])) dry.push(`${dish.id} ${names[dish.id]}`)
   }
   assert.deepEqual(dry, [])
