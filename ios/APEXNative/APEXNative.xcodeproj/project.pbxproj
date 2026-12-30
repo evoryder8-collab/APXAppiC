@@ -395,6 +395,7 @@
 		D563974C02928CDF2507E1DC /* OrbitRunMetrics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 810780DA6BA555E5A02AC97F /* OrbitRunMetrics.swift */; };
 		D6E3A2C4EC98342E02B5BBCC /* MealMemoryParityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 833B254C2F34F220EBBF200A /* MealMemoryParityTests.swift */; };
 		14F6266D2E8A4BE44760550D /* MealPlanCasesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 506A7FE6BC5D62B41D28A928 /* MealPlanCasesTests.swift */; };
+		2EE3DF0A17A1AA0C1656FC85 /* MealPlanFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8AAD20C0D4D112E95E2B5A6 /* MealPlanFlowTests.swift */; };
 		4365008465A81C98146178FC /* CookbookFoodsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FE0348BDE8A9943B328CF08 /* CookbookFoodsTests.swift */; };
 		490EC335E88B9800DF2A9853 /* PlanFactsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC15A8ED9CBC13E029871FC4 /* PlanFactsTests.swift */; };
 		64D3240B8E0EBC8CC19E9931 /* PlateServingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78B320C86596F7D90E6FE904 /* PlateServingTests.swift */; };
@@ -443,6 +444,22 @@
 		35C42A470857DEB73FF0F6C1 /* PlatePhotos.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28CAF25C083E972A06B23C94 /* PlatePhotos.swift */; };
 		05EAE76B253188D7D1DFF0D1 /* PlanReasonLine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65A391B0788F3C3ABF97735D /* PlanReasonLine.swift */; };
 		060C1519B37E8CA58184518C /* GuideCards.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC05E700C4EA7736B3D92960 /* GuideCards.swift */; };
+		0C156301359B35A3FC29038A /* MealPlanFlow.swift in Sources */ = {isa = PBXBuildFile; fileRef = D07EEA67DAB44E1BB5883F60 /* MealPlanFlow.swift */; };
+		48329B31EC2444828F6A3C3A /* PlannedMeal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1135C57D004D54A5E13AEAD8 /* PlannedMeal.swift */; };
+		B13D926A557AA5DA28AC1BE9 /* MealPlanWeek.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB7921518997F654EDA68936 /* MealPlanWeek.swift */; };
+		2902C23BF04C147A2D918F9E /* MealPlanSwap.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1F7139A3186E02815415978 /* MealPlanSwap.swift */; };
+		310A7D3F824333F60BD49E8E /* MealPlanStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C3707807B7FE5245013AE23 /* MealPlanStyle.swift */; };
+		BDBFFC3EDC7C9AF4A8F5053B /* MealPlanShopping.swift in Sources */ = {isa = PBXBuildFile; fileRef = B724CC19EE567E9D700B5260 /* MealPlanShopping.swift */; };
+		BE203FA0EEAD4A60DED5E5B0 /* MealPlanSetup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D5539AABADFE232C11E9968 /* MealPlanSetup.swift */; };
+		70053CED8729FCF78AD1ED54 /* MealPlanSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6E97CAC2C21F9829D42C9E5A /* MealPlanSettings.swift */; };
+		A81991EDBA28670FAA705093 /* MealPlanRecipes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 227E98630D4FE400387B7E65 /* MealPlanRecipes.swift */; };
+		7BAAD1C612ECED4A1281EF63 /* MealPlanReady.swift in Sources */ = {isa = PBXBuildFile; fileRef = E21740F923A2F263B88C4013 /* MealPlanReady.swift */; };
+		A8ABD81555A16F7F7B91071E /* MealPlanNames.swift in Sources */ = {isa = PBXBuildFile; fileRef = DDD5754D4A9CC6ACC27565C6 /* MealPlanNames.swift */; };
+		AAAF45BDA07BB17FADEE4146 /* MealPlanLimitWords.swift in Sources */ = {isa = PBXBuildFile; fileRef = 69ED6F5CE09042AF5588DB0D /* MealPlanLimitWords.swift */; };
+		C34E878C7BCBA1C215295E74 /* MealPlanHome.swift in Sources */ = {isa = PBXBuildFile; fileRef = F919A31C92EC32C91F6E37D4 /* MealPlanHome.swift */; };
+		BB5D8B597DE6F515C8B7889D /* MealPlanFoodFinder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E755BA8F5CEC24A196749C4 /* MealPlanFoodFinder.swift */; };
+		181B27AF0251C02D59BA7B50 /* MealPlanDesk.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50AADD2F41393A94F79790BE /* MealPlanDesk.swift */; };
+		0BDBCC2296B6434C52C2F390 /* MealPlanCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4B958B95D119BEFABA0BE6B /* MealPlanCard.swift */; };
 		E94460FC8F8E257F80BBF2D7 /* APEXWatchWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = BC8F8BACCB5750C03A6A431F /* APEXWatchWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		EA0AE539E600E7BCE242BC5B /* ProgressionEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05CB1AA98B9C36622C166748 /* ProgressionEngineTests.swift */; };
 		EAFA91F57435A9F15CE0B6C3 /* WorkoutInsights.swift in Sources */ = {isa = PBXBuildFile; fileRef = E720093C6B25710EDC8C094C /* WorkoutInsights.swift */; };
@@ -490,6 +507,7 @@
 		59E5DA34DF412F5DBE01C519 /* CelebrationCardUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB2D71C03601614E1C79FDCE /* CelebrationCardUITests.swift */; };
 		A7E09395570556AEF01300DA /* TrophyUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 825E597D01045ADB5E0844BB /* TrophyUITests.swift */; };
 		1904351A3B47CE7B896392F7 /* GuideUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F40881DF5F4DD5829EF1FC0 /* GuideUITests.swift */; };
+		9FF4538C25652592E9D5C0E4 /* MealPlanUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E729E9002A587E1DE80EEBCE /* MealPlanUITests.swift */; };
 		0A99314D3E84D8DB16B3D119 /* WidgetUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 690F0B77B33D84C4CAA2B273 /* WidgetUITests.swift */; };
 		4C6915593483F83120703A9E /* BigMomentUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5F10F78752161A0C060178E /* BigMomentUITests.swift */; };
 		58F85BE91B1D1DB42696EA97 /* StepOrdersUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 963C6F8C8D92B2F3DCC47AF1 /* StepOrdersUITests.swift */; };
@@ -819,6 +837,7 @@
 		82A68654DF6F4B4B04D4F51F /* ManualRouteEditorView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManualRouteEditorView.swift; sourceTree = "<group>"; };
 		833B254C2F34F220EBBF200A /* MealMemoryParityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealMemoryParityTests.swift; sourceTree = "<group>"; };
 		506A7FE6BC5D62B41D28A928 /* MealPlanCasesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealPlanCasesTests.swift; sourceTree = "<group>"; };
+		F8AAD20C0D4D112E95E2B5A6 /* MealPlanFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealPlanFlowTests.swift; sourceTree = "<group>"; };
 		5FE0348BDE8A9943B328CF08 /* CookbookFoodsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookbookFoodsTests.swift; sourceTree = "<group>"; };
 		EC15A8ED9CBC13E029871FC4 /* PlanFactsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanFactsTests.swift; sourceTree = "<group>"; };
 		78B320C86596F7D90E6FE904 /* PlateServingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlateServingTests.swift; sourceTree = "<group>"; };
@@ -1022,6 +1041,22 @@
 		28CAF25C083E972A06B23C94 /* PlatePhotos.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlatePhotos.swift; sourceTree = "<group>"; };
 		65A391B0788F3C3ABF97735D /* PlanReasonLine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanReasonLine.swift; sourceTree = "<group>"; };
 		FC05E700C4EA7736B3D92960 /* GuideCards.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuideCards.swift; sourceTree = "<group>"; };
+		D07EEA67DAB44E1BB5883F60 /* MealPlanFlow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealPlanFlow.swift; sourceTree = "<group>"; };
+		1135C57D004D54A5E13AEAD8 /* PlannedMeal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlannedMeal.swift; sourceTree = "<group>"; };
+		EB7921518997F654EDA68936 /* MealPlanWeek.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealPlanWeek.swift; sourceTree = "<group>"; };
+		E1F7139A3186E02815415978 /* MealPlanSwap.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealPlanSwap.swift; sourceTree = "<group>"; };
+		6C3707807B7FE5245013AE23 /* MealPlanStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealPlanStyle.swift; sourceTree = "<group>"; };
+		B724CC19EE567E9D700B5260 /* MealPlanShopping.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealPlanShopping.swift; sourceTree = "<group>"; };
+		7D5539AABADFE232C11E9968 /* MealPlanSetup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealPlanSetup.swift; sourceTree = "<group>"; };
+		6E97CAC2C21F9829D42C9E5A /* MealPlanSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealPlanSettings.swift; sourceTree = "<group>"; };
+		227E98630D4FE400387B7E65 /* MealPlanRecipes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealPlanRecipes.swift; sourceTree = "<group>"; };
+		E21740F923A2F263B88C4013 /* MealPlanReady.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealPlanReady.swift; sourceTree = "<group>"; };
+		DDD5754D4A9CC6ACC27565C6 /* MealPlanNames.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealPlanNames.swift; sourceTree = "<group>"; };
+		69ED6F5CE09042AF5588DB0D /* MealPlanLimitWords.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealPlanLimitWords.swift; sourceTree = "<group>"; };
+		F919A31C92EC32C91F6E37D4 /* MealPlanHome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealPlanHome.swift; sourceTree = "<group>"; };
+		2E755BA8F5CEC24A196749C4 /* MealPlanFoodFinder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealPlanFoodFinder.swift; sourceTree = "<group>"; };
+		50AADD2F41393A94F79790BE /* MealPlanDesk.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealPlanDesk.swift; sourceTree = "<group>"; };
+		F4B958B95D119BEFABA0BE6B /* MealPlanCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealPlanCard.swift; sourceTree = "<group>"; };
 		E9A4CAE0CFB875168841DC32 /* WorkoutReceiptTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutReceiptTests.swift; sourceTree = "<group>"; };
 		EB5D8AA815BA80C2E2033B31 /* WorkoutReceiptSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutReceiptSheet.swift; sourceTree = "<group>"; };
 		ECFA90DC6BE4F2F611BBFF90 /* APEXPopover.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APEXPopover.swift; sourceTree = "<group>"; };
@@ -1053,6 +1088,7 @@
 		FB2D71C03601614E1C79FDCE /* CelebrationCardUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CelebrationCardUITests.swift; sourceTree = "<group>"; };
 		825E597D01045ADB5E0844BB /* TrophyUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrophyUITests.swift; sourceTree = "<group>"; };
 		3F40881DF5F4DD5829EF1FC0 /* GuideUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuideUITests.swift; sourceTree = "<group>"; };
+		E729E9002A587E1DE80EEBCE /* MealPlanUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealPlanUITests.swift; sourceTree = "<group>"; };
 		690F0B77B33D84C4CAA2B273 /* WidgetUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetUITests.swift; sourceTree = "<group>"; };
 		F5F10F78752161A0C060178E /* BigMomentUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BigMomentUITests.swift; sourceTree = "<group>"; };
 		963C6F8C8D92B2F3DCC47AF1 /* StepOrdersUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StepOrdersUITests.swift; sourceTree = "<group>"; };
@@ -1249,6 +1285,7 @@
 				FB2D71C03601614E1C79FDCE /* CelebrationCardUITests.swift */,
 				825E597D01045ADB5E0844BB /* TrophyUITests.swift */,
 				3F40881DF5F4DD5829EF1FC0 /* GuideUITests.swift */,
+				E729E9002A587E1DE80EEBCE /* MealPlanUITests.swift */,
 				690F0B77B33D84C4CAA2B273 /* WidgetUITests.swift */,
 				F5F10F78752161A0C060178E /* BigMomentUITests.swift */,
 				963C6F8C8D92B2F3DCC47AF1 /* StepOrdersUITests.swift */,
@@ -1379,6 +1416,7 @@
 				CDC9B41B4934D3F2405AA4C3 /* MealMacroGuidanceParityTests.swift */,
 				833B254C2F34F220EBBF200A /* MealMemoryParityTests.swift */,
 				506A7FE6BC5D62B41D28A928 /* MealPlanCasesTests.swift */,
+				F8AAD20C0D4D112E95E2B5A6 /* MealPlanFlowTests.swift */,
 				5FE0348BDE8A9943B328CF08 /* CookbookFoodsTests.swift */,
 				EC15A8ED9CBC13E029871FC4 /* PlanFactsTests.swift */,
 				78B320C86596F7D90E6FE904 /* PlateServingTests.swift */,
@@ -1553,6 +1591,22 @@
 				ED3C6525CFFF011B4B182667 /* DishPhoto.swift */,
 				BBECA8C2FCC02AB01415F368 /* PlateStage.swift */,
 				28CAF25C083E972A06B23C94 /* PlatePhotos.swift */,
+				D07EEA67DAB44E1BB5883F60 /* MealPlanFlow.swift */,
+				1135C57D004D54A5E13AEAD8 /* PlannedMeal.swift */,
+				EB7921518997F654EDA68936 /* MealPlanWeek.swift */,
+				E1F7139A3186E02815415978 /* MealPlanSwap.swift */,
+				6C3707807B7FE5245013AE23 /* MealPlanStyle.swift */,
+				B724CC19EE567E9D700B5260 /* MealPlanShopping.swift */,
+				7D5539AABADFE232C11E9968 /* MealPlanSetup.swift */,
+				6E97CAC2C21F9829D42C9E5A /* MealPlanSettings.swift */,
+				227E98630D4FE400387B7E65 /* MealPlanRecipes.swift */,
+				E21740F923A2F263B88C4013 /* MealPlanReady.swift */,
+				DDD5754D4A9CC6ACC27565C6 /* MealPlanNames.swift */,
+				69ED6F5CE09042AF5588DB0D /* MealPlanLimitWords.swift */,
+				F919A31C92EC32C91F6E37D4 /* MealPlanHome.swift */,
+				2E755BA8F5CEC24A196749C4 /* MealPlanFoodFinder.swift */,
+				50AADD2F41393A94F79790BE /* MealPlanDesk.swift */,
+				F4B958B95D119BEFABA0BE6B /* MealPlanCard.swift */,
 			);
 			path = MealPlan;
 			sourceTree = "<group>";
@@ -2404,6 +2458,22 @@
 				35C42A470857DEB73FF0F6C1 /* PlatePhotos.swift in Sources */,
 				05EAE76B253188D7D1DFF0D1 /* PlanReasonLine.swift in Sources */,
 				060C1519B37E8CA58184518C /* GuideCards.swift in Sources */,
+				0C156301359B35A3FC29038A /* MealPlanFlow.swift in Sources */,
+				48329B31EC2444828F6A3C3A /* PlannedMeal.swift in Sources */,
+				B13D926A557AA5DA28AC1BE9 /* MealPlanWeek.swift in Sources */,
+				2902C23BF04C147A2D918F9E /* MealPlanSwap.swift in Sources */,
+				310A7D3F824333F60BD49E8E /* MealPlanStyle.swift in Sources */,
+				BDBFFC3EDC7C9AF4A8F5053B /* MealPlanShopping.swift in Sources */,
+				BE203FA0EEAD4A60DED5E5B0 /* MealPlanSetup.swift in Sources */,
+				70053CED8729FCF78AD1ED54 /* MealPlanSettings.swift in Sources */,
+				A81991EDBA28670FAA705093 /* MealPlanRecipes.swift in Sources */,
+				7BAAD1C612ECED4A1281EF63 /* MealPlanReady.swift in Sources */,
+				A8ABD81555A16F7F7B91071E /* MealPlanNames.swift in Sources */,
+				AAAF45BDA07BB17FADEE4146 /* MealPlanLimitWords.swift in Sources */,
+				C34E878C7BCBA1C215295E74 /* MealPlanHome.swift in Sources */,
+				BB5D8B597DE6F515C8B7889D /* MealPlanFoodFinder.swift in Sources */,
+				181B27AF0251C02D59BA7B50 /* MealPlanDesk.swift in Sources */,
+				0BDBCC2296B6434C52C2F390 /* MealPlanCard.swift in Sources */,
 				4E8109D8E62DD0784BBFDF3A /* SimpleHomeView.swift in Sources */,
 				48622402B3EE23FB01493A6F /* NextStepCard.swift in Sources */,
 				14406EBDAB20261108000007 /* TrainingProfile90.swift in Sources */,
@@ -2515,6 +2585,7 @@
 				76C3F2FEE9DED4CD82BF8A01 /* MealMacroGuidanceParityTests.swift in Sources */,
 				D6E3A2C4EC98342E02B5BBCC /* MealMemoryParityTests.swift in Sources */,
 				14F6266D2E8A4BE44760550D /* MealPlanCasesTests.swift in Sources */,
+				2EE3DF0A17A1AA0C1656FC85 /* MealPlanFlowTests.swift in Sources */,
 				4365008465A81C98146178FC /* CookbookFoodsTests.swift in Sources */,
 				490EC335E88B9800DF2A9853 /* PlanFactsTests.swift in Sources */,
 				64D3240B8E0EBC8CC19E9931 /* PlateServingTests.swift in Sources */,
@@ -2574,6 +2645,7 @@
 				59E5DA34DF412F5DBE01C519 /* CelebrationCardUITests.swift in Sources */,
 				A7E09395570556AEF01300DA /* TrophyUITests.swift in Sources */,
 				1904351A3B47CE7B896392F7 /* GuideUITests.swift in Sources */,
+				9FF4538C25652592E9D5C0E4 /* MealPlanUITests.swift in Sources */,
 				0A99314D3E84D8DB16B3D119 /* WidgetUITests.swift in Sources */,
 				4C6915593483F83120703A9E /* BigMomentUITests.swift in Sources */,
 				58F85BE91B1D1DB42696EA97 /* StepOrdersUITests.swift in Sources */,

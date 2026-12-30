@@ -310,14 +310,18 @@ struct SimpleHomeView: View {
                             }
 
                             if let targets {
-                                NutritionGlanceCard(
-                                    date: selectedDate,
-                                    targets: targets,
-                                    onEditTargets: { showTargetEditor = true },
-                                    canEditTargets: session.coachClientPolicy.canRebuildFitnessPlan,
-                                    onOpenCalendar: { showCalendar = true },
-                                    completion: completion
-                                )
+                                // The plan's card keeps its own distance, because it is not always there.
+                                VStack(spacing: 0) {
+                                    NutritionGlanceCard(
+                                        date: selectedDate,
+                                        targets: targets,
+                                        onEditTargets: { showTargetEditor = true },
+                                        canEditTargets: session.coachClientPolicy.canRebuildFitnessPlan,
+                                        onOpenCalendar: { showCalendar = true },
+                                        completion: completion
+                                    )
+                                    MealPlanCard(place: .simple, date: selectedDate, gap: 15)
+                                }
                                 APEXDaylineView(
                                     date: selectedDate,
                                     onOpenComposer: { composerRequest = $0 },

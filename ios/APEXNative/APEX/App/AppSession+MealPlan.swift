@@ -18,9 +18,9 @@ extension AppSession {
     /// Nil until the phone has read its copy.
     var mealPlan: StoredPlan? { mealPlanMemory?.shown }
 
-    /// `edit` gets the plan as it stands now, or nil when none is running. The change is on the phone when this returns, and
-    /// reaches the server with the next connection. It throws when the phone could not keep it.
-    func changeMealPlan(_ edit: @escaping @MainActor @Sendable (MealPlan?) -> MealPlan) async throws {
+    /// `edit` gets the plan as it stands now, or nil when none is running. When it answers nothing, nothing changes. The change is
+    /// on the phone when this returns, and reaches the server with the next connection. It throws when the phone could not keep it.
+    func changeMealPlan(_ edit: @escaping @MainActor @Sendable (MealPlan?) -> MealPlan?) async throws {
         let today = data.accountDay()
         try await updateAndSend { $0.changed(today: today, edit) }
     }
@@ -41,7 +41,15 @@ extension AppSession {
         guard let owner = data.profile?.userID else { return mealPlanMemory = nil }
         mealPlanMemory = MealPlanMemory(owner: owner, record: nil)
         guard let operation = accountOperationLease(), operation.ownerID == owner else { return }
-        Task { try? await updateMealPlan(operation) { $0 } }
+        // Without a server there is nobody to ask.
+        let isAlone = isDeveloperSandbox || APEXRuntimeEnvironment.usesLocalUITestFixture()
+        Task {
+            try? await updateMealPlan(operation) { found in
+                var record = found
+                if isAlone { record.isKnown = true }
+                return record
+            }
+        }
     }
 
     func planRecord(for owner: UUID) async throws -> PlanRecord {

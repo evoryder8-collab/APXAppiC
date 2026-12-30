@@ -196,17 +196,20 @@ enum PlanDay {
             with.days[day, default: [:]][meal] = planned
             return PlanLimits.brokenWeek(with, PlanNumbers.addDays(day, 3), facts, book).filter { keep.contains($0.limit) }.count
         }
-        struct Fitting { let id: String; let offer: Offer; let left: PlanShopping.OpenPack?; let last: Int; let miss: Double }
+        struct Fitting { let id: String; let isForFew: Bool; let hasPhoto: Bool; let offer: Offer; let left: PlanShopping.OpenPack?; let last: Int; let miss: Double }
         let now = plan.days[day]?[meal]?.dish
         for at in (0...3).sorted(by: { (abs($0 - stop), $0) < (abs($1 - stop), $1) }) {
             let fitting = all.filter {
                 $0.stop == at && $0.id != now && !seen.contains($0.id) && (mood == nil || $0.mood == mood) && weigh($0).hit != .cannot
             }.map { dish in
                 let offer = weigh(dish)
-                return Fitting(id: dish.id, offer: offer, left: leftover(offer.planned), last: last[dish.id] ?? .max, miss: PlanPlate.miss(offer.totals, goal))
+                return Fitting(id: dish.id, isForFew: PlanEater.isForFew(dish, book), hasPhoto: dish.photo != nil, offer: offer, left: leftover(offer.planned),
+                               last: last[dish.id] ?? .max, miss: PlanPlate.miss(offer.totals, goal))
             }.sorted { a, b in
+                if a.isForFew != b.isForFew { return b.isForFew }
                 if (a.left == nil) != (b.left == nil) { return a.left != nil }
                 if a.last != b.last { return a.last > b.last }
+                if a.hasPhoto != b.hasPhoto { return a.hasPhoto }
                 if a.offer.hit != b.offer.hit { return a.offer.hit.rawValue < b.offer.hit.rawValue }
                 return a.miss == b.miss ? PlanNumbers.inOrder(a.id, b.id) : a.miss < b.miss
             }

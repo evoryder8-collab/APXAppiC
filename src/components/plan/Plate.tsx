@@ -212,7 +212,7 @@ export function Plate({ kit, plan, facts, wants, day, meal, find, onAnswers, onA
       {sheet === 'advantage' && advantage && <AdvantageSheet words={words} tip={advantage} onNext={kit.advantage.length > 1 ? () => setAdvantageAt(advantageAt + 1) : undefined} onClose={() => setSheet(null)} />}
       {sheet === 'eater' && <EaterSheet words={words} eats={eats} wants={wants} guest={guest} onReason={onReason} onClose={() => setSheet(null)}
         mine={goalOf(day, meal, facts)} theirs={goalOf(day, meal, theirs)}
-        onEats={(next) => { setEats(next); setPicked(null); if (next !== 'self' && !answers.guests.length) onAnswers({ guests: [guest], stop }) }}
+        onEats={(next) => { setEats(next); if (next !== 'self' && !answers.guests.length) onAnswers({ guests: [guest], stop }) }}
         onGuest={(next) => onAnswers({ guests: [next, ...answers.guests.slice(1)], stop })} />}
       {open && <IngredientsSheet key={open.start.dish.id} kit={kit} words={words} table={table} start={open.start} day={day} meal={open.meal} eats={eats} guest={theirs}
         back={open.back} find={find} isAdded={!!inDay(open.start.dish.id)}

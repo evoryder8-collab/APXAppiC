@@ -44,6 +44,20 @@ export function openPacks(plan: MealPlan, day: string, book: Foods): OpenPack[] 
   }).sort((a, b) => inOrder(a.food, b.food))
 }
 
+/** Oil, spices and sauces: bought once, they last for months. */
+export const lasts = (food: CookbookFood | undefined): boolean =>
+  !!food && ((food.kind === 'taste' && food.state !== 'raw') || (food.kind === 'fat' && food.fat >= 90))
+
+/** Those of them that should still stand in the kitchen: the month before this day used some, but not a whole bottle or jar. */
+export function cupboard(plan: MealPlan, day: string, book: Foods): Set<string> {
+  const gone = new Map<string, number>()
+  for (const { food, grams } of used(plan, addDays(day, -30), day)) if (lasts(book.foods[food])) gone.set(food, (gone.get(food) ?? 0) + grams)
+  return new Set([...gone].flatMap(([key, grams]) => {
+    const { kind, state } = book.foods[key]
+    return grams < (kind === 'fat' ? 450 : state === 'dry' ? 30 : 200) ? [key] : []
+  }))
+}
+
 export type Aisle = 'produce' | 'meat_fish' | 'dairy_eggs' | 'bread' | 'dry_tins' | 'sauces_spices'
 const AISLES: readonly Aisle[] = ['produce', 'meat_fish', 'dairy_eggs', 'bread', 'dry_tins', 'sauces_spices']
 /** `need` is what the plan uses, `buy` what goes into the basket, in `packs` when the shop sells the food in packs. */
@@ -51,9 +65,10 @@ export type ShoppingItem = { food: string; aisle: Aisle; need: number; buy: numb
 
 function aisleOf(food: CookbookFood | undefined): Aisle {
   if (!food) return 'dry_tins'
+  if (lasts(food)) return 'sauces_spices'
   const has = (...tags: string[]) => tags.some((tag) => food.tags.includes(tag))
   if (food.unit === 'tin' || food.state === 'dry') return 'dry_tins'
-  if (food.kind === 'taste') return food.state === 'raw' ? 'produce' : 'sauces_spices'
+  if (food.kind === 'taste') return 'produce'
   if (has('meat', 'fish', 'crustacean', 'mollusc')) return 'meat_fish'
   // Milk or egg baked into granola, crackers or toast does not put them next to the yoghurt.
   if (has('milk', 'egg') && !(food.kind === 'starch' && food.state === 'ready')) return 'dairy_eggs'
@@ -64,8 +79,12 @@ function aisleOf(food: CookbookFood | undefined): Aisle {
 /** Every food once, summed, by aisle. What is still open at home is not bought again. */
 export function shoppingList(plan: MealPlan, from: string, days: number, book: Foods): ShoppingItem[] {
   const need = new Map<string, number>()
-  for (const { food, grams } of used(plan, from, addDays(from, days))) need.set(food, (need.get(food) ?? 0) + grams)
+  for (const { food, grams } of used(plan, from, addDays(from, days))) {
+    const key = book.foods[food]?.buyAs ?? food
+    need.set(key, (need.get(key) ?? 0) + grams)
+  }
   const home = new Map(openPacks(plan, from, book).map((each) => [each.food, each.grams]))
+  for (const food of cupboard(plan, from, book)) home.set(food, Infinity)
   return [...need].map(([key, grams]): ShoppingItem => {
     const food = book.foods[key], short = Math.max(0, grams - (home.get(key) ?? 0)), aisle = aisleOf(food)
     if (food?.pack) {

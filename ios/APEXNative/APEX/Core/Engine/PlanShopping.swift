@@ -51,6 +51,22 @@ enum PlanShopping {
         }.sorted { PlanNumbers.inOrder($0.food, $1.food) }
     }
 
+    /// Oil, spices and sauces: bought once, they last for months.
+    static func lasts(_ food: Cookbook.Ingredient?) -> Bool {
+        guard let food else { return false }
+        return (food.kind == .taste && food.state != "raw") || (food.kind == .fat && food.fat >= 90)
+    }
+
+    /// Those of them that should still stand in the kitchen: the month before this day used some, but not a whole bottle or jar.
+    static func cupboard(_ plan: MealPlan, _ day: String, _ book: Cookbook) -> Set<String> {
+        var gone: [String: Double] = [:]
+        for each in used(plan, PlanNumbers.addDays(day, -30), before: day) where lasts(book.foods[each.food]) { gone[each.food, default: 0] += each.grams }
+        return Set(gone.filter { key, grams in
+            let food = book.foods[key]
+            return grams < (food?.kind == .fat ? 450 : food?.state == "dry" ? 30 : 200)
+        }.keys)
+    }
+
     /// In the order of a walk through the shop.
     enum Aisle: String, CaseIterable, Sendable {
         case produce, meatFish = "meat_fish", dairyEggs = "dairy_eggs", bread, dryTins = "dry_tins", saucesSpices = "sauces_spices"
@@ -67,9 +83,10 @@ enum PlanShopping {
 
     private static func aisle(of food: Cookbook.Ingredient?) -> Aisle {
         guard let food else { return .dryTins }
+        if lasts(food) { return .saucesSpices }
         func has(_ tags: String...) -> Bool { food.tags.contains(where: tags.contains) }
         if food.unit == "tin" || food.state == "dry" { return .dryTins }
-        if food.kind == .taste { return food.state == "raw" ? .produce : .saucesSpices }
+        if food.kind == .taste { return .produce }
         if has("meat", "fish", "crustacean", "mollusc") { return .meatFish }
         // Milk or egg baked into granola, crackers or toast does not put them next to the yoghurt.
         if has("milk", "egg"), !(food.kind == .starch && food.state == "ready") { return .dairyEggs }
@@ -80,8 +97,11 @@ enum PlanShopping {
     /// Every food once, summed, by aisle. What is still open at home is not bought again.
     static func shoppingList(_ plan: MealPlan, from: String, days: Int, _ book: Cookbook) -> [Item] {
         var need: [String: Double] = [:]
-        for each in used(plan, from, before: PlanNumbers.addDays(from, days)) { need[each.food, default: 0] += each.grams }
-        let home = Dictionary(uniqueKeysWithValues: openPacks(plan, from, book).map { ($0.food, $0.grams) })
+        for each in used(plan, from, before: PlanNumbers.addDays(from, days)) {
+            need[book.foods[each.food]?.buyAs ?? each.food, default: 0] += each.grams
+        }
+        var home = Dictionary(uniqueKeysWithValues: openPacks(plan, from, book).map { ($0.food, $0.grams) })
+        for food in cupboard(plan, from, book) { home[food] = .infinity }
         let items = Aisle.allCases.map { aisle in
             need.compactMap { key, grams -> Item? in
                 let food = book.foods[key], short = max(0, grams - (home[key] ?? 0))

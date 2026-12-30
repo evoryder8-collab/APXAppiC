@@ -1,8 +1,9 @@
 import type { Goal, CookbookDish, PlanMeal, Stop } from './types'
+import { isForFew } from './eater.ts'
 import { countPlate, type Count } from './limits.ts'
 import { addDays, inOrder } from './numbers.ts'
 import { lessSalt, miss, servePlate, type Plate } from './plate.ts'
-import { MEALS } from './shopping.ts'
+import { cupboard, lasts, MEALS } from './shopping.ts'
 import { kitchensAround, simpler, suits, type Kind, type Table } from './table.ts'
 
 /** The plates a week can choose from, each one weighed for its meal. */
@@ -15,6 +16,8 @@ export type Option = {
   /** Which of the chosen kitchens it belongs to. */
   home: readonly boolean[]
   cost: number; packs: { food: number; grams: number }[]; hero: string; no: number
+  /** Every food on it, by its number in `trouble`. */
+  basket: number[]
 }
 export type Slot = {
   day: string; meal: PlanMeal; goal: Goal; share: number; main: boolean; light: boolean
@@ -59,6 +62,12 @@ export function openShelf(table: Table, first: string, roll: (sides: number) => 
     if (!packAt.has(food)) { packAt.set(food, packed.length); packed.push({ food, ...pack }) }
     return packAt.get(food)
   }
+  // What a food costs the first time a week needs it. What lasts is bought once, and what stands in the kitchen is not bought.
+  const trouble: number[] = [], troubleAt = new Map<string, number>(), stands = cupboard(plan, first, book)
+  const troubleOf = (food: string): number => {
+    if (!troubleAt.has(food)) { troubleAt.set(food, trouble.length); trouble.push(stands.has(food) ? 0 : lasts(book.foods[food]) ? 0.5 : 1) }
+    return troubleAt.get(food)!
+  }
   const recent = new Map<string, number>() // what the two weeks before had costs more, and last week costs most
   for (let i = 14; i >= 1; i--) for (const meal of MEALS) {
     const dish = plan.days[addDays(first, -i)]?.[meal]?.dish
@@ -72,11 +81,11 @@ export function openShelf(table: Table, first: string, roll: (sides: number) => 
     }
     const swappedOnce = plan.swaps.some((swap) => !swap.food && swap.dish === dish.id)
     return {
-      dish, plate, less, far, hero, count: countPlate(plate.foods, book), no: numberOf(dish.id),
+      dish, plate, less, far, hero, basket: plate.foods.map(([key]) => troubleOf(book.foods[key]?.buyAs ?? key)), count: countPlate(plate.foods, book), no: numberOf(dish.id),
       home: chosen.map((kitchen) => table.isOf(dish, kitchen)),
       packs: plate.foods.flatMap(([key, grams]) => { const food = packOf(key); return food === undefined ? [] : [{ food, grams }] }),
       cost: 0.5 * Math.min(1, miss(plate.totals, goal)) + [0, 0.12, 1][plate.hit] + far + (less ? 0.12 : 0) - (dish.photo ? 0.05 : 0)
-        + (recent.get(dish.id) ?? 0) + (swappedOnce ? 0.6 : 0) + (answers.stop < 2 ? 0.02 * dish.work : 0),
+        + (recent.get(dish.id) ?? 0) + (swappedOnce ? 0.6 : 0) + (isForFew(dish, book) ? 0.6 : 0) + (answers.stop < 2 ? 0.02 * dish.work : 0),
     }
   }
 
@@ -116,5 +125,5 @@ export function openShelf(table: Table, first: string, roll: (sides: number) => 
     }
     return thin
   }
-  return { option, weigh, stock, packed, packAt, packOf }
+  return { option, weigh, stock, packed, packAt, packOf, trouble }
 }
