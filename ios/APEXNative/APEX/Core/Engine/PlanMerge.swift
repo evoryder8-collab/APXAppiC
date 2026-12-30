@@ -33,6 +33,7 @@ enum PlanMerge {
             case "recipes": { _, _, _ in recipes }
             case "swaps": unite()
             case "bought": eachField { _ in unite() }
+            case "batches": unite(by: id, eachField { $0 == "boxes" ? unite(by: id, box) : pick })
             case "days": { before, mineDays, theirDays in
                 eachField { _ in eachField { _ in meal } }(before, mineDays, theirDays)?.objectValue
                     .map { .object($0.filter { $0.value != .object([:]) }) }
@@ -56,14 +57,19 @@ enum PlanMerge {
 
     private static func id(_ entry: Value) -> Value { .string(entry["id"]?.stringValue?.lowercased() ?? "") }
 
-    /// A list both sides changed keeps the entries of both.
-    private static func unite(by key: @escaping (Value) -> Value = { $0 }) -> Rule {
+    /// When both sides changed a box, it is gone if either says so.
+    private static func box(_ base: Value?, _ mine: Value?, _ theirs: Value?) -> Value? {
+        mine != base && theirs != base && mine?["gone"] == nil && theirs?["gone"] != nil ? theirs : pick(base, mine, theirs)
+    }
+
+    /// A list both sides changed keeps the entries of both. `rule` is for an entry both have.
+    private static func unite(by key: @escaping (Value) -> Value = { $0 }, _ rule: @escaping Rule = pick) -> Rule {
         { base, mine, theirs in
             if mine == base { return theirs }
             if theirs == base { return mine }
             func twin(_ list: Value?, _ entry: Value) -> Value? { list?.arrayValue?.first { key($0) == key(entry) } }
             let kept = (theirs?.arrayValue ?? []).map { entry in
-                twin(mine, entry).flatMap { pick(twin(base, entry), $0, entry) } ?? entry
+                twin(mine, entry).flatMap { rule(twin(base, entry), $0, entry) } ?? entry
             }
             return .array(kept + (mine?.arrayValue ?? []).filter { twin(theirs, $0) == nil })
         }

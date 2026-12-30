@@ -2,12 +2,15 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import * as flow from '../src/lib/cookbook/flow.ts'
-import { alternatives } from '../src/lib/cookbook/day.ts'
+import { alternatives, bend } from '../src/lib/cookbook/day.ts'
 import { goalOf, type EatenMeal, type PlanFacts } from '../src/lib/cookbook/goal.ts'
 import { learnSwaps } from '../src/lib/cookbook/learn.ts'
 import { addDays } from '../src/lib/cookbook/numbers.ts'
+import { changePlan, NO_PLAN, type PlanRecord } from '../src/lib/cookbook/planStore.ts'
 import { shoppingList } from '../src/lib/cookbook/shopping.ts'
+import { setTable, takeOff } from '../src/lib/cookbook/table.ts'
 import type { Cookbook, MealPlan, PlanAnswers, PlannedDish } from '../src/lib/cookbook/types.ts'
+import { clearPlan, fillPlan } from '../src/lib/cookbook/week.ts'
 import type { FoodRecord } from '../src/lib/food.ts'
 import { dayOf, mealsOf, newPlan } from '../tools/cookbook/people.mjs'
 
@@ -63,6 +66,30 @@ test('new answers fill the days again, but not what was chosen or is over, and o
   assert.deepEqual(flow.answered(mine, { guests: [guest] }, today, facts, book).days, mine.days)
   const original = flow.answered(mine, { way: 'original' }, today, facts, book)
   for (const later of flow.daysAhead(mine, day)) assert.deepEqual(Object.values(original.days[later]).map(({ dish, way }) => [dish, way]), Object.values(mine.days[later]).map(({ dish }) => [dish, 'original']))
+})
+
+test('boxes, and whatever only a newer app knows, come through load, every change and save', () => {
+  const boxes = [{ id: 'a', dish: 'RO103', meal: 'lunch', day: today, later: 1, portions: { me: [['rice_dry', 75]] }, boxes: [{ id: 'b', of: 'me', place: 'freezer', later: 2 }] }]
+  const day = addDays(today, 1), slot = { day, meal: 'dinner' as const }, dinner = { ...plan.days[day].dinner!, mine: true, later: { by: 'a newer app' } }
+  const raw = JSON.stringify({ ...plan, later: ['kept'], batches: boxes, days: { ...plan.days, [day]: { ...plan.days[day], dinner } } })
+  const start: PlanRecord = { ...NO_PLAN, row: { id: 'p', revision: 1, plan: JSON.parse(raw) as MealPlan } }
+  const table = setTable(plan, facts, book), food = dinner.foods.find(([key]) => !dinner.sides?.includes(key))![0]
+  const guest = { id: 'g', name: '', sex: 'female' as const, kg: 60, goal: 'maintain' as const, level: 'light' }
+  const answer = (change: Partial<PlanAnswers>) => (now: MealPlan) => flow.answered(now, change, today, facts, book)
+  const changes: Record<string, (now: MealPlan) => MealPlan> = {
+    'cleared and filled again': (now) => fillPlan(clearPlan(now, today), today, 7, facts, book).plan,
+    'tended five days later': (now) => flow.tended(now, addDays(today, 5), facts, book).plan,
+    'another goal': (now) => fillPlan(now, today, 7, { ...facts, goal: { ...goal, kcal: goal.kcal * 1.2 } }, book).plan,
+    'a big lunch': (now) => bend(now, day, [{ ...eaten(day, 'lunch', [], 1), kcal: 1500 }], facts, book),
+    'a food taken off': (now) => flow.swapped(now, slot, takeOff(now.days[day].dinner!, food, goalOf(day, 'dinner', facts), table)),
+    'less time': answer({ stop: 0 }), 'the original recipe': answer({ way: 'original' }), 'one more person': answer({ guests: [guest] }),
+  }
+  for (const [name, change] of Object.entries(changes)) {
+    const now = changePlan(start, (from) => change(from!), today).unsent!.plan
+    assert.notDeepEqual(now, start.row!.plan, name)
+    const { later, batches, days } = JSON.parse(JSON.stringify(now))
+    assert.deepEqual([later, batches, days[day].dinner.later], [['kept'], boxes, dinner.later], name)
+  }
 })
 
 test('new answers leave no day empty and no old dish, also with one dish chosen for later, and a break stays a break', () => {

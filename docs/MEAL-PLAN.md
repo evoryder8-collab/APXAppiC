@@ -208,6 +208,10 @@ newest row that has not ended is the plan. Clients read their own rows; writing 
 merges three ways (`mergePlan(base, mine, theirs, book)`): each day and meal by itself, and whatever anyone left out stays left
 out. So an old phone that was offline can never bring an allergy back onto the plate.
 
+`batches` holds the boxes of meal prep (`docs/MEAL-PREP.md`). No screen fills it yet, but every app keeps it: filling, clearing and
+other answers leave it alone, and a batch goes 30 days after its last box. A field an app does not know, at the top of the
+plan, in a planned dish or in a box, comes back out when that app saves.
+
 `feature_access_policy` gets `meal_plan`, open during the beta. When it is closed, an account without paid access sees
 its first day.
 

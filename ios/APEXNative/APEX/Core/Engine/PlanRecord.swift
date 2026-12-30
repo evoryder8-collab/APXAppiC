@@ -48,6 +48,8 @@ struct PlanRecord: Codable, Equatable, Sendable {
     var allowed = true
 
     private static let daysKept = 56
+    /// How long a batch stays after its last box is gone.
+    private static let emptyKept = 30
 
     var shown: StoredPlan {
         let now = unsent?.plan ?? row.flatMap { ending.contains($0.id) ? nil : $0.plan }
@@ -67,6 +69,8 @@ struct PlanRecord: Codable, Equatable, Sendable {
             let key = APEXDateMath.key(from: first)
             next.days = next.days.filter { $0.key >= key }
             next.bought = next.bought.filter { $0.key >= key }
+            let empty = PlanNumbers.addDays(today, -Self.emptyKept)
+            next.batches?.removeAll { batch in batch.day < empty && batch.boxes.allSatisfy { ($0.gone?.day).map { $0 < empty } ?? false } }
         }
         guard var stored = Self.json(next) else { return self }
         var record = self
@@ -143,7 +147,7 @@ struct PlanRecord: Codable, Equatable, Sendable {
         return record
     }
 
-    /// Another plan is running now. Of a change to the old one only what was left out since, the diet and the recipes go over.
+    /// Another plan is running now. Of a change to the old one only what was left out since, the diet, the recipes and the boxes go over.
     private static func carriedOver(base: JSONValue?, mine: JSONValue, theirs: JSONValue, book: Cookbook) -> JSONValue {
         guard var plan = theirs.objectValue, var answers = plan["answers"]?.objectValue else { return theirs }
         func added(_ list: (JSONValue?) -> JSONValue?) -> [JSONValue] {
@@ -154,6 +158,8 @@ struct PlanRecord: Codable, Equatable, Sendable {
         if mine["answers"]?["diet"] != base?["answers"]?["diet"] { answers["diet"] = mine["answers"]?["diet"] }
         plan["answers"] = .object(answers)
         plan["recipes"] = .array(added { $0?["recipes"] })
+        let batches = added { $0?["batches"] }
+        if !batches.isEmpty { plan["batches"] = .array(batches) }
         return PlanMerge.plan(base: nil, mine: .object(plan), theirs: theirs, book: book)
     }
 
