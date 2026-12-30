@@ -6589,6 +6589,28 @@
 "Logs one glass of water in your own size." = "Regista um copo de água com o teu tamanho.";
 "Ticks the supplements that are due right now." = "Marca como tomados os suplementos previstos para agora.";
 "Opens today’s workout." = "Abre o treino de hoje.";
+/* The tools at home */
+"What's in your kitchen?" = "O que há na tua cozinha?";
+"The usual things are ticked. Tap to change." = "O mais comum já está marcado. Toca para mudar.";
+"This is what you told us last time. Tap to change." = "Foi isto que nos disseste da última vez. Toca para mudar.";
+"That's my kitchen" = "Esta é a minha cozinha";
+"Asked once. You can change it under the plate." = "Só perguntamos uma vez. Podes mudar por baixo do prato.";
+"Dishes you can cook with these come first. The others stay further down, with a small yellow sign." = "Os pratos que consegues cozinhar com isto vêm primeiro. Os outros ficam mais abaixo, com um pequeno sinal amarelo.";
+"What you can cook with your tools comes first." = "O que consegues cozinhar com os teus aparelhos vem primeiro.";
+"Needs %@" = "Precisa de %@";
+"You said you have no %@" = "Disseste que não tens %@";
+"%1$@ or %2$@" = "%1$@ nem %2$@";
+"%1$@, no %2$@ needed" = "%1$@, sem %2$@";
+"On your stove" = "Na tua placa";
+"In your microwave" = "No teu micro-ondas";
+"In your oven" = "No teu forno";
+"In your air fryer" = "Na tua fritadeira de ar";
+"In your rice cooker" = "Na tua panela de arroz";
+"So this dish never lands in your week by itself. You can still pick it." = "Por isso este prato nunca entra sozinho na tua semana. Podes escolhê-lo na mesma.";
+"Pick it anyway" = "Escolher na mesma";
+"I have one now" = "Agora já tenho";
+"I have them now" = "Agora já tenho";
+
 "How FITR MAX works" = "Como funciona a FITR MAX";
 "What the app does for you, and why. One short page each." = "O que a app faz por ti e porquê. Uma página curta para cada coisa.";
 "For example" = "Por exemplo";
@@ -6637,7 +6659,7 @@
 "Dishes that need something else stay away." = "Os pratos que precisam de outra coisa não aparecem.";
 "Kettle" = "Chaleira";
 "Microwave" = "Micro-ondas";
-"Hob" = "Placa";
+"Stove" = "Placa";
 "Oven" = "Forno";
 "Grill" = "Grelhador";
 "Air fryer" = "Fritadeira de ar";

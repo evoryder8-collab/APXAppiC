@@ -11,7 +11,7 @@ struct PlateExtras: View {
     let open: (PlateView.Sheet) -> Void
 
     static let names = [
-        "kettle": "Kettle", "microwave": "Microwave", "hob": "Hob", "oven": "Oven", "grill": "Grill", "air_fryer": "Air fryer",
+        "kettle": "Kettle", "microwave": "Microwave", "hob": "Stove", "oven": "Oven", "grill": "Grill", "air_fryer": "Air fryer",
         "rice_cooker": "Rice cooker", "blender": "Blender",
     ]
 

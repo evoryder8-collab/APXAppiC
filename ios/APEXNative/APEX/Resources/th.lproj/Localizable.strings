@@ -6568,6 +6568,28 @@
 "Logs one glass of water in your own size." = "บันทึกน้ำหนึ่งแก้วตามขนาดของคุณ";
 "Ticks the supplements that are due right now." = "ทำเครื่องหมายอาหารเสริมที่ถึงเวลาแล้ว";
 "Opens today’s workout." = "เปิดการฝึกของวันนี้";
+/* The tools at home */
+"What's in your kitchen?" = "ในครัวของคุณมีอะไรบ้าง";
+"The usual things are ticked. Tap to change." = "เลือกของที่มักมีกันไว้ให้แล้ว แตะเพื่อเปลี่ยน";
+"This is what you told us last time. Tap to change." = "นี่คือสิ่งที่คุณบอกเราครั้งก่อน แตะเพื่อเปลี่ยน";
+"That's my kitchen" = "นี่คือครัวของฉัน";
+"Asked once. You can change it under the plate." = "ถามครั้งเดียว เปลี่ยนได้ที่ใต้จาน";
+"Dishes you can cook with these come first. The others stay further down, with a small yellow sign." = "เมนูที่ทำได้ด้วยของเหล่านี้จะขึ้นก่อน เมนูอื่นอยู่ถัดลงไป พร้อมเครื่องหมายเล็ก ๆ สีเหลือง";
+"What you can cook with your tools comes first." = "เมนูที่ทำได้ด้วยของที่คุณมีจะขึ้นก่อน";
+"Needs %@" = "ต้องใช้%@";
+"You said you have no %@" = "คุณบอกว่าไม่มี%@";
+"%1$@ or %2$@" = "%1$@หรือ%2$@";
+"%1$@, no %2$@ needed" = "ใช้%1$@แทนได้ ไม่ต้องมี%2$@";
+"On your stove" = "เตา";
+"In your microwave" = "ไมโครเวฟ";
+"In your oven" = "เตาอบ";
+"In your air fryer" = "หม้อทอดไร้น้ำมัน";
+"In your rice cooker" = "หม้อหุงข้าว";
+"So this dish never lands in your week by itself. You can still pick it." = "จานนี้จึงไม่เข้ามาในสัปดาห์ของคุณเอง แต่คุณยังเลือกได้";
+"Pick it anyway" = "เลือกจานนี้อยู่ดี";
+"I have one now" = "ตอนนี้มีแล้ว";
+"I have them now" = "ตอนนี้มีแล้ว";
+
 "How FITR MAX works" = "FITR MAX ทำงานอย่างไร";
 "What the app does for you, and why. One short page each." = "แอปทำอะไรให้คุณบ้าง และเพราะอะไร เรื่องละหนึ่งหน้าสั้น ๆ";
 "For example" = "ตัวอย่างเช่น";
@@ -6616,7 +6638,7 @@
 "Dishes that need something else stay away." = "เมนูที่ต้องใช้อย่างอื่นจะไม่แสดง";
 "Kettle" = "กาต้มน้ำ";
 "Microwave" = "ไมโครเวฟ";
-"Hob" = "เตา";
+"Stove" = "เตา";
 "Oven" = "เตาอบ";
 "Grill" = "เตาย่าง";
 "Air fryer" = "หม้อทอดไร้น้ำมัน";

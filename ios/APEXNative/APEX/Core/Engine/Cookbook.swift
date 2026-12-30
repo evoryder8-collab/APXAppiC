@@ -174,7 +174,8 @@ struct Cookbook: Sendable {
                             "sesame", "sulphite", "lupin", "mollusc"]
     /// Warnings that no answer filters out, in the order they are shown.
     static let cautions = ["broad_beans", "blood_thinners", "grapefruit", "iodine", "vitamin_a", "choking"]
-    static let appliances = ["kettle", "microwave", "hob", "oven", "grill", "air_fryer", "rice_cooker", "blender"]
+    /// In the order the app asks for them.
+    static let appliances = ["microwave", "hob", "oven", "air_fryer", "kettle", "blender", "grill", "rice_cooker"]
     /// What someone can feel like, for lunch and dinner and for breakfast and snacks.
     static let moods = (main: ["soup", "fresh", "grill", "hearty"], light: ["sweet", "savoury"])
 

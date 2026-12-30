@@ -6590,6 +6590,28 @@
 "Logs one glass of water in your own size." = "Registra un vaso de agua de tu tamaño habitual.";
 "Ticks the supplements that are due right now." = "Marca los suplementos que tocan ahora.";
 "Opens today’s workout." = "Abre el entrenamiento de hoy.";
+/* The tools at home */
+"What's in your kitchen?" = "¿Qué hay en tu cocina?";
+"The usual things are ticked. Tap to change." = "Lo habitual ya está marcado. Toca para cambiarlo.";
+"This is what you told us last time. Tap to change." = "Esto nos dijiste la última vez. Toca para cambiarlo.";
+"That's my kitchen" = "Esa es mi cocina";
+"Asked once. You can change it under the plate." = "Solo te lo preguntamos una vez. Puedes cambiarlo debajo del plato.";
+"Dishes you can cook with these come first. The others stay further down, with a small yellow sign." = "Los platos que puedes cocinar con esto van primero. Los demás quedan más abajo, con una pequeña señal amarilla.";
+"What you can cook with your tools comes first." = "Lo que puedes cocinar con tus aparatos va primero.";
+"Needs %@" = "Necesita %@";
+"You said you have no %@" = "Dijiste que no tienes %@";
+"%1$@ or %2$@" = "%1$@ ni %2$@";
+"%1$@, no %2$@ needed" = "%1$@, sin %2$@";
+"On your stove" = "En tu placa";
+"In your microwave" = "En tu microondas";
+"In your oven" = "En tu horno";
+"In your air fryer" = "En tu freidora de aire";
+"In your rice cooker" = "En tu arrocera";
+"So this dish never lands in your week by itself. You can still pick it." = "Por eso este plato nunca entra solo en tu semana. Aun así puedes elegirlo.";
+"Pick it anyway" = "Elegirlo igual";
+"I have one now" = "Ahora sí tengo";
+"I have them now" = "Ahora sí tengo";
+
 "How FITR MAX works" = "Cómo funciona FITR MAX";
 "What the app does for you, and why. One short page each." = "Qué hace la app por ti y por qué. Una página corta para cada cosa.";
 "For example" = "Por ejemplo";
@@ -6638,7 +6660,7 @@
 "Dishes that need something else stay away." = "Los platos que necesitan otra cosa no aparecen.";
 "Kettle" = "Hervidor";
 "Microwave" = "Microondas";
-"Hob" = "Placa";
+"Stove" = "Placa";
 "Oven" = "Horno";
 "Grill" = "Parrilla";
 "Air fryer" = "Freidora de aire";

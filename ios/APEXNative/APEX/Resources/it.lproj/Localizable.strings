@@ -6590,6 +6590,28 @@
 "Logs one glass of water in your own size." = "Registra un bicchiere d’acqua della tua misura.";
 "Ticks the supplements that are due right now." = "Segna come presi gli integratori previsti adesso.";
 "Opens today’s workout." = "Apre l’allenamento di oggi.";
+/* The tools at home */
+"What's in your kitchen?" = "Cosa c’è nella tua cucina?";
+"The usual things are ticked. Tap to change." = "Le cose più comuni sono già spuntate. Tocca per cambiare.";
+"This is what you told us last time. Tap to change." = "È quello che ci hai detto l’ultima volta. Tocca per cambiare.";
+"That's my kitchen" = "Questa è la mia cucina";
+"Asked once. You can change it under the plate." = "Te lo chiediamo una volta sola. Puoi cambiarlo sotto il piatto.";
+"Dishes you can cook with these come first. The others stay further down, with a small yellow sign." = "I piatti che puoi cucinare con questi vengono prima. Gli altri restano più in basso, con un piccolo segnale giallo.";
+"What you can cook with your tools comes first." = "Quello che puoi cucinare con i tuoi attrezzi viene prima.";
+"Needs %@" = "Solo con %@";
+"You said you have no %@" = "Hai detto che non hai %@";
+"%1$@ or %2$@" = "%1$@ né %2$@";
+"%1$@, no %2$@ needed" = "%1$@, senza %2$@";
+"On your stove" = "Sui tuoi fornelli";
+"In your microwave" = "Nel tuo microonde";
+"In your oven" = "Nel tuo forno";
+"In your air fryer" = "Nella tua friggitrice ad aria";
+"In your rice cooker" = "Nel tuo cuociriso";
+"So this dish never lands in your week by itself. You can still pick it." = "Per questo il piatto non entra mai da solo nella tua settimana. Puoi sceglierlo lo stesso.";
+"Pick it anyway" = "Lo scelgo lo stesso";
+"I have one now" = "Adesso ce l’ho";
+"I have them now" = "Adesso ce li ho";
+
 "How FITR MAX works" = "Come funziona FITR MAX";
 "What the app does for you, and why. One short page each." = "Cosa fa l’app per te e perché. Una breve pagina per ogni cosa.";
 "For example" = "Per esempio";
@@ -6638,7 +6660,7 @@
 "Dishes that need something else stay away." = "I piatti che richiedono altro non compaiono.";
 "Kettle" = "Bollitore";
 "Microwave" = "Microonde";
-"Hob" = "Fornelli";
+"Stove" = "Fornelli";
 "Oven" = "Forno";
 "Grill" = "Griglia";
 "Air fryer" = "Friggitrice ad aria";
