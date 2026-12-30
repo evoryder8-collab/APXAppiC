@@ -140,6 +140,10 @@ export type PlannedDish = {
   way: Way
   /** Cooked on this day, eaten again today. */
   from?: string
+  /** Foods whose grams the person set. Gone from `foods` means taken off the plate. */
+  hand?: string[]
+  /** The person chose this dish, so nothing replaces it. */
+  mine?: true
   why?: PlanReason[]
 }
 
