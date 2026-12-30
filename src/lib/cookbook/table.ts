@@ -3,7 +3,7 @@ import type { PlanFacts } from './goal.ts'
 import { isMain } from './limits.ts'
 import { learnHand, learnSwaps } from './learn.ts'
 import { round } from './numbers.ts'
-import { lessSalt, servePlate, type Fixed, type Plate } from './plate.ts'
+import { lessSalt, servePlate, type Amount, type Fixed, type Plate } from './plate.ts'
 import type { Cookbook, CookbookDish, Goal, MealPlan, PlanMeal, PlannedDish, PlanReason, Stop } from './types'
 
 /** Everything about one person's table that the functions of a plan share. Made anew for every call and never kept. */
@@ -22,6 +22,8 @@ export type Table = {
   isOf: (dish: CookbookDish, kitchen: string) => boolean
   /** Weighs a dish with the hand the plan has learned. */
   serve: (dish: CookbookDish, goal: Goal, own?: Pick<PlannedDish, 'foods' | 'hand' | 'way'>) => Plate & { learned: string[] }
+  /** What to say about the foods on a plate because nobody asked: keys of `cautions` in the names. */
+  cautions: (foods: readonly Amount[]) => string[]
 }
 
 export function ownDish(recipe: MealPlan['recipes'][number]): CookbookDish {
@@ -44,6 +46,7 @@ export function setTable(plan: MealPlan, facts: PlanFacts, book: Cookbook): Tabl
       !swaps.dishes.includes(dish.id) && canCook(dish, answers) && mayEat(dish, answers, hidden, book)),
     dish: (id) => mine.get(id),
     isOf: (dish, kitchen) => dish.kitchen === kitchen || (kitchen === 'pure' && pure.has(dish.id)),
+    cautions: (foods) => foods.some(([key]) => book.foods[key]?.tags.includes('favism')) ? ['broad_beans'] : [],
     serve(dish, goal, own) {
       const way = own?.way ?? answers.way, order = { way, sides: sidesFor(dish, answers, hidden, book), book }
       const fixed: Record<string, number> = {}

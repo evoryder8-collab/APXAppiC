@@ -14,7 +14,7 @@ import { count, dayName, dishName, figures, foodList, kitchenAmount, weekday } f
 import { FLOW_WORDS } from './flowWords'
 import { GuideCards } from './GuideCards'
 import { IngredientsSheet } from './IngredientsSheet'
-import { isOver, mealFigures, MealPicture, MealReasons, mealsOfDay, PlanNotes, shownMeal, timeOf, useReason, usualSays } from './Meal'
+import { isOver, MealCautions, mealFigures, MealPicture, MealReasons, mealsOfDay, PlanNotes, shownMeal, timeOf, useReason, usualSays } from './Meal'
 import { planMark, savePlanMark } from './planMarks'
 import { PlanSettings } from './PlanSettings'
 import { ReasonLine } from './ReasonLine'
@@ -199,6 +199,7 @@ function MealDetail({ desk, plan, spot, wide, onReason, onStay, onFoods, onSwap 
     <div className="meal-detail">
       {(wide || meal.dish?.photo) && <MealPicture meal={meal} desk={desk} />}
       {wide && <div className="meal-title"><p className="kicker">{[dayName(spot.day, today, language, words), timeOf(spot, desk)].join(', ')}</p><h2>{meal.name}</h2><p className="figures">{mealFigures(meal, desk)}</p></div>}
+      <MealCautions meal={meal} plan={plan} desk={desk} />
       <MealReasons meal={meal} plan={plan} desk={desk} onReason={onReason} />
       <div className="meal-ends">
         <button type="button" className="main-button" aria-haspopup="dialog" onClick={onFoods}>{PLATE_WORDS[language].ingredients}</button>

@@ -7,7 +7,7 @@ import type { Table } from '../../lib/cookbook/table'
 import type { PlateKit } from './kit'
 import { MissingFood, type Finder } from './MissingFood'
 import { PlanSheet } from './PlanSheet'
-import { ReasonLine } from './ReasonLine'
+import { Cautions, ReasonLine } from './ReasonLine'
 import { amount, bringsLine, describe, sourceHost, stepLine, verdictLine } from './say'
 import type { Eats, PlateWords } from './words'
 
@@ -94,6 +94,8 @@ export function IngredientsSheet({ kit, words, table, start, day, meal, eats, gu
     return now.foods.some(([on]) => on === at) ? nameOf(at) : null
   }, names, words)).filter((line) => line !== null)
   const host = sourceHost(dish.source), how = names.how[dish.id]
+  // A note may speak of the bought chicken that this person does not get.
+  const isPlain = (start as Serving & { why?: readonly { kind: string }[] }).why?.some(({ kind }) => kind === 'plain_chicken')
 
   return (
     <PlanSheet title={title} close={words.close} back={back} onClose={onClose}
@@ -144,11 +146,12 @@ export function IngredientsSheet({ kit, words, table, start, day, meal, eats, gu
           <p className="tastes">{plain.map(([key, grams]) => `${nameOf(key)} ${amount(grams, language)}\u00a0${words.gram}`).join(', ')}</p>
         </>
       )}
+      <div role="status"><Cautions keys={table.cautions(now.foods)} names={names} /></div>
       {(cooking.length > 0 || how) && <h3>{words.cooking}</h3>}
       {cooking.length > 0 ? <ol className="steps">{cooking.map((line) => <li key={line}>{line}</li>)}</ol> : how && <p className="how-text">{how}</p>}
       {dish.ahead && <p className="note">{words.ahead}</p>}
       {dish.raw && <p className="note">{words.eatenRaw}</p>}
-      {language === 'en' && dish.note && <p className="note">{dish.note}</p>}
+      {language === 'en' && dish.note && !isPlain && <p className="note">{dish.note}</p>}
       {host && <a className="source" href={dish.source} target="_blank" rel="noopener noreferrer">{words.source(host)}</a>}
       {missing && (
         <MissingFood name={nameOf(missing)} words={words} kit={kit} find={find} close={words.ingredients}

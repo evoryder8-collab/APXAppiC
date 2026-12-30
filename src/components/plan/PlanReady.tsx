@@ -4,7 +4,7 @@ import type { MealPlan } from '../../lib/cookbook/types'
 import { dayName } from './dayWords'
 import { FLOW_WORDS } from './flowWords'
 import { GuideCards } from './GuideCards'
-import { mealFigures, MealPicture, PlanNotes, shownMeal, useReason } from './Meal'
+import { MealCautions, mealFigures, MealPicture, PlanNotes, shownMeal, useReason } from './Meal'
 import { Room } from './Room'
 import type { PlanDesk } from './usePlan'
 
@@ -27,6 +27,7 @@ export function PlanReady({ desk, plan, onWeek }: { desk: PlanDesk; plan: MealPl
           <MealPicture meal={meal} desk={desk} />
           <h2>{meal.name}</h2>
           <p className="figures">{mealFigures(meal, desk)}</p>
+          <MealCautions meal={meal} plan={plan} desk={desk} />
         </section>
       )}
       <PlanNotes desk={desk} gaveWay={gaveWay} onReason={onReason} />

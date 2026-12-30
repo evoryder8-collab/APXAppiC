@@ -214,6 +214,9 @@ over the old one through one soft edge, 40 % of the plate wide, in 450 ms. It tr
 kitchen or "Another one". Both photos show the same plate in the same place, so the plate stands still. Reduce Motion: a fade of 260 ms.
 The last dinner asked for wins, nothing queues. A dish without a photo shows its foods in large words.
 
+A warning stands under the foods wherever a dish can be cooked from: the plate, the ready screen, the open meal of the week and the
+ingredients. It follows the foods on the plate now (`cautions` of the table), so a swap brings it or takes it away. No tap hides it.
+
 ## Guide
 
 `topics.json`: `[{ "id", "chapter", "symbol", "reasons"?, "only"? }]` in the order of the guide; `only: "iphone"` hides a page on the

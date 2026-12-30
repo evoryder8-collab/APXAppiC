@@ -92,6 +92,33 @@ describe('the way into the meal plan, the week and its pages', () => {
     await page.context().close()
   })
 
+  it('warns for the food that is on the plate now, before anyone taps', { skip: !names.cautions && 'the names have no cautions yet' }, async () => {
+    const plan = plannedWeek(), warning: string = names.cautions.broad_beans, beans: string = names.foods.fava_frozen, peas: string = names.foods.peas_frozen
+    plan.days[TODAY].lunch = { dish: 'ME07', foods: dishes.get('ME07')!.foods, way: 'tailored', mine: true }
+    const { backend, saved } = planBackend(plan), page = await open(backend, '/meal-plan'), says = page.getByText(warning, { exact: true })
+    await page.getByRole('heading', { name: words.week }).waitFor()
+    await says.waitFor()
+    await page.press(plate.ingredients)
+    const sheet = page.getByRole('dialog').first(), inSheet = sheet.getByText(warning, { exact: true })
+    await inSheet.waitFor()
+    const swap = async (from: string, to: string) => {
+      await sheet.getByRole('button', { name: `${from}. ${plate.missing}` }).click()
+      await page.getByRole('searchbox').fill(to)
+      await page.getByRole('dialog').last().getByRole('button', { name: to }).first().click()
+      await sheet.getByRole('button', { name: `${to}. ${plate.missing}` }).waitFor()
+    }
+    await swap(beans, names.foods.chickpeas_tin)
+    assert.equal(await inSheet.count(), 0, 'gone with the food')
+    await swap(peas, beans)
+    await inSheet.waitFor()
+    await swap(beans, names.foods.carrot)
+    await sheet.getByRole('button', { name: plate.takeIt }).click()
+    await until(() => saved.some(({ days }) => days[TODAY].lunch!.foods.some(([key]) => key === 'carrot')))
+    assert.equal(await says.count(), 0, 'and the week knows')
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
   it('saves a new diet and its week in one step', async () => {
     const { backend, saved } = planBackend(plannedWeek()), page = await open(backend, '/meal-plan')
     await page.press(words.plan)
