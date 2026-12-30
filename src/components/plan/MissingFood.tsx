@@ -1,5 +1,6 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { displayFoodName, type FoodRecord } from '../../lib/food'
+import { foodFinder } from '../../lib/cookbook/finder'
 import { otherFood } from '../../lib/cookbook/serving'
 import { ErrorBoundary } from '../Recovery'
 import { BarcodeIcon } from '../Icons'
@@ -12,55 +13,53 @@ const BarcodeScanner = lazy(() => import('../food/BarcodeScanner').then((module)
 /** The app's own food search and barcode lookup. */
 export type Finder = { search: (query: string) => Promise<FoodRecord[]>; scan: (code: string) => Promise<FoodRecord | null>; frontCamera: boolean }
 
-/** "I don't have this": five foods that do the same work, anything the app can find or scan, or nothing at all. */
-export function MissingFood({ name, suggested, words, kit, find, close, onTake, onLeaveOut, onClose }: {
-  name: string; suggested: string[]; words: PlateWords; kit: PlateKit; find: Finder; close: string
-  onTake: (other: string | FoodRecord) => void; onLeaveOut: () => void; onClose: () => void
+/** A food by its name or its barcode: the cookbook answers while someone types, then everything else the app can find. `children`
+ * stand there until then. */
+export function FoodSearch({ kit, words, find, label = words.search, onTake, children }: {
+  kit: PlateKit; words: PlateWords; find: Finder; label?: string; onTake: (other: string | FoodRecord, scanned?: boolean) => void; children?: ReactNode
 }) {
   const [query, setQuery] = useState(''), [found, setFound] = useState<FoodRecord[] | null>(null), [searching, setSearching] = useState(false)
   const [scanning, setScanning] = useState(false), [unknown, setUnknown] = useState(false)
-  const asked = query.trim(), { search } = find
+  const asked = query.trim(), { search } = find, isAsked = asked.length >= 2
+  const finder = useMemo(() => isAsked ? foodFinder(kit.book, kit.names, kit.language) : null, [isAsked, kit]), own = finder?.search(asked) ?? []
   useEffect(() => {
     setFound(null)
-    setSearching(asked.length >= 2)
-    if (asked.length < 2) return
+    setSearching(isAsked)
+    if (!isAsked) return
     let active = true
     const timer = window.setTimeout(() => {
       void search(asked).catch(() => []).then((rows) => {
         if (!active) return
-        setFound(rows.filter((row) => otherFood(row)).slice(0, 12))
+        setFound(rows.filter((row) => otherFood(row) && !row.provider_product_id?.startsWith('fitr-kitchen:')).slice(0, 12))
         setSearching(false)
       })
     }, 420)
     return () => { active = false; window.clearTimeout(timer) }
-  }, [asked, search])
+  }, [asked, isAsked, search])
+  const take = (other: string | FoodRecord, scanned = false) => { setQuery(''); onTake(other, scanned) }
   const scan = async (code: string) => {
     setScanning(false)
     setUnknown(false)
     const row = await find.scan(code).catch(() => null)
-    if (row && otherFood(row)) onTake(row)
+    if (row && otherFood(row)) take(row, true)
     else setUnknown(true)
   }
-  const per = (kcal: number, protein: number) => <span>100 {words.gram}: {words.protein(Math.round(protein))}, {words.kcal(Math.round(kcal))}</span>
+  const { foods } = kit.book
   return (
-    <PlanSheet title={name} kicker={words.missing} close={close} back={close} onClose={onClose}
-      footer={<button type="button" className="main-button quiet" onClick={onLeaveOut}>{words.leaveOut}</button>}>
+    <>
       <div className="find">
-        <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={words.search} aria-label={words.search} enterKeyHint="search" />
+        <input type="search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder={label} aria-label={label} enterKeyHint="search" />
         <button type="button" aria-label={words.scan} title={words.scan} onClick={() => setScanning(true)}><BarcodeIcon className="find-scan" /></button>
       </div>
-      <p className="hint" role="status">{unknown ? words.unknownCode : searching ? words.searching : found && !found.length ? words.nothing : ''}</p>
-      {found?.length ? (
+      <p className="hint" role="status">{unknown ? words.unknownCode : searching && !own.length ? words.searching : found && !found.length && !own.length ? words.nothing : ''}</p>
+      {!isAsked ? children : (own.length > 0 || !!found?.length) && (
         <ul className="rows">
-          {found.map((row) => <li key={row.id}><button type="button" onClick={() => onTake(row)}><b>{[displayFoodName(row, kit.language), row.brand].filter((each, index, [title]) => each && !(index && title!.includes(each))).join(', ')}</b>{per(row.kcal_100!, row.protein_100!)}</button></li>)}
+          {own.map((key) => <FoundFood key={key} name={kit.names.foods[key] ?? key} {...foods[key]} words={words} onTake={() => take(key)} />)}
+          {found?.map((row) => (
+            <FoundFood key={row.id} name={[displayFoodName(row, kit.language), row.brand].filter((each, index, [title]) => each && !(index && title!.includes(each))).join(', ')}
+              kcal={row.kcal_100!} protein={row.protein_100!} words={words} onTake={() => take(row)} />
+          ))}
         </ul>
-      ) : suggested.length > 0 && asked.length < 2 && (
-        <>
-          <h3>{words.takeThese}</h3>
-          <ul className="rows">
-            {suggested.map((key) => <li key={key}><button type="button" onClick={() => onTake(key)}><b>{kit.names.foods[key] ?? key}</b>{per(kit.book.foods[key].kcal, kit.book.foods[key].protein)}</button></li>)}
-          </ul>
-        </>
       )}
       {scanning && (
         // Its own place on top, because a sheet with frosted glass would hold the camera picture inside itself.
@@ -70,6 +69,29 @@ export function MissingFood({ name, suggested, words, kit, find, close, onTake, 
           </Suspense></ErrorBoundary>
         </dialog>
       )}
+    </>
+  )
+}
+
+const FoundFood = ({ name, kcal, protein, words, onTake }: { name: string; kcal: number; protein: number; words: PlateWords; onTake: () => void }) =>
+  <li><button type="button" onClick={onTake}><b>{name}</b><span>100 {words.gram}: {words.protein(Math.round(protein))}, {words.kcal(Math.round(kcal))}</span></button></li>
+
+/** "I don't have this": five foods that do the same work, anything the app can find or scan, or nothing at all. */
+export function MissingFood({ name, suggested, words, kit, find, close, onTake, onLeaveOut, onClose }: {
+  name: string; suggested: string[]; words: PlateWords; kit: PlateKit; find: Finder; close: string
+  onTake: (other: string | FoodRecord) => void; onLeaveOut: () => void; onClose: () => void
+}) {
+  return (
+    <PlanSheet title={name} kicker={words.missing} close={close} back={close} onClose={onClose}
+      footer={<button type="button" className="main-button quiet" onClick={onLeaveOut}>{words.leaveOut}</button>}>
+      <FoodSearch kit={kit} words={words} find={find} onTake={onTake}>
+        {suggested.length > 0 && (
+          <>
+            <h3>{words.takeThese}</h3>
+            <ul className="rows">{suggested.map((key) => <FoundFood key={key} name={kit.names.foods[key] ?? key} {...kit.book.foods[key]} words={words} onTake={() => onTake(key)} />)}</ul>
+          </>
+        )}
+      </FoodSearch>
     </PlanSheet>
   )
 }

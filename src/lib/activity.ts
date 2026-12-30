@@ -320,6 +320,9 @@ export function ageOnDate(birthdate: string, at = new Date()): number | null {
   return age
 }
 
+/** Nobody plans meals for someone who is still growing, also when a coach set the target. */
+export const isGrowing = (birthdate: string, now: Date): boolean => (ageOnDate(birthdate, now) ?? 99) < 19
+
 export function activityBmr(
   profile: Pick<Profile, 'weight_kg' | 'height_cm' | 'birthdate' | 'sex' | 'body_fat_pct' | 'body_fat_source' | 'custom_bmr' | 'custom_bmr_source'>,
   at?: Date,

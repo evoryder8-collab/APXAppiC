@@ -31,14 +31,14 @@ export type FlowWords = {
   recipe: {
     title: string; hint: string; add: string; one: string; name: string; people: (count: number) => string; fewer: string; morePeople: string; foods: string; foodsHint: string; foodCount: (count: number) => string
     find: string; paste: string; pasteHint: string; pasteLabel: string; read: string; unknown: (line: string) => string; guess: (line: string) => string; grams: (food: string) => string; takeOut: (food: string) => string
-    noLabel: string; save: string; serve: string; served: (day: string, meal: string) => string; cannot: string; remove: string; removeAsk: string; removeText: string
+    notAdded: string; save: string; serve: string; served: (day: string, meal: string) => string; cannot: string; remove: string; removeAsk: string; removeText: string
   }
   limits: {
     noDish: (day: string, meal: string) => string; moreKcal: (day: string) => string; lessKcal: (day: string) => string
     week: Record<'variety' | 'same_dish' | 'salt_week' | 'processed_meat' | 'red_meat' | 'saturated', string>; day: Record<OfADay, (day: string) => string>; help: Record<Help, string>
   }
   follows: string
-  newerApp: string; newerAppText: string
+  young: string; newerApp: string; newerAppText: string
 }
 
 const en: FlowWords = {
@@ -93,7 +93,7 @@ const en: FlowWords = {
     title: 'Your own recipes', hint: 'The plan fits the amounts to you and offers them when you swap.', add: 'Add a recipe', one: 'Your recipe', name: 'What is it called?', people: (count) => count === 1 ? 'For one person' : `For ${count} people`, fewer: 'One person less', morePeople: 'One person more',
     foods: 'What goes in', foodsHint: 'The amounts for the whole recipe, weighed raw.', foodCount: (count) => count === 1 ? 'one food' : `${count} foods`, find: 'Add a food', paste: 'Paste a recipe', pasteHint: 'One food on each line, like "200 g rice". It is read on this device.', pasteLabel: 'Recipe', read: 'Read it',
     unknown: (line) => `Not found: ${line}`, guess: (line) => `We guessed the amount for "${line}". Change it if you know better.`, grams: (food) => `Grams of ${food}`, takeOut: (food) => `Take out ${food}`,
-    noLabel: 'This label is not complete, so the plan cannot weigh it.', save: 'Save', serve: 'Put it on the table', served: (day, meal) => `On the table: ${day}, ${meal}.`,
+    notAdded: 'This food could not be added. Check your connection and try again.', save: 'Save', serve: 'Put it on the table', served: (day, meal) => `On the table: ${day}, ${meal}.`,
     cannot: 'This does not fit into the plan now. It holds something you leave out, a food nobody has checked for allergens, or no meal of its kind is left this week.', remove: 'Delete', removeAsk: 'Delete this recipe?', removeText: 'Another dish takes its place in your week.',
   },
   limits: {
@@ -103,6 +103,7 @@ const en: FlowWords = {
     help: { goal_tailored: 'Amounts fitted to your goal would help.', another_meal: 'One more meal in your day would help.', protein_powder: 'A scoop of protein powder would help.', another_kitchen: 'A second kitchen would help.', cook_more: 'One step more cooking would help.', more_appliances: 'One more thing to cook with would help.', unhide: 'Showing a hidden food again would help.' },
   },
   follows: 'What you change here changes your week too.',
+  young: 'You are still growing, so we do not set food targets. Eat regular meals, and talk to a parent or your doctor if you have questions about food.',
   newerApp: 'This plan needs a newer app', newerAppText: 'It was changed with a newer version of FITR MAX. Reload this page and it is here again. Nothing is lost.',
 }
 
@@ -161,7 +162,7 @@ const ro: FlowWords = {
     title: 'Rețetele tale', hint: 'Planul potrivește cantitățile pentru tine și le propune când schimbi o masă.', add: 'Adaugă o rețetă', one: 'Rețeta ta', name: 'Cum se numește?', people: (count) => count === 1 ? 'Pentru o persoană' : `Pentru ${roCount(count, '', 'persoane')}`, fewer: 'O persoană mai puțin', morePeople: 'O persoană în plus',
     foods: 'Ce intră în ea', foodsHint: 'Cantitățile pentru toată rețeta, cântărite crude.', foodCount: (count) => roCount(count, 'un aliment', 'alimente'), find: 'Adaugă un aliment', paste: 'Lipește o rețetă', pasteHint: 'Câte un aliment pe rând, de exemplu „200 g orez”. E citită pe acest dispozitiv.', pasteLabel: 'Rețetă', read: 'Citește',
     unknown: (line) => `Negăsit: ${line}`, guess: (line) => `Am ghicit cantitatea pentru „${line}”. Schimb-o dacă știi mai bine.`, grams: (food) => `Grame de ${food}`, takeOut: (food) => `Scoate ${food}`,
-    noLabel: 'Eticheta nu e completă, așa că planul nu o poate cântări.', save: 'Salvează', serve: 'Pune-o pe masă', served: (day, meal) => `Pe masă: ${day}, ${meal}.`,
+    notAdded: 'Alimentul nu a putut fi adăugat. Verifică conexiunea și încearcă din nou.', save: 'Salvează', serve: 'Pune-o pe masă', served: (day, meal) => `Pe masă: ${day}, ${meal}.`,
     cannot: 'Nu se potrivește acum în plan. Conține ceva ce lași deoparte, un aliment neverificat pentru alergeni, sau săptămâna asta nu mai e o masă de felul ei.', remove: 'Șterge', removeAsk: 'Ștergi rețeta?', removeText: 'Altă mâncare îi ia locul în săptămâna ta.',
   },
   limits: {
@@ -171,6 +172,7 @@ const ro: FlowWords = {
     help: { goal_tailored: 'Ar ajuta cantitățile potrivite pe obiectiv.', another_meal: 'Ar ajuta încă o masă pe zi.', protein_powder: 'Ar ajuta o măsură de pudră proteică.', another_kitchen: 'Ar ajuta o a doua bucătărie.', cook_more: 'Ar ajuta o treaptă în plus la gătit.', more_appliances: 'Ar ajuta încă un aparat în bucătărie.', unhide: 'Ar ajuta să arăți din nou un aliment ascuns.' },
   },
   follows: 'Ce schimbi aici îți schimbă și săptămâna.',
+  young: 'Încă mai crești, așa că nu îți punem ținte la mâncare. Mănâncă regulat și vorbește cu un părinte sau cu medicul tău dacă ai întrebări despre mâncare.',
   newerApp: 'Planul are nevoie de o aplicație mai nouă', newerAppText: 'A fost schimbat cu o versiune mai nouă a FITR MAX. Reîncarcă pagina și îl ai din nou. Nu s-a pierdut nimic.',
 }
 
@@ -226,7 +228,7 @@ const th: FlowWords = {
     title: 'สูตรของคุณเอง', hint: 'แผนจะปรับปริมาณให้พอดีกับคุณ และเสนอให้เมื่อคุณเปลี่ยนมื้อ', add: 'เพิ่มสูตร', one: 'สูตรของคุณ', name: 'จานนี้ชื่ออะไร', people: (count) => `สำหรับ ${count} คน`, fewer: 'ลดหนึ่งคน', morePeople: 'เพิ่มหนึ่งคน',
     foods: 'ใส่อะไรบ้าง', foodsHint: 'ปริมาณของทั้งสูตร ชั่งตอนดิบ', foodCount: (count) => `${count} อย่าง`, find: 'เพิ่มอาหาร', paste: 'วางสูตร', pasteHint: 'หนึ่งอย่างต่อหนึ่งบรรทัด เช่น “ข้าว 200 กรัม” อ่านบนเครื่องนี้เท่านั้น', pasteLabel: 'สูตร', read: 'อ่านสูตร',
     unknown: (line) => `ไม่พบ: ${line}`, guess: (line) => `เราเดาปริมาณของ “${line}” แก้ได้ถ้าคุณรู้ดีกว่า`, grams: (food) => `${food} กี่กรัม`, takeOut: (food) => `เอา${food}ออก`,
-    noLabel: 'ฉลากนี้ไม่ครบ แผนจึงชั่งให้ไม่ได้', save: 'บันทึก', serve: 'ใส่ในสัปดาห์นี้', served: (day, meal) => `อยู่ในแผนแล้ว: ${day}, ${meal}`,
+    notAdded: 'เพิ่มอาหารนี้ไม่ได้ ตรวจการเชื่อมต่อแล้วลองอีกครั้ง', save: 'บันทึก', serve: 'ใส่ในสัปดาห์นี้', served: (day, meal) => `อยู่ในแผนแล้ว: ${day}, ${meal}`,
     cannot: 'ตอนนี้ใส่ในแผนไม่ได้ อาจมีสิ่งที่คุณไม่กิน มีอาหารที่ยังไม่มีใครตรวจสารก่อภูมิแพ้ หรือสัปดาห์นี้ไม่มีมื้อแบบนี้เหลือแล้ว', remove: 'ลบ', removeAsk: 'ลบสูตรนี้ไหม', removeText: 'จานอื่นจะมาแทนในสัปดาห์ของคุณ',
   },
   limits: {
@@ -236,6 +238,7 @@ const th: FlowWords = {
     help: { goal_tailored: 'ปรับปริมาณตามเป้าหมายจะช่วยได้', another_meal: 'เพิ่มอีกหนึ่งมื้อในวันจะช่วยได้', protein_powder: 'ผงโปรตีนหนึ่งช้อนจะช่วยได้', another_kitchen: 'เพิ่มครัวที่สองจะช่วยได้', cook_more: 'ทำอาหารเพิ่มอีกหนึ่งขั้นจะช่วยได้', more_appliances: 'มีเครื่องครัวเพิ่มอีกอย่างจะช่วยได้', unhide: 'เปิดอาหารที่ซ่อนไว้จะช่วยได้' },
   },
   follows: 'สิ่งที่เปลี่ยนตรงนี้ สัปดาห์ของคุณจะเปลี่ยนตามด้วย',
+  young: 'คุณยังอยู่ในวัยเติบโต เราจึงไม่ตั้งเป้าเรื่องอาหารให้ กินให้ครบมื้อ และคุยกับพ่อแม่หรือแพทย์ถ้ามีคำถามเรื่องอาหาร',
   newerApp: 'แผนนี้ต้องใช้แอปเวอร์ชันใหม่กว่า', newerAppText: 'แผนถูกแก้ด้วย FITR MAX เวอร์ชันใหม่กว่า โหลดหน้านี้ใหม่แล้วแผนจะกลับมา ไม่มีอะไรหาย',
 }
 

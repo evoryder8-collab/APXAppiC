@@ -178,6 +178,13 @@ export function withRecipe(plan: MealPlan, recipe: OwnRecipe, today: string, fac
   return next
 }
 
+/** Without this recipe. Its planned meals become free, and the plan fills them again. */
+export function withoutRecipe(plan: MealPlan, id: string, today: string): MealPlan {
+  const days = Object.fromEntries(Object.entries(plan.days).map(([day, meals]) =>
+    [day, day < today ? meals : Object.fromEntries(Object.entries(meals).filter(([, { dish }]) => dish !== `own:${id}`))]))
+  return { ...plan, recipes: plan.recipes.filter((each) => each.id !== id), days }
+}
+
 /** The first day of the list the person is working on. A list started on Wednesday is the same list on Friday. */
 export const listStart = (plan: MealPlan, today: string): string =>
   Object.keys(plan.bought).filter((day) => plan.bought[day].length && day <= today && daysBetween(day, today) < WEEK).sort(inOrder).at(-1) ?? today

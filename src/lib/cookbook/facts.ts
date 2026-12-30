@@ -1,4 +1,4 @@
-import { activityCatalogMap, activityLogsForOwnerDate, ageOnDate, blockFromActivityLog, estimateActivityDay, resolveActivityAdjustedTargets } from '../activity.ts'
+import { activityCatalogMap, activityLogsForOwnerDate, blockFromActivityLog, estimateActivityDay, isGrowing, resolveActivityAdjustedTargets } from '../activity.ts'
 import type { CoachClientPolicy } from '../coachPlatform.ts'
 import type { FoodPreference, LoggedFoodEntry, LoggedMeal } from '../food.ts'
 import type { IntroLanguage } from '../introLanguage.ts'
@@ -36,9 +36,6 @@ const goalFrom = (targets: Targets | null): Goal | null => {
   const day = targets && publishableNutritionPrescription(targets)
   return day && { kcal: day.kcal, protein: day.protein_g, carbs: day.carbs_g, fat: day.fat_g }
 }
-
-/** No meal plan for someone who is still growing, also when a coach set the target. */
-export const isGrowing = (birthdate: string, now: Date): boolean => (ageOnDate(birthdate, now) ?? 99) < 19
 
 /** Null while the app shows no daily target, because then there is nothing a plate could be fitted to. */
 export function planFacts({ data, meals, entries, preferences, foods, policy, sponsored, now }: FactSources): KnownFacts | null {

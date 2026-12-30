@@ -114,7 +114,7 @@ export function usePlan() {
   }
   const logItems = async (meal: PlanMeal, name: string, items: ComposerFoodItem[], day: string): Promise<string> =>
     (await food.logMeal({ date: day, slot: mealSlotForBlock(meal), name, items, loggedAs: 'custom', idempotencyKey: mealBlockIdempotencyKey(crypto.randomUUID(), meal) })).id
-  return { owner, language, kit, known, failed, again: () => setTries(tries + 1), stored: mealPlan, running, usual, gaveWay, begin: changeMealPlan, change, takeBreak, find, rowOf, log, logItems, food }
+  return { owner, birthdate: data.profile?.birthdate, language, kit, known, failed, again: () => setTries(tries + 1), stored: mealPlan, running, usual, gaveWay, begin: changeMealPlan, change, takeBreak, find, rowOf, log, logItems, food }
 }
 export type PlanDesk = ReturnType<typeof usePlan>
 

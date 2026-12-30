@@ -42,6 +42,8 @@ const Portal = lazy(() => import('./pages/Portal').then((module) => ({ default: 
 const SimpleHome = lazy(() => import('./pages/SimpleHome').then((module) => ({ default: module.SimpleHome })))
 const Nutrition = lazy(() => import('./pages/Nutrition').then((module) => ({ default: module.Nutrition })))
 const MealPlan = lazy(() => import('./pages/MealPlan').then((module) => ({ default: module.MealPlan })))
+const MealPlanRecipes = lazy(() => import('./pages/MealPlanRecipes').then((module) => ({ default: module.MealPlanRecipes })))
+const MealPlanShopping = lazy(() => import('./pages/MealPlanShopping').then((module) => ({ default: module.MealPlanShopping })))
 const MealPlanPlate = lazy(() => import('./pages/MealPlanPlate').then((module) => ({ default: module.MealPlanPlate })))
 const WorkoutSection = lazy(() => import('./pages/WorkoutSection').then((module) => ({ default: module.WorkoutSection })))
 const AvatarPage = lazy(() => import('./pages/AvatarPage').then((module) => ({ default: module.AvatarPage })))
@@ -110,6 +112,8 @@ function AnimatedRoutes() {
       <Route path="/nutrition" element={<AccountFeature capability="can_use_nutrition"><Page><FinishedSetup><Nutrition /></FinishedSetup></Page></AccountFeature>} />
       <Route path="/meal-plan" element={<AccountFeature capability="can_use_nutrition"><Page><FinishedSetup><MealPlan /></FinishedSetup></Page></AccountFeature>} />
       <Route path="/meal-plan/plate" element={<AccountFeature capability="can_use_nutrition"><Page><FinishedSetup><MealPlanPlate /></FinishedSetup></Page></AccountFeature>} />
+      <Route path="/meal-plan/shopping" element={<AccountFeature capability="can_use_nutrition"><Page><FinishedSetup><MealPlanShopping /></FinishedSetup></Page></AccountFeature>} />
+      <Route path="/meal-plan/recipes" element={<AccountFeature capability="can_use_nutrition"><Page><FinishedSetup><MealPlanRecipes /></FinishedSetup></Page></AccountFeature>} />
       <Route
         path="/transition"
         element={
