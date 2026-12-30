@@ -1,0 +1,192 @@
+import { displayFoodName, type FoodRecord } from '../food.ts'
+import type { IntroLanguage } from '../introLanguage.ts'
+import { bend } from './day.ts'
+import { goalOf, inTime, mealShare, stillToCome, type PlanFacts } from './goal.ts'
+import { isMain, type GaveWay } from './limits.ts'
+import { addDays, daysBetween, inOrder, minuteOfDay } from './numbers.ts'
+import { guestFacts, otherFood } from './serving.ts'
+import { MEALS } from './shopping.ts'
+import { setTable, weighAgain } from './table.ts'
+import type { Allergen, Cookbook, CookbookWords, MealPlan, PlanAnswers, PlanMeal, PlannedDish } from './types.ts'
+import { clearPlan, fillPlan } from './week.ts'
+
+/** What the screens around the plate decide: which meal comes next, when the plan goes on by itself, and what a swap or a break
+ * leaves in it. The iPhone does the same in MealPlanFlow.swift. */
+
+export type Spot = { day: string; meal: PlanMeal }
+
+/** With fewer days than this after today, the plan goes on by itself. */
+const DAYS_IN_FRONT = 3
+export const WEEK = 7
+/** A meal stands as the next one until this many minutes after its time. */
+const LATE = 60
+
+/** The days of the plan from today on that have a meal. */
+export const daysAhead = (plan: MealPlan, today: string): string[] =>
+  Object.keys(plan.days).filter((day) => day >= today && Object.keys(plan.days[day]).length > 0).sort(inOrder)
+
+export type Tended = { plan: MealPlan; gaveWay: GaveWay[] }
+
+/** Brings the plan up to today: the next days when few are left, new grams when the target or lunch was another one, and nothing
+ * the person leaves out by now. Twice in a row changes nothing more. A break ends on its own day, not earlier. */
+export function tended(plan: MealPlan, today: string, facts: PlanFacts, book: Cookbook): Tended {
+  // A recipe with a food only another device knows would be thrown out here, and then there too.
+  if (unknownFoods(plan, book, today).length) return { plan, gaveWay: [] }
+  const ahead = daysAhead(plan, today), start = ahead[0] ?? today, last = ahead.at(-1)
+  const goesOn = !last || daysBetween(today, last) < DAYS_IN_FRONT
+  const days = goesOn ? Math.max(1, WEEK - daysBetween(today, start)) : daysBetween(start, last) + 1
+  const filled = fillPlan(plan, start, days, start === today ? facts : { ...facts, now: undefined }, book)
+  return { plan: start === today ? bend(filled.plan, today, facts.eaten ?? [], facts, book) : filled.plan, gaveWay: filled.gaveWay }
+}
+
+/** The plan with other answers. The days are filled again with them, except for what was eaten and what the person chose. */
+export function answered(plan: MealPlan, change: Partial<PlanAnswers>, today: string, facts: PlanFacts, book: Cookbook): MealPlan {
+  const next: MealPlan = { ...plan, answers: { ...plan.answers, ...change } }
+  const moved = (Object.keys(change) as (keyof PlanAnswers)[]).filter((key) => JSON.stringify(change[key]) !== JSON.stringify(plan.answers[key]))
+  if (moved.every((key) => key === 'guests')) return next
+  if (moved.every((key) => key === 'guests' || key === 'way')) { // the same dishes, only weighed the other way
+    const table = setTable(next, facts, book)
+    for (const day of daysAhead(plan, today)) {
+      next.days = { ...next.days, [day]: { ...next.days[day] } }
+      for (const meal of MEALS) {
+        const planned = next.days[day][meal]
+        if (planned && (day > today || stillToCome(day, meal, facts))) next.days[day][meal] = weighAgain({ ...planned, way: next.answers.way }, goalOf(day, meal, facts), null, table)
+      }
+    }
+    return next
+  }
+  const cleared = clearPlan(next, today)
+  for (const meal of MEALS) {
+    const planned = plan.days[today]?.[meal]
+    if (planned && !stillToCome(today, meal, facts)) cleared.days[today] = { ...cleared.days[today], [meal]: planned }
+  }
+  return cleared
+}
+
+/** The meals of one day in the order they are eaten. */
+export const mealsOn = (plan: MealPlan, day: string, facts: PlanFacts): PlanMeal[] =>
+  inTime(facts).map((each) => each.meal).filter((meal) => plan.days[day]?.[meal])
+
+/** The next meal of the plan, today or on the first day that has one. */
+export function nextMeal(plan: MealPlan, today: string, facts: PlanFacts, onlyMain = false): Spot | null {
+  const now = facts.now ? minuteOfDay(facts.now) : 0, on = facts.meals.map((each) => each.meal)
+  for (const day of daysAhead(plan, today)) {
+    const next = inTime(facts).find(({ meal, time }) => plan.days[day][meal] && (!onlyMain || isMain(meal, on))
+      && (day !== today || (stillToCome(day, meal, facts) && minuteOfDay(time) >= now - LATE)))
+    if (next) return { day, meal: next.meal }
+  }
+  return null
+}
+
+/** Hands-on minutes of one meal. Nothing for a recipe of the person, whose minutes nobody knows. */
+export const minutesOf = (planned: PlannedDish, book: Cookbook): number | undefined =>
+  planned.from ? 2 : book.dishes.find(({ id }) => id === planned.dish)?.work
+
+/** The meal that finishes the pot of this one, a day or two later. */
+export function againOn(plan: MealPlan, { day, meal }: Spot): Spot | null {
+  const cooked = plan.days[day]?.[meal]
+  if (!cooked || cooked.from) return null
+  for (const later of [addDays(day, 1), addDays(day, 2)]) {
+    const again = MEALS.find((each) => plan.days[later]?.[each]?.from === day && plan.days[later][each]!.dish === cooked.dish)
+    if (again) return { day: later, meal: again }
+  }
+  return null
+}
+
+/** One plate never carries more than half a day. The meal this holds back, when nothing else is planned next to it. */
+export const halfADay = (facts: PlanFacts): PlanMeal | undefined => {
+  const on = facts.meals.map((each) => each.meal)
+  return on.reduce((sum, meal) => sum + mealShare(meal, on), 0) < 1 - 1e-6 ? on.find((meal) => mealShare(meal, on) === 0.5) : undefined
+}
+
+/** Puts another dish there. The old one, or a food that was taken off the same dish, counts as swapped away (learn.ts). */
+export function swapped(plan: MealPlan, { day, meal }: Spot, to: PlannedDish): MealPlan {
+  const old = plan.days[day]?.[meal]
+  const gone = !old ? [] : old.dish !== to.dish ? [undefined] : old.foods.map(([food]) => food).filter((food) => !to.foods.some(([key]) => key === food))
+  return {
+    ...plan, swaps: [...plan.swaps, ...gone.map((food) => ({ day, meal, dish: old!.dish, ...(food && { food }) }))],
+    days: { ...plan.days, [day]: { ...plan.days[day], [meal]: to } },
+  }
+}
+
+/** Something that was swapped away may come again. */
+export const broughtBack = (plan: MealPlan, { food, dish }: { food?: string; dish?: string }): MealPlan =>
+  ({ ...plan, swaps: plan.swaps.filter((swap) => food ? swap.food !== food : swap.food || swap.dish !== dish) })
+
+/** No meals from today on, and the plan starts again after `days`. */
+export function paused(plan: MealPlan, today: string, days: number, facts: PlanFacts, book: Cookbook): MealPlan {
+  const back = addDays(today, days)
+  const kept = Object.fromEntries(Object.entries(plan.days).filter(([day]) => day < today || day >= back))
+  return fillPlan({ ...plan, days: kept }, back, WEEK, { ...facts, now: undefined }, book).plan
+}
+
+/** The day the plan starts again, while today has no meals and a later day has. */
+export const startsAgain = (plan: MealPlan, today: string): string | null => {
+  const [first] = daysAhead(plan, today)
+  return first && first > today ? first : null
+}
+
+/** The first day of the list the person is working on. A list started on Wednesday is the same list on Friday. */
+export const listStart = (plan: MealPlan, today: string): string =>
+  Object.keys(plan.bought).filter((day) => plan.bought[day].length && day <= today && daysBetween(day, today) < WEEK).sort(inOrder).at(-1) ?? today
+
+export function crossed(plan: MealPlan, food: string, list: string): MealPlan {
+  const { [list]: before = [], ...others } = plan.bought
+  const now = before.includes(food) ? before.filter((each) => each !== food) : [...before, food]
+  return { ...plan, bought: now.length ? { ...others, [list]: now } : others }
+}
+
+/** The plan as the shop sees it: what was eaten instead opened no pack, and whoever shares dinner needs a part of it. */
+export function forTheShop(plan: MealPlan, facts: PlanFacts): MealPlan {
+  const days = structuredClone(plan.days), eaten = new Set<PlannedDish>()
+  for (const { day, meal, foods } of facts.eaten ?? []) {
+    const planned = meal && days[day]?.[meal]
+    if (!planned || !foods.length) continue
+    planned.foods = eaten.has(planned) ? [...planned.foods, ...foods] : foods
+    eaten.add(planned)
+  }
+  for (const [day, meals] of Object.entries(days)) {
+    if (!meals.dinner || !plan.answers.guests.length) continue
+    const mine = goalOf(day, 'dinner', facts).kcal
+    const share = plan.answers.guests.reduce((sum, guest) => sum + goalOf(day, 'dinner', guestFacts(guest, facts)).kcal / Math.max(1, mine), 1)
+    meals.dinner.foods = meals.dinner.foods.map(([food, grams]) => [food, grams * share])
+  }
+  return { ...plan, days }
+}
+
+export type Ahead = { dish: string; what: 'soak' | 'marinate' | 'start'; foods: string[] }
+
+/** What tomorrow's dishes need tonight. */
+export function aheadOf(plan: MealPlan, today: string, facts: PlanFacts, book: Cookbook): Ahead[] {
+  const tomorrow = addDays(today, 1)
+  return mealsOn(plan, tomorrow, facts).flatMap((meal): Ahead[] => {
+    const planned = plan.days[tomorrow][meal]!, dish = book.dishes.find(({ id }) => id === planned.dish)
+    if (planned.from || !dish?.ahead) return []
+    const [action, foods] = (book.steps[dish.id] ?? []).find(([each]) => each === 'soak_overnight' || each === 'marinate_overnight') ?? []
+    if (!foods?.length) return [{ dish: dish.id, what: 'start', foods: [] }]
+    return [{ dish: dish.id, what: action === 'soak_overnight' ? 'soak' : 'marinate', foods }]
+  })
+}
+
+/** Foods from today on that this cookbook does not know. */
+const unknownFoods = (plan: MealPlan, book: Pick<Cookbook, 'foods'>, today: string): string[] => {
+  const used = [...plan.recipes.flatMap(({ foods }) => foods), ...daysAhead(plan, today).flatMap((day) => Object.values(plan.days[day]).flatMap(({ foods }) => foods))]
+  return [...new Set(used.map(([food]) => food))].filter((food) => !book.foods[food])
+}
+
+const EVERY_ALLERGEN: Allergen[] = ['gluten', 'crustacean', 'egg', 'fish', 'peanut', 'soy', 'milk', 'nuts', 'celery', 'mustard', 'sesame', 'sulphite', 'lupin', 'mollusc']
+
+/** The cookbook with the foods a search or a scan brought into this plan. Nobody knows what is in them, so each one counts as
+ * every allergen. */
+export function knowing<Kit extends { book: Cookbook; names: CookbookWords; language: IntroLanguage }>(kit: Kit, plan: MealPlan | null, rows: readonly FoodRecord[]): Kit {
+  const missing = plan ? new Set(unknownFoods(plan, kit.book, '')) : new Set<string>()
+  if (!missing.size) return kit
+  const foods = { ...kit.book.foods }, names = { ...kit.names.foods }
+  for (const row of rows) {
+    const key = row.id.toLowerCase(), label = missing.has(key) && otherFood(row)
+    if (!label) continue
+    foods[key] = { ...label.food, state: 'ready', kind: 'other', step: 5, max: 600, tags: EVERY_ALLERGEN }
+    names[key] = displayFoodName(row, kit.language)
+  }
+  return { ...kit, book: { ...kit.book, foods }, names: { ...kit.names, foods: names } }
+}
