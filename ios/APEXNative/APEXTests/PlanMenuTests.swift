@@ -205,6 +205,7 @@ final class PlanDoorTests: XCTestCase {
         let planned = try XCTUnwrap(session.mealPlan?.plan?.days[day]?["dinner"]), step = try step(session)
         let words = session.words(for: step, on: day, workout: nil), name = try XCTUnwrap(session.planBook?.words.dishes[planned.dish])
         XCTAssertEqual([words.eyebrow, words.title, words.primary], ["Dinner · From your plan", name, "Yes, log it"])
+        XCTAssertTrue(words.isDish, "The card shows the whole name")
 
         let topic = ReminderTopic(ownerID: owner, subject: try XCTUnwrap(session.offer(of: step, on: day)))
         let saved = try await session.saveReminderAnswer(topic, with: .log, body: "", operation: operation)

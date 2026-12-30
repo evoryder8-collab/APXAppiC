@@ -213,7 +213,7 @@ struct NextStepCard: View {
                 .font(APEXFont.display(21, cap: 37))
                 .foregroundStyle(APEXColor.ink)
                 // The names of foods end after two lines. The last face says one whole sentence.
-                .lineLimit(textSize.isAccessibilitySize || outcome == .allDone ? nil : 2)
+                .lineLimit(textSize.isAccessibilitySize || outcome == .allDone || face.words.isDish ? nil : 2)
             if let detail = face.words.detail {
                 Text(detail)
                     .font(APEXFont.body(14, weight: .semibold))
