@@ -35,6 +35,7 @@ test('amounts as recipes write them', () => {
 test('a food is found by the start of its name, with and without accents', () => {
   assert.ok(finder('en').search('chickp').includes('chickpeas_tin'))
   assert.ok(finder('ro').search('naut').includes('chickpeas_tin'))
+  assert.ok(finder('th').search('ไก่').includes('chicken_breast_raw'), 'the end of a Thai word names the animal')
   assert.deepEqual(finder('en').search(''), [])
   assert.deepEqual(finder('en').search('zzzz'), [])
 })

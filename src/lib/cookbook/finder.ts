@@ -68,9 +68,10 @@ export function foodFinder({ foods, dishes }: Pick<Cookbook, 'foods' | 'dishes'>
 
   function search(query: string, limit = 6): string[] {
     const typed = wordsOf(query), starts = (word: string, start: string) => word.startsWith(start) || isSame(word, start)
+      || language === 'th' && word.endsWith(start) // อกไก่, the breast of a chicken, is one word there
     if (!typed.length) return []
     return entries.filter(({ core, rest }) => typed.every((start) => [...core, ...rest].some((word) => starts(word, start))))
-      .map(({ key, core, uses }) => ({ key, uses, place: core.length === typed.length && core.every((word, index) => isSame(word, typed[index])) ? 0 : core.some((word) => word.startsWith(typed[0])) ? 1 : 2 }))
+      .map(({ key, core, uses }) => ({ key, uses, place: core.length === typed.length && core.every((word, index) => isSame(word, typed[index])) ? 0 : core.some((word) => starts(word, typed[0])) ? 1 : 2 }))
       .sort((a, b) => a.place - b.place || b.uses - a.uses).slice(0, limit).map(({ key }) => key)
   }
 

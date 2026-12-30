@@ -841,6 +841,9 @@ export function MealComposer({
   /** One tap fills the page, and only Save logs it. A name the person gave this meal before comes with it. */
   const startWith = (next: ComposerFoodItem[], mealName?: string) => {
     setItems((current) => current.length ? current : next)
+    nameAfter(mealName)
+  }
+  const nameAfter = (mealName?: string) => {
     const isBlockName = (value: string) => [...mealBlockSettings.blocks.map((block) => mealBlockLabel(block.kind)), 'Evening recovery']
       .some((label) => label === value || t(label) === value)
     if (mealName && name === (title ?? slotLabel) && !isBlockName(mealName)) setName(mealName)
@@ -995,7 +998,7 @@ export function MealComposer({
           <p className="text-xs font-bold text-amber-800">{t('From your plan')}</p>
           <p className="mt-0.5 text-[15px] leading-snug font-bold text-ink">{fromPlan.name}</p>
         </div>
-        <button type="button" onClick={() => { for (const item of fromPlan.items) void addAtOnce(item) }} disabled={fromPlan.items.every(({ food }) => items.some((item) => item.food.id === food.id))} className="min-h-11 shrink-0 rounded-full border border-amber-400/45 bg-white px-4 text-sm font-bold text-amber-800 disabled:opacity-50">{t('Add all')}</button>
+        <button type="button" onClick={() => { for (const item of fromPlan.items) void addAtOnce(item); nameAfter(fromPlan.name) }} disabled={fromPlan.items.every(({ food }) => items.some((item) => item.food.id === food.id))} className="min-h-11 shrink-0 rounded-full border border-amber-400/45 bg-white px-4 text-sm font-bold text-amber-800 disabled:opacity-50">{t('Add all')}</button>
       </div>
       {fromPlan.items.map((item) => {
         const line = `${item.quantity} g ${displayFoodName(item.food, language)}`

@@ -7,6 +7,7 @@ import { guestFacts, servePlanned } from '../../lib/cookbook/serving'
 import { openPacks } from '../../lib/cookbook/shopping'
 import { setTable } from '../../lib/cookbook/table'
 import type { MealPlan } from '../../lib/cookbook/types'
+import { loggedKind } from '../../lib/mealBlocks'
 import type { UsualMeal } from '../../lib/usualMeal'
 import { ChevronRightIcon, SlidersIcon } from '../Icons'
 import { count, dayName, dishName, figures, foodList, kitchenAmount, weekday } from './dayWords'
@@ -50,7 +51,7 @@ export function PlanWeek({ desk, plan }: { desk: PlanDesk; plan: MealPlan }) {
 
   const detail = meal && open && (
     <MealDetail key={`${open.day} ${open.meal}`} desk={desk} plan={plan} spot={open} wide={wide} onReason={onReason}
-      onFoods={() => setSheet({ kind: 'foods', spot: open })} onSwap={() => setSheet({ kind: 'swap', spot: open })} />
+      onStay={() => setChosen(open)} onFoods={() => setSheet({ kind: 'foods', spot: open })} onSwap={() => setSheet({ kind: 'swap', spot: open })} />
   )
   return (
     <Room desk={desk} className={desk.answering ? 'week making' : 'week'}>
@@ -189,8 +190,8 @@ function UsualRow({ desk, usual, spot, isEaten, onReason }: { desk: PlanDesk; us
 }
 
 /** One meal, open: its picture, why it stands there, and what can be done with it. */
-function MealDetail({ desk, plan, spot, wide, onReason, onFoods, onSwap }: {
-  desk: PlanDesk; plan: MealPlan; spot: Spot; wide: boolean; onReason: (topic: string) => void; onFoods: () => void; onSwap: () => void
+function MealDetail({ desk, plan, spot, wide, onReason, onStay, onFoods, onSwap }: {
+  desk: PlanDesk; plan: MealPlan; spot: Spot; wide: boolean; onReason: (topic: string) => void; onStay: () => void; onFoods: () => void; onSwap: () => void
 }) {
   const { known, language } = desk, words = FLOW_WORDS[language], meal = shownMeal(desk, plan, spot)!, { today, facts } = known!, { isLogged, busy, log, line } = useLogged(desk)
   const isEaten = isLogged || facts.eaten?.some((each) => each.day === spot.day && each.meal === spot.meal)
@@ -201,7 +202,10 @@ function MealDetail({ desk, plan, spot, wide, onReason, onFoods, onSwap }: {
       <MealReasons meal={meal} plan={plan} desk={desk} onReason={onReason} />
       <div className="meal-ends">
         <button type="button" className="main-button" aria-haspopup="dialog" onClick={onFoods}>{PLATE_WORDS[language].ingredients}</button>
-        {!isEaten && spot.day === today && <button type="button" className="main-button quiet" disabled={busy} onClick={() => log(() => desk.log(meal.logged, spot.day))}>{words.log}</button>}
+        {!isEaten && spot.day === today && <button type="button" className="main-button quiet" disabled={busy} onClick={() => {
+          onStay() // or the next meal opens here and takes the way back with it
+          log(() => desk.log(meal.logged, spot.day))
+        }}>{words.log}</button>}
         {!isEaten && <button type="button" className="main-button quiet" aria-haspopup="dialog" onClick={onSwap}>{words.swap}</button>}
       </div>
       {line}
@@ -212,7 +216,9 @@ function MealDetail({ desk, plan, spot, wide, onReason, onFoods, onSwap }: {
 /** The ingredients of a planned meal. What a hand changes here is for this one meal. */
 function PlannedFoods({ desk, plan, spot, onReason, onClose }: { desk: PlanDesk; plan: MealPlan; spot: Spot; onReason: (topic: string) => void; onClose: () => void }) {
   const { kit, known, language, food } = desk, { today, facts } = known!, table = setTable(plan, facts, kit!.book)
-  const [mine, setMine] = useState<string | null>(null), planned = plan.days[spot.day]![spot.meal]!, dish = table.dish(planned.dish)
+  const planned = plan.days[spot.day]![spot.meal]!, dish = table.dish(planned.dish), name = dishName(planned.dish, plan, kit!.names)
+  // Logged from the week a moment ago, it can be taken out here and not added twice.
+  const [mine, setMine] = useState(() => food.meals.find((each) => each.local_date === spot.day && loggedKind(each) === spot.meal && each.display_name === name)?.id ?? null)
   // Opened once, it stays with what it was opened on.
   const start = useRef(dish && servePlanned(table, dish, planned, spot.day, spot.meal))
   useEffect(() => { if (!start.current) onClose() }, []) // eslint-disable-line react-hooks/exhaustive-deps

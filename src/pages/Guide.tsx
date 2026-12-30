@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { ChevronLeftIcon } from '../components/Icons'
 import { GuidePage, TipRows, useGuide } from '../components/plan/GuideSheet'
@@ -7,6 +7,8 @@ import { PlanStop } from '../components/plan/Room'
 import { PLATE_WORDS } from '../components/plan/words'
 import { ADVANTAGE, newTopics, searchGuide, type GuideTopic } from '../lib/cookbook/guide'
 import { useStore } from '../store/AppStore'
+
+const LIGHT = { '--a': '#b79bff', '--b': '#35d0ba' } as CSSProperties
 
 /** What the app does by itself, to look up and to read: the whole list, or one page of it with `?topic=`. */
 export function Guide() {
@@ -35,7 +37,7 @@ export function Guide() {
   )
   const found = searchGuide(query, topics, ready.tips), chapters = Object.entries(ready.guide.chapters).map(([id, title]) => ({ id, title, pages: topics.filter(({ chapter }) => chapter === id) })).filter(({ pages }) => pages.length)
   return (
-    <div className={`plate-room flow-room guide ${page ? 'guide-one' : ''}`} data-no-translate lang={language}>
+    <div className={`plate-room flow-room guide ${page ? 'guide-one' : ''}`} data-no-translate lang={language} style={LIGHT}>
       <div className="plate-night" aria-hidden><div className="plate-light" /></div>
       {page ? (
         <>
