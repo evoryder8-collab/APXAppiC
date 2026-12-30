@@ -280,7 +280,7 @@ struct MealPlanGuestQuestion: View {
                         .multilineTextAlignment(.trailing)
                         .focused($isTyping)
                         .frame(minWidth: 60)
-                    Text(unit.suffix).foregroundStyle(PlateColor.soft)
+                    Text(unit.suffix).font(APEXFont.body(17, cap: 34)).foregroundStyle(PlateColor.soft)
                     if isTyping { HideKeyboardButton { isTyping = false } }
                 }
                 .mealPlanField()

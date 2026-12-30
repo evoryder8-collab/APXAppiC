@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import APEX
 
@@ -392,6 +393,15 @@ final class MealPlanFlowTests: XCTestCase {
         XCTAssertTrue(finder.search("kicher").contains("chickpeas_tin"))
         XCTAssertTrue(finder.search("").isEmpty)
         XCTAssertTrue(finder.search("zzzz").isEmpty)
+    }
+
+    // MARK: - Large text
+
+    func testAChoiceWiderThanItsRowWrapsInsteadOfRunningOverTheEdge() {
+        let row = UIHostingController(rootView: FlowLayout { Text(verbatim: "Fish, but no meat").font(.system(size: 40)) })
+        let line = UIFont.systemFont(ofSize: 40).lineHeight
+        XCTAssertGreaterThan(row.sizeThatFits(in: CGSize(width: 200, height: 2000)).height, line * 1.5)
+        XCTAssertLessThan(row.sizeThatFits(in: CGSize(width: 900, height: 2000)).height, line * 1.5)
     }
 
     // MARK: - Words

@@ -213,7 +213,7 @@ struct MealPlanRecipeEditor: View {
                             .multilineTextAlignment(.trailing)
                             .focused($isWeighing)
                             .frame(minWidth: 48)
-                        Text("g").foregroundStyle(PlateColor.soft)
+                        Text("g").font(APEXFont.body(17, cap: 34)).foregroundStyle(PlateColor.soft)
                     }
                     .mealPlanField()
                     .frame(maxWidth: 130)
@@ -237,7 +237,7 @@ struct MealPlanRecipeEditor: View {
         let own = finder?.search(query, limit: 6) ?? []
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass").foregroundStyle(PlateColor.soft).accessibilityHidden(true)
+                Image(systemName: "magnifyingglass").font(APEXFont.body(17, cap: 24)).foregroundStyle(PlateColor.soft).accessibilityHidden(true)
                 TextField(language.text("Add a food"), text: $query, prompt: .mealPlanHint("Add a food"))
                     .font(APEXFont.body(17, cap: 34))
                     .autocorrectionDisabled()

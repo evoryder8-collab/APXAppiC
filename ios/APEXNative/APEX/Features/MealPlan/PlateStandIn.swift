@@ -321,10 +321,3 @@ extension PlanPlate.OtherFood {
                   sugar: row.sugar100, saturated: row.saturatedFat100, source: row.source)
     }
 }
-
-extension Cookbook {
-    /// The one of the engine comes with the other warnings.
-    func cautions(of foods: [String]) -> [String] {
-        foods.contains { self.foods[$0]?.tags.contains("favism") == true } ? ["broad_beans"] : []
-    }
-}

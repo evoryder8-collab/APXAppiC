@@ -1563,18 +1563,20 @@ struct FlowLayout: Layout {
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         let result = layout(proposal: proposal, subviews: subviews)
         for (index, point) in result.points.enumerated() {
-            subviews[index].place(at: CGPoint(x: bounds.minX + point.x, y: bounds.minY + point.y), proposal: .unspecified)
+            subviews[index].place(at: CGPoint(x: bounds.minX + point.x, y: bounds.minY + point.y), proposal: result.proposals[index])
         }
     }
 
-    private func layout(proposal: ProposedViewSize, subviews: Subviews) -> (size: CGSize, points: [CGPoint]) {
+    private func layout(proposal: ProposedViewSize, subviews: Subviews) -> (size: CGSize, points: [CGPoint], proposals: [ProposedViewSize]) {
         let maxWidth = proposal.width ?? 320
         var x: CGFloat = 0
         var y: CGFloat = 0
         var lineHeight: CGFloat = 0
         var points: [CGPoint] = []
-        for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
+        // Words wider than the whole row wrap instead of running over its edge.
+        let proposals = subviews.map { $0.sizeThatFits(.unspecified).width > maxWidth ? ProposedViewSize(width: maxWidth, height: nil) : .unspecified }
+        for (subview, proposal) in zip(subviews, proposals) {
+            let size = subview.sizeThatFits(proposal)
             if x > 0, x + size.width > maxWidth {
                 x = 0
                 y += lineHeight + spacing
@@ -1584,7 +1586,7 @@ struct FlowLayout: Layout {
             x += size.width + spacing
             lineHeight = max(lineHeight, size.height)
         }
-        return (CGSize(width: maxWidth, height: y + lineHeight), points)
+        return (CGSize(width: maxWidth, height: y + lineHeight), points, proposals)
     }
 }
 
