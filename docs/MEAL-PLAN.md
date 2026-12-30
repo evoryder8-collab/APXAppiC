@@ -103,8 +103,8 @@ The names are the same in both languages; Swift puts them into enums `PlanPlate`
 - `totals(foods, book)`: kcal, protein, carbs, fat, salt, fibre, saturated, sugar.
 - `verdict(totals, goal): Hit`.
 - `servePlate(dish, goal, { way, sides, fixed, book }): { foods, sides, totals, hit }`. `tailored` moves each food by
-  itself and may add two things next to the dish; `original` keeps the proportions.
-- `refitPlate(plate, ...)`: "Fit the rest" after the person set something.
+  itself and may add two things next to the dish; `original` keeps the proportions. What lies next to a dish never pushes its
+  own fish, meat, bread or rice below the recipe, and never its beans below what they have grown to.
 - `sharePlate(dish, goals[], ...)`: one pot for several people, and who takes how much.
 - `replaceFood(dish, food, other)`: "I don't have sardines". The other food may come from search or a scan.
 - `changedDish(dish, planned, book)`: the recipe the way the person changed it. For someone else at the table weigh this one.

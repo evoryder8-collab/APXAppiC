@@ -63,9 +63,6 @@ final class MealPlanCasesTests: XCTestCase {
                 dish(given.read("dish")), given.read("goal"), way: given.read("way"), sides: given.read("sides"),
                 fixed: given.has("fixed") ? given.read("fixed") : [:], book: book
             ))
-        case "refitPlate":
-            let planned: MealPlan.Dish = try given.read("planned")
-            return try json(PlanPlate.refitPlate(planned, dish(planned.dish), given.read("goal"), sides: given.read("sides"), book: book))
         case "sharePlate":
             let (pot, shares) = try PlanPlate.sharePlate(
                 dish(given.read("dish")), given.read("goals"), way: given.read("way"), sides: given.read("sides"), book: book
