@@ -182,18 +182,12 @@ arrive one by one. Each stop gives one small tap in the hand. Reduce Motion: a c
 
 ## Guide
 
-`topics.json`: `[{ "id", "chapter", "reasons"?, "symbol" }]`. `<lang>.json`: per topic `title`, `text` (what it does and why),
-`example` (an everyday case with the person's own numbers) and `moment` (the one line on the spot, for topics with
-reasons). Placeholders in braces: `{kcal}`, `{protein}`, `{mealKcal}`, `{mealProtein}`, `{food}`, `{amount}`, `{day}`, `{dish}`,
+`topics.json`: `[{ "id", "chapter", "symbol", "reasons"?, "only"? }]` in the order of the guide; `only: "iphone"` hides a page on the
+website. `<lang>.json`: `chapters`, and per topic `title`, `text` (what it does and why), `example` (an everyday case) and
+`moments` (the one line on the spot, by reason; a training day has `.before` and `.after`). The fifteen "unfair advantage"
+tips stand in `shared/cookbook/advantage/<lang>.json`. Placeholders in braces: `{kcal}`, `{protein}`, `{mealKcal}`, `{mealProtein}`, `{food}`, `{amount}`, `{day}`, `{dish}`,
 `{kitchen}`, `{hours}`, `{minutes}`. Plain words, like a friend who cooks. No selling.
 
 Reached from Settings, from the plan, and from every line that explains something.
 
-| Chapter | Topics |
-|---|---|
-| Your meal plan | `slider`, `kitchens`, `pure`, `recommend_me`, `every_gram`, `two_ways`, `next_to_it`, `fit_the_rest`, `one_tap`, `someone_else`, `both_of_us`, `whole_week`, `swap`, `tonight_only`, `predefined_list`, `everywhere` |
-| It thinks along | `leftovers`, `cook_twice`, `bigger_meal`, `your_hand`, `habit`, `swapped_away`, `training_day`, `short_night`, `goal_moved`, `second_kitchen` |
-| In the kitchen | `no_scale`, `weigh_dry`, `missing_food`, `own_recipe`, `friend_tips`, `unfair_advantage`, `shopping_list` |
-| What it never does | `limits`, `less_salt`, `allergies`, `not_for_everyone` |
-| Every day | `usual_meal`, `next_card`, `meal_reminders`, `water_buttons`, `favourites`, `scan`, `widgets`, `siri`, `watch` |
-| Training | `last_time`, `rest_lock_screen`, `strength_progress`, `medals`, `train_together` |
+Six chapters: your meal plan, it thinks along, in the kitchen, what it never does, every day, training.
