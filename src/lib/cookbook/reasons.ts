@@ -2,14 +2,15 @@ import type { IntroLanguage } from '../introLanguage.ts'
 import type { GuideWords } from './load.ts'
 import type { CookbookWords, PlanReason } from './types.ts'
 
-/** "200 g of tinned chickpeas is still open." The sentence of the guide for something the plan did by itself, and the page behind it. */
-export function reasonLine(reason: PlanReason, { topics }: GuideWords, words: CookbookWords, language: IntroLanguage): { topic: string; text: string } | null {
+/** "½ tin of chickpeas is still open." The sentence of the guide for something the plan did by itself, and the page behind it.
+ * `amount` is what a kitchen says in place of the grams. */
+export function reasonLine(reason: PlanReason, { topics }: GuideWords, words: CookbookWords, language: IntroLanguage, amount?: string): { topic: string; text: string } | null {
   const name = reason.kind === 'training_day' ? `${reason.kind}.${reason.part}` : reason.kind
   const [topic, page] = Object.entries(topics).find(([, { moments }]) => moments?.[name]) ?? []
   if (!topic || !page) return null // a reason from a newer app
   const values: Record<string, string> = {
     ...('food' in reason && { food: midSentence(words.foods[reason.food] ?? reason.food) }),
-    ...('grams' in reason && { amount: `${new Intl.NumberFormat(language).format(reason.grams)} ${language === 'th' ? 'ก.' : 'g'}` }),
+    ...('grams' in reason && { amount: amount ?? `${new Intl.NumberFormat(language).format(reason.grams)} ${language === 'th' ? 'ก.' : 'g'}` }),
     ...('kitchen' in reason && { kitchen: words.kitchens[reason.kitchen] ?? reason.kitchen }),
     ...('day' in reason && { day: weekday(reason.day, language) }),
     ...('minutes' in reason && { hours: new Intl.NumberFormat(language, { maximumFractionDigits: 1 }).format(reason.minutes / 60) }),

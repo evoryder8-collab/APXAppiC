@@ -58,7 +58,7 @@ final class PlanShelf {
         let same: Same
     }
 
-    private struct Weighing: Hashable { let dish: String; let goal: Goal }
+    private struct Weighing: Hashable { let dish: String; let changed: [MealPlan.Portion]; let goal: Goal }
 
     private let table: PlanTable
     private let around: (chosen: [String], region: [String], others: [String])
@@ -122,7 +122,8 @@ final class PlanShelf {
     }
 
     func weigh(_ dish: Cookbook.Dish, _ goal: Goal) -> PlanPlate.Plate {
-        let key = Weighing(dish: dish.id, goal: goal)
+        // A pot the person changed is another dish.
+        let key = Weighing(dish: dish.id, changed: dish.instead == nil && dish.off == nil ? [] : dish.foods, goal: goal)
         if let known = weighed[key] { return known }
         let plate = table.serve(dish, goal)
         weighed[key] = plate

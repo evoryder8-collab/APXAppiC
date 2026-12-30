@@ -2,13 +2,14 @@ import { mayEat } from './eater.ts'
 import { aroundTraining, goalOf, inTime, mealShare, stillToCome, type PlanFacts } from './goal.ts'
 import { habit } from './learn.ts'
 import { brokenWeek, helpsFor, isMain, type GaveWay } from './limits.ts'
+import { sameJSON } from './mergePlan.ts'
 import { addDays, daysBetween, dice, inOrder } from './numbers.ts'
-import { totals } from './plate.ts'
+import { changedDish, takenOff, totals } from './plate.ts'
 import { findWeek, lift, type Week } from './search.ts'
 import { openShelf, type Slot, type Want } from './shelf.ts'
 import { MEALS, openPacks, takeFrom, type Stock } from './shopping.ts'
-import { kindOf, kitchensAround, setTable, weighAgain } from './table.ts'
-import type { Cookbook, Goal, MealPlan, PlanMeal, PlanReason, Stop } from './types'
+import { intoPlan, kindOf, kitchensAround, setTable, weighAgain, type Table } from './table.ts'
+import type { Cookbook, CookbookDish, Goal, MealPlan, PlanMeal, PlannedDish, PlanReason, Stop } from './types'
 
 /** Fills the empty meals of a plan. First every promising dish is weighed for its meal, then the days are put together from
  * those plates, so the limits are checked on the grams that are really on the table. */
@@ -79,18 +80,41 @@ export function fillPlan(plan: MealPlan, from: string, days: number, facts: Plan
   return { plan: now, gaveWay }
 }
 
+/** What the person changed on the recipe itself goes for everyone who eats from the pot. What lies next to it does not. */
+function potOf(planned: PlannedDish, dish: CookbookDish): Pick<PlannedDish, 'hand' | 'instead'> {
+  const isIn = (food: string) => dish.foods.some(([key]) => key === food) || !!dish.instead?.[food]
+  const instead = Object.fromEntries(Object.entries(planned.instead ?? {}).filter(([old]) => isIn(old)))
+  const hand = takenOff(planned).filter((food) => isIn(food) || Object.values(instead).includes(food))
+  return { ...(hand.length && { hand }), ...(Object.keys(instead).length && { instead }) }
+}
+
+/** The second half of a pot has in it what the pot has. Grams set by hand stay. */
+function likePot(planned: PlannedDish, first: PlannedDish, dish: CookbookDish, goal: Goal, table: Table): PlannedDish {
+  const pot = potOf(first, dish)
+  if (sameJSON(pot, potOf(planned, dish))) return planned
+  const { instead: _instead, hand: set = [], ...rest } = planned, off = pot.hand ?? []
+  const foods = planned.foods.filter(([key]) => !off.includes(key) && !pot.instead?.[key])
+  const hand = [...set.filter((key) => foods.some(([each]) => each === key)), ...off]
+  return weighAgain({ ...rest, foods, ...(pot.instead && { instead: pot.instead }), ...(hand.length && { hand }) }, goal, null, table)
+}
+
 /** Takes out what must not stay: a dish the cookbook no longer has, one that holds something the person now leaves out, one
- * nobody touched with a food that was hidden since, and the second half of a pot that is no longer cooked. */
+ * nobody touched with a food that was hidden since, and the second half of a pot that is no longer cooked. A food nobody knows
+ * stays only while the person eats everything. */
 function withoutLost(plan: MealPlan, from: string, facts: PlanFacts, book: Cookbook): MealPlan {
-  const table = setTable(plan, facts, book), days = { ...plan.days }, none = new Set<string>(), gone = new Set([...facts.hidden ?? [], ...table.away])
+  const table = setTable(plan, facts, book), days = { ...plan.days }, none = new Set<string>()
+  const eatsAll = plan.answers.diet === 'everything' && !plan.answers.leaveOut.length
   for (const day of Object.keys(days).filter((day) => day >= from).sort(inOrder)) {
     const kept: MealPlan['days'][string] = {}
     for (const meal of MEALS) {
       const planned = days[day][meal], dish = planned && table.dish(planned.dish)
-      if (!planned || !dish || !mayEat(dish, plan.answers, none, book)) continue
-      if (planned.from && !MEALS.some((each) => days[planned.from!]?.[each]?.dish === planned.dish)) continue
-      const hidden = planned.mine || planned.hand ? none : gone
-      if (planned.foods.every(([key]) => !book.foods[key] || mayEat({ ...dish, foods: [[key, 1]] }, plan.answers, hidden, book))) kept[meal] = planned
+      if (!planned || !dish) continue
+      const pot = planned.from ? MEALS.map((each) => days[planned.from!]?.[each]).find((each) => each?.dish === planned.dish) : undefined
+      if (planned.from && !pot) continue
+      const foods = eatsAll ? planned.foods.filter(([key]) => book.foods[key]) : planned.foods
+      if (!mayEat({ ...dish, foods }, plan.answers, planned.mine || planned.hand ? none : table.hidden, book)) continue
+      const follows = pot && !planned.mine && (day > from || stillToCome(day, meal, facts))
+      kept[meal] = follows ? likePot(planned, pot, dish, goalOf(day, meal, facts), table) : planned
     }
     days[day] = kept
   }
@@ -133,13 +157,16 @@ function fillWeek(plan: MealPlan, first: string, days: number, today: boolean, f
       if (planned) {
         const dish = table.dish(planned.dish)
         if (!dish) continue
-        slot.kept = shelf.option(dish, { foods: planned.foods, sides: planned.sides ?? [], totals: totals(planned.foods, book), hit: 0, learned: [] }, goal, 0, false)
+        slot.kept = shelf.option(changedDish(dish, { foods: planned.foods, ...potOf(planned, dish) }, book), { foods: planned.foods, sides: planned.sides ?? [], totals: totals(planned.foods, book), hit: 0, learned: [] }, goal, 0, false)
       } else {
         if (i < 0 || (today && i === 0 && !stillToCome(day, meal, facts)) || habit(facts.eaten ?? [], meal)) continue
         const stops = plans.get(meal)![i]
         wants.push({ slot, stops, kind: kindOf(meal, enabled) })
         const pot = slotAt.get(`${addDays(day, -1)}|dinner`)
-        if (meal === 'lunch' && answers.stop > 0 && stops[0] === 0 && pot !== undefined) slot.pot = pot
+        // Yesterday may have been cooked before the person left something out.
+        const cooked = pot === undefined ? undefined : slots[pot].kept
+        const mayFinish = !cooked || mayEat({ ...cooked.dish, foods: [...cooked.dish.foods, ...cooked.plate.foods] }, answers, table.hidden, book)
+        if (meal === 'lunch' && answers.stop > 0 && stops[0] === 0 && pot !== undefined && mayFinish) slot.pot = pot
       }
       slotAt.set(`${day}|${meal}`, slots.push(slot) - 1)
     }
@@ -170,9 +197,7 @@ function fillWeek(plan: MealPlan, first: string, days: number, today: boolean, f
       for (const food of table.away) if (!told.has(food)) { told.add(food); why.push({ kind: 'swapped_away', food }) }
       next[slot.day] = {
         ...next[slot.day],
-        [slot.meal]: {
-          dish: dish.id, foods: plate.foods, ...(plate.sides.length && { sides: plate.sides }), way: answers.way, ...(from && { from }), ...(why.length && { why }),
-        },
+        [slot.meal]: { ...intoPlan(dish, plate, answers.way, why, table), ...(from && { from }) },
       }
     })
     return { ...plan, days: withLeftovers(next, first, last, plan, book) }

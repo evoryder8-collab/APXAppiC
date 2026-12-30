@@ -78,6 +78,9 @@ export type CookbookDish = {
   place?: string
   source?: string
   note?: string
+  /** What `dishFor` and the person changed: old food to new food, and what was taken off. */
+  instead?: Record<string, string>
+  off?: string[]
 }
 
 /** The words of one language. A unit has its singular and its plural. */
@@ -136,6 +139,7 @@ export type PlanReason =
   | { kind: 'your_hand'; food: string }
   | { kind: 'your_habit' }
   | { kind: 'less_salt' }
+  | { kind: 'plain_chicken'; food: string }
   | { kind: 'second_kitchen'; kitchen: string }
   | { kind: 'swapped_away'; food: string }
   | { kind: 'goal_moved' }
@@ -149,7 +153,9 @@ export type PlannedDish = {
   from?: string
   /** Foods whose grams the person set. Gone from `foods` means taken off the plate. */
   hand?: string[]
-  /** The person chose this dish, so nothing replaces it. */
+  /** Old food to new food. Whoever weighs the dish puts the new one in the place of the old one, and the steps name it. */
+  instead?: Record<string, string>
+  /** The person chose this dish or changed what is in it, so nothing replaces it. */
   mine?: true
   why?: PlanReason[]
 }

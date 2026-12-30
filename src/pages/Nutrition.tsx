@@ -40,6 +40,7 @@ import {
 } from '../lib/activity'
 import { ActualFoodTracker } from '../components/food/ActualFoodTracker'
 import type { PlannedMealTrackerRow } from '../components/food/ActualFoodTracker'
+import { PlanDoor } from '../components/plan/PlanDoor'
 import { MealComposer } from '../components/food/MealComposer'
 import { useFoodStore } from '../store/FoodStore'
 import {
@@ -980,6 +981,7 @@ export function Nutrition() {
       </div>
 
       <div className="space-y-5">
+        {selectedLogDate === today && <PlanDoor place="nutrition" goal={nutritionPrescription} />}
         <div id="nutrition-meals" className="scroll-mt-28">
         <ActualFoodTracker
           key={selectedLogDate}

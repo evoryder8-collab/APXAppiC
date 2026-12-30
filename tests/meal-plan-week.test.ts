@@ -113,6 +113,20 @@ test('a pot is eaten twice only while it keeps, and its minutes count once', () 
   }
 })
 
+test('yesterday\'s pot stays away from someone who may not eat it since today', () => {
+  const { goal, lowest } = dayOf(man), today = addDays(first, 1), tuna = dish('ME116')
+  const small = { ...book, dishes: book.dishes.filter(({ id }) => ['ME116', 'ME145', 'ME05', 'ME28', 'PU033'].includes(id)) }
+  const lunch = (days: number, answers: Partial<PlanAnswers> = {}, hidden: string[] = [], foods = tuna.foods) => fillPlan({
+    ...newPlan(goal, { stop: 1, ...answers }), days: { [first]: { dinner: { dish: tuna.id, foods, way: 'tailored' } } },
+  }, today, days, { goal, lowest, meals: mealsOf(), hidden }, small).plan.days[today].lunch
+  for (const days of [1, 3, 6]) {
+    assert.equal(lunch(days)?.from, first, 'everyone else finishes it')
+    for (const answers of [{ leaveOut: ['fish'] }, { diet: 'vegetarian' }, { diet: 'vegan' }] as Partial<PlanAnswers>[]) assert.notEqual(lunch(days, answers)?.dish, tuna.id)
+    assert.notEqual(lunch(days, {}, ['tuna'])?.dish, tuna.id)
+  }
+  assert.notEqual(lunch(1, { leaveOut: ['nuts'] }, [], [...tuna.foods, ['walnut', 15]])?.dish, tuna.id, 'what lay next to it counts')
+})
+
 test('one meal block, and a day without a dinner', () => {
   const only = week(man, { kitchens: ['italian'] }, {}, ['dinner'])
   assert.equal(planned(only.plan).length, 7)
@@ -145,6 +159,9 @@ test('what is planned stays, and only the empty meals are filled', () => {
   assert.ok(full.days['2027-01-06'].lunch)
   assert.deepEqual({ ...full.days['2027-01-06'], lunch: undefined }, holes.days['2027-01-06'])
   assert.deepEqual({ ...full.days, '2027-01-06': undefined }, { ...plan.days, '2027-01-06': undefined })
+  // Nobody knows what is in the scanned food, so it goes once it matters.
+  const dinner = (answers: Partial<PlanAnswers>) => fillPlan({ ...holes, answers: { ...holes.answers, ...answers } }, first, 7, facts, book).plan.days['2027-01-06'].dinner
+  for (const answers of [{ leaveOut: ['lupin'] }, { diet: 'no_pork' }] as Partial<PlanAnswers>[]) assert.ok(!dinner(answers)?.foods.some(([key]) => key === 'scan:7610'))
   // New answers: what nobody touched goes, and the dish of the person stays.
   const cleared = clearPlan(holes, '2027-01-05')
   assert.deepEqual(Object.keys(cleared.days), [first, '2027-01-06'])

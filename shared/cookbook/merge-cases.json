@@ -14,6 +14,8 @@
 "steak with walnuts next to it":{"dish":"BR117","foods":[["sirloin_raw",140],["onion",80],["garlic",2],["rice_cooked",120],["pinto_tin",110],["cassava_flour",10],["tomato",80],["lettuce",40],["oil",5],["salt",0.7],["walnut",20]],"way":"tailored","sides":["walnut"]},
 "steak with a scanned food":{"dish":"BR117","foods":[["sirloin_raw",140],["onion",80],["garlic",2],["rice_cooked",120],["pinto_tin",110],["cassava_flour",10],["tomato",80],["lettuce",40],["oil",5],["salt",0.7],["scan:4006381333931",30]],"way":"tailored"},
 "steak, onion set by hand":{"dish":"BR117","foods":[["sirloin_raw",140],["onion",80],["garlic",2],["rice_cooked",120],["pinto_tin",110],["cassava_flour",10],["tomato",80],["lettuce",40],["oil",5],["salt",0.7]],"way":"tailored","hand":["onion"]},
+"lupin salad":{"dish":"PE186","foods":[["lupin",150],["tomato",80],["onion",30],["coriander",5],["lime_juice",15],["salt",0.5]],"way":"tailored"},
+"steak with lupin next to it":{"dish":"BR117","foods":[["sirloin_raw",140],["onion",80],["garlic",2],["rice_cooked",120],["pinto_tin",110],["cassava_flour",10],["tomato",80],["lettuce",40],["oil",5],["salt",0.7],["lupini",40]],"way":"tailored","sides":["lupini"]},
 "lamb with almonds, chosen by hand":{"dish":"MA148","foods":[["lamb_leg_raw",160],["prunes",30],["almond",10],["onion",80],["aubergine",120],["tomato",80],["bread",45],["honey",4],["olive_oil",6],["salt",0.4]],"way":"tailored","mine":true}
 },
 "cases":[
@@ -43,6 +45,10 @@
  "mine":{"days.2026-12-30.dinner":"@steak with walnuts next to it"},
  "theirs":{"answers.leaveOut":["nuts"],"days.2026-12-31.lunch":null,"days.2026-12-31.dinner":null},
  "merged":{"answers.leaveOut":["nuts"],"days.2026-12-31.lunch":null,"days.2026-12-31.dinner":null}},
+{"name":"No lupin for someone who leaves out peanut",
+ "mine":{"days.2026-12-30.dinner":"@lupin salad","days.2027-01-01.lunch":"@steak with lupin next to it","days.2027-01-01.dinner":"@sardines"},
+ "theirs":{"answers.leaveOut":["peanut"],"days.2026-12-31.lunch":null,"days.2026-12-31.dinner":null},
+ "merged":{"answers.leaveOut":["peanut"],"days.2026-12-31.lunch":null,"days.2026-12-31.dinner":null,"days.2027-01-01.dinner":"@sardines"}},
 {"name":"A scanned food nobody knows the allergens of counts as holding all of them",
  "mine":{"days.2027-01-01.dinner":"@steak with a scanned food"},
  "theirs":{"answers.leaveOut":["nuts"],"days.2026-12-31.lunch":null,"days.2026-12-31.dinner":null},

@@ -1,0 +1,180 @@
+import { after, before, describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+import { FLOW_WORDS, SAFETY } from '../src/components/plan/flowWords.ts'
+import { DOOR } from '../src/components/plan/doorWords.ts'
+import { PLATE_WORDS } from '../src/components/plan/words.ts'
+import { addDays } from '../src/lib/cookbook/numbers.ts'
+import type { MealPlan } from '../src/lib/cookbook/types.ts'
+import { book, email, planBackend, plannedWeek, read } from './fixtures/mealPlan.ts'
+import { Backend, startWebsite, TODAY, type Website } from './fixtures/website.ts'
+
+const words = FLOW_WORDS.en, plate = PLATE_WORDS.en, names = read('names/en'), LUNCH = plannedWeek().days[TODAY].lunch!
+const DAYS = Array.from({ length: 7 }, (_, at) => addDays(TODAY, at)), dishes = new Map(book.dishes.map((dish) => [dish.id, dish]))
+/** Every planned day with its meals, so a day without food shows. */
+const meals = (plan: MealPlan) => DAYS.map((day) => Object.values(plan.days[day] ?? {}).filter(({ mine }) => !mine).length)
+
+describe('the way into the meal plan, the week and its pages', () => {
+  let site: Website
+  before(async () => { site = await startWebsite() })
+  after(() => site.close())
+  const open = async (backend: Backend, hash: string) => {
+    const page = await site.open(backend, { email, hash }), errors: string[] = []
+    page.setDefaultTimeout(30_000)
+    page.on('pageerror', (error) => errors.push(error.message))
+    return Object.assign(page, { errors, press: (name: string | RegExp) => page.getByRole('button', { name, exact: true }).first().click() })
+  }
+  const until = async (done: () => boolean) => {
+    for (let tries = 0; tries < 100 && !done(); tries++) await new Promise((resolve) => setTimeout(resolve, 100))
+    assert.ok(done())
+  }
+
+  it('makes a week in five taps for someone who eats everything alone', async () => {
+    const { backend, saved } = planBackend(null), page = await open(backend, '/')
+    await page.getByRole('link', { name: DOOR.en.go }).click()
+    for (const name of [words.everything, words.none, words.next, words.make]) await page.press(name)
+    await page.getByRole('heading', { name: words.ready }).waitFor()
+    await until(() => saved.length > 0)
+    assert.equal(saved.length, 1)
+    assert.ok(meals(saved[0]).every((count) => count >= 3), String(meals(saved[0])))
+    await page.press(words.toWeek)
+    await page.getByRole('heading', { name: words.week }).waitFor()
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
+  it('makes no plan for the five groups, and keeps the answer nowhere', async () => {
+    const { backend, saved } = planBackend(null), page = await open(backend, '/meal-plan'), sent: string[] = []
+    page.on('request', (request) => sent.push(`${request.url()} ${request.postData() ?? ''}`))
+    await page.press(words.everything)
+    for (const group of SAFETY) {
+      const [name, answer] = words.groups[group]
+      const kept = () => page.evaluate(() => JSON.stringify([{ ...localStorage }, { ...sessionStorage }, history.state, location.href]))
+      const before = await kept()
+      await page.press(name)
+      await page.getByText(answer, { exact: true }).waitFor()
+      assert.equal(await page.getByRole('button', { name: words.next }).count(), 0)
+      assert.equal(await kept(), before, group)
+      await page.press(words.notMe)
+    }
+    const { [SAFETY[0]]: [first] } = words.groups
+    await page.press(first)
+    await page.reload()
+    await page.getByRole('heading', { name: words.eat }).waitFor()
+    assert.deepEqual(sent.filter((each) => /pregnan|insulin|kidney|eating.disorder|medical/i.test(each)), [])
+    assert.equal(saved.length, 0)
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
+  it('has kind words and no door for someone under 19', async () => {
+    const { backend } = planBackend(null, { profile: { birthdate: '2010-03-01' } }), page = await open(backend, '/meal-plan')
+    await page.getByText(words.young).waitFor()
+    await page.evaluate(() => { location.hash = '/' })
+    await page.getByRole('link', { name: 'Settings' }).waitFor()
+    assert.equal(await page.locator('.plan-door').count(), 0)
+    await page.context().close()
+  })
+
+  it('logs a planned meal once, and undoes it', async () => {
+    const { backend } = planBackend(plannedWeek()), page = await open(backend, '/meal-plan')
+    await page.press(words.log)
+    // The stand-in keeps no meals, so the same one may be sent again.
+    const logged = () => new Set(backend.writes.filter(({ table }) => table === 'log_structured_meal').map(({ body }) => (body as { p_meal: { id: string } }).p_meal.id)).size
+    await until(() => logged() > 0)
+    await page.press(plate.ingredients)
+    await page.getByRole('dialog').getByRole('button', { name: plate.takeOut.lunch }).waitFor()
+    assert.equal(await page.getByRole('dialog').getByRole('button', { name: /^Add all/ }).count(), 0, 'what is logged is not offered again')
+    await page.keyboard.press('Escape')
+    await page.press(words.undo)
+    await page.getByRole('button', { name: words.log, exact: true }).first().waitFor()
+    assert.equal(logged(), 1)
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
+  it('warns for the food that is on the plate now, before anyone taps', { skip: !names.cautions && 'the names have no cautions yet' }, async () => {
+    const plan = plannedWeek(), warning: string = names.cautions.broad_beans, beans: string = names.foods.fava_frozen, peas: string = names.foods.peas_frozen
+    plan.days[TODAY].lunch = { dish: 'ME07', foods: dishes.get('ME07')!.foods, way: 'tailored', mine: true }
+    const { backend, saved } = planBackend(plan), page = await open(backend, '/meal-plan'), says = page.getByText(warning, { exact: true })
+    await page.getByRole('heading', { name: words.week }).waitFor()
+    await says.waitFor()
+    await page.press(plate.ingredients)
+    const sheet = page.getByRole('dialog').first(), inSheet = sheet.getByText(warning, { exact: true })
+    await inSheet.waitFor()
+    const swap = async (from: string, to: string) => {
+      await sheet.getByRole('button', { name: `${from}. ${plate.missing}` }).click()
+      await page.getByRole('searchbox').fill(to)
+      await page.getByRole('dialog').last().getByRole('button', { name: to }).first().click()
+      await sheet.getByRole('button', { name: `${to}. ${plate.missing}` }).waitFor()
+    }
+    await swap(beans, names.foods.chickpeas_tin)
+    assert.equal(await inSheet.count(), 0, 'gone with the food')
+    await swap(peas, beans)
+    await inSheet.waitFor()
+    await swap(beans, names.foods.carrot)
+    await sheet.getByRole('button', { name: plate.takeIt }).click()
+    await until(() => saved.some(({ days }) => days[TODAY].lunch!.foods.some(([key]) => key === 'carrot')))
+    assert.equal(await says.count(), 0, 'and the week knows')
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
+  it('saves a new diet and its week in one step', async () => {
+    const { backend, saved } = planBackend(plannedWeek()), page = await open(backend, '/meal-plan')
+    await page.press(words.plan)
+    await page.getByRole('button', { name: words.settings.eat }).click()
+    await page.getByRole('dialog').getByRole('button', { name: words.diets.vegan, exact: true }).click()
+    await page.keyboard.press('Escape')
+    await until(() => saved.some(({ answers }) => answers.diet === 'vegan'))
+    for (const plan of saved.filter(({ answers }) => answers.diet === 'vegan')) {
+      assert.ok(meals(plan).every((count) => count >= 3), String(meals(plan)))
+      const planned = Object.values(plan.days).flatMap((day) => Object.values(day)).map(({ dish }) => dishes.get(dish)!)
+      assert.deepEqual(planned.filter(({ diet }) => diet !== 'vegan').map(({ id }) => id), [])
+    }
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
+  it('remembers what was bought, and puts an own recipe on the table', async () => {
+    const { backend, saved } = planBackend(plannedWeek()), page = await open(backend, '/meal-plan/shopping')
+    await page.getByRole('checkbox').first().click()
+    await until(() => Object.keys(saved.at(-1)?.bought ?? {}).length > 0)
+    await page.evaluate(() => { location.hash = '/meal-plan/recipes' })
+    await page.press(words.recipe.add)
+    await page.press(words.recipe.paste)
+    await page.locator('.paste').fill('Tomato pasta\n200 g pasta\n1 tin chopped tomatoes\n2 tbsp olive oil')
+    await page.press(words.recipe.read)
+    await page.press(words.recipe.save)
+    await page.getByRole('button', { name: new RegExp(`^${words.recipe.serve}`) }).click()
+    await until(() => saved.some(({ days, recipes }) => recipes.length === 1 && days[TODAY].dinner?.dish === `own:${recipes[0].id}`))
+    assert.equal(saved.at(-1)!.recipes[0].name, 'Tomato pasta')
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
+  it('offers the plan\'s dish where a meal is logged', async () => {
+    const { backend } = planBackend(plannedWeek()), page = await open(backend, '/nutrition')
+    await page.getByRole('button').filter({ hasText: /^Lunch13:00/ }).click()
+    const meal = page.getByRole('dialog').last()
+    await meal.getByText('From your plan').first().waitFor()
+    await meal.getByText(names.dishes[LUNCH.dish]).first().waitFor()
+    await page.context().close()
+  })
+
+  it('stays calm on a server that does not know the plans yet', async () => {
+    const { backend } = planBackend(null), answer = backend.answer.bind(backend)
+    backend.answer = async (route) => /meal_plan/.test(new URL(route.request().url()).pathname) && route.request().method() !== 'OPTIONS'
+      ? route.fulfill({ status: 404, json: { code: 'PGRST205', message: 'Could not find the table' }, headers: { 'access-control-allow-origin': '*' } }) : answer(route)
+    const page = await open(backend, '/')
+    await page.getByRole('link', { name: DOOR.en.go }).click()
+    for (const name of [words.everything, words.none, words.next, words.make]) await page.press(name)
+    await page.getByRole('heading', { name: words.ready }).waitFor()
+    await page.reload()
+    await page.evaluate(() => { location.hash = '/meal-plan' })
+    await page.getByRole('heading', { name: words.week }).waitFor()
+    await page.getByRole('button', { name: words.log, exact: true }).first().waitFor()
+    assert.equal(await page.getByRole('alert').count(), 0)
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+})

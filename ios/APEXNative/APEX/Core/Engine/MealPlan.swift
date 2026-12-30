@@ -29,7 +29,7 @@ struct MealPlan: Codable, Equatable, Sendable {
         var guests: [Guest] = []
     }
 
-    struct Portion: Codable, Equatable, Sendable {
+    struct Portion: Codable, Hashable, Sendable {
         var food: String
         var grams: Double
 
@@ -53,7 +53,7 @@ struct MealPlan: Codable, Equatable, Sendable {
         enum Kind: String, Codable, CaseIterable, Sendable {
             case leftover, cookTwice = "cook_twice", trainingDay = "training_day", shortNight = "short_night"
             case tonightOnly = "tonight_only", biggerEarlier = "bigger_earlier", smallerEarlier = "smaller_earlier"
-            case yourHand = "your_hand", yourHabit = "your_habit", lessSalt = "less_salt"
+            case yourHand = "your_hand", yourHabit = "your_habit", lessSalt = "less_salt", plainChicken = "plain_chicken"
             case secondKitchen = "second_kitchen", swappedAway = "swapped_away", goalMoved = "goal_moved"
         }
 
@@ -77,7 +77,9 @@ struct MealPlan: Codable, Equatable, Sendable {
         var from: String?
         /// Foods whose grams the person set. Gone from `foods` means taken off the plate.
         var hand: [String]?
-        /// The person chose this dish, so nothing replaces it.
+        /// Old food to new food. Whoever weighs the dish puts the new one in the place of the old one, and the steps name it.
+        var instead: [String: String]?
+        /// The person chose this dish or changed what is in it, so nothing replaces it.
         var mine: Bool?
         var why: [Reason]?
     }

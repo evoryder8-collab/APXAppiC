@@ -3,7 +3,7 @@ import { brokenWeek, type Limit } from './limits.ts'
 import { addDays, daysBetween, inOrder } from './numbers.ts'
 import { miss, servePlate, totals, type Totals } from './plate.ts'
 import { MEALS, openPacks } from './shopping.ts'
-import { kindOf, kitchensAround, setTable, suits, weighAgain, type Table } from './table.ts'
+import { intoPlan, kindOf, kitchensAround, setTable, suits, weighAgain, type Table } from './table.ts'
 import { MOODS, type Cookbook, type CookbookDish, type CookbookFood, type Goal, type Hit, type MealPlan, type Mood, type PlanMeal, type PlannedDish, type PlanReason, type Stop } from './types.ts'
 
 /** What a plan does on the day itself. */
@@ -63,11 +63,7 @@ export type Offer = { planned: PlannedDish; stop: Stop; totals: Totals; hit: Hit
 function offer(dish: CookbookDish, goal: Goal, why: PlanReason[], table: Table): Offer {
   const plate = table.serve(dish, goal), all = [...why, ...plate.learned.map((food): PlanReason => ({ kind: 'your_hand', food }))]
   return {
-    planned: {
-      dish: dish.id, foods: plate.foods, ...(plate.sides.length && { sides: plate.sides }), way: table.plan.answers.way, mine: true,
-      ...(all.length && { why: all }),
-    },
-    stop: dish.stop, totals: plate.totals, hit: plate.hit,
+    planned: { ...intoPlan(dish, plate, table.plan.answers.way, all, table), mine: true }, stop: dish.stop, totals: plate.totals, hit: plate.hit,
   }
 }
 

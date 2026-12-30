@@ -105,6 +105,19 @@ final class MealPlanCasesTests: XCTestCase {
                 plates.append(PlanPlate.replaceFood(plates[plates.count - 1], swap[0], with: swap[1], book: book).dish)
             }
             return try json(plates.map { book.cautions(of: $0.foods.map(\.food)) })
+        case "change":
+            let plan: MealPlan = try given.read("plan"), day: String = try given.read("day"), meal: String = try given.read("meal")
+            let facts = try given.facts(), table = PlanTable(plan, facts, book), aim = PlanGoal.goalOf(day, meal, facts)
+            var now = try XCTUnwrap(plan.days[day]?[meal])
+            return try .array(given.read("steps", [Change].self).map { step in
+                if let instead = step.instead { now = table.putInstead(now, instead[0], instead[1], aim) }
+                else if let off = step.off { now = table.takeOff(now, off, aim) }
+                else {
+                    now.way = step.way ?? now.way
+                    now = table.weighAgain(now, step.goal ?? aim, step.goal.map { _ in .init(kind: .goalMoved) })
+                }
+                return try .object(["now": json(now), "swaps": json(table.swappedAway(day, meal, now))])
+            })
         case "countPlate": return try json(PlanLimits.countPlate(given.read("foods"), book))
         case "brokenWeek":
             return try .array(PlanLimits.brokenWeek(given.read("plan"), given.read("last"), given.facts(), book).map(json))
@@ -202,6 +215,8 @@ final class MealPlanCasesTests: XCTestCase {
         }
     }
 
+    private struct Change: Decodable { let instead: [String]?, off: String?, goal: MealPlan.DayGoal?, way: MealPlan.Way? }
+
     private struct Other: Decodable {
         struct Food: Decodable { let kcal: Double, protein: Double, carbs: Double, fat: Double, salt: Double, fibre: Double, source: String }
 
@@ -275,7 +290,7 @@ final class MealPlanCasesTests: XCTestCase {
     }
 
     private static func recipe(_ dish: Cookbook.Dish) throws -> JSONValue {
-        try .object(["foods": json(dish.foods), "contains": json(dish.contains)])
+        try .object(["foods": json(dish.foods), "contains": json(dish.contains), "instead": json(dish.instead)])
     }
 
     /// Where the two differ first. What one side leaves out is null on the other.

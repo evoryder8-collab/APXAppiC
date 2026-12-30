@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import test from 'node:test'
 import { ALLERGENS, CAUTIONS, type CookbookDish, type CookbookFood } from '../src/lib/cookbook/types.ts'
 import { cookbookFoodsSQL, foodsSQL, target } from '../tools/cookbook/foods-sql.mjs'
@@ -150,4 +150,13 @@ test('the food search leaves the cookbook rows out and is otherwise the one befo
   const now = body('20261230131000_search_leaves_out_kitchen_rows.sql')
   assert.ok(now.includes(condition))
   assert.equal(now.replace(condition, ''), body('20261108181100_spicy_pork_leg_soup.sql'))
+})
+
+test('every photo belongs to one dinner of its place, and the second of a place holds no meat', () => {
+  const shown = dishes.filter(dish => dish.photo), files = shown.map(dish => `${dish.photo}.avif`)
+  assert.deepEqual(wrongDishes(({ photo, kitchen, stop, diet }) => !!photo && photo !== `${kitchen}-${stop}` && !(photo === `${kitchen}-${stop}v` && diet)), [])
+  assert.equal(new Set(files).size, files.length)
+  const there = readdirSync(new URL('../public/meal-photos/', import.meta.url))
+  assert.deepEqual(there.filter(name => name.endsWith('.avif')).sort(), files.sort())
+  assert.deepEqual(there.filter(name => /-\d+\.webp$|^layers/.test(name)), [], 'no cut piece of a photo is ever shown')
 })

@@ -11,9 +11,11 @@ This is the reference for the iPhone app and the website. Both read the same fil
 2. **Nothing clever happens silently.** Every automatic act carries a `PlanReason`. One plain line on the spot
    says why, and a tap on it opens the matching guide page. A test fails when a reason has no page.
 3. **Real dishes, real photographs.** No invented mixes. A dish without a photo shows none, never a drawing.
-   Where a kitchen has two photographed dinners at one stop, the plate shows the one without `v` to everyone who may eat it.
+   The plate shows the first of these the person may eat: the main dinner of the place (`photo` is `<kitchen>-<stop>`), its
+   second one (`<kitchen>-<stop>v`), any other dish with a photo (`photo` is the dish id in small letters), any dish.
 4. **What the person set by hand stands.** The app moves the other foods, never that one.
-5. **An unknown allergen counts as "contains".** A food without a salt value cannot be in a plan.
+5. **An unknown allergen counts as "contains".** So a food nobody knows, a scanned one for example, stays in a planned meal
+   only while nothing is left out and the diet is everything. A food without a salt value cannot be in a plan.
 6. **No blame.** No red number, no "you went over", no praise for eating less, no streak.
 7. **The plan proposes, the log is the truth.** A plan never writes into `logged_meals` by itself.
 
@@ -29,7 +31,7 @@ This is the reference for the iPhone app and the website. Both read the same fil
 | `shared/cookbook/names/<lang>.json` | names of foods, dishes, kitchens, regions, actions, units, `how`, tips, `cautions` |
 | `shared/cookbook/cases.json` | inputs and expected results, written by the TypeScript engine, checked by Swift |
 | `shared/guide/topics.json`, `shared/guide/<lang>.json` | the guide: order, chapter, reasons, then the words |
-| `public/meal-photos/` | dinners (`<kitchen>-<stop>.avif`, and `<kitchen>-<stop>v.avif` for whoever cannot eat the first), their stencils, the plate, `layers.json` |
+| `public/meal-photos/` | dinners (`<kitchen>-<stop>.avif`, and `<kitchen>-<stop>v.avif` for whoever cannot eat the first), the plate |
 | `src/lib/cookbook/` | types and engine of the website |
 | `ios/APEXNative/APEX/Core/Engine/MealPlan.swift`, `Cookbook.swift`, `Plan*.swift` | types and engine of the iPhone |
 
@@ -122,7 +124,16 @@ The names are the same in both languages; Swift puts them into enums `PlanPlate`
 - `refitPlate(plate, ...)`: "Fit the rest" after the person set something.
 - `sharePlate(dish, goals[], ...)`: one pot for several people, and who takes how much.
 - `replaceFood(dish, food, other)`: "I don't have sardines". The other food may come from search or a scan.
+- `changedDish(dish, planned, book)`: the recipe the way the person changed it. For someone else at the table weigh this one.
 - `measure(food, grams)`: "2 eggs", "half a tin", so nobody needs a scale.
+
+**Table** (`table.ts`): `setTable(plan, facts, book)` / `PlanTable(plan, facts, book)`, made anew for every change of the plan
+- `serve(dish, goal, planned?)`: weighs a dish with the amounts the person usually takes, and with everything they changed on it.
+- `putInstead(planned, food, other, goal, table)` and `takeOff(planned, food, goal, table)`: another food in a planned meal, or
+  none in its place. Both weigh the meal again and set `mine`.
+- `weighAgain(planned, goal, reason, table)`: the same meal for another goal or way. Without a reason it is "Fit the rest".
+- `swappedAway(table, day, meal, now)`: what belongs into `plan.swaps` when the person saves a changed meal. The table is the one
+  of the plan before the change.
 
 **Goal** (`goal.ts`)
 - `mealGoal(day, meal, enabled)`: the meal's share of the day in kcal, protein, carbs, fat. Same weights as
@@ -130,7 +141,10 @@ The names are the same in both languages; Swift puts them into enums `PlanPlate`
 
 **Eater** (`eater.ts`)
 - `mayEat(dish, answers, hidden, book)`: diet, allergens (food tags and the dish's `contains`), foods the person hid.
-- Bought roast chicken becomes plain cooked breast for anyone who leaves out gluten, milk, soy, mustard or celery.
+  Whoever leaves out peanut gets no lupin either, because many react to both.
+- `dishFor(dish, answers, book)`: bought roast chicken becomes plain cooked breast for anyone who leaves out gluten, milk, soy,
+  mustard or celery (`plain_chicken`), and Pure cooks in olive oil. Both stand in `instead` of the planned meal, so the steps
+  name the food that is on the plate.
 - `sidesFor(dish, answers, hidden, book)`: what may lie next to a dish, under the same rules.
 
 **Week** (`week.ts`)
@@ -142,7 +156,8 @@ The names are the same in both languages; Swift puts them into enums `PlanPlate`
 - Kitchens: the first one counts most. When it is thin at this stop, the second fills up (`second_kitchen`), and only
   then dishes from the same region.
 - Cook once, eat twice (`cook_twice`): a dish that serves two or more may return as tomorrow's lunch, never later. The
-  minutes count once.
+  minutes count once. Yesterday's pot only counts while the person may still eat all of it: today's answers and hidden foods
+  are asked again, for the dish and for every food on that plate.
 - Training day (`training_day`): carbs in the meal before, protein in the meal after, nothing heavy right before.
 - Open packs (`leftover`): see Shopping.
 - Limits per day: kcal within 5 % of the target, protein reaches the aim, 25 g fibre, 400 g vegetables and fruit, salt
@@ -221,8 +236,15 @@ with one tap. At the top of the Predefined List stands "From your plan". A habit
 before the plan.
 
 Look: dark frosted glass, luminous gradient in the light of the chosen kitchen, thin crisp edges, never flat, never
-jelly. No halo rings. The light behind the plate gets warmer the more is cooked. The foods of the photo leave and
-arrive one by one. Each stop gives one small tap in the hand. Reduce Motion: a calm fade.
+jelly. No halo rings. The light behind the plate gets warmer the more is cooked. Each stop gives one small tap in the hand.
+
+A photo is only ever seen whole, never a cut piece of one, not even in motion. When the dinner changes, the new photo comes in
+over the old one through one soft edge, 40 % of the plate wide, in 450 ms. It travels the way the slider moved, and to the right for another
+kitchen or "Another one". Both photos show the same plate in the same place, so the plate stands still. Reduce Motion: a fade of 260 ms.
+The last dinner asked for wins, nothing queues. A dish without a photo shows its foods in large words.
+
+A warning stands under the foods wherever a dish can be cooked from: the plate, the ready screen, the open meal of the week and the
+ingredients. It follows the foods on the plate now (`cautions` of the table), so a swap brings it or takes it away. No tap hides it.
 
 ## Guide
 

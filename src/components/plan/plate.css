@@ -26,10 +26,16 @@ body:has(.plate-room) header .glass { background: rgba(22, 27, 36, .95); border-
 /* the dinner */
 .plate { position: relative; width: min(94%, 35dvh); min-width: 240px; aspect-ratio: 1; margin: 0 auto; }
 .plate-place { position: absolute; inset: 0; }
-/* foods that left wait outside of the plate, and must not make the page wider */
-main:has(.plate-room) { overflow-x: clip; }
 .plate-whole { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; user-select: none; }
-.plate-food { position: absolute; display: block; max-width: none; will-change: transform, opacity; }
+/* One dinner gives way to the next through one edge as wide as 40 % of the plate. The two masks always add up to one and the same plate, so
+   nothing of it dims on the way. The edge is the middle sixth of a mask 2.4 times as wide as the photo, and swap.ts moves it. */
+.plate-change {
+  --edge: #000 41.67%, rgba(0, 0, 0, .844) 45.83%, rgba(0, 0, 0, .5) 50%, rgba(0, 0, 0, .156) 54.17%, transparent 58.33%;
+  position: absolute; inset: 0; isolation: isolate;
+  > * { mix-blend-mode: plus-lighter; }
+  > [data-side] { -webkit-mask: linear-gradient(to right, var(--edge)) 0 0 / 240% 100% no-repeat; mask: linear-gradient(to right, var(--edge)) 0 0 / 240% 100% no-repeat; }
+  > [data-side=right] { -webkit-mask-image: linear-gradient(to left, var(--edge)); mask-image: linear-gradient(to left, var(--edge)); }
+}
 .plate-empty { opacity: 0; transition: opacity .4s; }
 .plate[data-photo] .plate-empty { opacity: 1; }
 .plate::before { content: ''; position: absolute; inset: 5%; border-radius: 50%; box-shadow: 12px 20px 38px 6px rgba(0, 0, 0, .55); opacity: 0; transition: opacity .4s; }
@@ -54,7 +60,8 @@ main:has(.plate-room) { overflow-x: clip; }
 .quiet-link { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 44px; padding: 0 10px; color: var(--tint); font-size: 14px; font-weight: 620; text-wrap: balance; }
 .quiet-link.equipment { display: block; margin-inline: auto; }
 .equipment .link-arrow { display: inline; margin-left: 4px; vertical-align: -3px; }
-.dish-links { display: flex; justify-content: center; gap: 0 8px; margin: -3px 0 -6px; }
+.dish-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 8px; margin: -3px 0 -6px; }
+.dish-links .quiet-link { flex: none; max-width: 100%; }
 .link-arrow { flex: none; width: 15px; height: 15px; }
 .reason { display: block; position: relative; z-index: 1; max-width: 42ch; margin: 4px auto 0 !important; color: #dfe4ec; font-size: 13.5px; text-align: center; text-wrap: balance; }
 button.reason::after { content: ''; position: absolute; inset: -13px 0; }
@@ -161,6 +168,7 @@ html:has(.plan-sheet[open]) { overflow: hidden; }
 @keyframes plate-moved { 25% { scale: 1.16; color: var(--a); } }
 .hint { color: var(--soft); font-size: 13.5px; }
 .plan-sheet .hint { margin-top: 10px; }
+.hint + .find, .hint + [aria-live] + .rows { margin-top: 9px; }
 .tastes { padding: 6px 0 2px; color: var(--soft); font-size: 14px; line-height: 1.5; }
 .steps { counter-reset: step; }
 .steps li { display: grid; grid-template-columns: 26px 1fr; padding: 8px 0; border-bottom: 1px solid var(--line); counter-increment: step; }

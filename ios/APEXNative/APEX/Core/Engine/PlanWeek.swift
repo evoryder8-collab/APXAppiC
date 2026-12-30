@@ -75,24 +75,47 @@ enum PlanWeek {
         return done
     }
 
+    /// What the person changed on the recipe itself goes for everyone who eats from the pot. What lies next to it does not.
+    private static func potOf(_ planned: MealPlan.Dish, _ dish: Cookbook.Dish) -> (instead: [String: String], off: [String]) {
+        func isIn(_ food: String) -> Bool { dish.foods.contains { $0.food == food } || dish.instead?[food] != nil }
+        let instead = (planned.instead ?? [:]).filter { isIn($0.key) }
+        return (instead, PlanPlate.takenOff(planned).filter { isIn($0) || instead.values.contains($0) })
+    }
+
+    /// The second half of a pot has in it what the pot has. Grams set by hand stay.
+    private static func likePot(_ planned: MealPlan.Dish, _ first: MealPlan.Dish, _ dish: Cookbook.Dish, _ goal: MealPlan.DayGoal,
+                                _ table: PlanTable) -> MealPlan.Dish {
+        let pot = potOf(first, dish)
+        if pot == potOf(planned, dish) { return planned }
+        var next = planned
+        next.foods.removeAll { pot.off.contains($0.food) || pot.instead[$0.food] != nil }
+        let hand = (planned.hand ?? []).filter { key in next.foods.contains { $0.food == key } } + pot.off
+        next.hand = hand.isEmpty ? nil : hand
+        next.instead = pot.instead.isEmpty ? nil : pot.instead
+        return table.weighAgain(next, goal, nil)
+    }
+
     /// Takes out what must not stay: a dish the cookbook no longer has, one that holds something the person now leaves out, one
-    /// nobody touched with a food that was hidden since, and the second half of a pot that is no longer cooked.
+    /// nobody touched with a food that was hidden since, and the second half of a pot that is no longer cooked. A food nobody
+    /// knows stays only while the person eats everything.
     private static func withoutLost(_ plan: MealPlan, _ from: String, _ facts: PlanFacts, _ book: Cookbook) -> MealPlan {
-        let table = PlanTable(plan, facts, book), gone = Set(facts.hidden + table.away)
+        let table = PlanTable(plan, facts, book), eatsAll = plan.answers.diet == .everything && plan.answers.leaveOut.isEmpty
         var next = plan
         for day in plan.days.keys.filter({ $0 >= from }).sorted(by: PlanNumbers.inOrder) {
             var kept: [String: MealPlan.Dish] = [:]
             for meal in PlanShopping.meals {
-                guard let planned = next.days[day]?[meal], let dish = table.dish(planned.dish),
-                      PlanEater.mayEat(dish, plan.answers, hidden: [], book) else { continue }
-                if let pot = planned.from, !PlanShopping.meals.contains(where: { next.days[pot]?[$0]?.dish == planned.dish }) { continue }
-                let hidden = planned.mine == true || planned.hand != nil ? [] : gone
-                let fits = planned.foods.allSatisfy { each in
-                    var alone = dish
-                    alone.foods = [MealPlan.Portion(each.food, 1)]
-                    return book.foods[each.food] == nil || PlanEater.mayEat(alone, plan.answers, hidden: hidden, book)
+                guard let planned = next.days[day]?[meal], let dish = table.dish(planned.dish) else { continue }
+                let pot = planned.from.flatMap { from in PlanShopping.meals.compactMap { next.days[from]?[$0] }.first { $0.dish == planned.dish } }
+                if planned.from != nil, pot == nil { continue }
+                var onPlate = dish
+                onPlate.foods = planned.foods.filter { !eatsAll || book.foods[$0.food] != nil }
+                let hidden = planned.mine == true || planned.hand != nil ? [] : table.hidden
+                guard PlanEater.mayEat(onPlate, plan.answers, hidden: hidden, book) else { continue }
+                if let pot, planned.mine != true, day > from || PlanGoal.stillToCome(day, meal, facts) {
+                    kept[meal] = likePot(planned, pot, dish, PlanGoal.goalOf(day, meal, facts), table)
+                } else {
+                    kept[meal] = planned
                 }
-                if fits { kept[meal] = planned }
             }
             next.days[day] = kept
         }
@@ -136,12 +159,18 @@ enum PlanWeek {
                 if let planned = plan.days[day]?[meal] {
                     guard let dish = table.dish(planned.dish) else { continue }
                     let plate = PlanPlate.Plate(foods: planned.foods, sides: planned.sides ?? [], totals: PlanPlate.totals(planned.foods, book), hit: .onGoal)
-                    slot.kept = shelf.option(dish, plate, goal, far: 0, less: false)
+                    let pot = potOf(planned, dish)
+                    slot.kept = shelf.option(PlanPlate.changedDish(dish, instead: pot.instead, off: pot.off, book), plate, goal, far: 0, less: false)
                 } else {
                     if i < 0 || (today && i == 0 && !PlanGoal.stillToCome(day, meal, facts)) || PlanLearn.habit(facts.eaten, meal) != nil { continue }
                     let at = stops[meal]?[i] ?? [0]
                     wants.append(.init(slot: slots.count, same: .init(kind: table.kind(of: meal), stops: at)))
-                    if meal == "lunch", answers.stop > 0, at.first == 0 { slot.pot = dinners[yesterday] }
+                    if meal == "lunch", answers.stop > 0, at.first == 0, let pot = dinners[yesterday] {
+                        // Yesterday may have been cooked before the person left something out.
+                        var whole = slots[pot].kept?.dish
+                        whole?.foods += slots[pot].kept?.plate.foods ?? []
+                        if whole.map({ PlanEater.mayEat($0, answers, hidden: table.hidden, book) }) ?? true { slot.pot = pot }
+                    }
                 }
                 if meal == "dinner" { dinners[day] = slots.count }
                 slots.append(slot)
@@ -164,10 +193,9 @@ enum PlanWeek {
                 if now.less { why.append(.init(kind: .lessSalt)) }
                 if !isTold { why += table.away.map { .init(kind: .swappedAway, food: $0) } }
                 isTold = true
-                next.days[slot.day, default: [:]][slot.meal] = MealPlan.Dish(
-                    dish: now.dish.id, foods: now.plate.foods, sides: now.plate.sides.isEmpty ? nil : now.plate.sides, way: answers.way,
-                    from: from, why: why.isEmpty ? nil : why
-                )
+                var planned = table.intoPlan(now.dish, now.plate, answers.way, why)
+                planned.from = from
+                next.days[slot.day, default: [:]][slot.meal] = planned
             }
             next.days = withLeftovers(next.days, first, days, plan, book)
             return next

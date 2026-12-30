@@ -34,12 +34,13 @@ export function storedPlan({ row, unsent, ending, ahead, allowed }: PlanRecord):
   return { plan: needsNewerApp ? null : now?.plan ?? null, needsNewerApp, waiting: !!unsent || ending.length > 0, allowed }
 }
 
-/** `edit` gets the plan as it stands now, or null when none is running. `today` is a day key. */
-export function changePlan(record: PlanRecord, edit: (plan: MealPlan | null) => MealPlan, today: string): PlanRecord {
+/** `edit` gets the plan as it stands now, or null when none is running, and answers null when nothing should change. `today` is a day key. */
+export function changePlan(record: PlanRecord, edit: (plan: MealPlan | null) => MealPlan | null, today: string): PlanRecord {
   const { plan, needsNewerApp } = storedPlan(record)
   if (needsNewerApp) return record
   const id = record.unsent?.id ?? (plan && record.row ? record.row.id : crypto.randomUUID())
   const next = edit(plan)
+  if (!next || next === plan) return record
   // The server takes 256 KB. Without this a daily user would reach that after about half a year and nothing would be saved again.
   const first = new Date(Date.parse(today) - DAYS_KEPT * 86_400_000).toISOString().slice(0, 10)
   const recent = <T>(byDay: Record<string, T>) => Object.fromEntries(Object.entries(byDay).filter(([day]) => day >= first))

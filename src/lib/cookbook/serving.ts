@@ -3,9 +3,9 @@ import { mayEat, sidesFor } from './eater.ts'
 import { goalOf, type PlanFacts } from './goal.ts'
 import { guestDay } from './guest.ts'
 import { inOrder } from './numbers.ts'
-import { miss, refitPlate, replaceFood, servePlate, sharePlate, totals, verdict, type Amount, type OtherFood, type Plate } from './plate.ts'
-import { kindOf, kitchensAround, suits, type Table } from './table.ts'
-import type { Cookbook, CookbookDish, CookbookFood, Goal, Guest, Hit, PlanMeal, PlannedDish, Stop, Way } from './types.ts'
+import { miss, replaceFood, servePlate, sharePlate, totals, verdict, type Amount, type OtherFood } from './plate.ts'
+import { chickenWhy, intoPlan, kindOf, kitchensAround, putInstead, setTable, suits, takeOff, weighAgain, type Table } from './table.ts'
+import type { Cookbook, CookbookDish, CookbookFood, Goal, Guest, Hit, PlanMeal, PlannedDish, PlanReason, Stop, Way } from './types.ts'
 
 /** What stands on the plate, for whom it is weighed, and what a hand may change on it. */
 
@@ -34,14 +34,19 @@ function bestOf(dishes: readonly CookbookDish[], goal: Goal, table: Table): Cook
 
 export type Shown = { dish: CookbookDish; /** Not from the first kitchen, because that one has nothing here. */ from?: string }
 
-/** The dish of this stop: the one with a photo first, then any other of this kitchen, then the next kitchens. */
+/** The main dinner of a place (`thai-1`), the second one for whoever cannot eat it (`thai-1v`), any other dish with a photo, the
+ * rest. Dishes of other kitchens are Pure as well, but Pure has dinners of its own. */
+const rankOf = ({ kitchen, stop, photo }: CookbookDish, kitchens: readonly string[]): number => {
+  const place = kitchens.includes(kitchen) ? [`${kitchen}-${stop}`, `${kitchen}-${stop}v`].indexOf(photo ?? '') : -1
+  return place >= 0 ? place : photo ? 2 : 3
+}
+
+/** The dish of this stop: the highest rank this person may eat in this kitchen, then the next kitchens. */
 export function dishAt(table: Table, day: string, meal: PlanMeal, stop: Stop): Shown | null {
   const goal = goalOf(day, meal, table.facts), here = offeredAt(table, meal, stop), [chosen, region, others] = kitchensAround(table.plan.answers, table.book)
   for (const kitchens of [...chosen.map((kitchen) => [kitchen]), region, others]) {
-    const found = here.filter((dish) => kitchens.some((kitchen) => table.isOf(dish, kitchen))), photos = found.filter((dish) => dish.photo)
-    // Dishes of other kitchens are Pure as well, but Pure has photos of its own.
-    const own = photos.filter((dish) => kitchens.includes(dish.kitchen)), first = own.length ? own : photos
-    const dish = first.length === 1 ? first[0] : bestOf(first.length ? first : found, goal, table)
+    const found = here.filter((dish) => kitchens.some((kitchen) => table.isOf(dish, kitchen))), highest = Math.min(...found.map((dish) => rankOf(dish, kitchens)))
+    const first = found.filter((dish) => rankOf(dish, kitchens) === highest), dish = first.length === 1 ? first[0] : bestOf(first, goal, table)
     if (dish) return kitchens[0] === chosen[0] ? { dish } : { dish, from: dish.kitchen }
   }
   return null
@@ -69,37 +74,56 @@ export type Serving = {
   hit: Hit
   /** Foods whose grams the person set. One that is missing from `foods` was taken off. */
   hand: string[]
+  /** Old food to new food, for the steps too. */
+  instead: Record<string, string>
+  /** What the app did to the plate, in reasons of the plan: the person's usual amounts, less of a salty sauce, plain chicken. */
+  why: PlanReason[]
   /** Foods that follow the person's usual amount. */
   learned: string[]
   /** One pot for two: `foods` is the whole pot, and `goal`, `totals` belong to the first one. */
   pot?: { mine: Amount[]; theirs: Amount[] }
 }
 
+/** A dish of a plan, as it stands on the plate. */
+function onPlate(planned: PlannedDish, dish: CookbookDish, goal: Goal, book: Cookbook): Serving {
+  const { foods, sides = [], way, hand = [], instead = {}, why = [] } = planned, sum = totals(foods, book)
+  const learned = why.flatMap((each) => each.kind === 'your_hand' ? [each.food] : [])
+  return { dish, book, goal, way, foods, sides, totals: sum, hit: verdict(sum, goal), hand, instead, why, learned }
+}
+
+const planned = ({ dish, foods, sides, way, hand, instead, why }: Serving): PlannedDish => ({
+  dish: dish.id, foods, ...(sides.length && { sides }), way, ...(hand.length && { hand }), ...(Object.keys(instead).length && { instead }), ...(why.length && { why }),
+})
+
 /** Weighs a dish for whoever `table` is set for, or for that person and `guest` from one pot. */
 export function serve(table: Table, dish: CookbookDish, day: string, meal: PlanMeal, guest?: PlanFacts): Serving {
-  const { book, plan: { answers }, facts } = table, goal = goalOf(day, meal, facts), base = { dish, book, goal, way: answers.way, hand: [] }
-  if (!guest) return { ...base, ...table.serve(dish, goal) }
-  const { shares, foods, sides } = sharePlate(dish, [goal, goalOf(day, meal, guest)], { way: answers.way, sides: besides(table, dish), book })
+  const { book, plan: { answers: { way } }, facts } = table, goal = goalOf(day, meal, facts)
+  if (!guest) {
+    const plate = table.serve(dish, goal)
+    return onPlate(intoPlan(dish, plate, way, plate.learned.map((food) => ({ kind: 'your_hand', food })), table), dish, goal, book)
+  }
+  const { shares, foods, sides } = sharePlate(dish, [goal, goalOf(day, meal, guest)], { way, sides: besides(table, dish), book })
   const hit = Math.max(...shares.map((share) => share.hit)) as Hit
-  return { ...base, foods, sides, totals: shares[0].totals, hit, learned: [], pot: { mine: shares[0].foods, theirs: shares[1].foods } }
+  return {
+    dish, book, goal, way, foods, sides, totals: shares[0].totals, hit, hand: [], instead: dish.instead ?? {}, why: chickenWhy(dish.id, foods, table), learned: [],
+    pot: { mine: shares[0].foods, theirs: shares[1].foods },
+  }
 }
 
-/** A dish of the plan with the grams it has there. */
+/** A dish of the plan with the grams it has there. For someone else `serve` weighs its `changedDish`. */
 export function servePlanned(table: Table, dish: CookbookDish, planned: PlannedDish, day: string, meal: PlanMeal): Serving {
-  const { book } = table, goal = goalOf(day, meal, table.facts), sum = totals(planned.foods, book)
-  const learned = (planned.why ?? []).flatMap((why) => why.kind === 'your_hand' ? [why.food] : [])
-  return { dish, book, goal, way: planned.way, foods: planned.foods, sides: planned.sides ?? [], totals: sum, hit: verdict(sum, goal), hand: planned.hand ?? [], learned }
+  return onPlate(planned, dish, goalOf(day, meal, table.facts), table.book)
 }
 
-/** For this one meal of the plan. */
-export const forTonight = ({ dish, foods, sides, way, hand }: Serving): PlannedDish =>
-  ({ dish: dish.id, foods, ...(sides.length && { sides }), way, ...(hand.length && { hand }), mine: true, why: [{ kind: 'tonight_only' }] })
+const OF_THE_PLATE: readonly PlanReason['kind'][] = ['plain_chicken', 'your_hand', 'less_salt']
+/** For this one meal of the plan. "Only for tonight" would be wrong under Thursday's lunch. */
+export const forTonight = (serving: Serving, isTonight = true): PlannedDish => {
+  const why = serving.why.filter(({ kind }) => OF_THE_PLATE.includes(kind))
+  return { ...planned({ ...serving, why: isTonight ? [{ kind: 'tonight_only' }, ...why] : why }), mine: true }
+}
 
 export const besides = (table: Table, dish: CookbookDish): string[] =>
   sidesFor(dish, table.plan.answers, new Set([...table.facts.hidden ?? [], ...table.away]), table.book)
-
-const weighed = (serving: Serving, { foods, sides, totals, hit }: Plate): Serving => ({ ...serving, foods, sides, totals, hit, learned: [] })
-const byHand = ({ hand }: Serving, key: string) => hand.includes(key) ? hand : [...hand, key]
 
 const stepOf = (food: CookbookFood, grams: number) => food.whole && food.unitGrams && grams >= food.unitGrams * 0.7 ? food.unitGrams : food.step
 
@@ -108,25 +132,29 @@ export function setByHand(serving: Serving, key: string, direction: 1 | -1): Ser
   const food = serving.book.foods[key], was = serving.foods.find(([each]) => each === key)?.[1] ?? 0, step = stepOf(food, was)
   const grams = Math.min(food.max, Math.max(step, Math.round(was / step + direction) * step))
   if (grams === was) return null
-  const foods = serving.foods.map(([each, now]): Amount => [each, each === key ? grams : now]), sum = totals(foods, serving.book)
-  return { ...serving, foods, totals: sum, hit: verdict(sum, serving.goal), hand: byHand(serving, key), learned: serving.learned.filter((each) => each !== key) }
+  return changed({
+    ...serving, foods: serving.foods.map(([each, now]): Amount => [each, each === key ? grams : now]), hand: [...new Set([...serving.hand, key])],
+    why: serving.why.filter((why) => why.kind !== 'your_hand' || why.food !== key),
+  })
 }
 
+const changed = (serving: Serving, now = planned(serving)): Serving => onPlate(now, serving.dish, serving.goal, serving.book)
+/** A scanned food is not in the cookbook the table was set with. */
+const tableFor = ({ book }: Serving, table: Table): Table => book === table.book ? table : setTable(table.plan, table.facts, book)
+
 /** "Fit the rest", and the same dish worked out the other way. What the person set stays. */
-export const fitAgain = (serving: Serving, sides: readonly string[], way: Way = 'tailored'): Serving =>
-  weighed({ ...serving, way }, refitPlate({ foods: serving.foods, way, hand: serving.hand }, serving.dish, serving.goal, { sides, book: serving.book }))
+export const fitAgain = (serving: Serving, table: Table, way: Way = 'tailored'): Serving =>
+  changed(serving, weighAgain({ ...planned(serving), way }, serving.goal, null, tableFor(serving, table)))
 
 /** "I don't have this" and nothing takes its place. */
-export const leaveOut = (serving: Serving, key: string, sides: readonly string[]): Serving =>
-  fitAgain({ ...serving, foods: serving.foods.filter(([each]) => each !== key), hand: byHand(serving, key) }, sides.filter((each) => each !== key), serving.way)
+export const leaveOut = (serving: Serving, key: string, table: Table): Serving =>
+  changed(serving, takeOff(planned(serving), key, serving.goal, tableFor(serving, table)))
 
-export function takeInstead(serving: Serving, key: string, other: string | OtherFood, sides: readonly string[]): Serving {
-  const own = serving.dish.foods.some(([each]) => each === key)
-  // What lay next to the dish is not part of it yet, so it joins the recipe before it is replaced.
-  const whole = own ? serving.dish : { ...serving.dish, foods: [...serving.dish.foods, serving.foods.find(([each]) => each === key)!] }
-  const { dish, foods } = replaceFood(whole, key, other, serving.book)
-  const next = { ...serving, dish, book: { ...serving.book, foods }, hand: serving.hand.filter((each) => each !== key) }
-  return fitAgain({ ...next, foods: serving.foods.filter(([each]) => each !== key) }, sides.filter((each) => each !== key), serving.way)
+/** "I don't have this" and another food takes its place, one of the cookbook or one from the search or a scan. */
+export function takeInstead(serving: Serving, key: string, other: string | OtherFood, table: Table): Serving {
+  const { foods } = replaceFood(serving.dish, key, other, serving.book)
+  const next = foods === serving.book.foods ? serving : { ...serving, book: { ...serving.book, foods } }
+  return changed(next, putInstead(planned(next), key, typeof other === 'string' ? other : other.key, next.goal, tableFor(next, table)))
 }
 
 const SORTS = ['fish', 'crustacean', 'mollusc', 'beef', 'pork', 'meat', 'egg', 'milk', 'soy', 'nuts', 'fruit']
@@ -174,7 +202,7 @@ export function foodRow(key: string, food: CookbookFood, name: string): FoodReco
 export function otherFood(row: FoodRecord): OtherFood | null {
   const { kcal_100: kcal, protein_100: protein, carbs_100: carbs, fat_100: fat } = row
   if (row.nutrition_basis !== 'per_100g' || kcal == null || protein == null || carbs == null || fat == null) return null
-  return { key: `other:${row.id}`, food: { id: row.id, kcal, protein, carbs, fat, salt: row.salt_100 ?? 0, fibre: row.fibre_100 ?? 0, source: row.source } }
+  return { key: row.id.toLowerCase(), food: { id: row.id, kcal, protein, carbs, fat, salt: row.salt_100 ?? 0, fibre: row.fibre_100 ?? 0, source: row.source } }
 }
 
 export const mealItems = (foods: readonly Amount[], rowOf: (key: string) => FoodRecord): ComposerFoodItem[] =>
