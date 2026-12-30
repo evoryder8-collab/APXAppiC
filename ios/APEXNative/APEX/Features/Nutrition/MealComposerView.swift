@@ -784,6 +784,7 @@ struct MealComposerView: View {
             Text(language.text(title))
                 .font(APEXFont.mono(9, weight: .bold))
                 .tracking(1.1)
+                .textCase(.uppercase)
                 .foregroundStyle(APEXColor.amberDeep)
                 .layoutPriority(1) // the line takes what the words leave
             Rectangle()
