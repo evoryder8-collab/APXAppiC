@@ -10,7 +10,7 @@ import type { PlateWords } from './words'
 type Cooked = Pick<CookbookDish, 'missing' | 'madeWith'> | undefined
 
 /** Without a connection the empty plate or the dark tile stays, never the frame of a broken picture. */
-const stayAway = (event: SyntheticEvent<HTMLImageElement>) => { event.currentTarget.hidden = true }
+export const stayAway = (event: SyntheticEvent<HTMLImageElement>) => { event.currentTarget.hidden = true }
 
 export function ToolTiles({ words, has, onChange }: { words: PlateWords; has: Appliance[]; onChange: (has: Appliance[]) => void }) {
   return (

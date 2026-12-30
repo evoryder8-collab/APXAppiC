@@ -122,9 +122,9 @@ export function findWeek(slots: Slot[], shelf: Shelf, first: string, table: Tabl
     over(processed / LIMITS.processedMeat - 1)
     if (again > POT_TWICE) cost += 5 * (again - POT_TWICE)
     for (let k = 0; k < packed.length; k++) waste += 0.5 * left[k] / packed[k].grams
-    // The wishes, the least important first: photo and variety stand above, then a short shopping list, whole grain, oily fish and more vegetables.
+    // The wishes, the least important first: photo and variety stand above, then a short shopping list (it counts more where someone wants almost no work), whole grain, oily fish and more vegetables.
     const grain = whole + refined
-    return cost + 0.12 * waste + 0.3 * basket + 0.6 * Math.max(0, 0.5 - (grain ? whole / grain : 0.5)) + 0.5 * Math.max(0, 1 - fibreWeek / shareWeek / 30)
+    return cost + 0.12 * waste + (answers.stop ? 0.3 : 0.5) * basket + 0.6 * Math.max(0, 0.5 - (grain ? whole / grain : 0.5)) + 0.5 * Math.max(0, 1 - fibreWeek / shareWeek / 30)
       + Math.max(0, ultra / Math.max(1, kcalWeek) - 0.2) + (eatsFish && !oily && shareWeek > 5 ? 0.8 : 0)
       + 3 * Math.max(0, 1 - greensWeek / shareWeek / 600)
   }

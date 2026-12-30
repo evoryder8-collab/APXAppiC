@@ -173,7 +173,8 @@ struct MealPlanWeek: View {
     }
 
     private func replace(_ next: MealPlan) {
-        Task { await desk.change(session) { _ in next } }
+        let (opened, book) = (plan, table.book)
+        Task { await desk.change(session) { PlanMerge.plan(from: opened, to: next, onto: $0, book: book) } }
     }
 
     private func log(_ portions: [MealPlan.Portion], _ meal: String, _ day: String) {

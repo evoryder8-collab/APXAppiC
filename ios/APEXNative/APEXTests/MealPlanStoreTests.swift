@@ -79,6 +79,26 @@ final class PlanRecordTests: XCTestCase {
         XCTAssertEqual(kept.count, book.dishes.count - holding.count, "Only those with nuts go.")
     }
 
+    func testAnOpenScreenKeepsWhatAnotherDeviceChangedMeanwhile() throws {
+        let opened = try start(), meals = opened.days.flatMap { day, meals in meals.keys.map { (day, $0) } }.sorted { $0.0 + $0.1 < $1.0 + $1.1 }
+        let (one, two) = (meals[0], try XCTUnwrap(meals.last)), other = book.dishes[3], third = book.dishes[7]
+        var next = opened, now = opened
+        next.days[one.0]?[one.1] = .init(dish: other.id, foods: other.foods, way: .original)
+        now.days[two.0]?[two.1] = .init(dish: third.id, foods: third.foods, way: .original)
+        now.answers.stop = 3
+        let kept = PlanMerge.plan(from: opened, to: next, onto: now, book: book)
+        XCTAssertEqual(kept.days[one.0]?[one.1]?.dish, other.id)
+        XCTAssertEqual(kept.days[two.0]?[two.1]?.dish, third.id)
+        XCTAssertEqual(kept.answers.stop, 3)
+        XCTAssertEqual(PlanMerge.plan(from: opened, to: next, onto: opened, book: book), next)
+        // The next tap comes before the screen has drawn the last one.
+        var after = next
+        after.days[one.0]?[one.1] = .init(dish: third.id, foods: third.foods, way: .original)
+        XCTAssertEqual(PlanMerge.plan(from: opened, to: after, onto: next, book: book).days, after.days)
+        now.answers.leaveOut = ["nuts"]
+        XCTAssertEqual(PlanMerge.plan(from: opened, to: next, onto: now, book: book).answers.leaveOut, ["nuts"], "An allergy from the other phone is never lost")
+    }
+
     func testFieldsOfANewerAppGoThroughAChangeMadeHere() throws {
         let raw = filled(filled(shared.start), .object([
             "later": .string("kept"), "answers.later": .bool(true),

@@ -6778,6 +6778,7 @@
 "Dinner is counted for both of you." = "O jantar está contado para os dois.";
 "Enough at home: %@" = "Em casa chega: %@";
 "Should still be in your cupboard: %@" = "Ainda deve haver na despensa: %@";
+"Not on this list, because you always eat it: %@" = "Não está nesta lista porque comes sempre isto: %@";
 "Share the list" = "Partilhar a lista";
 "Everything is in the basket." = "Está tudo no cesto.";
 "One food still to get" = "Falta um alimento";

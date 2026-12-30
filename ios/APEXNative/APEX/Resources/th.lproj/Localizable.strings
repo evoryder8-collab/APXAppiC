@@ -6757,6 +6757,7 @@
 "Dinner is counted for both of you." = "มื้อเย็นคิดไว้สำหรับสองคน";
 "Enough at home: %@" = "ที่บ้านมีพอ: %@";
 "Should still be in your cupboard: %@" = "น่าจะยังมีอยู่ในตู้: %@";
+"Not on this list, because you always eat it: %@" = "ไม่อยู่ในรายการนี้ เพราะคุณกินเป็นประจำ: %@";
 "Share the list" = "แชร์รายการ";
 "Everything is in the basket." = "อยู่ในตะกร้าครบแล้ว";
 "One food still to get" = "เหลืออีก 1 อย่าง";

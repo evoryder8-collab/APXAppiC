@@ -6757,6 +6757,7 @@
 "Dinner is counted for both of you." = "Cina e socotită pentru amândoi.";
 "Enough at home: %@" = "Acasă e destul: %@";
 "Should still be in your cupboard: %@" = "Ar trebui să mai fie în dulap: %@";
+"Not on this list, because you always eat it: %@" = "Nu e pe această listă, pentru că mănânci mereu asta: %@";
 "Share the list" = "Trimite lista";
 "Everything is in the basket." = "Totul e în coș.";
 "One food still to get" = "Mai lipsește un aliment";

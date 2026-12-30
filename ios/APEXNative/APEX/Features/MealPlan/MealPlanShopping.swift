@@ -74,6 +74,9 @@ struct MealPlanShopping: View {
             if !cupboard.isEmpty {
                 MealPlanLine(symbol: "cabinet", text: language.format("Should still be in your cupboard: %@", names.list(cupboard.map(\.food))))
             }
+            ForEach(PlanGoal.inTime(table.facts).compactMap { table.usual(plan, .init(day: start, meal: $0.meal)) }) {
+                MealPlanLine(symbol: "repeat", text: language.format("Not on this list, because you always eat it: %@", names.usual($0)), topic: "habit")
+            }
         } footer: {
             let left = buy.filter { !crossed.contains($0.food) }
             if !left.isEmpty {

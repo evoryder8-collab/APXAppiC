@@ -6778,6 +6778,7 @@
 "Dinner is counted for both of you." = "夕食はふたり分で計算しています。";
 "Enough at home: %@" = "家に足りているもの：%@";
 "Should still be in your cupboard: %@" = "棚にまだあるはずのもの：%@";
+"Not on this list, because you always eat it: %@" = "いつも食べているので、このリストには入っていません：%@";
 "Share the list" = "リストを共有";
 "Everything is in the basket." = "全部かごに入りました。";
 "One food still to get" = "あと1つ";

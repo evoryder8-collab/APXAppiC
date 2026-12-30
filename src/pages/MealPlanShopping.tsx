@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { basket, dayName, foodList, kitchenAmount, weekday } from '../components/plan/dayWords'
 import { FLOW_WORDS } from '../components/plan/flowWords'
-import { useReason } from '../components/plan/Meal'
+import { useReason, usualSays } from '../components/plan/Meal'
 import { ReasonLine } from '../components/plan/ReasonLine'
 import { PageTop, Room, RunningPlan } from '../components/plan/Room'
 import type { PlanDesk } from '../components/plan/usePlan'
@@ -74,6 +74,7 @@ function Shopping({ desk, plan }: { desk: PlanDesk; plan: MealPlan }) {
       </div>
       {atHome.length > 0 && <p className="small">{shop.home(foodList(atHome.map(({ food }) => food), names, words))}</p>}
       {cupboard.length > 0 && <p className="small">{shop.cupboard(foodList(cupboard.map(({ food }) => food), names, words))}</p>}
+      {[...desk.usual].map(([meal, usual]) => !plan.days[start]?.[meal] && <ReasonLine key={meal} topic="habit" text={shop.always(usualSays(usual, desk).name)} onOpen={onReason} />)}
       {page}
     </Room>
   )

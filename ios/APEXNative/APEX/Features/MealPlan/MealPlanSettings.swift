@@ -12,6 +12,8 @@ struct MealPlanSettings: View {
     @State private var asksToEnd = false
     /// Changed answers, until their page closes. One new week is enough for five taps.
     @State private var changed: MealPlan?
+    /// The plan as it was when a page opened, so what another device changes meanwhile stays.
+    @State private var opened: MealPlan?
     let desk: MealPlanDesk
     let table: MealPlanDesk.Table
     let plan: MealPlan
@@ -61,6 +63,7 @@ struct MealPlanSettings: View {
         .sheet(item: $page, onDismiss: apply) { page in
             sheet(page).modifier(PlateRoomLight(light: light))
         }
+        .onChange(of: page) { if page != nil { opened = plan } }
         .confirmationDialog(language.text("End this plan?"), isPresented: $asksToEnd, titleVisibility: .visible) {
             Button(language.text("End this plan"), role: .destructive) {
                 Task { if await desk.end(session) { close() } }
@@ -98,11 +101,15 @@ struct MealPlanSettings: View {
     }
 
     private func apply() {
-        guard let next = changed else { return }
+        guard let next = changed, let opened else { return }
         changed = nil
         guard next.answers != plan.answers else { return }
-        let (answers, today, facts, book) = (next.answers, session.data.accountDay(), table.facts, table.book)
-        Task { await desk.plan(session) { MealPlanFlow.answered($0, answers, today: today, facts, book) } }
+        let (today, facts, book) = (session.data.accountDay(), table.facts, table.book)
+        Task {
+            await desk.plan(session) {
+                MealPlanFlow.answered($0, PlanMerge.plan(from: opened, to: next, onto: $0, book: book).answers, today: today, facts, book)
+            }
+        }
     }
 
     private func pause(_ days: Int) {

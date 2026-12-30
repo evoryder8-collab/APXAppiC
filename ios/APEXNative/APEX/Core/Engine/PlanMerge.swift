@@ -43,6 +43,12 @@ enum PlanMerge {
         }(base, mine, theirs) ?? theirs
     }
 
+    /// A screen hands back the whole plan it was opened with, changed. What another device changed in the meantime stays.
+    static func plan(from opened: MealPlan, to next: MealPlan, onto now: MealPlan, book: Cookbook) -> MealPlan {
+        guard now != opened, let base = PlanRecord.json(opened), let mine = PlanRecord.json(next), let theirs = PlanRecord.json(now) else { return next }
+        return PlanRecord.read(plan(base: base, mine: mine, theirs: theirs, book: book)) ?? next
+    }
+
     /// What only one side changed is taken from that side. When both did, mine is the later save.
     private static func pick(_ base: Value?, _ mine: Value?, _ theirs: Value?) -> Value? { mine == base ? theirs : mine }
 

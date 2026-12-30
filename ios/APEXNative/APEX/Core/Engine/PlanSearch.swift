@@ -178,10 +178,10 @@ struct PlanSearch {
         over(processed / PlanLimits.processedMeat - 1)
         if again > Self.potTwice { cost += 5 * Double(again - Self.potTwice) }
         for (k, pack) in shelf.packed.enumerated() { waste += 0.5 * left[k] / pack.grams }
-        // The wishes, the least important first: photo and variety stand above, then a short shopping list, whole grain, oily fish and more vegetables.
+        // The wishes, the least important first: photo and variety stand above, then a short shopping list (it counts more where someone wants almost no work), whole grain, oily fish and more vegetables.
         let grain = whole + refined
         cost += 0.12 * waste
-        cost += 0.3 * basket
+        cost += (table.plan.answers.stop > 0 ? 0.3 : 0.5) * basket
         cost += 0.6 * max(0, 0.5 - (grain == 0 ? 0.5 : whole / grain))
         cost += 0.5 * max(0, 1 - fibreWeek / shareWeek / 30)
         cost += max(0, ultra / max(1, kcalWeek) - 0.2)

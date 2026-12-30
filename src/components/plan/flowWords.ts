@@ -28,7 +28,7 @@ export type FlowWords = {
   swap: string; log: string; undo: string; pot: (day: string, meal: string) => string; half: (meal: string) => string; closed: string
   another: string; insteadOf: (dish: string) => string; noOther: string; off: string; forMe: string; looking: string; simpler: string
   settings: { cook: string; eat: string; who: string; recipes: string; recipesHint: string; guide: string; cards: string; away: string; bring: string; pause: string; pauseHint: string; three: string; week: string; end: string; endAsk: string; endText: string; keep: string; someone: string; leavesOut: string }
-  shop: { reach: string; fresh: string; both: string; aisles: Record<Aisle, string>; home: (foods: string) => string; cupboard: (foods: string) => string; left: (count: number) => string; done: string; share: string; copied: string; empty: string }
+  shop: { reach: string; fresh: string; both: string; aisles: Record<Aisle, string>; home: (foods: string) => string; cupboard: (foods: string) => string; always: (foods: string) => string; left: (count: number) => string; done: string; share: string; copied: string; empty: string }
   recipe: {
     title: string; hint: string; add: string; one: string; name: string; people: (count: number) => string; fewer: string; morePeople: string; foods: string; foodsHint: string; foodCount: (count: number) => string
     find: string; paste: string; pasteHint: string; pasteLabel: string; read: string; unknown: (line: string) => string; guess: (line: string) => string; grams: (food: string) => string; takeOut: (food: string) => string
@@ -89,7 +89,7 @@ const en: FlowWords = {
   shop: {
     reach: 'How far should it reach?', fresh: 'New list from today', both: 'Dinner is counted for both of you.',
     aisles: { produce: 'Fruit and vegetables', meat_fish: 'Meat and fish', dairy_eggs: 'Milk, cheese and eggs', bread: 'Bread', dry_tins: 'Dry goods and tins', sauces_spices: 'Oil, spices and sauces' },
-    home: (foods) => `Enough at home: ${foods}`, cupboard: (foods) => `Should still be in your cupboard: ${foods}`, left: (count) => count === 1 ? 'One food still to get' : `${count} foods still to get`, done: 'Everything is in the basket.', share: 'Share the list', copied: 'Copied. Paste it wherever you like.', empty: 'Nothing to buy for these days.',
+    home: (foods) => `Enough at home: ${foods}`, cupboard: (foods) => `Should still be in your cupboard: ${foods}`, always: (foods) => `Not on this list, because you always eat it: ${foods}`, left: (count) => count === 1 ? 'One food still to get' : `${count} foods still to get`, done: 'Everything is in the basket.', share: 'Share the list', copied: 'Copied. Paste it wherever you like.', empty: 'Nothing to buy for these days.',
   },
   recipe: {
     title: 'Your own recipes', hint: 'The plan fits the amounts to you and offers them when you swap.', add: 'Add a recipe', one: 'Your recipe', name: 'What is it called?', people: (count) => count === 1 ? 'For one person' : `For ${count} people`, fewer: 'One person less', morePeople: 'One person more',
@@ -160,7 +160,7 @@ const ro: FlowWords = {
   shop: {
     reach: 'Până când să ajungă?', fresh: 'Listă nouă de azi', both: 'Cina e socotită pentru amândoi.',
     aisles: { produce: 'Fructe și legume', meat_fish: 'Carne și pește', dairy_eggs: 'Lapte, brânză și ouă', bread: 'Pâine', dry_tins: 'Alimente uscate și conserve', sauces_spices: 'Ulei, condimente și sosuri' },
-    home: (foods) => `Ai destul acasă: ${foods}`, cupboard: (foods) => `Ar trebui să mai fie în dulap: ${foods}`, left: (count) => count === 1 ? 'Mai ai de luat un aliment' : `Mai ai de luat ${roCount(count, '', 'alimente')}`, done: 'Totul e în coș.', share: 'Trimite lista', copied: 'Copiat. Lipește lista unde vrei.', empty: 'Nimic de cumpărat pentru zilele acestea.',
+    home: (foods) => `Ai destul acasă: ${foods}`, cupboard: (foods) => `Ar trebui să mai fie în dulap: ${foods}`, always: (foods) => `Nu e pe această listă, pentru că mănânci mereu asta: ${foods}`, left: (count) => count === 1 ? 'Mai ai de luat un aliment' : `Mai ai de luat ${roCount(count, '', 'alimente')}`, done: 'Totul e în coș.', share: 'Trimite lista', copied: 'Copiat. Lipește lista unde vrei.', empty: 'Nimic de cumpărat pentru zilele acestea.',
   },
   recipe: {
     title: 'Rețetele tale', hint: 'Planul potrivește cantitățile pentru tine și le propune când schimbi o masă.', add: 'Adaugă o rețetă', one: 'Rețeta ta', name: 'Cum se numește?', people: (count) => count === 1 ? 'Pentru o persoană' : `Pentru ${roCount(count, '', 'persoane')}`, fewer: 'O persoană mai puțin', morePeople: 'O persoană în plus',
@@ -228,7 +228,7 @@ const th: FlowWords = {
   shop: {
     reach: 'อยากให้พอถึงวันไหน', fresh: 'รายการใหม่ตั้งแต่วันนี้', both: 'มื้อเย็นคิดไว้สำหรับคุณทั้งสองคน',
     aisles: { produce: 'ผักและผลไม้', meat_fish: 'เนื้อและปลา', dairy_eggs: 'นม ชีส และไข่', bread: 'ขนมปัง', dry_tins: 'ของแห้งและของกระป๋อง', sauces_spices: 'น้ำมัน เครื่องเทศ และซอส' },
-    home: (foods) => `ที่บ้านมีพอแล้ว: ${foods}`, cupboard: (foods) => `น่าจะยังมีอยู่ในตู้: ${foods}`, left: (count) => `ยังต้องซื้ออีก ${count} อย่าง`, done: 'ทุกอย่างอยู่ในตะกร้าแล้ว', share: 'ส่งรายการ', copied: 'คัดลอกแล้ว วางที่ไหนก็ได้', empty: 'วันเหล่านี้ไม่ต้องซื้ออะไร',
+    home: (foods) => `ที่บ้านมีพอแล้ว: ${foods}`, cupboard: (foods) => `น่าจะยังมีอยู่ในตู้: ${foods}`, always: (foods) => `ไม่อยู่ในรายการนี้ เพราะคุณกินเป็นประจำ: ${foods}`, left: (count) => `ยังต้องซื้ออีก ${count} อย่าง`, done: 'ทุกอย่างอยู่ในตะกร้าแล้ว', share: 'ส่งรายการ', copied: 'คัดลอกแล้ว วางที่ไหนก็ได้', empty: 'วันเหล่านี้ไม่ต้องซื้ออะไร',
   },
   recipe: {
     title: 'สูตรของคุณเอง', hint: 'แผนจะปรับปริมาณให้พอดีกับคุณ และเสนอให้เมื่อคุณเปลี่ยนมื้อ', add: 'เพิ่มสูตร', one: 'สูตรของคุณ', name: 'จานนี้ชื่ออะไร', people: (count) => `สำหรับ ${count} คน`, fewer: 'ลดหนึ่งคน', morePeople: 'เพิ่มหนึ่งคน',
