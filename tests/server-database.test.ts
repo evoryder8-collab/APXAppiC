@@ -119,7 +119,7 @@ describe('server database', { skip: !postgresAvailable }, () => {
   })
 
   // The other *-db-integration.sql files bring their own smaller database or need an account that exists.
-  for (const script of ['coach-access-revocation', 'coach-avatar-coverage', 'meal-edit-snapshot', 'train-together']) {
+  for (const script of ['coach-access-revocation', 'coach-avatar-coverage', 'meal-edit-snapshot', 'train-together', 'meal-plans']) {
     test(`tests/${script}-db-integration.sql passes`, () => {
       db.apply([fileURLToPath(new URL(`./${script}-db-integration.sql`, import.meta.url))])
     })
