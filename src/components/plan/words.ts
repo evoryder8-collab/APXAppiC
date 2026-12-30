@@ -117,7 +117,7 @@ const ro: PlateWords = {
   time: (minutes) => clock(minutes, { min: 'min', hour: 'h', day: (count) => count === 1 ? 'o zi' : `${count} zile` }),
   protein: (grams) => `${grams}\u00a0g proteine`, kcal: (count) => `${count}\u00a0kcal`, gram: 'g',
   ingredients: 'Ingrediente', recommend: 'Recomandă-mi',
-  more: (count, stop) => `${roCount(count, 'altul', 'altele')} ${['la fel de simple', 'la fel de rapide', 'ca acesta', 'de gătit cu plăcere'][stop]}`,
+  more: (count, stop) => `Încă ${count} ${['la fel de simple', 'la fel de rapide', 'ca acesta', 'de gătit cu plăcere'][stop]}`,
   regions: 'Partea lumii', kitchens: 'Bucătăria', addKitchen: 'Adaugă altă bucătărie', adding: 'Atinge tot ce îți place. Prima contează cel mai mult.', done: 'Gata',
   firstCounts: (names) => `Mai ales ${names[0]}, apoi ${list(names.slice(1), ' și ')}`,
   nextTip: 'Alt sfat', advantage: 'Avantaj nedrept', how: 'Cum', get: 'Ce câștigi', stronger: 'Fă-l mai puternic', careful: 'Bine de știut', another: 'Altul', close: 'Închide',

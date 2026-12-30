@@ -54,7 +54,8 @@ main:has(.plate-room) { overflow-x: clip; }
 .quiet-link { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 44px; padding: 0 10px; color: var(--tint); font-size: 14px; font-weight: 620; text-wrap: balance; }
 .quiet-link.equipment { display: block; margin-inline: auto; }
 .equipment .link-arrow { display: inline; margin-left: 4px; vertical-align: -3px; }
-.dish-links { display: flex; justify-content: center; gap: 0 8px; margin: -3px 0 -6px; }
+.dish-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 8px; margin: -3px 0 -6px; }
+.dish-links .quiet-link { flex: none; max-width: 100%; }
 .link-arrow { flex: none; width: 15px; height: 15px; }
 .reason { display: block; position: relative; z-index: 1; max-width: 42ch; margin: 4px auto 0 !important; color: #dfe4ec; font-size: 13.5px; text-align: center; text-wrap: balance; }
 button.reason::after { content: ''; position: absolute; inset: -13px 0; }

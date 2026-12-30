@@ -113,7 +113,7 @@ main:has(.plate-room) { overflow-x: clip; overflow-y: visible; }
 .reach button { flex: auto; min-width: 38px; min-height: 48px; padding: 0 2px; border: 1px solid rgba(255, 255, 255, .15); border-radius: 16px; background: rgba(255, 255, 255, .07); font-size: 14px; font-weight: 620; }
 .reach button[data-in] { border-color: rgba(255, 255, 255, .5); background: var(--go); color: #0d0f13; }
 .list-from { display: flex; flex-wrap: wrap; align-items: center; column-gap: 12px; margin-top: 8px !important; color: var(--soft); font-size: 14.5px; }
-.aisles section { margin-top: 28px; break-inside: avoid; }
+.aisles section { padding-top: 28px; break-inside: avoid; }
 .aisles h2 { margin: 0; font-size: 21px; font-weight: 680; letter-spacing: -.02em; }
 .aisles .ticks { margin-top: 4px; }
 .ticks .to-buy { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; }
@@ -184,14 +184,16 @@ main:has(.plate-room) { overflow-x: clip; overflow-y: visible; }
 .to-week p { margin-top: 14px; color: var(--soft); font-size: 13.5px; }
 
 @media (min-width: 900px) and (min-height: 600px) {
-  .plate-room.flow-room { display: flex; width: min(100%, 560px); }
+  .plate-room.flow-room { display: flex; align-items: stretch; width: min(100%, 560px); }
+  .flow-room .flow-ends { justify-items: start; }
+  .flow-room .flow-ends .main-button { min-width: 240px; }
   .flow-top { width: min(100%, 560px); }
   .flow-room h1 { font-size: 44px; }
   .plate-room.week { display: grid; align-content: start; grid-template-columns: 1fr 1.02fr; column-gap: 72px; width: min(100%, 1120px); }
   .week-meal { position: sticky; top: 92px; }
   .week-meal .meal-detail { padding: 0; }
   .week-meal .plate { width: min(100%, 50dvh); margin: 0 auto 14px; }
-  .week-meal h2 { margin: 2px 0 0; font-size: 30px; line-height: 1.12; }
+  .week-meal h2 { margin: 2px 0 0; font-size: 30px; font-weight: 700; line-height: 1.12; letter-spacing: -.028em; text-wrap: balance; }
   .meal-row[data-picked] { background: linear-gradient(90deg, rgba(255, 255, 255, .1), transparent); box-shadow: -14px 0 0 rgba(255, 255, 255, .1); border-radius: 4px; }
   .plate-room.shopping { width: min(100%, 880px); }
   .shopping .reach { max-width: 560px; }
