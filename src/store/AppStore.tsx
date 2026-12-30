@@ -217,7 +217,7 @@ interface StoreValue {
   setSettings: (patch: Partial<Settings>, options?: SyncWriteOptions) => void
   setHydrationPreferences: (patch: Partial<HydrationPreferences>) => void
   recordFitnessEvidence: (evidence: NormalizedFitnessEvidence) => void
-  /** `isHeard`: another tab of this browser wrote the plan last. */
+  /** `isHeard`: another tab or another device wrote the plan last. */
   mealPlan: StoredPlan & { isHeard: boolean }
   /** `edit` gets the plan as it stands now, or null when none is running. */
   changeMealPlan: (edit: (plan: MealPlan | null) => MealPlan | null) => void
@@ -1149,11 +1149,11 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   }, [enqueue, persist])
 
   /* ---------- meal plan ---------- */
-  const storePlanRecord = useCallback((record: PlanRecord, scope: string) => {
+  const storePlanRecord = useCallback((record: PlanRecord, scope: string, isHeard = false) => {
     savePlanRecord(record, scope)
     if (scopeRef.current !== scope) return
     setPlanRecord(record)
-    setIsPlanHeard(false)
+    setIsPlanHeard(isHeard)
   }, [])
 
   useEffect(() => watchPlanRecord(() => scopeRef.current, () => {
@@ -1161,7 +1161,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     setIsPlanHeard(true)
   }), [])
 
-  const syncMealPlan = useCallback(async (): Promise<void> => {
+  /** `isCalled`: another device saved the plan, so what this reads was brought up to today there. */
+  const syncMealPlan = useCallback(async (isCalled = false): Promise<void> => {
     const scope = scopeRef.current
     const active = () => scopeRef.current === scope && accountAccessHasAppAccess(appAccessRef.current)
     const client = sessionRef.current?.user.id === scope ? createSessionBoundSupabase(sessionRef.current.access_token) : null
@@ -1172,8 +1173,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     }
     planSync.current = { running: true, again: false }
     try {
-      await syncPlan({ load: () => loadPlanRecord(scope), store: (record) => storePlanRecord(record, scope), active },
-        planServer(client), loadCookbook)
+      const store = (record: PlanRecord) => storePlanRecord(record, scope, isCalled && !loadPlanRecord(scope).unsent)
+      await syncPlan({ load: () => loadPlanRecord(scope), store, active }, planServer(client), loadCookbook)
     } catch {
       /* What waits stays on this device and goes out with the next sync. */
     } finally {
@@ -1683,6 +1684,11 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           || !accountAccessHasAppAccess(appAccessRef.current)
         ) return
         const table = payload.table
+        // Only the signal to read again, what waits here is merged in one place. This page's own save is no news.
+        if (table === 'meal_plans') {
+          const { row } = loadPlanRecord(session.user.id), now = payload.new as { id?: string; revision?: number; ended_at?: string | null }
+          return row && row.id === now.id && row.revision === now.revision && !now.ended_at ? undefined : void syncMealPlan(true)
+        }
         if (table !== 'profile' && table !== 'settings' && table !== 'fitness_evidence' && !isListTable(table)) return
         const cur = dataRef.current
         if (table === 'profile') {
@@ -1774,7 +1780,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     return () => {
       void sb.removeChannel(channel)
     }
-  }, [appAccess, session, scheduleCacheSave])
+  }, [appAccess, session, scheduleCacheSave, syncMealPlan])
 
   /* ---------- connectivity ---------- */
   useEffect(() => {

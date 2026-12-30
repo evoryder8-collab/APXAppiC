@@ -124,6 +124,41 @@ describe('the meal plan keeps what a person did', () => {
     await page.context().close()
   })
 
+  it('shows at once what the phone saved, and does not answer it', async () => {
+    const { backend, saved } = planBackend(week), page = await open(backend)
+    let tell: (() => void) | undefined
+    await page.routeWebSocket(/realtime/, (socket: WebSocketRoute) => socket.onMessage((raw) => {
+      const [join, ref, topic, event, payload] = JSON.parse(String(raw)), send = (id: string | null, name: string, body: object) => socket.send(JSON.stringify([join, id, topic, name, body]))
+      const changes = ((payload?.config?.postgres_changes ?? []) as object[]).map((each, index) => ({ ...each, id: index + 1 }))
+      send(ref, 'phx_reply', { status: 'ok', response: event === 'phx_join' ? { postgres_changes: changes } : {} })
+      if (event === 'phx_join' && topic.includes(':apex-sync-')) tell = () => send(null, 'postgres_changes', { ids: [1], data: {
+        schema: 'public', table: 'meal_plans', type: 'UPDATE', commit_timestamp: NOW, columns: [['id', 'uuid'], ['revision', 'int4'], ['ended_at', 'timestamptz']]
+          .map(([name, type]) => ({ name, type })), record: (({ id, revision, ended_at }) => ({ id, revision, ended_at: ended_at ?? null }))(backend.rows('meal_plans')[0]),
+        old_record: {}, errors: null,
+      } })
+    }))
+    await page.reload()
+    await page.getByRole('heading', { name: words.week }).waitFor()
+    await until(() => tell !== undefined)
+    await page.waitForTimeout(1500)
+    let reads = 0
+    page.on('request', (request) => { if (new URL(request.url()).pathname.endsWith('/meal_plans')) reads++ })
+    tell!() // its own save
+    await page.waitForTimeout(1000)
+    assert.equal(reads, 0)
+    // The phone has another target for the day than this page, and weighed the week for it.
+    const theirs = plannedWeek({ leaveOut: ['milk'] }), row = backend.rows('meal_plans')[0], count = saved.length
+    theirs.madeFor = { kcal: 2900, protein: 170, carbs: 330, fat: 90 }
+    Object.assign(row, { revision: Number(row.revision) + 1, plan: theirs })
+    tell!()
+    await until(async () => (await page.record()).answers.leaveOut.join() === 'milk')
+    await page.waitForTimeout(2500)
+    assert.equal(saved.length, count)
+    assert.equal((await page.record()).madeFor.kcal, 2900)
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
   it('hears of the other tab, and takes nothing back that was ticked there', async () => {
     const { backend, saved } = planBackend(week), a = await open(backend), b = watched(await a.context().newPage())
     await b.addInitScript(() => sessionStorage.setItem('apex.entry-granted.v1', '1'))
