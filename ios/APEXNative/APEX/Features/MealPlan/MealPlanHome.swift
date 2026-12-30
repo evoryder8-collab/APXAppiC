@@ -57,7 +57,7 @@ struct MealPlanHome: View {
             } else if desk.isPlanning {
                 MealPlanWait(text: "Making your week")
             } else if !stored.isKnown {
-                MealPlanStop(title: "We could not look yet", text: "You may already have a plan from another phone or the website. With a connection it opens here by itself.")
+                MealPlanStop(title: "We could not look yet", text: "You may already have a plan from another device. With a connection it opens here by itself.")
             } else if let answers = Binding($draft) {
                 MealPlanSetup(table: table, draft: answers, log: log, make: make, close: { dismiss() })
             }

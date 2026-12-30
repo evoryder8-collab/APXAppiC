@@ -85,9 +85,11 @@ final class MealPlanFlowTests: XCTestCase {
     }
 
     func testNewAnswersKeepWhatWasEaten() throws {
-        let plan = try week(facts(at: "06:30"))
+        var plan = try week(facts(at: "06:30"))
+        plan.batches = [.init(id: "a", dish: "RO103", meal: "lunch", day: today, portions: [:], boxes: [.init(id: "b", of: "me", place: "freezer")])]
         let eaten = facts(at: "13:00", eaten: [.init(day: today, meal: "breakfast", sum: .init(kcal: 500, protein: 30, carbs: 50, fat: 15), foods: [])])
         let next = MealPlanFlow.answered(plan, answers(plan) { $0.stop = 2 }, today: today, eaten, try book()).plan
+        XCTAssertEqual(next.batches, plan.batches, "The boxes are in the fridge, whatever was answered")
         XCTAssertEqual(next.days[today]?["breakfast"], plan.days[today]?["breakfast"])
         XCTAssertTrue((1..<7).allSatisfy { next.days[day($0)]?["dinner"] != nil }, "Filled in the same step")
         XCTAssertNotEqual(next.days, plan.days)
