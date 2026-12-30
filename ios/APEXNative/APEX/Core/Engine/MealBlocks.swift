@@ -153,10 +153,15 @@ enum MealBlocks {
 
     /// The share of the day's macros one meal's guide carries. The weights
     /// are divided by the enabled blocks' total, so hitting every meal guide
-    /// lands on the day's target whichever blocks are switched on.
+    /// lands on the day's target whichever blocks are switched on. Without
+    /// dinner, the evening meal is the dinner and weighs as much.
     static func guideShare(for slot: String, enabled blocks: [Block]) -> Double {
-        let total = blocks.reduce(0) { $0 + guideWeight($1.kind) }
-        return total > 0 ? guideWeight(slot) / total : guideWeight(slot)
+        let hasDinner = blocks.contains { $0.kind == "dinner" }
+        func weight(_ kind: String) -> Double {
+            guideWeight(!hasDinner && ["post_workout", "post-workout"].contains(kind) ? "dinner" : kind)
+        }
+        let total = blocks.reduce(0) { $0 + weight($1.kind) }
+        return total > 0 ? weight(slot) / total : weight(slot)
     }
 
     static func enabled(_ value: JSONValue?) -> [Block] {
@@ -195,11 +200,13 @@ enum MealBlocks {
         normalized(data.settings?.addons["meal_blocks"]).first { $0.kind == kind }?.time
     }
 
-    /// One meal's share of the day's protein, carbs and fat in grams, the guide the meal composer and the Watch
-    /// show. Nil until the day's targets can be trusted.
-    static func macroGuide(for slot: String, day: String, data: DashboardData) -> (protein: Double, carbs: Double, fat: Double)? {
+    /// One meal's share of the day's calories, and of its protein, carbs and fat in grams, the guide the meal composer
+    /// and the Watch show. Nil until the day's targets can be trusted.
+    static func macroGuide(
+        for slot: String, day: String, data: DashboardData
+    ) -> (kcal: Double, protein: Double, carbs: Double, fat: Double)? {
         guard let targets = data.nutritionTargets(on: day), targets.isPublishable else { return nil }
         let share = guideShare(for: slot, enabled: enabled(data.settings?.addons["meal_blocks"]))
-        return (Double(targets.proteinG) * share, Double(targets.carbsG) * share, Double(targets.fatG) * share)
+        return (Double(targets.targetCalories) * share, Double(targets.proteinG) * share, Double(targets.carbsG) * share, Double(targets.fatG) * share)
     }
 }

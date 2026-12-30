@@ -1,4 +1,5 @@
 import type { LoggedMeal, MealSlot } from './food'
+import type { Targets } from './nutrition'
 import type { Meal } from './types'
 
 export type MealBlockKind = 'breakfast' | 'lunch' | 'dinner' | 'snack' | 'post_workout'
@@ -125,9 +126,20 @@ export function rescheduleMealBlock(
 const GUIDE_WEIGHT: Record<MealBlockKind, number> = { breakfast: 0.25, lunch: 0.3, dinner: 0.3, snack: 0.1, post_workout: 0.15 }
 
 /** One meal's share of the day's macros. The weights are divided by the enabled blocks' total, so the guides of
- * all meals add up to the day whichever are switched on. Same rule as `MealBlocks.guideShare` on the iPhone. */
+ * all meals add up to the day whichever are switched on. Without dinner, the evening meal is the dinner and weighs as
+ * much. Same rule as `MealBlocks.guideShare` on the iPhone. */
 export function guideShare(kind: MealBlockKind, blocks: readonly MealBlock[]): number {
-  return GUIDE_WEIGHT[kind] / blocks.reduce((total, block) => total + (block.enabled ? GUIDE_WEIGHT[block.kind] : 0), 0)
+  const on = blocks.filter((block) => block.enabled)
+  const weight = (block: MealBlockKind) => GUIDE_WEIGHT[
+    block === 'post_workout' && !on.some((other) => other.kind === 'dinner') ? 'dinner' : block]
+  return weight(kind) / (on.reduce((total, block) => total + weight(block.kind), 0) || 1)
+}
+
+/** What one meal should bring of the day's calories and macros. */
+export function macroGuide(kind: MealBlockKind, blocks: readonly MealBlock[], day: Pick<Targets, 'kcal' | 'protein_g' | 'carbs_g' | 'fat_g'>) {
+  const share = guideShare(kind, blocks)
+  const part = (whole: number) => Math.max(1, Math.round(whole * share))
+  return { kcal: part(day.kcal), protein: part(day.protein_g), carbs: part(day.carbs_g), fat: part(day.fat_g) }
 }
 
 function defaultTimeForSlot(slot: MealSlot): string {

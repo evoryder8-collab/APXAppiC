@@ -1071,7 +1071,7 @@ struct MealComposerView: View {
         draft.items.filter { selectedItemIDs.contains($0.id) }
     }
 
-    private var mealTargets: (protein: Double, carbs: Double, fat: Double)? {
+    private var mealTargets: (kcal: Double, protein: Double, carbs: Double, fat: Double)? {
         MealBlocks.macroGuide(for: draft.mealSlot, day: request.date.apexDateKey, data: session.data)
     }
 

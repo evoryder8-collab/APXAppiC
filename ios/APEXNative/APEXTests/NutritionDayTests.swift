@@ -755,6 +755,10 @@ final class NutritionDayTests: XCTestCase {
             try XCTUnwrap(MealBlocks.macroGuide(for: "lunch", day: past, data: fixture)).protein,
             Double(had.proteinG) * share, accuracy: 0.001, "A meal added to that day is guided by the same targets"
         )
+        XCTAssertEqual(
+            try XCTUnwrap(MealBlocks.macroGuide(for: "lunch", day: past, data: fixture)).kcal,
+            Double(had.targetCalories) * share, accuracy: 0.001, "and by the same calories"
+        )
 
         XCTAssertEqual(fixture.nutritionTargets(on: day(0)), today, "Today reads against today's targets")
         XCTAssertLessThan(simpleRing(ate: had, against: today), 100)

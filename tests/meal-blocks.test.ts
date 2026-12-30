@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {
   guideShare,
+  macroGuide,
   mealBlockIdempotencyKey,
   normalizeMealBlockSettings,
   rescheduleMealBlock,
@@ -158,4 +159,9 @@ test('the guides of all meals add up to the day, whichever meals are switched on
   assert.deepEqual(protein(without('snack', 'post_workout')), [44, 53, 53], '150 g over three meals, not 128 g')
   assert.deepEqual(protein(without('post_workout')), [39, 47, 47, 16])
   assert.equal(guideShare('lunch', without('breakfast', 'dinner', 'snack', 'post_workout')), 1)
+
+  // Without dinner the evening meal is the dinner: 0.30 of 0.95, not 0.15 of 0.80. The guide gives the calories too.
+  const evening = without('dinner')
+  assert.deepEqual(protein(evening), [39, 47, 16, 47])
+  assert.deepEqual(macroGuide('post_workout', evening, { kcal: 1900, protein_g: 150, carbs_g: 190, fat_g: 57 }), { kcal: 600, protein: 47, carbs: 60, fat: 18 })
 })

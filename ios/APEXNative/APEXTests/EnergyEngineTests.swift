@@ -1571,7 +1571,7 @@ final class EnergyEngineTests: XCTestCase {
         let targetStart = try XCTUnwrap(guideSource.range(of: "static func macroGuide("))
         let targetEnd = try XCTUnwrap(
             guideSource.range(
-                of: "return (Double(targets.proteinG)",
+                of: "return (Double(targets.targetCalories)",
                 range: targetStart.upperBound..<guideSource.endIndex
             )
         )
