@@ -41,6 +41,18 @@ function touched(steps: CookbookStep[], fits: (step: CookbookStep) => boolean) {
 }
 const isCooked = (steps: CookbookStep[]) => touched(steps, ([action]) => actions[action].cooks === true)
 
+test('a dish lists every allergen that its name promises', () => {
+  const names = read('names/en').dishes as Record<string, string>
+  const words: Record<string, RegExp> = {
+    peanut: /peanut|groundnut/, nuts: /almond|walnut|cashew|pecan|pistachio|hazelnut/, egg: /\beggs?\b|omelette|mayonnaise/,
+    crustacean: /prawn|shrimp|crab|lobster/, mollusc: /mussel|clam|squid|octopus|scallop/, fish: /salmon|tuna|\bcod\b|trout|mackerel|sardine|herring/,
+    mustard: /mustard(?! green)/, celery: /celery|celeriac/, sesame: /sesame|tahini/, soy: /\bsoya?\b|tofu|tempeh|miso/, lupin: /lupin/,
+  }
+  const missing = dishes.flatMap((dish) => Object.entries(words)
+    .filter(([tag, word]) => word.test(names[dish.id].toLowerCase()) && !dish.contains.includes(tag)).map(([tag]) => `${dish.id} ${tag}`))
+  assert.deepEqual(missing, ['TX244 egg'], 'TX244 only looks like fried eggs')
+})
+
 test('a kitchen that has steps has them for every dish', () => {
   const missing = dishes.filter((dish) => kitchens[dish.kitchen] && !kitchens[dish.kitchen][dish.id])
   assert.deepEqual(missing.map((dish) => dish.id), [])
