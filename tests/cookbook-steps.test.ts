@@ -1,0 +1,113 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+import type { CookbookDish, CookbookFood, CookbookStep } from '../src/lib/cookbook/types.ts'
+// @ts-expect-error A plain script without types.
+import { joinSteps, readSteps } from '../tools/cookbook/join-steps.mjs'
+
+const read = (name: string) => JSON.parse(readFileSync(new URL(`../shared/cookbook/${name}.json`, import.meta.url), 'utf8'))
+const foods = read('foods') as Record<string, CookbookFood>
+const actions = read('actions') as Record<string, { needs?: string; cooks?: boolean }>
+const dishes = read('dishes') as CookbookDish[]
+const { kitchens, raw } = readSteps() as { kitchens: Record<string, Record<string, CookbookStep[]>>; raw: string[] }
+const cooked = dishes.flatMap((dish) => {
+  const steps = kitchens[dish.kitchen]?.[dish.id]
+  return steps ? [{ dish, steps }] : []
+})
+const animal = ['meat', 'fish', 'crustacean', 'mollusc', 'egg']
+
+/** The foods a step works on. No foods means everything so far. */
+function touched(steps: CookbookStep[], fits: (step: CookbookStep) => boolean) {
+  const soFar = new Set<string>()
+  const hit = new Set<string>()
+  for (const step of steps) {
+    for (const food of step[1]) soFar.add(food)
+    if (fits(step)) for (const food of step[1].length ? step[1] : soFar) hit.add(food)
+  }
+  return hit
+}
+const isCooked = (steps: CookbookStep[]) => touched(steps, ([action]) => actions[action].cooks === true)
+
+test('a kitchen that has steps has them for every dish', () => {
+  const missing = dishes.filter((dish) => kitchens[dish.kitchen] && !kitchens[dish.kitchen][dish.id])
+  assert.deepEqual(missing.map((dish) => dish.id), [])
+})
+
+test('every step is a known action on foods of its dish', () => {
+  for (const { dish, steps } of cooked) {
+    const own = new Set(dish.foods.map(([food]) => food))
+    assert.ok(steps.length >= 1 && steps.length <= 7, `${dish.id} has ${steps.length} steps`)
+    assert.ok(steps[0][1].length > 0, `${dish.id} starts with nothing in the hand`)
+    for (const [action, list, minutes, degrees] of steps) {
+      assert.ok(actions[action], `${dish.id}: ${action}`)
+      assert.deepEqual(list.filter((food) => !own.has(food)), [], `${dish.id}: ${action}`)
+      assert.equal(new Set(list).size, list.length, `${dish.id}: ${action} names a food twice`)
+      assert.ok(minutes == null || (Number.isInteger(minutes) && minutes > 0), `${dish.id}: ${action} ${minutes} min`)
+      assert.equal(degrees != null, actions[action].needs === 'oven', `${dish.id}: ${action} and its degrees`)
+      assert.ok(degrees == null || (degrees >= 80 && degrees <= 260), `${dish.id}: ${action} at ${degrees}`)
+    }
+  }
+})
+
+test('every raw animal food is cooked through unless the dish is meant to be eaten raw', () => {
+  for (const { dish, steps } of cooked) {
+    const done = isCooked(steps)
+    const left = dish.foods.map(([food]) => food).filter((food) =>
+      foods[food].state === 'raw' && foods[food].tags.some((tag) => animal.includes(tag)) && !done.has(food))
+    if (raw.includes(dish.id)) assert.ok(left.length > 0, `${dish.id} is on the raw list but nothing in it is raw`)
+    const never = left.filter((food) => /mince|chicken|turkey|duck|goose|quail|pork|sausage|chorizo|merguez/.test(food))
+    assert.deepEqual(raw.includes(dish.id) ? never : left, [], `${dish.id} leaves raw`)
+  }
+  const known = new Set(dishes.map((dish) => dish.id))
+  assert.deepEqual(raw.filter((id) => !known.has(id)), [])
+})
+
+test('dry beans boil and roots that are poisonous raw are cooked', () => {
+  for (const { dish, steps } of cooked) {
+    const done = isCooked(steps)
+    const boiled = touched(steps, ([action]) => action === 'boil')
+    for (const [food] of dish.foods) {
+      if (/^(kidney|pinto|black_beans|white_beans|butter_beans|beans).*_dry$/.test(food)) assert.ok(boiled.has(food), `${dish.id}: boil ${food}`)
+      else if (foods[food].kind === 'pulse' && foods[food].state === 'dry' && food !== 'sattu') assert.ok(done.has(food), `${dish.id}: cook ${food}`)
+      if (/^(cassava|taro_raw|yam_raw|potato_raw)$/.test(food)) assert.ok(done.has(food), `${dish.id}: cook ${food}`)
+    }
+  }
+})
+
+test('every food that needs handling stands in a step, and tinned beans are drained', () => {
+  for (const { dish, steps } of cooked) {
+    const named = new Set(steps.flatMap(([, list]) => list))
+    const drained = touched(steps, ([action]) => action === 'drain')
+    for (const [food] of dish.foods) {
+      const { state, kind } = foods[food]
+      if (state !== 'cooked' && state !== 'ready' && kind !== 'taste') assert.ok(named.has(food), `${dish.id} never uses ${food}`)
+      if (state === 'drained' && kind === 'pulse') assert.ok(drained.has(food), `${dish.id}: drain ${food}`)
+    }
+  }
+})
+
+test('the minutes of the steps agree with the minutes of the dish', () => {
+  for (const { dish, steps } of cooked) {
+    const minutes = steps.map((step) => step[2] ?? 0)
+    const sum = minutes.reduce((all, one) => all + one, 0)
+    assert.ok(Math.max(...minutes) <= dish.wait, `${dish.id} waits ${dish.wait} min, a step takes ${Math.max(...minutes)}`)
+    assert.ok(sum >= (dish.wait - dish.work) / 2, `${dish.id} waits ${dish.wait} min, its steps say ${sum}`)
+  }
+})
+
+test('joining writes what a dish needs and which dishes are raw', () => {
+  const [first, second] = [{ id: 'A', kitchen: 'k', raw: true }, { id: 'B', kitchen: 'k', needs: ['oven'] }]
+  const steps = { k: { A: [['bake', ['egg'], 20, 180], ['boil', ['rice_dry'], 10], ['mix', []]], B: [['mix', ['egg']]] } }
+  const joined = joinSteps([first, second], actions, steps, ['B'])
+  assert.deepEqual(joined.dishes, [{ id: 'A', kitchen: 'k', needs: ['hob', 'oven'] }, { id: 'B', kitchen: 'k', raw: true }])
+  assert.deepEqual(joined.steps, steps.k)
+  assert.throws(() => joinSteps([first], actions, { k: { C: [] } }, []), /no dish C/)
+})
+
+test('the joined file says the same as the kitchens', () => {
+  for (const [id, steps] of Object.entries(read('steps') as Record<string, CookbookStep[]>)) {
+    const dish = dishes.find((one) => one.id === id)
+    assert.ok(dish, id)
+    assert.deepEqual(steps, kitchens[dish.kitchen]?.[id], `${id}: run node tools/cookbook/join-steps.mjs`)
+  }
+})
