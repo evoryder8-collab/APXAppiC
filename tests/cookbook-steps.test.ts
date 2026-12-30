@@ -2,16 +2,14 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import type { CookbookDish, CookbookFood, CookbookStep } from '../src/lib/cookbook/types.ts'
-// @ts-expect-error A plain script without types.
-import { joinSteps, readSteps } from '../tools/cookbook/join-steps.mjs'
 
 const read = (name: string) => JSON.parse(readFileSync(new URL(`../shared/cookbook/${name}.json`, import.meta.url), 'utf8'))
 const foods = read('foods') as Record<string, CookbookFood>
 const actions = read('actions') as Record<string, { needs?: string; cooks?: boolean }>
 const dishes = read('dishes') as CookbookDish[]
-const { kitchens, raw } = readSteps() as { kitchens: Record<string, Record<string, CookbookStep[]>>; raw: string[] }
+const allSteps = read('steps') as Record<string, CookbookStep[]>
 const cooked = dishes.flatMap((dish) => {
-  const steps = kitchens[dish.kitchen]?.[dish.id]
+  const steps = allSteps[dish.id]
   return steps ? [{ dish, steps }] : []
 })
 /** Weighed cooked and heated once more, with the reason. Every other food that a step cooks is weighed dry or raw. */
@@ -55,9 +53,8 @@ test('a dish lists every allergen that its name promises', () => {
   assert.deepEqual(missing, ['TX244 egg'], 'TX244 only looks like fried eggs')
 })
 
-test('a kitchen that has steps has them for every dish', () => {
-  const missing = dishes.filter((dish) => kitchens[dish.kitchen] && !kitchens[dish.kitchen][dish.id])
-  assert.deepEqual(missing.map((dish) => dish.id), [])
+test('every dish has its steps, and no steps are left of a dish that is gone', () => {
+  assert.deepEqual(Object.keys(allSteps).sort(), dishes.map((dish) => dish.id).sort())
 })
 
 test('every step is a known action on foods of its dish', () => {
@@ -82,12 +79,10 @@ test('every raw animal food is cooked through unless the dish is meant to be eat
     const done = isCooked(steps)
     const left = dish.foods.map(([food]) => food).filter((food) =>
       foods[food].state === 'raw' && foods[food].tags.some((tag) => animal.includes(tag)) && !done.has(food))
-    if (raw.includes(dish.id)) assert.ok(left.length > 0, `${dish.id} is on the raw list but nothing in it is raw`)
+    if (dish.raw) assert.ok(left.length > 0, `${dish.id} says raw but nothing in it is raw`)
     const never = left.filter((food) => /mince|chicken|turkey|duck|goose|quail|pork|sausage|chorizo|merguez/.test(food))
-    assert.deepEqual(raw.includes(dish.id) ? never : left, [], `${dish.id} leaves raw`)
+    assert.deepEqual(dish.raw ? never : left, [], `${dish.id} leaves raw`)
   }
-  const known = new Set(dishes.map((dish) => dish.id))
-  assert.deepEqual(raw.filter((id) => !known.has(id)), [])
 })
 
 test('what a step cooks is weighed dry or raw', () => {
@@ -188,19 +183,8 @@ test('the minutes of the steps agree with the minutes of the dish', () => {
   }
 })
 
-test('joining writes what a dish needs and which dishes are raw', () => {
-  const [first, second] = [{ id: 'A', kitchen: 'k', raw: true }, { id: 'B', kitchen: 'k', needs: ['oven'] }]
-  const steps = { k: { A: [['bake', ['egg'], 20, 180], ['boil', ['rice_dry'], 10], ['mix', []]], B: [['mix', ['egg']]] } }
-  const joined = joinSteps([first, second], actions, steps, ['B'])
-  assert.deepEqual(joined.dishes, [{ id: 'A', kitchen: 'k', needs: ['hob', 'oven'] }, { id: 'B', kitchen: 'k', raw: true }])
-  assert.deepEqual(joined.steps, steps.k)
-  assert.throws(() => joinSteps([first], actions, { k: { C: [] } }, []), /no dish C/)
-})
-
-test('the joined file says the same as the kitchens', () => {
-  for (const [id, steps] of Object.entries(read('steps') as Record<string, CookbookStep[]>)) {
-    const dish = dishes.find((one) => one.id === id)
-    assert.ok(dish, id)
-    assert.deepEqual(steps, kitchens[dish.kitchen]?.[id], `${id}: run node tools/cookbook/join-steps.mjs`)
+test('a dish needs exactly the appliances its steps use', () => {
+  for (const { dish, steps } of cooked) {
+    assert.deepEqual(dish.needs ?? [], [...new Set(steps.flatMap(([action]) => actions[action].needs ?? []))].sort(), dish.id)
   }
 })

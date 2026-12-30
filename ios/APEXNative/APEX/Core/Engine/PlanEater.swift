@@ -100,9 +100,6 @@ enum PlanEater {
         }
     }
 
-    /// A dish keeps two days, one with rice, and nothing that is eaten raw keeps at all.
-    static func keeps(_ dish: Cookbook.Dish, _ book: Cookbook) -> Int {
-        if dish.raw == true || dish.serves < 2 || dish.stop == 0 { return 0 }
-        return dish.foods.contains { book.foods[$0.food]?.family == "rice" } ? 1 : 2
-    }
+    /// Whether what is left of a dish is good for tomorrow's lunch. Nothing that is eaten raw or only put together is.
+    static func keeps(_ dish: Cookbook.Dish) -> Bool { dish.raw != true && dish.serves >= 2 && dish.stop > 0 }
 }

@@ -256,6 +256,48 @@ describe('a plan on this device and on the server', () => {
     assert.deepEqual(Object.keys(device.sees.plan!.bought), ['2026-12-30'])
   })
 
+  test('boxes stay as long as one is there, and thirty days after the last one is gone', () => {
+    const device = new Device(new Server())
+    const pot = (id: string, day: string, ...gone: (string | null)[]) => ({
+      id, dish: 'RO103', meal: 'lunch', day, portions: {}, boxes: gone.map((on, i) => ({ id: `${id}${i}`, of: 'me', place: 'freezer', ...(on && { gone: { day: on, how: 'eaten' } }) })),
+    })
+    device.change({ batches: [
+      pot('old, one left', '2026-09-01', '2026-09-02', null), pot('thirty days', '2026-11-20', '2026-11-22', '2026-11-30'),
+      pot('one day more', '2026-11-20', '2026-11-29', '2026-11-22'),
+    ] })
+    assert.deepEqual(device.sees.plan!.batches!.map(({ id }) => id), ['old, one left', 'thirty days'])
+  })
+
+  test('boxes filled without a connection go over to the plan that runs now, and none are made up', async () => {
+    const { server, phone, laptop } = await twoDevices()
+    const boxes = [{ id: 'a', dish: 'RO103', meal: 'lunch', day: TODAY, portions: {}, boxes: [{ id: 'b', of: 'me', place: 'fridge' }] }]
+    phone.change({ batches: boxes })
+    laptop.end()
+    laptop.change({ seed: 8 })
+    await laptop.sync()
+    await phone.sync()
+    assert.deepEqual([server.row!.plan.seed, server.row!.plan.batches], [8, boxes])
+    phone.change({ 'answers.stop': 4 })
+    laptop.end()
+    laptop.change({ seed: 9 })
+    await laptop.sync()
+    await phone.sync()
+    assert.deepEqual([server.row!.plan.seed, 'batches' in server.row!.plan], [9, false])
+  })
+
+  test('no plan here says nothing until the server has answered once', async () => {
+    const { server } = await twoDevices(), tablet = new Device(server)
+    server.down = true
+    await assert.rejects(tablet.sync())
+    assert.deepEqual([tablet.sees.plan, tablet.sees.isKnown], [null, false])
+    server.down = false
+    await tablet.sync()
+    assert.deepEqual([tablet.sees.plan, tablet.sees.isKnown], [START, true])
+    const other = new Device(new Server())
+    await other.sync()
+    assert.deepEqual([other.sees.plan, other.sees.isKnown], [null, true], 'nobody has a plan, and that is an answer too')
+  })
+
   test('a plan that did not change is not sent', async () => {
     const { server, phone } = await twoDevices()
     const saves = server.saves
@@ -318,7 +360,7 @@ test('the store of the website keeps a change through a restart, merges it, and 
   await page.evaluate(() => window.fixture.signOut())
   await page.waitForFunction(() => window.fixture.mealPlan.plan === null)
   await page.evaluate((id) => window.fixture.signIn(id), bob)
-  await settled()
+  await page.waitForFunction(() => window.fixture.mealPlan.isKnown)
   assert.equal(await page.evaluate(() => window.fixture.mealPlan.plan), null)
   await page.evaluate((id) => window.fixture.signIn(id), ann)
   await page.waitForFunction(() => window.fixture.mealPlan.plan !== null)

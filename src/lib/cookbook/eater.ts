@@ -102,8 +102,5 @@ export function sidesFor(dish: CookbookDish, answers: Eats & Pick<PlanAnswers, '
   })
 }
 
-/** A dish keeps two days, one with rice, and nothing that is eaten raw keeps at all. */
-export function keeps(dish: CookbookDish, book: Foods): number {
-  if (dish.raw || dish.serves < 2 || dish.stop === 0) return 0
-  return dish.foods.some(([key]) => book.foods[key]?.family === 'rice') ? 1 : 2
-}
+/** Whether what is left of a dish is good for tomorrow's lunch. Nothing that is eaten raw or only put together is. */
+export const keeps = (dish: CookbookDish): boolean => !dish.raw && dish.serves >= 2 && dish.stop > 0

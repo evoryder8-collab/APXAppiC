@@ -29,7 +29,7 @@ export function findWeek(slots: Slot[], shelf: Shelf, first: string, table: Tabl
   for (const i of open) if (slots[i].pot !== undefined) eatAgain.set(slots[i].pot!, i)
   const potAgain = (i: number): Option | undefined => {
     const cooked = laid[slots[i].pot!]
-    if (!cooked || !keeps(cooked.dish, book)) return undefined
+    if (!cooked || !keeps(cooked.dish)) return undefined
     const same = goalKey(slots[i].goal) === goalKey(slots[slots[i].pot!].goal)
     return same ? cooked : { ...option(cooked.dish, weigh(cooked.dish, slots[i].goal), slots[i].goal, 0, false), no: cooked.no }
   }

@@ -182,25 +182,26 @@ export function servePlate(dish: Pick<CookbookDish, 'foods'>, goal: Goal, { way,
     const food = book.foods[key]
     return food && fixed[key] === undefined && !(plain ? food.animal : food.plain)
   })
+  const isStarch = ({ food }: Item) => food.kind === 'starch' || food.kind === 'pulse'
+  /** What lies next to a dish never pushes its own fish, meat, bread or rice below the recipe. Beans keep all they have grown to,
+   * because they carry protein. So do its bread and rice next to other bread, rice or beans: the dish first uses up its own. */
+  const least = (tried: readonly Item[]): Fixed => {
+    const isFull = tried.some((item) => item.side && isStarch(item))
+    return Object.fromEntries(items.flatMap((item, i) => item.side || !(isStarch(item) || item.food.kind === 'protein') ? []
+      : [[item.key, item.food.kind === 'pulse' || (isFull && isStarch(item)) ? grams[i] : Math.min(grams[i], item.base)]]))
+  }
   while (now.hit && now.sides.length < 2) {
-    // The dish first uses up its own bread, rice or beans. What lies next to it only adds: it never pushes the dish's own
-    // fish or meat below the recipe.
-    const least: Record<string, number> = {}
-    items.forEach(({ key, food, base, side }, i) => {
-      if (side || (food.kind !== 'starch' && food.kind !== 'pulse' && food.kind !== 'protein')) return
-      least[key] = food.kind === 'protein' ? Math.min(grams[i], base) : grams[i]
-    })
     let best: Item | undefined, bestMiss = Infinity
     for (const key of offers) {
       const food = book.foods[key]
       if (items.some((item) => item.key === key || (!item.side && item.food.family && item.food.family === food.family))) continue
       const item: Item = { key, food, base: besideGrams(food), side: true }
-      const tried = [...items, item], away = miss(plate(tried, fit(tried, goal, fixed, [1], least)).totals, goal)
+      const tried = [...items, item], away = miss(plate(tried, fit(tried, goal, fixed, [1], least(tried))).totals, goal)
       if (away < bestMiss) { best = item; bestMiss = away }
     }
     if (!best || bestMiss > miss(now.totals, goal) - 0.03) break
     items.push(best)
-    grams = fit(items, goal, fixed, [0.7, 1, 1.4], least)
+    grams = fit(items, goal, fixed, [0.7, 1, 1.4], least(items))
     now = plate(items, grams)
   }
   return now
@@ -228,14 +229,6 @@ export function lessSalt(plate: Plate, goal: Goal, book: Foods, hand: readonly s
   if (!changed) return null
   const sum = totals(foods, book)
   return { ...plate, foods, totals: sum, hit: verdict(sum, goal) }
-}
-
-/** "Fit the rest": weighs a planned dish again. What the person set by hand stays, the other foods move. */
-export function refitPlate(planned: Pick<PlannedDish, 'foods' | 'way' | 'hand'>, dish: Pick<CookbookDish, 'foods'>, goal: Goal,
-  { sides, book }: Pick<Serving, 'sides' | 'book'>): Plate {
-  const fixed: Record<string, number> = {}
-  for (const key of planned.hand ?? []) fixed[key] = planned.foods.find(([each]) => each === key)?.[1] ?? 0
-  return servePlate(dish, goal, { way: planned.way, sides, fixed, book })
 }
 
 export type Pot = Plate & { shares: { part: number; foods: Amount[]; totals: Totals; hit: Hit }[] }

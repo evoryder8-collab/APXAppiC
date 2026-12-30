@@ -25,7 +25,7 @@ This is the reference for the iPhone app and the website. Both read the same fil
 |---|---|
 | `shared/cookbook/foods.json` | food key to values per 100 g, unit, tags, pack, source (type `CookbookFood`) |
 | `shared/cookbook/dishes.json` | dishes with foods in grams for one portion and their allergens (`CookbookDish`) |
-| `shared/cookbook/steps.json` | dish id to its cooking steps (`CookbookStep[]`), joined from `tools/cookbook/steps/<kitchen>.json` |
+| `shared/cookbook/steps.json` | dish id to its cooking steps (`CookbookStep[]`). A dish's `needs` follows from them |
 | `shared/cookbook/kitchens.json` | thirty kitchens and Pure, their region, light and what lies next to a dish |
 | `shared/cookbook/actions.json` | cooking actions: id to the appliance they need and whether they cook food through |
 | `shared/cookbook/names/<lang>.json` | names of foods, dishes, kitchens, regions, actions, units, `how`, tips, `cautions` |
@@ -116,8 +116,8 @@ The names are the same in both languages; Swift puts them into enums `PlanPlate`
 - `totals(foods, book)`: kcal, protein, carbs, fat, salt, fibre, saturated, sugar.
 - `verdict(totals, goal): Hit`.
 - `servePlate(dish, goal, { way, sides, fixed, book }): { foods, sides, totals, hit }`. `tailored` moves each food by
-  itself and may add two things next to the dish; `original` keeps the proportions.
-- `refitPlate(plate, ...)`: "Fit the rest" after the person set something.
+  itself and may add two things next to the dish; `original` keeps the proportions. What lies next to a dish never pushes its
+  own fish, meat, bread or rice below the recipe, and never its beans below what they have grown to.
 - `sharePlate(dish, goals[], ...)`: one pot for several people, and who takes how much.
 - `replaceFood(dish, food, other)`: "I don't have sardines". The other food may come from search or a scan.
 - `changedDish(dish, planned, book)`: the recipe the way the person changed it. For someone else at the table weigh this one.
@@ -158,7 +158,7 @@ The names are the same in both languages; Swift puts them into enums `PlanPlate`
 - Open packs (`leftover`): see Shopping.
 - Limits per day: kcal within 5 % of the target, protein reaches the aim, 25 g fibre, 400 g vegetables and fruit, salt
   at most 6 g, free sugar at most 10 % of kcal, 20 g protein in each main meal.
-- Limits per week: salt 5 g a day on average, saturated fat 10 % of kcal, 350 g cooked red meat, one portion of
+- Limits per week: salt 5 g a day on average, saturated fat 10 % of kcal, 350 g cooked red meat, one portion (100 g) of
   processed meat, no dish more than three times, no breakfast or snack more than four times.
 - Aims, given up in this order when a week cannot hold them all: photo first, variety, whole grain, oily fish once,
   400 g to 600 g vegetables. Limits are given up only for the person's own wish, and then the plan says which one and
@@ -207,6 +207,10 @@ newest row that has not ended is the plan. Clients read their own rows; writing 
 `save_meal_plan(p_id, p_revision, p_plan)`, which refuses an old revision and returns the current row. The client then
 merges three ways (`mergePlan(base, mine, theirs, book)`): each day and meal by itself, and whatever anyone left out stays left
 out. So an old phone that was offline can never bring an allergy back onto the plate.
+
+`batches` holds the boxes of meal prep (`docs/MEAL-PREP.md`). No screen fills it yet, but every app keeps it: filling, clearing and
+other answers leave it alone, and a batch goes 30 days after its last box. A field an app does not know, at the top of the
+plan, in a planned dish or in a box, comes back out when that app saves.
 
 `feature_access_policy` gets `meal_plan`, open during the beta. When it is closed, an account without paid access sees
 its first day.

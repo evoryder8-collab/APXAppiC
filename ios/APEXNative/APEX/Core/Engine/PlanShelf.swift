@@ -20,11 +20,10 @@ final class PlanShelf {
         /// The number of the food that brings the most protein.
         let hero: Int
         let no: Int
-        /// Days it may be eaten again.
-        let keeps: Int
+        let keeps: Bool
 
         init(_ dish: Cookbook.Dish, _ plate: PlanPlate.Plate, count: PlanLimits.Count, less: Bool, far: Double, home: UInt64,
-             cost: Double, packs: [(food: Int, grams: Double)], hero: Int, no: Int, keeps: Int) {
+             cost: Double, packs: [(food: Int, grams: Double)], hero: Int, no: Int, keeps: Bool) {
             (self.dish, self.plate, self.count, self.less, self.far, self.home) = (dish, plate, count, less, far, home)
             (self.cost, self.packs, self.hero, self.no, self.keeps) = (cost, packs, hero, no, keeps)
         }
@@ -117,7 +116,7 @@ final class PlanShelf {
         return Option(
             dish, plate, count: PlanLimits.countPlate(plate.foods, table.book), less: less, far: far, home: home, cost: cost,
             packs: plate.foods.compactMap { each in pack(of: each.food).map { ($0, each.grams) } },
-            hero: number(of: hero, in: &heroes), no: number(of: dish.id, in: &numbers), keeps: PlanEater.keeps(dish, table.book)
+            hero: number(of: hero, in: &heroes), no: number(of: dish.id, in: &numbers), keeps: PlanEater.keeps(dish)
         )
     }
 

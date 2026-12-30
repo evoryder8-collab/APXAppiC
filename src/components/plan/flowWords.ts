@@ -38,7 +38,7 @@ export type FlowWords = {
     week: Record<'variety' | 'same_dish' | 'salt_week' | 'processed_meat' | 'red_meat' | 'saturated', string>; day: Record<OfADay, (day: string) => string>; help: Record<Help, string>
   }
   follows: string
-  young: string; newerApp: string; newerAppText: string
+  young: string; newerApp: string; newerAppText: string; notYet: string; notYetText: string
 }
 
 const en: FlowWords = {
@@ -105,6 +105,7 @@ const en: FlowWords = {
   follows: 'What you change here changes your week too.',
   young: 'You are still growing, so we do not set food targets. Eat regular meals, and talk to a parent or your doctor if you have questions about food.',
   newerApp: 'This plan needs a newer app', newerAppText: 'It was changed with a newer version of FITR MAX. Reload this page and it is here again. Nothing is lost.',
+  notYet: 'We could not look yet', notYetText: 'You may already have a plan from another device. With a connection it opens here by itself.',
 }
 
 /** Romanian puts "de" between a number from 20 on and its noun. */
@@ -174,6 +175,7 @@ const ro: FlowWords = {
   follows: 'Ce schimbi aici îți schimbă și săptămâna.',
   young: 'Încă mai crești, așa că nu îți punem ținte la mâncare. Mănâncă regulat și vorbește cu un părinte sau cu medicul tău dacă ai întrebări despre mâncare.',
   newerApp: 'Planul are nevoie de o aplicație mai nouă', newerAppText: 'A fost schimbat cu o versiune mai nouă a FITR MAX. Reîncarcă pagina și îl ai din nou. Nu s-a pierdut nimic.',
+  notYet: 'Încă nu am putut verifica', notYetText: 'Poate ai deja un plan de pe alt dispozitiv. Cu o conexiune, se deschide aici singur.',
 }
 
 const th: FlowWords = {
@@ -240,6 +242,7 @@ const th: FlowWords = {
   follows: 'สิ่งที่เปลี่ยนตรงนี้ สัปดาห์ของคุณจะเปลี่ยนตามด้วย',
   young: 'คุณยังอยู่ในวัยเติบโต เราจึงไม่ตั้งเป้าเรื่องอาหารให้ กินให้ครบมื้อ และคุยกับพ่อแม่หรือแพทย์ถ้ามีคำถามเรื่องอาหาร',
   newerApp: 'แผนนี้ต้องใช้แอปเวอร์ชันใหม่กว่า', newerAppText: 'แผนถูกแก้ด้วย FITR MAX เวอร์ชันใหม่กว่า โหลดหน้านี้ใหม่แล้วแผนจะกลับมา ไม่มีอะไรหาย',
+  notYet: 'เรายังตรวจดูไม่ได้', notYetText: 'คุณอาจมีแผนจากอุปกรณ์เครื่องอื่นอยู่แล้ว เมื่อมีอินเทอร์เน็ต แผนจะเปิดที่นี่เอง',
 }
 
 export const FLOW_WORDS: Record<IntroLanguage, FlowWords> = { en, ro, th }

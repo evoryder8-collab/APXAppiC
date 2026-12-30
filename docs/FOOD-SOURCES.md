@@ -122,7 +122,7 @@ plan would otherwise avoid them. Kale and sprouts have none because no source ga
 
 ## Rows on the server
 
-`node tools/cookbook/foods-sql.mjs` writes `supabase/migrations/20261230130000_cookbook_foods.sql` from `foods.json` and all files
+`node tools/cookbook/foods-sql.mjs` writes the newest `supabase/migrations/*_cookbook_foods.sql` from `foods.json` and all files
 in `shared/cookbook/names/`. Run it after every change to a value or a name. The test fails until you do.
 
 Once that migration is live, a change needs a file with a new date. Change `target` in the script then. The rows update
