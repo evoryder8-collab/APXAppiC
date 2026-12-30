@@ -193,6 +193,21 @@ final class PlateScreenTests: XCTestCase {
         }
     }
 
+    func testAnotherToolHasWordsForItsStepsAndNoNoteAboutTheOven() throws {
+        let say = try say(.german)
+        func table(_ tools: [String]) -> PlanTable {
+            PlanTable(MealPlan(answers: .init(kitchens: ["mediterranean"], appliances: tools), madeFor: Self.facts.goal, seed: 1), Self.facts, book)
+        }
+        let poor = table(["air_fryer", "hob"]), rich = table(Cookbook.appliances), other = poor.offered.filter { $0.madeWith != nil }
+        XCTAssertGreaterThan(other.count, 100)
+        for step in other.flatMap({ PlanTools.steps(of: $0, book) }) {
+            XCTAssertNotNil(say.step(step, size: 1) { say.words.foods[$0] }, step.action)
+        }
+        let baked = try XCTUnwrap(other.first { $0.madeWith?["oven"] != nil && $0.note?.lowercased().contains("oven") == true })
+        XCTAssertFalse(poor.serving(baked, Self.day, "dinner").isAsWritten(book))
+        XCTAssertTrue(rich.serving(try XCTUnwrap(rich.dish(baked.id)), Self.day, "dinner").isAsWritten(book))
+    }
+
     // MARK: - The week
 
     func testAChangeInTheWeekIsKeptAndTwoSwapsAreRemembered() throws {
