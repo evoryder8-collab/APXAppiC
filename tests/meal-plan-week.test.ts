@@ -5,6 +5,7 @@ import { dishFor, isPure, keeps, mayEat } from '../src/lib/cookbook/eater.ts'
 import type { EatenMeal, PlanFacts } from '../src/lib/cookbook/goal.ts'
 import { brokenWeek, countDay } from '../src/lib/cookbook/limits.ts'
 import { addDays } from '../src/lib/cookbook/numbers.ts'
+import { totals } from '../src/lib/cookbook/plate.ts'
 import { MEALS } from '../src/lib/cookbook/shopping.ts'
 import type { Cookbook, MealPlan, PlanAnswers, PlannedDish } from '../src/lib/cookbook/types.ts'
 import { clearPlan, dayMinutes, fillPlan } from '../src/lib/cookbook/week.ts'
@@ -116,7 +117,8 @@ test('a pot is eaten twice only while it keeps, and its minutes count once', () 
 test('one meal block, and a day without a dinner', () => {
   const only = week(man, { kitchens: ['italian'] }, {}, ['dinner'])
   assert.equal(planned(only.plan).length, 7)
-  assert.ok(only.gaveWay.some(({ limit, helps }) => limit === 'protein' && helps.length) && only.gaveWay.every(({ limit }) => limit !== 'lowest'))
+  assert.deepEqual(health(only.gaveWay), [])
+  for (const { foods } of planned(only.plan)) assert.ok(totals(foods, book).kcal < dayOf(man).goal.kcal * 0.55, 'one dinner is half a day')
   const evening = week(man, { stop: 1, kitchens: ['italian'] }, {}, ['breakfast', 'lunch', 'snack', 'post_workout'])
   assert.deepEqual(health(evening.gaveWay), [])
   for (const { meal, dish: id } of planned(evening.plan)) if (meal === 'post_workout') assert.ok(['lunch', 'dinner'].includes(dish(id).meal))
@@ -162,14 +164,12 @@ test('a dish that is gone, or that holds what the person now leaves out, is repl
   for (const { foods } of planned(careful)) for (const [key] of foods) assert.ok(!book.foods[key].tags.some((tag) => tag === 'milk' || tag === 'gluten'), key)
 })
 
-test('a day that does not fit in one meal is said, and loosens no ceiling', () => {
-  for (const [who, kitchen, seed] of [
-    [{ sex: 'man', kg: 69, cm: 174, age: 34, level: 'sedentary', goal: 'build' }, 'british', 104],
-    [{ sex: 'man', kg: 69, cm: 171, age: 48, level: 'sedentary', goal: 'stay' }, 'mexican', 68],
-  ] as const) {
-    const { goal, lowest } = dayOf(who), facts: PlanFacts = { goal, lowest, meals: mealsOf('dinner') }
-    const limits = fillPlan(newPlan(goal, { stop: 3, kitchens: [kitchen] }, seed), first, 7, facts, book).gaveWay.map(({ limit }) => limit)
-    assert.ok(limits.includes('protein'))
+test('a goal out of reach is said, and loosens no ceiling', () => {
+  const { goal, lowest } = dayOf({ sex: 'man', kg: 90, cm: 180, age: 34, level: 'sedentary', goal: 'lose' }), facts: PlanFacts = { goal, lowest, meals: mealsOf('dinner') }
+  for (const [kitchen, seed] of [['british', 104], ['mexican', 68]] as const) {
+    const answers = { stop: 3 as const, kitchens: [kitchen], diet: 'vegan' as const, leaveOut: ['soy', 'gluten'] }
+    const limits = fillPlan(newPlan(goal, answers, seed), first, 7, facts, book).gaveWay.map(({ limit }) => limit)
+    assert.ok(limits.includes('protein'), kitchen)
     assert.deepEqual(limits.filter((limit) => ['red_meat', 'processed_meat', 'salt_week', 'lowest'].includes(limit)), [], kitchen)
   }
 })

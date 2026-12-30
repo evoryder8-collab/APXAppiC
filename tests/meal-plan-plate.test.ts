@@ -20,14 +20,11 @@ const all: PlanMeal[] = ['breakfast', 'lunch', 'dinner', 'snack']
 const couscous = dish('ME06') // couscous with sardines, chickpeas, tomatoes and pepper
 const sides = sidesFor(couscous, answers(), none, book)
 
-test('a meal gets the share the guide shows, and without a dinner the evening takes its place', () => {
+test('a meal gets the share the guide shows, and never more than half a day', () => {
   for (let mask = 1; mask < 32; mask++) {
     const blocks = DEFAULT_MEAL_BLOCKS.map((block, i) => ({ ...block, enabled: Boolean(mask & 1 << i) }))
     const enabled = blocks.filter((block) => block.enabled).map((block) => block.kind)
-    assert.ok(Math.abs(enabled.reduce((sum, meal) => sum + mealGoal(day, meal, enabled).kcal, 0) - day.kcal) < 1e-6)
-    if (enabled.includes('dinner') || !enabled.includes('post_workout')) {
-      for (const meal of enabled) assert.ok(Math.abs(mealGoal(day, meal, enabled).kcal - day.kcal * guideShare(meal, blocks)) < 1e-6)
-    }
+    for (const meal of enabled) assert.ok(Math.abs(mealGoal(day, meal, enabled).kcal - day.kcal * Math.min(0.5, guideShare(meal, blocks))) < 1e-6)
   }
   assert.ok(Math.abs(mealGoal(day, 'post_workout', ['lunch', 'post_workout']).kcal - day.kcal / 2) < 1e-6)
 })
