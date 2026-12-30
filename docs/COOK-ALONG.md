@@ -35,4 +35,13 @@ Everything is cut before anything that can burn is started. Salad comes before r
 
 ## Data
 
+`cookPage` (`src/lib/cookbook/cook.ts`, `CookPage.swift`) makes the page: a planned dish in, the cards out. `cookPhotos` adds the photos. It reads no clock and stores nothing. `shared/cookbook/cook-cases.json` holds both platforms to the same page; after a change to the rules or the recipes run `node tools/cookbook/cook-cases.mjs`.
+
+- What must come before what is proven from the foods a step names and the pan they lie in (`cookSteps.ts`). Where that proves nothing, the recipe's order stands and the page says `unsure`.
+- The words are in `names/<language>.json`: titles in `actions`, all else in `cook`. After a German change run `node tools/cookbook/swiss-words.mjs`.
+- On a card: `heat`, then `bubbles`, `stay` or `leave`, then the button `tap_<place>` (`tap_bubbles` where the clock starts with the bubbles). With no calls there is no button, and `look_<look>` says when it is time to go on. At the end `drains`, or `over` (in the oven `over_oven`).
+- A call: `call_<do>`, `look_<look>` (`turn_look` for a turn), then `yes_<do>` and `no_<do>`. "Not yet" adds `more` minutes (`again`). After a minute without an answer `late_<do>`. `next` has one answer.
+- `oven_on` without minutes means the oven is hot already: `oven_change`. `uncooked` must be shown: after a swap no step cooks that food.
+- What "not yet" taught goes in as `learned` and comes out of `learnMore`. Storing it is still to be built.
+
 Steps come from `shared/cookbook/steps.json`. Lunches and dinners have 7 steps and 2 moments of three minutes or more on the heat in the middle case, 6 at most; 754 of 2,262 have something to turn or check. Photos of how food should look when it is turned or checked: 40 cover 61 % of those moments, 100 cover 80 %.
