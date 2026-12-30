@@ -291,7 +291,9 @@ final class PlanDoorTests: XCTestCase {
         // The paid plan is closed: today can be read, as on the page of the week.
         var closed = try XCTUnwrap(memory.record)
         closed.allowed = false
+        let revision = session.planRevision
         session.mealPlanMemory = MealPlanMemory(owner: owner, record: closed)
+        XCTAssertNotEqual(session.planRevision, revision, "Widgets and reminders hear of it")
         XCTAssertEqual(days(), [day])
         XCTAssertNotNil(session.planMenu?.meal("dinner", on: day, ownerID: owner, data: session.data))
         session.mealPlanMemory = memory
