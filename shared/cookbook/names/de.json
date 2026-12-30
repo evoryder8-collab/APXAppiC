@@ -4090,7 +4090,11 @@
 "WA101": "Couscous aus Maniok aus der Packung. In der Mikrowelle wärmen, dann Thunfisch, Tomate und Zitrone darauf.",
 "WA119": "Bohnen aus der Dose, Tomate, etwas Palmöl. Brat die Kochbanane, während der Topf köchelt.",
 "WA138": "Tomate braten, bis sie süß duftet, Reis hinein, Deckel drauf. Unten etwas rauchig ist genau richtig.",
-"west-3": "Ein Topf Rindfleisch, Gemüse und Erdnuss, keine Eile. Der Fonio braucht nur heißes Wasser."
+"west-3": "Ein Topf Rindfleisch, Gemüse und Erdnuss, keine Eile. Der Fonio braucht nur heißes Wasser.",
+"PU001": "Rote Bete und Gurke reiben, Kefir unterrühren. Die Kartoffeln bleiben heiß daneben.",
+"PU043": "Erst Kartoffeln und Erbsen. Der Lachs braucht nur ein paar Minuten bei mittlerer Hitze und einmal wenden.",
+"PU073": "Zuerst die Gewürze einreiben, dann haben sie Zeit. Mittlere Hitze und oft wenden.",
+"PU112": "Füllen, in die Tomaten setzen, den Rest macht der Ofen."
 },
 "kitchens": {
 "pure": "Pur",

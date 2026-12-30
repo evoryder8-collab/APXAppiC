@@ -4090,7 +4090,11 @@
 "WA101": "Couscous di manioca dalla busta. Scaldalo nel microonde, poi sopra tonno, pomodoro e limone.",
 "WA119": "Fagioli in scatola, pomodoro, un po' di olio di palma. Friggi il platano mentre la pentola va piano.",
 "WA138": "Friggi il pomodoro finché profuma di dolce, dentro il riso, coperchio. Un po' affumicato sul fondo è giusto.",
-"west-3": "Una pentola di manzo, verdure e arachidi, nessuna fretta. Al fonio basta l'acqua calda."
+"west-3": "Una pentola di manzo, verdure e arachidi, nessuna fretta. Al fonio basta l'acqua calda.",
+"PU001": "Grattugia barbabietola e cetriolo, poi unisci il kefir. Le patate restano calde a parte.",
+"PU043": "Prima patate e piselli. Al salmone bastano pochi minuti a fuoco medio, girandolo una volta.",
+"PU073": "Prima massaggia le spezie, così hanno tempo. Fuoco medio, e girala spesso.",
+"PU112": "Riempili, mettili nel pomodoro, al resto pensa il forno."
 },
 "kitchens": {
 "pure": "Al naturale",
