@@ -6,7 +6,7 @@ import type { MealPlan, PlanMeal } from './types'
 
 const ENOUGH = { hand: 4, swaps: 2, habit: 5 } as const
 
-const latest = (a: EatenMeal, b: EatenMeal) => inOrder(a.day, b.day)
+const latest = (a: EatenMeal, b: EatenMeal) => inOrder(a.day, b.day) || inOrder(a.meal ?? '', b.meal ?? '')
 
 /** The same food four times below or above the plan becomes the new amount. Food to how much of the plan the person takes. */
 export function learnHand(history: readonly EatenMeal[], plan: MealPlan): Map<string, number> {

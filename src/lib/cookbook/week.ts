@@ -157,6 +157,8 @@ function* promising(kind: Kind, stops: readonly Stop[], goal: Goal, shelf: Shelf
 
 const SHUFFLES = 16
 const HARD = 6, STEEP = 60 // of a broken limit, and per hundred percent it is broken by
+/** What nobody can reach, a whole day in one meal, must not cost the person the food they love. */
+const FAR_OFF = 0.12, FLAT = 8
 
 function fillWeek(plan: MealPlan, first: string, days: number, today: boolean, facts: PlanFacts, book: Cookbook): Filled {
   const table = setTable(plan, facts, book), { answers } = plan, enabled = inTime(facts).map((each) => each.meal)
@@ -289,7 +291,7 @@ function fillWeek(plan: MealPlan, first: string, days: number, today: boolean, f
     let cost = 0, again = 0, waste = 0
     let salt = 0, saturated = 0, kcalWeek = 0, shareWeek = 0, red = 0, processed = 0, fibreWeek = 0, greensWeek = 0
     let whole = 0, refined = 0, oily = 0, ultra = 0
-    const over = (by: number, weight = 1) => { if (by > 1e-9) cost += weight * (HARD + STEEP * by) }
+    const over = (by: number, weight = 1) => { if (by > 1e-9) cost += weight * (HARD + STEEP * Math.min(by, FAR_OFF) + FLAT * Math.max(0, by - FAR_OFF)) }
     uses.fill(0, 0, numbers.size)
     fresh.fill(0, 0, numbers.size)
     left.fill(0, 0, packed.length)
@@ -312,7 +314,8 @@ function fillWeek(plan: MealPlan, first: string, days: number, today: boolean, f
           hero = now.hero
         }
         const times = ++uses[now.no]
-        if (lastDay[now.no] === dayNo[i]) cost += HARD // not twice on one day
+        if (lastDay[now.no] === dayNo[i]) cost += HARD // not twice on one day, and a main dish not on the next one either
+        else if (!slot.light && !slot.kept && pick[i] !== AGAIN && lastDay[now.no] === dayNo[i] - 1) cost += 0.8
         lastDay[now.no] = dayNo[i]
         if (times > (slot.light ? LIMITS.sameBreakfast : LIMITS.sameDish)) cost += HARD + STEEP / 3
         if (slot.kept) continue
@@ -331,7 +334,7 @@ function fillWeek(plan: MealPlan, first: string, days: number, today: boolean, f
       }
       if (!share) continue
       const goal = dayGoal(day, facts), aim = goal.kcal * share, lowest = Math.min(facts.lowest, goal.kcal) * share
-      over((lowest - kcal) / aim, 3)
+      if (kcal < lowest) cost += 3 * (HARD + STEEP * (lowest - kcal) / aim)
       over(Math.abs(kcal - aim) / aim - LIMITS.kcalOff, 3) // before calories, protein gives way
       cost += Math.abs(kcal - aim) / aim
       over((goal.protein * share - protein) / (goal.protein * share))
@@ -495,11 +498,11 @@ function fillWeek(plan: MealPlan, first: string, days: number, today: boolean, f
   function broken(of: readonly (Option | undefined)[]): GaveWay[] {
     served = of.slice()
     again = pick.map((choice) => choice === AGAIN)
-    return brokenWeek(filled(), last, facts, book)
+    return brokenWeek(filled(), last, facts, book).filter(({ day }) => !day || day >= first)
   }
 
   lift()
-  const done = filled(), gaveWay = brokenWeek(done, last, facts, book)
+  const done = filled(), gaveWay = brokenWeek(done, last, facts, book).filter(({ day }) => !day || day >= first)
   for (const meal of enabled) {
     const missing = wants.filter(({ slot }) => slot.meal === meal && !done.days[slot.day]?.[meal])
     if (missing.length) gaveWay.push({ limit: 'no_dish', day: missing[0].slot.day, meal, is: 0, aim: missing.length, helps: helpsFor('no_dish', plan, facts) })
