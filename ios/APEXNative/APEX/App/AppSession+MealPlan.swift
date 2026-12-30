@@ -1,0 +1,99 @@
+import Foundation
+
+/// The plan of the account on screen, as the phone keeps it.
+struct MealPlanMemory {
+    let owner: UUID
+    /// Nil until the file was read.
+    let record: PlanRecord?
+    let shown: StoredPlan?
+
+    init(owner: UUID, record: PlanRecord?) {
+        self.owner = owner
+        self.record = record
+        shown = record?.shown
+    }
+}
+
+extension AppSession {
+    /// Nil until the phone has read its copy.
+    var mealPlan: StoredPlan? { mealPlanMemory?.shown }
+
+    /// `edit` gets the plan as it stands now, or nil when none is running. The change is on the phone when this returns, and
+    /// reaches the server with the next connection. It throws when the phone could not keep it.
+    func changeMealPlan(_ edit: @escaping @MainActor @Sendable (MealPlan?) -> MealPlan) async throws {
+        let today = data.accountDay()
+        try await updateAndSend { $0.changed(today: today, edit) }
+    }
+
+    func endMealPlan() async throws {
+        try await updateAndSend { $0.ended() }
+    }
+
+    private func updateAndSend(_ change: @escaping @MainActor @Sendable (PlanRecord) -> PlanRecord) async throws {
+        guard let operation = accountOperationLease() else { throw CancellationError() }
+        try await updateMealPlan(operation, change)
+        guard !isDeveloperSandbox, !APEXRuntimeEnvironment.usesLocalUITestFixture() else { return }
+        Task { await flushPendingChanges(for: operation.ownerID) }
+    }
+
+    /// The plan comes and goes with the rest of the account's data.
+    func openMealPlan() {
+        guard let owner = data.profile?.userID else { return mealPlanMemory = nil }
+        mealPlanMemory = MealPlanMemory(owner: owner, record: nil)
+        guard let operation = accountOperationLease(), operation.ownerID == owner else { return }
+        Task { try? await updateMealPlan(operation) { $0 } }
+    }
+
+    func planRecord(for owner: UUID) async throws -> PlanRecord {
+        if let memory = mealPlanMemory, memory.owner == owner, let record = memory.record { return record }
+        return isDeveloperSandbox ? PlanRecord() : try await offlineStore.loadMealPlan(for: owner)
+    }
+
+    /// One change after another, each on the phone before it is shown.
+    private func updateMealPlan(
+        _ operation: AccountOperationLease, _ change: @escaping @MainActor @Sendable (PlanRecord) -> PlanRecord
+    ) async throws {
+        try await mealPlanQueue.enqueue(requireCurrent: { try self.requireCurrentAccountOperation(operation) }) {
+            let now = try await self.planRecord(for: operation.ownerID)
+            try self.requireCurrentAccountOperation(operation)
+            let next = change(now)
+            if next != now, !self.isDeveloperSandbox { try await self.offlineStore.saveMealPlan(next, for: operation.ownerID) }
+            try self.requireCurrentAccountOperation(operation)
+            self.mealPlanMemory = MealPlanMemory(owner: operation.ownerID, record: next)
+        }.value
+    }
+
+    func adoptMealPlan(_ found: FoundMealPlan, before: PlanRow?, ownerID: UUID) async {
+        guard let operation = accountOperationLease(), operation.ownerID == ownerID else { return }
+        try? await updateMealPlan(operation) { $0.adopting(found, before: before) }
+    }
+
+    /// Runs at the end of every drain, so one at a time and whenever the queue is sent. An error leaves everything waiting for the next one.
+    func sendMealPlan(_ operation: AccountOperationLease) async {
+        guard !APEXRuntimeEnvironment.usesLocalUITestFixture() else { return }
+        for _ in 0..<8 {
+            guard let record = try? await planRecord(for: operation.ownerID), accountOperationIsCurrent(operation) else { return }
+            do {
+                if let id = record.ending.first {
+                    try await service.endMealPlan(id)
+                    try await updateMealPlan(operation) { $0.confirmed(ended: id) }
+                } else if record.isSettled {
+                    try await updateMealPlan(operation) { now in
+                        var next = now
+                        if now.isSettled { next.unsent = nil }
+                        return next
+                    }
+                } else if let sent = record.unsent {
+                    let reply = try await service.saveMealPlan(sent, revision: record.row?.id == sent.id ? record.row?.revision ?? 0 : 0)
+                    let book: Cookbook? = if case .refused(_?) = reply { await Task.detached { Cookbook.shared }.value } else { nil }
+                    try await updateMealPlan(operation) { $0.answered(reply, to: sent, book: book) }
+                    if reply == .closed || mealPlanMemory?.record?.ahead != nil { return }
+                } else {
+                    return
+                }
+            } catch {
+                return
+            }
+        }
+    }
+}

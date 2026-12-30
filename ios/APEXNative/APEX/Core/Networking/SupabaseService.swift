@@ -530,6 +530,7 @@ actor SupabaseService {
         async let hydrationPreferences: [HydrationAccountPreferences] = optionalSchemaRows {
             try await client.from("hydration_preferences").select().limit(1).execute().value
         }
+        async let mealPlan = findMealPlan(client: client, ownerID: ownerID)
         async let events: [EventRecord] = client.from("events").select().order("start_date", ascending: false).limit(180).execute().value
         async let recentFoods: [Food] = client.from("foods").select().order("updated_at", ascending: false).order("id").limit(250).execute().value
         async let foodPreferences: [FoodPreference] = loadOwnedRows(client: client, table: "food_preferences", ownerID: ownerID)
@@ -616,6 +617,7 @@ actor SupabaseService {
             hydrationEvents: hydrationEvents,
             hydrationPresets: hydrationPresets,
             hydrationPreferences: hydrationPreferences.first,
+            mealPlan: mealPlan,
             events: events,
             foods: foods,
             foodPreferences: preferences,
@@ -638,6 +640,41 @@ actor SupabaseService {
             orbitCampaigns: orbitCampaigns,
             orbitCampaignSessions: orbitCampaignSessions
         )
+    }
+
+    private func findMealPlan(client: SupabaseClient, ownerID: UUID) async throws -> FoundMealPlan? {
+        struct Access: Decodable { let allowed: Bool }
+        async let rows: [PlanRow] = optionalSchemaRows {
+            try await client.from("meal_plans").select("id,revision,plan").eq("user_id", value: ownerID)
+                .is("ended_at", value: nil).limit(1).execute().value
+        }
+        let access: Access? = try? await client.rpc("meal_plan_my_access").execute().value
+        let row = try await rows.first
+        // No row and no answer about access: the server does not know meal plans, which is not the same as having none.
+        guard row != nil || access != nil else { return nil }
+        return FoundMealPlan(row: row, allowed: access?.allowed ?? true)
+    }
+
+    /// `revision` is the one the plan was changed from. An older one is refused with the newest plan.
+    func saveMealPlan(_ change: PlanRecord.Change, revision: Int) async throws -> PlanReply {
+        assertRemoteMutationAllowed()
+        guard let client else { throw APEXServiceError.configurationMissing }
+        struct Params: Encodable { let p_id: UUID; let p_revision: Int; let p_plan: JSONValue }
+        struct Reply: Decodable { let accepted: Bool; let row: PlanRow? }
+        do {
+            let reply: Reply = try await client.rpc("save_meal_plan", params: Params(
+                p_id: change.id, p_revision: revision, p_plan: change.plan)).execute().value
+            if reply.accepted, let row = reply.row { return .saved(row) }
+            return .refused(reply.row)
+        } catch let error as PostgrestError where error.message == "premium_required" {
+            return .closed
+        }
+    }
+
+    func endMealPlan(_ id: UUID) async throws {
+        assertRemoteMutationAllowed()
+        guard let client else { throw APEXServiceError.configurationMissing }
+        try await client.rpc("end_meal_plan", params: ["p_id": id.uuidString]).execute()
     }
 
     /// A run without its track. Every edit moves `updated_at`; a removed route, marathon day or shoe only
