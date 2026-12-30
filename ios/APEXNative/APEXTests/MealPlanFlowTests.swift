@@ -126,6 +126,16 @@ final class MealPlanFlowTests: XCTestCase {
         XCTAssertNil(MealPlanFlow.tended(next, today: today, known, book).goesOnUntil)
     }
 
+    func testSomeoneElseAtDinnerOrOneToolMoreLeavesTheWeek() throws {
+        let known = facts(at: "09:00"), book = try book(), plan = try week(known)
+        func days(_ change: (inout MealPlan.Answers) -> Void) -> [String: [String: MealPlan.Dish]] {
+            MealPlanFlow.answered(plan, answers(plan, change), today: today, known, book).plan.days
+        }
+        XCTAssertEqual(days { $0.guests = [.init(id: UUID(), name: "", sex: "male", kg: 85, goal: .maintain, level: .moderate)] }, plan.days)
+        XCTAssertEqual(days { $0.appliances.append("grill") }, plan.days)
+        XCTAssertNotEqual(days { $0.appliances = ["kettle"] }, plan.days, "What nobody can cook any more goes")
+    }
+
     func testNewAnswersAreNoPlanThatWentOnByItself() throws {
         let known = facts(at: "09:00"), book = try book(), plan = try week(known)
         let next = MealPlanFlow.answered(plan, answers(plan) { $0.stop = 2 }, today: today, known, book).plan

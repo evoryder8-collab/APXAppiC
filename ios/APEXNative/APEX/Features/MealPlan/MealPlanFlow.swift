@@ -52,12 +52,15 @@ enum MealPlanFlow {
 
     /// The plan with new answers. Its days are filled again in the same step, so a dish with something the person just left out is
     /// never seen again. What was eaten today stays, and so does what they chose, as far as they may still eat it. The other way to
-    /// weigh, tailored or original, keeps every dish.
+    /// weigh, tailored or original, keeps every dish. Someone else at dinner, or one tool more, leaves the week as it is.
     static func answered(_ plan: MealPlan, _ answers: MealPlan.Answers, today: String, _ facts: PlanFacts, _ book: Cookbook) -> PlanWeek.Filled {
         var next = plan, otherwise = answers
         next.answers = answers
         otherwise.way = plan.answers.way
+        otherwise.guests = plan.answers.guests
+        if Set(plan.answers.appliances).isSubset(of: answers.appliances) { otherwise.appliances = plan.answers.appliances }
         if otherwise == plan.answers {
+            guard answers.way != plan.answers.way else { return .init(plan: next) }
             let table = PlanTable(next, facts, book)
             for (spot, planned) in toCome(plan, today: today, facts) where !isUnknown(planned, plan, book) {
                 var planned = planned
