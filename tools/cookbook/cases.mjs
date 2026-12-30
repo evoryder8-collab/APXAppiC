@@ -176,6 +176,8 @@ function questions() {
   ask('half a tin and half a pot', 'openPacks', { plan: shop, day: D[2] }, 'packs')
   ask('too old to use', 'openPacks', { plan: shop, day: '2027-01-12' }, 'packs')
   ask('a shopping list', 'shoppingList', { plan: shop, from: D[0], days: 7 }, 'packs')
+  const breakfast = { ...newPlan(MAN), days: { [D[0]]: { breakfast: plate('AR178', [['greek2', 280], ['granola', 40], ['saltine', 20], ['naan', 90], ['ravioli_ricotta', 125]]) } } }
+  ask('granola and crackers with milk inside do not lie with the yoghurt', 'shoppingList', { plan: breakfast, from: D[0], days: 1 })
 
   ask('how many days a dish keeps', 'keeps', { dishes: ['ME06', 'TH08', 'RO103', 'IT145'] })
   ask('a pot counts once', 'dayMinutes', { plan: shop, days: D })
