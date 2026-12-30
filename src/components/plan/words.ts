@@ -164,7 +164,7 @@ const th: PlateWords = {
   aDay: ' นาทีต่อวัน', score: 'คะแนนประหยัดเวลา',
   eats: { self: ['สำหรับ', 'คุณ', ''], guest: ['สำหรับ', 'คนอื่น', ''], both: ['สำหรับ', 'คุณทั้งสองคน', ''] },
   ways: { original: 'สูตรต้นตำรับ', tailored: 'ปรับตามเป้าหมาย' }, waysLabel: 'วิธีคิดปริมาณ',
-  work: (minutes, serves) => serves > 1 ? `ลงมือ ${minutes} ได้ ${serves} ที่` : `ลงมือ ${minutes}`, ready: (time) => `เสร็จใน ${time}`,
+  work: (minutes, serves) => serves > 1 ? `ลงมือ ${minutes} ได้ ${serves} ที่` : `ลงมือ ${minutes}`, ready: (time) => `เสร็จ\u2060ใน ${time}`,
   time: (minutes) => clock(minutes, { min: 'นาที', hour: 'ชม.', day: (count) => `${count} วัน` }),
   protein: (grams) => `โปรตีน ${grams} ก.`, kcal: (count) => `${count} แคลอรี`, gram: 'ก.',
   ingredients: 'ส่วนผสม', recommend: 'แนะนำให้หน่อย',
