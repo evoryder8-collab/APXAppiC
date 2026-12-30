@@ -40,6 +40,8 @@ struct IngredientRow: View {
         .padding(.vertical, 10)
         .frame(minHeight: 60)
         .overlay(alignment: .bottom) { if !isLast { Rectangle().fill(PlateColor.line).frame(height: 1) } }
+        // "Fit the rest" moves many rows at once, and only the one under the finger may be felt.
+        .sensoryFeedback(trigger: grams) { _, _ in isSet ? .selection : nil }
     }
 
     private var label: some View {
@@ -68,7 +70,6 @@ struct IngredientRow: View {
         }
         .buttonStyle(.plain)
         .buttonRepeatBehavior(.enabled)
-        .sensoryFeedback(.selection, trigger: grams)
         .accessibilityLabel(language.format(label, name))
     }
 }

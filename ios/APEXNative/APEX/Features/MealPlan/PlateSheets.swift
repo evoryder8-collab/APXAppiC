@@ -223,10 +223,10 @@ struct PlateEquipment: View {
     let model: PlateModel
 
     var body: some View {
-        let has = model.plan.answers.kitchen
+        let has = model.plan.answers.appliances
         PlatePage(title: language.text("What is in your kitchen?")) {
             PlateWrap(isCentred: false) {
-                ForEach(PlateExtras.appliances, id: \.self) { each in
+                ForEach(Cookbook.appliances, id: \.self) { each in
                     Button(language.text(PlateExtras.names[each] ?? each)) {
                         model.choose(appliances: has.contains(each) ? has.filter { $0 != each } : has + [each])
                     }

@@ -31,6 +31,22 @@ final class PlateServingTests: XCTestCase {
         }
     }
 
+    func testTheSecondPhotoOfAStopIsForThoseWhoCannotEatTheFirst() throws {
+        let whole = try XCTUnwrap(book), first = try XCTUnwrap(whole.dishes.first { $0.photo == "thai-1" }), foods = first.foods.map(\.food)
+        let answers = MealPlan.Answers(kitchens: ["thai"]), plan = MealPlan(answers: answers, madeFor: Self.facts.goal, seed: 1)
+        // Any other dish of this stop that does without one food of the first plays the second one.
+        var other = try XCTUnwrap(PlanTable(plan, Self.facts, whole).more(at: 1, not: first.id).first { dish in
+            dish.kitchen == "thai" && ["lunch", "dinner"].contains(dish.meal) && !foods.allSatisfy(Set(dish.foods.map(\.food)).contains)
+        })
+        other.photo = "thai-1v"
+        let missing = try XCTUnwrap(foods.first { !other.foods.map(\.food).contains($0) })
+        let both = Cookbook(foods: whole.foods, dishes: whole.dishes.map { $0.id == other.id ? other : $0 }, kitchens: whole.kitchens, steps: whole.steps)
+        XCTAssertEqual(PlanTable(plan, Self.facts, both).dish(at: 1, Self.day, "dinner")?.dish.photo, "thai-1")
+        var facts = Self.facts
+        facts.hidden = [missing]
+        XCTAssertEqual(PlanTable(plan, facts, both).dish(at: 1, Self.day, "dinner")?.dish.photo, "thai-1v")
+    }
+
     func testADietThePhotosDoNotSuitGetsADishWithoutOneAndSaysWhereItIsFrom() {
         var elsewhere = 0
         for kitchen in book.kitchens {

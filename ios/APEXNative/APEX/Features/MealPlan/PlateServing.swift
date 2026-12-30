@@ -96,13 +96,21 @@ extension PlanTable {
         let goal = PlanGoal.goalOf(day, meal, facts), kind = kind(of: meal), around = Self.kitchensAround(plan.answers, book)
         let here = offered.filter { $0.stop == stop && Self.suits($0, kind) }
         for kitchens in around.chosen.map({ [$0] }) + [around.region, around.others] {
-            let found = here.filter { dish in kitchens.contains { isOf(dish, $0) } }, photos = found.filter { $0.photo != nil }
+            let found = here.filter { dish in kitchens.contains { isOf(dish, $0) } }
             // Pure takes dishes from every kitchen, and its own four stand for it.
-            let own = photos.filter { kitchens.contains($0.kitchen) }, first = own.isEmpty ? photos.isEmpty ? found : photos : own
+            let own = Self.rather(found.filter { $0.photo != nil }) { kitchens.contains($0.kitchen) }
+            // A second photo of a stop ends in "v" and is for those who cannot eat the first.
+            let photos = Self.rather(own) { $0.photo?.hasSuffix("v") == false }, first = photos.isEmpty ? found : photos
             guard let dish = first.count == 1 ? first[0] : best(of: first, goal) else { continue }
             return Shown(dish: dish, from: kitchens.first == around.chosen.first ? nil : dish.kitchen)
         }
         return nil
+    }
+
+    /// Those that are better, or all while none is.
+    private static func rather(_ dishes: [Cookbook.Dish], _ isBetter: (Cookbook.Dish) -> Bool) -> [Cookbook.Dish] {
+        let better = dishes.filter(isBetter)
+        return better.isEmpty ? dishes : better
     }
 
     /// The best fit of a few likely ones. Weighing takes some milliseconds a dish, so the plain recipe sorts them first.

@@ -162,7 +162,7 @@ final class PlateModel {
 
     func choose(appliances: [String]) {
         unpick()
-        change { $0.kitchen = appliances }
+        change { $0.appliances = appliances }
     }
 
     func choose(_ way: MealPlan.Way) {

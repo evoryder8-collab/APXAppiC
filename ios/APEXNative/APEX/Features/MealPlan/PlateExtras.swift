@@ -10,7 +10,6 @@ struct PlateExtras: View {
     let advantage: Int
     let open: (PlateView.Sheet) -> Void
 
-    static let appliances = ["kettle", "microwave", "hob", "oven", "grill", "air_fryer", "rice_cooker", "blender"]
     static let names = [
         "kettle": "Kettle", "microwave": "Microwave", "hob": "Hob", "oven": "Oven", "grill": "Grill", "air_fryer": "Air fryer",
         "rice_cooker": "Rice cooker", "blender": "Blender",
@@ -70,7 +69,7 @@ struct PlateExtras: View {
     }
 
     private var equipment: String {
-        let has = Self.appliances.filter(model.plan.answers.kitchen.contains).compactMap { Self.names[$0] }
+        let has = Cookbook.appliances.filter(model.plan.answers.appliances.contains).compactMap { Self.names[$0] }
         guard !has.isEmpty else { return language.text("What is in your kitchen?") }
         let keepsCapital = language.language == .german || language.language == .swissGerman
         return language.format("Your kitchen has %@", say.list(has.map { keepsCapital ? language.text($0) : language.lowercased($0) }))
