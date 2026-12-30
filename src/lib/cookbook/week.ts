@@ -82,14 +82,14 @@ export function fillPlan(plan: MealPlan, from: string, days: number, facts: Plan
 /** Takes out what must not stay: a dish the cookbook no longer has, one that holds something the person now leaves out, one
  * nobody touched with a food that was hidden since, and the second half of a pot that is no longer cooked. */
 function withoutLost(plan: MealPlan, from: string, facts: PlanFacts, book: Cookbook): MealPlan {
-  const table = setTable(plan, facts, book), days = { ...plan.days }, none = new Set<string>(), gone = new Set([...facts.hidden ?? [], ...table.away])
+  const table = setTable(plan, facts, book), days = { ...plan.days }, none = new Set<string>()
   for (const day of Object.keys(days).filter((day) => day >= from).sort(inOrder)) {
     const kept: MealPlan['days'][string] = {}
     for (const meal of MEALS) {
       const planned = days[day][meal], dish = planned && table.dish(planned.dish)
       if (!planned || !dish || !mayEat(dish, plan.answers, none, book)) continue
       if (planned.from && !MEALS.some((each) => days[planned.from!]?.[each]?.dish === planned.dish)) continue
-      const hidden = planned.mine || planned.hand ? none : gone
+      const hidden = planned.mine || planned.hand ? none : table.hidden
       if (planned.foods.every(([key]) => !book.foods[key] || mayEat({ ...dish, foods: [[key, 1]] }, plan.answers, hidden, book))) kept[meal] = planned
     }
     days[day] = kept
@@ -139,7 +139,10 @@ function fillWeek(plan: MealPlan, first: string, days: number, today: boolean, f
         const stops = plans.get(meal)![i]
         wants.push({ slot, stops, kind: kindOf(meal, enabled) })
         const pot = slotAt.get(`${addDays(day, -1)}|dinner`)
-        if (meal === 'lunch' && answers.stop > 0 && stops[0] === 0 && pot !== undefined) slot.pot = pot
+        // Yesterday may have been cooked before the person left something out.
+        const cooked = pot === undefined ? undefined : slots[pot].kept
+        const mayFinish = !cooked || mayEat({ ...cooked.dish, foods: [...cooked.dish.foods, ...cooked.plate.foods] }, answers, table.hidden, book)
+        if (meal === 'lunch' && answers.stop > 0 && stops[0] === 0 && pot !== undefined && mayFinish) slot.pot = pot
       }
       slotAt.set(`${day}|${meal}`, slots.push(slot) - 1)
     }

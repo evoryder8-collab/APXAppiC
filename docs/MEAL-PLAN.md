@@ -126,7 +126,8 @@ The names are the same in both languages; Swift puts them into enums `PlanPlate`
 - Kitchens: the first one counts most. When it is thin at this stop, the second fills up (`second_kitchen`), and only
   then dishes from the same region.
 - Cook once, eat twice (`cook_twice`): a dish that serves two or more may return as tomorrow's lunch, never later. The
-  minutes count once.
+  minutes count once. Yesterday's pot only counts while the person may still eat all of it: today's answers and hidden foods
+  are asked again, for the dish and for every food on that plate.
 - Training day (`training_day`): carbs in the meal before, protein in the meal after, nothing heavy right before.
 - Open packs (`leftover`): see Shopping.
 - Limits per day: kcal within 5 % of the target, protein reaches the aim, 25 g fibre, 400 g vegetables and fruit, salt
