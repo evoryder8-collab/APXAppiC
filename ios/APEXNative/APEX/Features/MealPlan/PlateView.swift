@@ -52,7 +52,8 @@ struct PlateView: View {
 
     var body: some View {
         GeometryReader { room in
-            let size = min(room.size.width * 0.9, room.size.height * 0.36, 420)
+            // On a short phone the plate gives way, so the slider that changes it is in sight.
+            let size = min(room.size.width * 0.9, room.size.height * 0.36, max(168, room.size.height - 420), 420)
             ScrollViewReader { page in
                 ScrollView {
                     VStack(spacing: 0) {

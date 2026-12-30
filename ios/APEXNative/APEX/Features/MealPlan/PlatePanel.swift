@@ -66,7 +66,15 @@ private struct PlateNumber: View {
     var unit = ""
 
     var body: some View {
-        (Text(text).font(APEXFont.display(27, cap: 40)) + Text(unit).font(APEXFont.display(16, cap: 24)))
+        // "20 min am Tag" is wider than "25 min a day", and a number is never cut off. Both numbers keep one height and one baseline.
+        ZStack(alignment: Alignment(horizontal: .center, vertical: .lastTextBaseline)) {
+            Text(verbatim: "0").font(APEXFont.display(27, cap: 40)).hidden()
+            ViewThatFits(in: .horizontal) { ForEach([27.0, 22, 18], id: \.self) { number($0) } }
+        }
+    }
+
+    private func number(_ size: CGFloat) -> some View {
+        (Text(text).font(APEXFont.display(size, cap: size * 1.48)) + Text(unit).font(APEXFont.display(size * 0.6, cap: size * 0.9)))
             .monospacedDigit()
             .lineLimit(1)
             .contentTransition(reduceMotion ? .identity : .numericText(value: Double(value)))
