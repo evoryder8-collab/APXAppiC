@@ -11,7 +11,8 @@ This is the reference for the iPhone app and the website. Both read the same fil
 2. **Nothing clever happens silently.** Every automatic act carries a `PlanReason`. One plain line on the spot
    says why, and a tap on it opens the matching guide page. A test fails when a reason has no page.
 3. **Real dishes, real photographs.** No invented mixes. A dish without a photo shows none, never a drawing.
-   Where a kitchen has two photographed dinners at one stop, the plate shows the one without `v` to everyone who may eat it.
+   The plate shows the first of these the person may eat: the main dinner of the place (`photo` is `<kitchen>-<stop>`), its
+   second one (`<kitchen>-<stop>v`), any other dish with a photo (`photo` is the dish id in small letters), any dish.
 4. **What the person set by hand stands.** The app moves the other foods, never that one.
 5. **An unknown allergen counts as "contains".** So a food nobody knows, a scanned one for example, stays in a planned meal
    only while nothing is left out and the diet is everything. A food without a salt value cannot be in a plan.
@@ -30,7 +31,7 @@ This is the reference for the iPhone app and the website. Both read the same fil
 | `shared/cookbook/names/<lang>.json` | names of foods, dishes, kitchens, regions, actions, units, `how`, tips, `cautions` |
 | `shared/cookbook/cases.json` | inputs and expected results, written by the TypeScript engine, checked by Swift |
 | `shared/guide/topics.json`, `shared/guide/<lang>.json` | the guide: order, chapter, reasons, then the words |
-| `public/meal-photos/` | dinners (`<kitchen>-<stop>.avif`, and `<kitchen>-<stop>v.avif` for whoever cannot eat the first), their stencils, the plate, `layers.json` |
+| `public/meal-photos/` | dinners (`<kitchen>-<stop>.avif`, and `<kitchen>-<stop>v.avif` for whoever cannot eat the first), the plate |
 | `src/lib/cookbook/` | types and engine of the website |
 | `ios/APEXNative/APEX/Core/Engine/MealPlan.swift`, `Cookbook.swift`, `Plan*.swift` | types and engine of the iPhone |
 
@@ -231,8 +232,15 @@ with one tap. At the top of the Predefined List stands "From your plan". A habit
 before the plan.
 
 Look: dark frosted glass, luminous gradient in the light of the chosen kitchen, thin crisp edges, never flat, never
-jelly. No halo rings. The light behind the plate gets warmer the more is cooked. The foods of the photo leave and
-arrive one by one. Each stop gives one small tap in the hand. Reduce Motion: a calm fade.
+jelly. No halo rings. The light behind the plate gets warmer the more is cooked. Each stop gives one small tap in the hand.
+
+A photo is only ever seen whole, never a cut piece of one, not even in motion. When the dinner changes, the new photo comes in
+over the old one through one soft edge, 40 % of the plate wide, in 450 ms. It travels the way the slider moved, and to the right for another
+kitchen or "Another one". Both photos show the same plate in the same place, so the plate stands still. Reduce Motion: a fade of 260 ms.
+The last dinner asked for wins, nothing queues. A dish without a photo shows its foods in large words.
+
+A warning stands under the foods wherever a dish can be cooked from: the plate, the ready screen, the open meal of the week and the
+ingredients. It follows the foods on the plate now (`cautions` of the table), so a swap brings it or takes it away. No tap hides it.
 
 ## Guide
 

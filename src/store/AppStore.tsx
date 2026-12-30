@@ -218,7 +218,7 @@ interface StoreValue {
   recordFitnessEvidence: (evidence: NormalizedFitnessEvidence) => void
   mealPlan: StoredPlan
   /** `edit` gets the plan as it stands now, or null when none is running. */
-  changeMealPlan: (edit: (plan: MealPlan | null) => MealPlan) => void
+  changeMealPlan: (edit: (plan: MealPlan | null) => MealPlan | null) => void
   endMealPlan: () => void
   refresh: () => Promise<void>
   refreshAppAccess: (options?: RefreshAppAccessOptions) => Promise<void>

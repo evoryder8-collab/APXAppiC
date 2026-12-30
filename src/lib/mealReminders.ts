@@ -1,7 +1,7 @@
 import { addDays, format, parseISO } from 'date-fns'
 import { displayFoodName, type FoodPreference, type FoodRecord, type LoggedFoodEntry, type LoggedMeal } from './food.ts'
 import type { IntroLanguage } from './introLanguage.ts'
-import { loggedKind, mealBlockLabel, normalizeMealBlockSettings, plannedKind } from './mealBlocks.ts'
+import { loggedKind, mealBlockLabel, normalizeMealBlockSettings, plannedKind, type MealBlockKind } from './mealBlocks.ts'
 import type { AppData, Supplement } from './types.ts'
 import { LAST_MEAL_DAYS, usualMeals } from './usualMeal.ts'
 
@@ -10,6 +10,8 @@ export interface ReminderFoods {
   entries: LoggedFoodEntry[]
   foods: FoodRecord[]
   preferences: FoodPreference[]
+  /** The dish the meal plan has for this meal. The cookbook is only read when a reminder needs its name. */
+  fromPlan?: (day: string, meal: MealBlockKind) => Promise<{ name: string; kcal: number } | null> | null
 }
 
 export interface Reminder {
@@ -17,7 +19,7 @@ export interface Reminder {
   /** Minutes after midnight in the account's time zone. */
   minute: number
   title: string
-  body: () => string
+  body: () => string | Promise<string>
 }
 
 const minutes = (clock: string): number => Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3, 5))
@@ -68,6 +70,8 @@ export function openReminders(data: AppData, food: ReminderFoods, day: string, l
       body: () => {
         const plan = planned(kind)
         if (plan) return `${t('Planned meal')} · ${t(plan.foods || plan.name)}`
+        const dish = food.fromPlan?.(day, kind)
+        if (dish) return dish.catch(() => null).then((found) => found ? t('From your plan: {dish}, {kcal} kcal').replace('{kcal}', String(found.kcal)).replace('{dish}', () => found.name) : t('What are you having?'))
         const usual = usualMeals({
           kind, date: day, owner: data.profile?.user_id ?? null, meals: food.meals, entries: food.entries,
           foods: new Map(food.foods.map((value) => [value.id, value])), preferences: food.preferences,

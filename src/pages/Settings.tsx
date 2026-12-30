@@ -6,6 +6,9 @@ import { useStore } from '../store/AppStore'
 import { isLocalMode } from '../lib/supabase'
 import { ageFrom, validateMeasuredRestingEnergySubmission } from '../lib/nutrition'
 import { todaysNutrition } from '../lib/todaysNutrition'
+import COOKBOOK_SOURCES from '../../shared/cookbook/sources.json'
+import { ChevronRightIcon } from '../components/Icons'
+import { GUIDE_FRAME } from '../components/plan/guideWords'
 import { ReminderSwitch } from '../components/ReminderSwitch'
 import { dailyLogId } from '../lib/ids'
 import { shownWeight, WEIGHT_LIMITS_KG, weightText, weightToKg, weightUnitFromSettings } from '../lib/simpleMode'
@@ -381,6 +384,14 @@ export function Settings() {
             </div>
           )}
         </GlassCard>
+
+        <Link to="/guide" data-no-translate data-guide-entry className="glass flex items-center gap-4 rounded-[28px] p-5">
+          <span className="min-w-0 flex-1">
+            <span className="block font-display text-lg font-bold text-ink">{GUIDE_FRAME[language].title}</span>
+            <span className="mt-1 block text-sm leading-snug font-medium text-ink-soft">{GUIDE_FRAME[language].hint}</span>
+          </span>
+          <ChevronRightIcon className="h-5 w-5 shrink-0 text-ink-soft" />
+        </Link>
 
         <div data-no-translate>
           <GlassCard accent={ACCENTS.ice} className="p-5">
@@ -1078,6 +1089,11 @@ export function Settings() {
               <p className="mt-3 text-[11px] font-medium leading-relaxed text-ink-soft">
                 {t('FITR MAX extracted, normalized and mapped selected source records to reviewed FITR MAX food entries. These changes are by FITR MAX; DTU does not endorse FITR MAX.')}
               </p>
+              <h3 className="mt-5 text-sm font-bold text-ink">{t('The foods of the meal plan')}</h3>
+              <p className="mt-1 text-xs leading-relaxed font-medium text-ink-soft">{t('The values come from these tables. FITR MAX rounded them and took the fibre out of the carbohydrate where a table counts it in. None of these institutions endorses FITR MAX.')}</p>
+              <ul data-no-translate className="mt-2 divide-y divide-emerald-100/80">
+                {COOKBOOK_SOURCES.map(({ name, credit }) => <li key={name} lang="en" className="py-2 text-xs leading-relaxed font-medium break-words text-ink">{credit}</li>)}
+              </ul>
 
               <div className="mt-4 grid gap-2 sm:grid-cols-3">
                 <a
