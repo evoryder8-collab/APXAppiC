@@ -55,7 +55,9 @@ some people get plain cooked breast in it, with the reason `plain_chicken`.
 `caution` on a food is a warning that no answer filters out. Its sentence stands under `cautions` in the names files.
 `broad_beans` (favism), `blood_thinners` (natto), `grapefruit` (also pomelo), `iodine` (kombu, wakame, hijiki and dashi, because
 100 g of the stock hold more iodine than a day needs; a sheet of nori does not count), `vitamin_a` (liver and what is made of it)
-and `choking` (whole nuts, popcorn, sticky rice cakes). A caution belongs to the food and never to a dish or a note.
+and `choking` (whole nuts, popcorn, sticky rice cakes). `table.cautions(foods)` and `book.cautions(of:)` give those of the foods
+that lie on the plate now, after every swap and with everything that lies next to it, each once and always in the same order. The
+screens show them all. An English `note` never repeats one, because only English readers would see it.
 
 `pack`: grams the shop sells and the days it keeps once open, only for foods bought in a pack that is often left half full:
 tins, yoghurt, cheese, cream, coconut milk, fresh herbs, a cabbage. Not for rice, oil, spices.

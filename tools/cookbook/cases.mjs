@@ -12,6 +12,7 @@ import { brokenWeek, countPlate, helpsFor } from '../../src/lib/cookbook/limits.
 import { addDays, daysBetween, dice, inOrder, round } from '../../src/lib/cookbook/numbers.ts'
 import { measure, refitPlate, replaceFood, servePlate, sharePlate, totals, verdict } from '../../src/lib/cookbook/plate.ts'
 import { openPacks, shoppingList } from '../../src/lib/cookbook/shopping.ts'
+import { setTable } from '../../src/lib/cookbook/table.ts'
 import { clearPlan, dayMinutes, fillPlan } from '../../src/lib/cookbook/week.ts'
 import { mealsOf, newPlan } from './people.mjs'
 
@@ -49,6 +50,12 @@ export const CALLS = {
   mayEat: ({ dishes, answers, hidden }, { book, find }) => dishes.map((id) => mayEat(dishFor(find(id), answers, book), answers, new Set(hidden), book)),
   canCook: ({ dishes, answers }, { find }) => dishes.map((id) => canCook(find(id), answers)),
   sidesFor: ({ dish, answers, hidden }, { book, find }) => sidesFor(dishFor(find(dish), answers, book), answers, new Set(hidden), book),
+  /** The warnings of a dish, and again after every swap. */
+  cautions: ({ dish, swaps }, { book, find }) => {
+    const table = setTable(newPlan(MAN), facts(MAN), book), plates = [find(dish)]
+    for (const [food, other] of swaps) plates.push(replaceFood(plates.at(-1), food, other, book).dish)
+    return plates.map(({ foods }) => table.cautions(foods))
+  },
   countPlate: ({ foods }, { book }) => countPlate(foods, book),
   brokenWeek: ({ plan, last, facts }, { book }) => brokenWeek(plan, last, facts, book),
   helpsFor: ({ limits, plan, facts }) => limits.map((limit) => helpsFor(limit, plan, facts)),
@@ -131,6 +138,9 @@ function questions() {
   ask('one pot for two', 'sharePlate', { dish: 'ME06', goals: [DINNER, SMALL], ...tailored })
   ask('no sardines: tuna', 'replaceFood', { dish: 'ME06', food: 'sardine_oil', other: { key: 'tuna' } })
   ask('no sardines: something scanned, which may hold anything', 'replaceFood', { dish: 'ME06', food: 'sardine_oil', other: { key: 'scan:1', food: { id: 'scan:1', kcal: 180, protein: 24, carbs: 2, fat: 8, salt: 1.1, fibre: 0, source: 'label' } } })
+  ask('natto comes in with its caution and leaves with it', 'cautions', { dish: 'KR306', swaps: [['tofu', 'natto'], ['natto', 'egg']] })
+  ask('orange for grapefruit, and the pecans still warn', 'cautions', { dish: 'TX114', swaps: [['grapefruit', 'orange']] })
+  ask('nothing to warn of until liver comes in', 'cautions', { dish: 'ME06', swaps: [['sardine_oil', 'calf_liver']] })
   ask('kitchen measures', 'measure', { amounts: [['egg', 110], ['egg', 55], ['chickpeas_tin', 120], ['bread', 80], ['olive_oil', 7], ['tomato', 130], ['rice_cooked', 200]] })
 
   ask('bought chicken gives way to plain breast', 'dishFor', { dish: 'RO103', answers: who({ leaveOut: ['mustard'] }) })

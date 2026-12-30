@@ -57,6 +57,8 @@ test('every food that needs a caution has it, and every language has the sentenc
     assert.deepEqual(Object.keys(cautions), [...CAUTIONS], language)
     assert.match(cautions.broad_beans, /G6PD/, language)
   }
+  // A note is English only, and it stays when the food is swapped away.
+  assert.deepEqual(wrongDishes(({ note = '' }) => /favism|G6PD|blood thinner|warfarin|medicine|iodine|thyroid|vitamin A\b|\bchok|under five/i.test(note)), [])
 })
 
 test('no name calls the roast chicken bought', () => {

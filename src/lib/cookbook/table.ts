@@ -5,6 +5,7 @@ import { learnHand, learnSwaps } from './learn.ts'
 import { round } from './numbers.ts'
 import { lessSalt, servePlate, type Fixed, type Plate } from './plate.ts'
 import type { Cookbook, CookbookDish, Goal, MealPlan, PlanMeal, PlannedDish, PlanReason, Stop } from './types'
+import { CAUTIONS, type Caution } from './types.ts'
 
 /** Everything about one person's table that the functions of a plan share. Made anew for every call and never kept. */
 export type Table = {
@@ -16,6 +17,8 @@ export type Table = {
   /** Foods that stopped coming because they were swapped away. */
   away: string[]
   dish: (id: string) => CookbookDish | undefined
+  /** The warnings of what lies on the plate now, each once and always in the same order. */
+  cautions: (foods: PlannedDish['foods']) => Caution[]
   /** Pure offers its own dishes and every pure one of the others. */
   isOf: (dish: CookbookDish, kitchen: string) => boolean
   /** Weighs a dish with the hand the plan has learned. */
@@ -41,6 +44,7 @@ export function setTable(plan: MealPlan, facts: PlanFacts, book: Cookbook): Tabl
     offered: [...mine.values()].filter((dish) =>
       !swaps.dishes.includes(dish.id) && canCook(dish, answers) && mayEat(dish, answers, hidden, book)),
     dish: (id) => mine.get(id),
+    cautions: (foods) => CAUTIONS.filter((caution) => foods.some(([key]) => book.foods[key]?.caution === caution)),
     isOf: (dish, kitchen) => dish.kitchen === kitchen || (kitchen === 'pure' && pure.has(dish.id)),
     serve(dish, goal, own) {
       const way = own?.way ?? answers.way, order = { way, sides: sidesFor(dish, answers, hidden, book), book }
