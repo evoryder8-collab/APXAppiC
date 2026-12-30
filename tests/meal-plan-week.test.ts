@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { dishFor, isPure, mayEat } from '../src/lib/cookbook/eater.ts'
+import { dishFor, isPure, keeps, mayEat } from '../src/lib/cookbook/eater.ts'
 import type { EatenMeal, PlanFacts } from '../src/lib/cookbook/goal.ts'
 import { brokenWeek, countDay } from '../src/lib/cookbook/limits.ts'
 import { addDays } from '../src/lib/cookbook/numbers.ts'
 import { MEALS } from '../src/lib/cookbook/shopping.ts'
 import type { Cookbook, MealPlan, PlanAnswers, PlannedDish } from '../src/lib/cookbook/types.ts'
-import { clearPlan, dayMinutes, fillPlan, keeps } from '../src/lib/cookbook/week.ts'
+import { clearPlan, dayMinutes, fillPlan } from '../src/lib/cookbook/week.ts'
 import { dayOf, mealsOf, newPlan } from '../tools/cookbook/people.mjs'
 import { standIn } from '../tools/cookbook/stand-in.mjs'
 
@@ -160,6 +160,16 @@ test('a dish that is gone, or that holds what the person now leaves out, is repl
   const careful = fillPlan({ ...plan, answers: { ...plan.answers, leaveOut: ['milk', 'gluten'] } }, first, 7, facts, book).plan
   assert.equal(planned(careful).length, 28)
   for (const { foods } of planned(careful)) for (const [key] of foods) assert.ok(!book.foods[key].tags.some((tag) => tag === 'milk' || tag === 'gluten'), key)
+})
+
+test('a food that was hidden since leaves the meals nobody touched', () => {
+  const { plan, facts } = week(man, { stop: 1, kitchens: ['italian'] }), holds = (each: PlannedDish) => each.foods.some(([key]) => key === 'tomato')
+  const [mine, other] = planned(plan).filter((each) => holds(each) && !each.from)
+  const chosen: MealPlan = { ...plan, days: { ...plan.days, [mine.day]: { ...plan.days[mine.day], [mine.meal]: { ...plan.days[mine.day][mine.meal]!, mine: true } } } }
+  const { plan: after } = fillPlan(chosen, first, 7, { ...facts, hidden: ['tomato'] }, book)
+  assert.ok(other)
+  assert.deepEqual(planned(after).filter(holds).filter(({ from }) => !from).map(({ day, meal }) => [day, meal]), [[mine.day, mine.meal]])
+  assert.equal(planned(after).length, 28)
 })
 
 test('when the goal moves the dishes stay and their grams follow, and a small step moves nothing', () => {

@@ -116,8 +116,10 @@ test('Recommend me hides an answer nobody can cook for this person, and says not
 
 test('in a Pure plan every offer is pure, down to what lies next to it', () => {
   const pure = week({ kitchens: ['pure'], stop: 1 })
-  const all = [recommend(pure, day, 'dinner', undefined, [], facts, book).pick!, tonight(pure, day, 'dinner', 0, facts, book)!, ...alternatives(pure, day, 'dinner', facts, book), ...alternatives(pure, day, 'snack', facts, book)]
-  assert.ok(all.length > 10)
+  const all = ['2027-01-04', '2027-01-06', '2027-01-08'].flatMap((on) => (['lunch', 'dinner', 'snack'] as const).flatMap((meal) => [
+    recommend(pure, on, meal, undefined, [], facts, book).pick, ...([0, 1, 2, 3] as const).map((stop) => tonight(pure, on, meal, stop, facts, book)), ...alternatives(pure, on, meal, facts, book),
+  ])).filter((each) => each !== null)
+  assert.ok(all.length > 100)
   for (const { planned } of all) for (const [key] of planned.foods) assert.ok(book.foods[key].pure, `${planned.dish} ${key}`)
 })
 

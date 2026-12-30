@@ -103,10 +103,10 @@ export function tonight(plan: MealPlan, day: string, meal: PlanMeal, stop: Stop,
   const table = setTable(plan, facts, book), goal = goalOf(day, meal, facts), kind = kindOf(meal, facts.meals.map((each) => each.meal))
   const now = plan.days[day]?.[meal], dish = now && table.dish(now.dish), hero = heroOf(now?.foods ?? [], book)
   const [chosen, region, others] = kitchensAround(plan.answers, book)
-  const own = dish && dish.kitchen !== 'own' ? [dish.kitchen, ...chosen] : chosen
+  const home = chosen[0] === 'pure' || !dish || dish.kitchen === 'own' ? chosen[0] : dish.kitchen
   const away = (each: CookbookDish) => {
     const { key, sort } = heroOf(each.foods, book)
-    const kitchen = table.isOf(each, own[0]) ? 0 : chosen.some((id) => table.isOf(each, id)) ? 1 : region.includes(each.kitchen) ? 2 : others.includes(each.kitchen) ? 3 : 9
+    const kitchen = table.isOf(each, home) ? 0 : chosen.some((id) => table.isOf(each, id)) ? 1 : region.includes(each.kitchen) ? 2 : others.includes(each.kitchen) ? 3 : 9
     return kitchen + (key === hero.key ? 0 : sort === hero.sort ? 0.2 : 0.8) - (each.photo ? 0.1 : 0)
   }
   const near = table.offered.filter((each) => suits(each, kind) && each.stop === stop && each.id !== now?.dish)

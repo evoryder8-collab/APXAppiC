@@ -5,14 +5,14 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { alternatives, bend, recommend, tonight } from '../../src/lib/cookbook/day.ts'
-import { canCook, dishFor, isPure, mayEat, sidesFor } from '../../src/lib/cookbook/eater.ts'
+import { canCook, dishFor, isPure, keeps, mayEat, sidesFor } from '../../src/lib/cookbook/eater.ts'
 import { goalOf, mealGoal, stillToCome } from '../../src/lib/cookbook/goal.ts'
 import { habit, learnHand, learnSwaps } from '../../src/lib/cookbook/learn.ts'
 import { brokenWeek, countPlate, helpsFor } from '../../src/lib/cookbook/limits.ts'
 import { addDays, daysBetween, dice, inOrder, round } from '../../src/lib/cookbook/numbers.ts'
 import { measure, refitPlate, replaceFood, servePlate, sharePlate, totals, verdict } from '../../src/lib/cookbook/plate.ts'
 import { openPacks, shoppingList } from '../../src/lib/cookbook/shopping.ts'
-import { clearPlan, dayMinutes, fillPlan, keeps } from '../../src/lib/cookbook/week.ts'
+import { clearPlan, dayMinutes, fillPlan } from '../../src/lib/cookbook/week.ts'
 import { mealsOf, newPlan } from './people.mjs'
 
 const file = new URL('../../shared/cookbook/cases.json', import.meta.url)

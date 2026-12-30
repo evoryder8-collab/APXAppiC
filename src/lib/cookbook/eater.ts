@@ -90,3 +90,9 @@ export function sidesFor(dish: CookbookDish, answers: Eats & Pick<PlanAnswers, '
     return dish.mood !== 'sweet' || (food.kind !== 'starch' && !SAVOURY_SIDES.includes(key))
   })
 }
+
+/** A dish keeps two days, one with rice, and nothing that is eaten raw keeps at all. */
+export function keeps(dish: CookbookDish, book: Foods): number {
+  if (dish.raw || dish.serves < 2 || dish.stop === 0) return 0
+  return dish.foods.some(([key]) => book.foods[key]?.family === 'rice') ? 1 : 2
+}

@@ -1,5 +1,5 @@
-/** Stand-in for the food tags `red processed whole oily sweet ultra fruit`, for `pack`, `pure` and `mood`, until the real
- * ones are in shared/cookbook. Guessed from the food keys, good enough to try the engine and never shipped. */
+/** Stand-in for the food tags `red processed whole oily sweet ultra fruit`, for `pack`, `pure` and `mood`, each until the real
+ * one is in shared/cookbook. Guessed from the food keys, good enough to try the engine and never shipped. */
 const RED = /beef|veal|pork|lamb|goat|calf|sirloin|flank|strip_raw|skirt|reindeer|moose|venison|merguez|chorizo|ham|bacon|salami|sausage|sucuk|wienerli|kasseler|char_siu|lard|cha_lua|corned|pastirma|bresaola|luganighe|jamon|mortadella/
 const PROCESSED = /ham|sausage|salami|chorizo|sucuk|wienerli|bacon|bresaola|dried_beef|pastirma|turkey_sliced|jamon|mortadella|corned|kasseler|cha_lua|luganighe|saucisson|gammon|liver_paste|merguez|pudding|haggis|duck_smoked|cold/
 const WHOLE = /whole|rugbrod|rye|oat|bulgur|quinoa|buckwheat|barley|millet|injera|fonio|spelt|brown|freekeh|teff|soba|corn_tortilla|crispbread|muesli|dark/
@@ -15,30 +15,35 @@ const IMPURE = /rot_|rotisserie|shop|smoked|broth|bouillon|stock|sauce|bread|bag
 const SOUP = /soup|broth|stew|congee|chowder|borscht|ciorb/i, GRILL = /grill|barbecue|skewer|kebab|steak/i, FRESH = /salad|bowl|raw|cold|wrap|roll|fresh/i
 
 export function standIn(book, names) {
-  if (Object.values(book.foods).some((food) => food.tags.includes('red'))) return book
+  const all = Object.values(book.foods), tagged = all.some((food) => food.tags.includes('red')), packed = all.some((food) => food.pack), known = all.some((food) => food.pure)
   const foods = Object.fromEntries(Object.entries(book.foods).map(([key, food]) => {
-    const meat = food.tags.some((tag) => ['meat', 'beef', 'pork'].includes(tag)), fruit = FRUIT.test(key) && food.tags.includes('veg')
-    const tags = food.tags.filter((tag) => tag !== 'veg' || (!fruit && !NOT_VEG.test(key)))
-    const add = (tag, yes) => { if (yes) tags.push(tag) }
-    add('fruit', fruit)
-    add('red', meat && (RED.test(key) || food.tags.includes('beef') || food.tags.includes('pork')) && !/turkey|chicken/.test(key))
-    add('processed', meat && PROCESSED.test(key) && food.state !== 'raw')
-    add('whole', WHOLE.test(key) && food.kind === 'starch')
-    add('oily', food.tags.includes('fish') && OILY.test(key) && food.kind === 'protein')
-    add('sweet', SWEET.test(key))
-    add('ultra', ULTRA.test(key))
-    const pack = TIN.test(key) ? { grams: food.unitGrams > 50 ? food.unitGrams : 240, days: 3 } : PACKS.map(([rx, grams, days]) => rx.test(key) && { grams, days }).find(Boolean)
-    const pure = !IMPURE.test(key) && !tags.some((tag) => ['processed', 'sweet', 'ultra', 'alcohol'].includes(tag))
+    const tags = tagged ? food.tags : guessTags(key, food), pack = packed ? food.pack : guessPack(key, food)
+    const pure = known ? food.pure : !IMPURE.test(key) && !tags.some((tag) => ['processed', 'sweet', 'ultra', 'alcohol'].includes(tag))
     return [key, { ...food, tags, ...(pack && { pack }), ...(pure && { pure }) }]
   }))
-  const dishes = book.dishes.map((dish) => {
-    const name = names[dish.id] ?? ''
-    const mood = dish.meal === 'breakfast' || dish.meal === 'snack'
-      ? dish.foods.some(([key, grams]) => (FRUIT.test(key) || SWEET.test(key)) && grams >= 10) ? 'sweet' : 'savoury'
-      : SOUP.test(name) ? 'soup' : GRILL.test(name) ? 'grill' : FRESH.test(name) ? 'fresh' : 'hearty'
-    return { ...dish, mood }
-  })
+  const dishes = book.dishes.some((dish) => dish.mood) ? book.dishes : book.dishes.map((dish) => ({ ...dish, mood: guessMood(dish, names[dish.id] ?? '') }))
   const kitchens = book.kitchens.some((kitchen) => kitchen.id === 'pure') ? book.kitchens
     : [{ id: 'pure', region: 'pure', light: ['#e9f7c8', '#7fd18b'], sides: ['potato', 'rice_cooked', 'banana', 'apple', 'orange', 'greek2', 'walnut', 'almond', 'edamame'] }, ...book.kitchens]
   return { ...book, foods, dishes, kitchens }
+}
+
+function guessTags(key, food) {
+  const meat = food.tags.some((tag) => ['meat', 'beef', 'pork'].includes(tag)), fruit = FRUIT.test(key) && food.tags.includes('veg')
+  const is = {
+    fruit, red: meat && (RED.test(key) || food.tags.includes('beef') || food.tags.includes('pork')) && !/turkey|chicken/.test(key),
+    processed: meat && PROCESSED.test(key) && food.state !== 'raw', whole: WHOLE.test(key) && food.kind === 'starch',
+    oily: food.tags.includes('fish') && OILY.test(key) && food.kind === 'protein', sweet: SWEET.test(key), ultra: ULTRA.test(key),
+  }
+  return [...food.tags.filter((tag) => tag !== 'veg' || (!fruit && !NOT_VEG.test(key))), ...Object.keys(is).filter((tag) => is[tag])]
+}
+
+function guessPack(key, food) {
+  if (TIN.test(key)) return { grams: food.unitGrams > 50 ? food.unitGrams : 240, days: 3 }
+  const pack = PACKS.find(([name]) => name.test(key))
+  return pack && { grams: pack[1], days: pack[2] }
+}
+
+function guessMood(dish, name) {
+  if (dish.meal === 'breakfast' || dish.meal === 'snack') return dish.foods.some(([key, grams]) => (FRUIT.test(key) || SWEET.test(key)) && grams >= 10) ? 'sweet' : 'savoury'
+  return SOUP.test(name) ? 'soup' : GRILL.test(name) ? 'grill' : FRESH.test(name) ? 'fresh' : 'hearty'
 }
