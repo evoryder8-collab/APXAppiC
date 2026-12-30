@@ -6,6 +6,7 @@ struct MealPlanSwap: View {
     @Environment(\.dismiss) private var dismiss
     @State private var language = LanguageState.shared
     @Environment(\.plateLight) private var light
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var offers: [PlanDay.Offer]?
     /// A dish that lacks a tool, until the person says what they want to do.
     @State private var asks: Asked?
@@ -53,7 +54,8 @@ struct MealPlanSwap: View {
                     NoToolCard(missing: asked.missing, anyway: { take(asked.offer) }, have: { take(asked.offer, with: $0) })
                 } footer: {}
             }
-            .apexTransientSheet()
+            // Half a page ends before the second answer on the smallest phone.
+            .apexTransientSheet(textSize.isAccessibilitySize ? .large : .fraction(0.66))
             .modifier(PlateRoomLight(light: light))
         }
         .task {
