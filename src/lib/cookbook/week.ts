@@ -80,17 +80,19 @@ export function fillPlan(plan: MealPlan, from: string, days: number, facts: Plan
 }
 
 /** Takes out what must not stay: a dish the cookbook no longer has, one that holds something the person now leaves out, one
- * nobody touched with a food that was hidden since, and the second half of a pot that is no longer cooked. */
+ * nobody touched with a food that was hidden since, and the second half of a pot that is no longer cooked. A food nobody knows
+ * stays only while the person eats everything. */
 function withoutLost(plan: MealPlan, from: string, facts: PlanFacts, book: Cookbook): MealPlan {
   const table = setTable(plan, facts, book), days = { ...plan.days }, none = new Set<string>()
+  const eatsAll = plan.answers.diet === 'everything' && !plan.answers.leaveOut.length
   for (const day of Object.keys(days).filter((day) => day >= from).sort(inOrder)) {
     const kept: MealPlan['days'][string] = {}
     for (const meal of MEALS) {
       const planned = days[day][meal], dish = planned && table.dish(planned.dish)
-      if (!planned || !dish || !mayEat(dish, plan.answers, none, book)) continue
+      if (!planned || !dish) continue
       if (planned.from && !MEALS.some((each) => days[planned.from!]?.[each]?.dish === planned.dish)) continue
-      const hidden = planned.mine || planned.hand ? none : table.hidden
-      if (planned.foods.every(([key]) => !book.foods[key] || mayEat({ ...dish, foods: [[key, 1]] }, plan.answers, hidden, book))) kept[meal] = planned
+      const foods = eatsAll ? planned.foods.filter(([key]) => book.foods[key]) : planned.foods
+      if (mayEat({ ...dish, foods }, plan.answers, planned.mine || planned.hand ? none : table.hidden, book)) kept[meal] = planned
     }
     days[day] = kept
   }

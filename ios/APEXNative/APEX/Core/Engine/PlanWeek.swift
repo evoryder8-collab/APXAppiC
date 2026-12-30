@@ -76,23 +76,19 @@ enum PlanWeek {
     }
 
     /// Takes out what must not stay: a dish the cookbook no longer has, one that holds something the person now leaves out, one
-    /// nobody touched with a food that was hidden since, and the second half of a pot that is no longer cooked.
+    /// nobody touched with a food that was hidden since, and the second half of a pot that is no longer cooked. A food nobody
+    /// knows stays only while the person eats everything.
     private static func withoutLost(_ plan: MealPlan, _ from: String, _ facts: PlanFacts, _ book: Cookbook) -> MealPlan {
-        let table = PlanTable(plan, facts, book)
+        let table = PlanTable(plan, facts, book), eatsAll = plan.answers.diet == .everything && plan.answers.leaveOut.isEmpty
         var next = plan
         for day in plan.days.keys.filter({ $0 >= from }).sorted(by: PlanNumbers.inOrder) {
             var kept: [String: MealPlan.Dish] = [:]
             for meal in PlanShopping.meals {
-                guard let planned = next.days[day]?[meal], let dish = table.dish(planned.dish),
-                      PlanEater.mayEat(dish, plan.answers, hidden: [], book) else { continue }
+                guard let planned = next.days[day]?[meal], var dish = table.dish(planned.dish) else { continue }
                 if let pot = planned.from, !PlanShopping.meals.contains(where: { next.days[pot]?[$0]?.dish == planned.dish }) { continue }
+                dish.foods = planned.foods.filter { !eatsAll || book.foods[$0.food] != nil }
                 let hidden = planned.mine == true || planned.hand != nil ? [] : table.hidden
-                let fits = planned.foods.allSatisfy { each in
-                    var alone = dish
-                    alone.foods = [MealPlan.Portion(each.food, 1)]
-                    return book.foods[each.food] == nil || PlanEater.mayEat(alone, plan.answers, hidden: hidden, book)
-                }
-                if fits { kept[meal] = planned }
+                if PlanEater.mayEat(dish, plan.answers, hidden: hidden, book) { kept[meal] = planned }
             }
             next.days[day] = kept
         }

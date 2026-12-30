@@ -12,7 +12,8 @@ This is the reference for the iPhone app and the website. Both read the same fil
    says why, and a tap on it opens the matching guide page. A test fails when a reason has no page.
 3. **Real dishes, real photographs.** No invented mixes. A dish without a photo shows none, never a drawing.
 4. **What the person set by hand stands.** The app moves the other foods, never that one.
-5. **An unknown allergen counts as "contains".** A food without a salt value cannot be in a plan.
+5. **An unknown allergen counts as "contains".** So a food nobody knows, a scanned one for example, stays in a planned meal
+   only while nothing is left out and the diet is everything. A food without a salt value cannot be in a plan.
 6. **No blame.** No red number, no "you went over", no praise for eating less, no streak.
 7. **The plan proposes, the log is the truth.** A plan never writes into `logged_meals` by itself.
 
