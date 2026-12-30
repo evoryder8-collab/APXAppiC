@@ -33,6 +33,8 @@ struct Cookbook: Sendable {
         /// Bread or cooked rice that lies next to the food anyway.
         let free: Bool?
         let family: String?
+        /// One thing with nothing added, see "Pure" in docs/MEAL-PLAN.md.
+        let pure: Bool?
         /// What the shop sells, and how many days it keeps once open.
         let pack: Pack?
         let source: String
@@ -57,6 +59,8 @@ struct Cookbook: Sendable {
         let rennet: Bool?
         let broadBeans: Bool?
         let alcohol: Bool?
+        /// What it feels like: soup, fresh, grill, hearty; for breakfast and snacks sweet or savoury.
+        let mood: String?
         let needs: [String]?
         /// Meant to be eaten raw: ceviche, sashimi, tartare.
         let raw: Bool?
