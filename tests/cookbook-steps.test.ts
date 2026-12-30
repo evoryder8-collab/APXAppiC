@@ -14,6 +14,19 @@ const cooked = dishes.flatMap((dish) => {
   const steps = kitchens[dish.kitchen]?.[dish.id]
   return steps ? [{ dish, steps }] : []
 })
+/** Weighed cooked and heated once more, with the reason. Every other food that a step cooks is weighed dry or raw. */
+const cookedAlready: Record<string, string> = {
+  ...Object.fromEntries(['greenbeans', 'corn', 'broccoli', 'cauliflower', 'asparagus', 'brussels_sprouts', 'potato_skin']
+    .map((food) => [food, 'weighs the same raw, frozen and cooked']),
+  ),
+  ...Object.fromEntries(['mussel_cooked', 'shrimp_cooked', 'clam_cooked', 'octopus_cooked', 'tripe_cooked', 'fish_ball', 'turkey_roast',
+    'beef_roast_cold', 'rot_breast', 'gnocchi', 'spaetzli', 'klosse', 'semmelknoedel', 'udon', 'mash', 'toor_dal_cooked', 'quinoa', 'spelt_cooked',
+    'wild_rice_c', 'red_cabbage_c', 'beet_cooked', 'nopal'].map((food) => [food, 'sold cooked'])),
+  egg_boiled: 'boiled first, then laid into the sauce',
+  rice_cooked: 'left over from yesterday, fried or stirred into soup',
+  wood_ear_c: 'only soaked',
+  cassava_leaves_c: 'no table has the raw leaves',
+}
 const animal = ['meat', 'fish', 'crustacean', 'mollusc', 'egg']
 
 /** The foods a step works on. No foods means everything so far. */
@@ -36,7 +49,7 @@ test('a kitchen that has steps has them for every dish', () => {
 test('every step is a known action on foods of its dish', () => {
   for (const { dish, steps } of cooked) {
     const own = new Set(dish.foods.map(([food]) => food))
-    assert.ok(steps.length >= 1 && steps.length <= 7, `${dish.id} has ${steps.length} steps`)
+    assert.ok(steps.length >= 1 && steps.length <= 8, `${dish.id} has ${steps.length} steps`)
     assert.ok(steps[0][1].length > 0, `${dish.id} starts with nothing in the hand`)
     for (const [action, list, minutes, degrees] of steps) {
       assert.ok(actions[action], `${dish.id}: ${action}`)
@@ -62,6 +75,16 @@ test('every raw animal food is cooked through unless the dish is meant to be eat
   assert.deepEqual(raw.filter((id) => !known.has(id)), [])
 })
 
+test('what a step cooks is weighed dry or raw', () => {
+  for (const { dish, steps } of cooked) {
+    for (const [action, list] of steps) {
+      if (!actions[action].cooks) continue
+      const done = list.filter((food) => foods[food].state === 'cooked' && !(food in cookedAlready && action !== 'cook_rice'))
+      assert.deepEqual(done, [], `${dish.id}: ${action} cooks what is cooked already`)
+    }
+  }
+})
+
 test('dry beans boil and roots that are poisonous raw are cooked', () => {
   for (const { dish, steps } of cooked) {
     const done = isCooked(steps)
@@ -71,7 +94,7 @@ test('dry beans boil and roots that are poisonous raw are cooked', () => {
     for (const [food] of dish.foods) {
       // Sattu is roasted already. Split moong soaked overnight is the one pulse that is eaten uncooked (kosambari).
       if (food === 'sattu' || (food === 'moong_dal_dry' && soaked.has(food))) continue
-      if (/^(kidney|pinto|black_beans|white_beans|butter_beans|beans).*_dry$/.test(food)) assert.ok(boiled.has(food), `${dish.id}: boil ${food}`)
+      if (/^(kidney|pinto|borlotti|brown_beans|black_beans|white_beans|butter_beans|beans).*_dry$/.test(food)) assert.ok(boiled.has(food), `${dish.id}: boil ${food}`)
       else if (foods[food].kind === 'pulse' && foods[food].state === 'dry') assert.ok(done.has(food) || fried.has(food), `${dish.id}: cook ${food}`)
       if (/^(cassava|taro_raw|yam_raw|potato_raw)$/.test(food)) assert.ok(done.has(food), `${dish.id}: cook ${food}`)
     }
