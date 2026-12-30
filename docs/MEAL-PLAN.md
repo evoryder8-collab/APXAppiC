@@ -26,7 +26,7 @@ This is the reference for the iPhone app and the website. Both read the same fil
 | `shared/cookbook/steps.json` | dish id to its cooking steps (`CookbookStep[]`), joined from `tools/cookbook/steps/<kitchen>.json` |
 | `shared/cookbook/kitchens.json` | thirty kitchens and Pure, their region, light and what lies next to a dish |
 | `shared/cookbook/actions.json` | cooking actions: id to the appliance they need and whether they cook food through |
-| `shared/cookbook/names/<lang>.json` | names of foods, dishes, kitchens, regions, actions, units, `how`, tips |
+| `shared/cookbook/names/<lang>.json` | names of foods, dishes, kitchens, regions, actions, units, `how`, tips, `cautions` |
 | `shared/cookbook/cases.json` | inputs and expected results, written by the TypeScript engine, checked by Swift |
 | `shared/guide/topics.json`, `shared/guide/<lang>.json` | the guide: order, chapter, reasons, then the words |
 | `public/meal-photos/` | dinners (`<kitchen>-<stop>.avif`, and `<kitchen>-<stop>v.avif` for whoever cannot eat the first), their stencils, the plate, `layers.json` |
@@ -42,6 +42,17 @@ Allergens: `gluten crustacean egg fish peanut soy milk nuts celery mustard sesam
 `meat beef pork fish veg fruit honey alcohol rennet favism`. For the limits: `red` (beef, pork, lamb, goat, veal), `processed`
 (ham, sausage, salami, dried meat, sliced turkey), `whole` (whole grain), `oily` (oily fish), `sweet` (its sugar is added or free
 sugar), `ultra` (highly processed). `veg` and `fruit` count towards the 400 g; potatoes, pulses and juice do not.
+
+A shop food carries every allergen, and pork or beef, that about one product in ten of its kind holds; for peanut and nuts
+fewer are enough. Where the safe kind is easy to buy, the name asks for that kind instead: vegetarian refried beans, wheat
+tortilla without lard, corn tortilla, only corn. Everyday bread counts as flour, water, yeast and salt. Some loaves also
+hold milk, soy or sesame, so the guide page `allergies` names bread when it says to read the label.
+
+The name of a dish is true for everyone who gets it. A dish with roast chicken never says that the chicken is bought, because
+some people get plain cooked breast in it, with the reason `plain_chicken`.
+
+`cautions` in the names files are warnings that no answer filters out, one sentence in every language. The screens show
+`broad_beans` at every dish with `broadBeans` and at every plate that holds a food tagged `favism`, also after a swap.
 
 `pack`: grams the shop sells and the days it keeps once open, only for foods bought in a pack that is often left half full:
 tins, yoghurt, cheese, cream, coconut milk, fresh herbs, a cabbage. Not for rice, oil, spices.
