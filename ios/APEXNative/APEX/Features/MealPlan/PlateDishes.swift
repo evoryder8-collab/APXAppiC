@@ -19,6 +19,7 @@ struct PlateDishes: View {
             LazyVStack(alignment: .leading, spacing: 0) {
                 PlateHead(title: say.list(model.plan.answers.kitchens.map { say.words.kitchens[$0] ?? $0 }),
                           kicker: language.text(PlateSlider.names[model.shown?.serving.dish.stop ?? model.stop]))
+                ToolOrder(dishes: dishes)
                 ForEach(Self.groups, id: \.name) { group in
                     let rows = dishes.filter { group.meals.contains($0.meal) }
                     if !rows.isEmpty {
@@ -66,10 +67,11 @@ private struct PlateDishRow: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            DishPhoto(dish: dish.id, book: book, size: 58)
+            DishPhoto(dish: dish.id, book: book, size: 58).toolSign(dish, on: 58)
             VStack(alignment: .leading, spacing: 3) {
                 Text(say.dish(dish)).font(APEXFont.body(17, weight: .semibold, cap: 34)).foregroundStyle(PlateColor.text)
                 Text(say.facts(dish, totals)).font(APEXFont.body(14, weight: .medium, cap: 30)).foregroundStyle(PlateColor.soft)
+                ToolLine(dish: dish, isSigned: dish.photo == nil)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             (Text("\(dish.score)").font(APEXFont.display(22, cap: 32)) + Text("/100").font(APEXFont.display(13, cap: 20)))
@@ -98,10 +100,12 @@ struct PlateIngredients: View {
         ZStack {
             PlatePageGround()
             if let start, let room = model.room {
-                let meal = room.meal(of: dish)
+                let dish = start.dish, meal = room.meal(of: dish)
                 IngredientPage(
                     start: start, table: room.table, day: room.day, meal: meal, eats: model.eats, guest: room.guest, say: say, recipes: model.plan.recipes,
                     isAdded: model.logged[dish.id] != nil, changeWay: { model.choose($0) },
+                    // The dish the plan already has here was taken knowingly.
+                    have: model.planned?.dish == dish.id ? nil : { model.choose(appliances: $0) },
                     add: { serving in
                         log(serving.mine, meal)
                         model.added(serving, as: dish.id)

@@ -6589,6 +6589,28 @@
 "Logs one glass of water in your own size." = "Erfasst ein Glas Wasser in deiner eigenen Grösse.";
 "Ticks the supplements that are due right now." = "Hakt die Supplements ab, die gerade anstehen.";
 "Opens today’s workout." = "Öffnet das heutige Training.";
+/* The tools at home */
+"What's in your kitchen?" = "Was gibt es in deiner Küche?";
+"The usual things are ticked. Tap to change." = "Das Übliche ist angehakt. Tippe, um es zu ändern.";
+"This is what you told us last time. Tap to change." = "Das hast du uns letztes Mal gesagt. Tippe, um es zu ändern.";
+"That's my kitchen" = "Das ist meine Küche";
+"Asked once. You can change it under the plate." = "Wir fragen nur einmal. Ändern kannst du es unter dem Teller.";
+"Dishes you can cook with these come first. The others stay further down, with a small yellow sign." = "Gerichte, die du damit kochen kannst, kommen zuerst. Die anderen stehen weiter unten, mit einem kleinen gelben Zeichen.";
+"What you can cook with your tools comes first." = "Was du mit deinen Geräten kochen kannst, steht zuerst.";
+"Needs %@" = "Geht nur mit %@";
+"You said you have no %@" = "Du hast gesagt, du kochst ohne %@";
+"%1$@ or %2$@" = "%1$@ oder %2$@";
+"%1$@, no %2$@ needed" = "%1$@, ohne %2$@";
+"On your stove" = "Auf deinem Herd";
+"In your microwave" = "In deiner Mikrowelle";
+"In your oven" = "In deinem Backofen";
+"In your air fryer" = "In deiner Heissluftfritteuse";
+"In your rice cooker" = "In deinem Reiskocher";
+"So this dish never lands in your week by itself. You can still pick it." = "Darum kommt dieses Gericht nie von selbst in deine Woche. Nehmen kannst du es trotzdem.";
+"Pick it anyway" = "Trotzdem nehmen";
+"I have one now" = "Habe ich jetzt";
+"I have them now" = "Habe ich jetzt";
+
 "How FITR MAX works" = "So funktioniert FITR MAX";
 "What the app does for you, and why. One short page each." = "Was die App für dich macht und warum. Je eine kurze Seite.";
 "For example" = "Zum Beispiel";
@@ -6838,11 +6860,9 @@
 "Mostly %1$@, then %2$@" = "Vor allem %1$@, dann %2$@";
 "Unfair advantage" = "Unfairer Vorteil";
 "Your kitchen has %@" = "Deine Küche hat %@";
-"What is in your kitchen?" = "Was gibt es in deiner Küche?";
-"Dishes that need something else stay away." = "Gerichte, die etwas anderes brauchen, bleiben weg.";
 "Kettle" = "Wasserkocher";
 "Microwave" = "Mikrowelle";
-"Hob" = "Herd";
+"Stove" = "Herd";
 "Oven" = "Backofen";
 "Grill" = "Grill";
 "Air fryer" = "Heissluftfritteuse";

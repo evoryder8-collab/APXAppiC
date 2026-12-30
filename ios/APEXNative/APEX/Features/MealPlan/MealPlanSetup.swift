@@ -1,12 +1,16 @@
 import SwiftUI
 
-/// Four questions before the first dinner. Whoever eats everything and eats alone answers each with one tap.
+/// Five questions before the first dinner. Whoever eats everything and eats alone answers each with one tap.
 struct MealPlanSetup: View {
-    private enum Step: Int, CaseIterable { case diet, safety, table, plate }
+    private enum Step: Int, CaseIterable { case tools, diet, safety, table, plate }
 
+    @Environment(AppSession.self) private var session
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var language = LanguageState.shared
-    @State private var step = Step.diet
+    @State private var step = Step.tools
+    /// The answer of the plan before this one is ticked.
+    @State private var isKnown = false
+    @State private var hasTicked = false
     let table: MealPlanDesk.Table
     @Binding var draft: MealPlan
     let log: ([MealPlan.Portion], _ meal: String) -> Void
@@ -18,6 +22,20 @@ struct MealPlanSetup: View {
             header
             Group {
                 switch step {
+                case .tools:
+                    ToolQuestion(has: Binding(get: { draft.answers.appliances }, set: { (draft.answers.appliances, hasTicked) = ($0, true) }),
+                                 hint: isKnown ? "This is what you told us last time. Tap to change." : "The usual things are ticked. Tap to change.")
+                        .safeAreaInset(edge: .bottom, spacing: 0) {
+                            MealPlanFooter {
+                                next("That's my kitchen")
+                                if !isKnown {
+                                    Text(language.text("Asked once. You can change it under the plate."))
+                                        .font(APEXFont.body(14, cap: 30))
+                                        .foregroundStyle(PlateColor.soft)
+                                        .multilineTextAlignment(.center)
+                                }
+                            }
+                        }
                 case .diet:
                     page { MealPlanDietQuestion(answers: $draft.answers) } footer: { next() }
                 case .safety:
@@ -34,11 +52,15 @@ struct MealPlanSetup: View {
             .id(step)
             .transition(.opacity)
         }
+        .task {
+            guard let had = await session.lastTools(), step == .tools, !hasTicked else { return }
+            (draft.answers.appliances, isKnown) = (had, true)
+        }
     }
 
     private var header: some View {
         HStack(spacing: 14) {
-            MealPlanClose(symbol: "chevron.left", label: "Back") { step == .diet ? close() : move(-1) }
+            MealPlanClose(symbol: "chevron.left", label: "Back") { step == .tools ? close() : move(-1) }
             HStack(spacing: 6) {
                 ForEach(Step.allCases, id: \.self) { each in
                     Capsule().fill(PlateColor.text.opacity(each.rawValue <= step.rawValue ? 0.95 : 0.22)).frame(height: 5)
@@ -66,8 +88,8 @@ struct MealPlanSetup: View {
         .safeAreaInset(edge: .bottom, spacing: 0) { MealPlanFooter(content: footer) }
     }
 
-    private func next() -> some View {
-        Button(language.text("Continue")) { move(1) }
+    private func next(_ text: String = "Continue") -> some View {
+        Button(language.text(text)) { move(1) }
             .buttonStyle(PlateButton(isWide: true))
             .accessibilityIdentifier("meal-plan-next")
     }

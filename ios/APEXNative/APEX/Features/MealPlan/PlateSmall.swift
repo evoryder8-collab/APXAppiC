@@ -13,7 +13,7 @@ struct PlateSmall: View {
         let dish = dinner.serving.dish, shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
         Button(action: goUp) {
             HStack(spacing: 12) {
-                DishPhoto(dish: dish.id, book: book, size: 62)
+                DishPhoto(dish: dish.id, book: book, size: 62).toolSign(dish, on: 62, isAlone: true)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(say.dish(dish, recipes: recipes)).font(APEXFont.body(16, weight: .semibold, cap: 22)).foregroundStyle(PlateColor.text)
                     Text(say.factLines(dish, dinner.serving.totals).first ?? "").font(APEXFont.body(13.5, weight: .medium, cap: 20)).foregroundStyle(PlateColor.soft)

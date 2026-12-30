@@ -13,6 +13,8 @@ struct IngredientPage: View {
     var recipes: [MealPlan.Recipe] = []
     let isAdded: Bool
     let changeWay: (MealPlan.Way) -> Void
+    /// Takes the tools at home when the person has a missing one after all. Without it the page only says what is missing.
+    var have: (([String]) -> Void)?
     /// After every change.
     var changed: ((PlateServing) -> Void)?
     let add: (PlateServing) -> Void
@@ -25,19 +27,23 @@ struct IngredientPage: View {
     @State private var now: PlateServing
     @State private var isFitted = false
     @State private var missing: Missing?
+    /// The way the tools at home cook it, also one that was named here.
+    @State private var dish: Cookbook.Dish
+    @State private var isTakenAnyway = false
     /// Foods from the search or a scan, by the key they have on this plate.
     @State private var others: [String: Food] = [:]
 
     private struct Missing: Hashable { let food: String }
 
     init(start: PlateServing, table: PlanTable, day: String, meal: String, eats: PlateEats, guest: PlanFacts? = nil, say: PlateSay,
-         recipes: [MealPlan.Recipe] = [], isAdded: Bool, changeWay: @escaping (MealPlan.Way) -> Void,
+         recipes: [MealPlan.Recipe] = [], isAdded: Bool, changeWay: @escaping (MealPlan.Way) -> Void, have: (([String]) -> Void)? = nil,
          changed: ((PlateServing) -> Void)? = nil, add: @escaping (PlateServing) -> Void,
          take: ((MealPlan.Dish) -> Void)? = nil, isTonight: Bool = true) {
         (self.start, self.table, self.day, self.meal, self.eats, self.guest) = (start, table, day, meal, eats, guest)
         (self.say, self.recipes, self.isAdded, self.changeWay, self.changed) = (say, recipes, isAdded, changeWay, changed)
-        (self.add, self.take, self.isTonight) = (add, take, isTonight)
+        (self.add, self.take, self.isTonight, self.have) = (add, take, isTonight, have)
         _now = State(initialValue: start)
+        _dish = State(initialValue: start.dish)
     }
 
     /// A pot for two and a plate that is in the day already show their grams and keep them.
@@ -45,6 +51,7 @@ struct IngredientPage: View {
 
     var body: some View {
         PlatePage(title: say.dish(start.dish, recipes: recipes), kicker: say.meal(meal, for: eats)) {
+            tools.padding(.bottom, 14)
             ways
             IngredientGoals(serving: now).padding(.top, 16)
             verdict
@@ -63,6 +70,23 @@ struct IngredientPage: View {
     }
 
     // MARK: - Above the foods
+
+    @ViewBuilder
+    private var tools: some View {
+        if let missing = dish.missing, let have, !isTakenAnyway, !isAdded {
+            NoToolCard(missing: missing, anyway: {
+                if let take, others.isEmpty { take(now.chosen(isTonight: isTonight)) } else { withAnimation(APEXMotion.calm) { isTakenAnyway = true } }
+            }, have: { new in
+                let answers = table.plan.answers, all = Cookbook.appliances.filter { answers.appliances.contains($0) || new.contains($0) }
+                if let known = table.book.dishes.first(where: { $0.id == dish.id }) {
+                    withAnimation(APEXMotion.calm) { dish = PlanTools.inKitchen(PlanEater.dishFor(known, answers, table.book), all, table.book) }
+                }
+                have(all)
+            })
+        } else {
+            ToolLine(dish: dish, isSigned: true, opens: true)
+        }
+    }
 
     private var ways: some View {
         PlateWrap(isCentred: false) {
@@ -152,7 +176,7 @@ struct IngredientPage: View {
 
     @ViewBuilder
     private var cooking: some View {
-        let dish = start.dish, on = Set(now.foods.map(\.food))
+        let on = Set(now.foods.map(\.food))
         let recipe = dish.foods.reduce(0) { $0 + $1.grams }, size = now.foods.filter { !now.sides.contains($0.food) }.reduce(0) { $0 + $1.grams } / max(1, recipe)
         let steps = PlanTools.steps(of: dish, table.book).compactMap { step in
             say.step(step, size: size) { key in

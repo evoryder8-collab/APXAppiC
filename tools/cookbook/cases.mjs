@@ -13,7 +13,7 @@ import { addDays, daysBetween, dice, inOrder, round } from '../../src/lib/cookbo
 import { measure, replaceFood, servePlate, sharePlate, totals, verdict } from '../../src/lib/cookbook/plate.ts'
 import { openPacks, shoppingList } from '../../src/lib/cookbook/shopping.ts'
 import { putInstead, setTable, swappedAway, takeOff, weighAgain } from '../../src/lib/cookbook/table.ts'
-import { inKitchen, lacks } from '../../src/lib/cookbook/tools.ts'
+import { inKitchen, keepsDishes, lacks } from '../../src/lib/cookbook/tools.ts'
 import { clearPlan, dayMinutes, fillPlan } from '../../src/lib/cookbook/week.ts'
 import { mealsOf, newPlan } from './people.mjs'
 
@@ -61,6 +61,7 @@ export const CALLS = {
       minutes: sum(({ steps = [] }) => steps.reduce((total, [, , minutes, degrees]) => total + (minutes ?? 0) + (degrees ?? 0), 0)),
     }
   },
+  keepsDishes: ({ before, after }) => after.map((each) => keepsDishes(before, each)),
   sidesFor: ({ dish, answers, hidden }, { book, find }) => sidesFor(dishFor(find(dish), answers, book), answers, new Set(hidden), book),
   /** The warnings of a dish, and again after every swap. */
   cautions: ({ dish, swaps }, { book, find }) => {
@@ -186,6 +187,12 @@ function questions() {
   kitchen('whoever lacks the stove is not told to get a kettle', ['JP01', 'PU072', 'IT20'])
   for (const [name, ...appliances] of [['no microwave', 'blender', 'hob', 'kettle', 'oven'], ['no oven', 'air_fryer', 'blender', 'hob', 'kettle', 'microwave'],
     ['no stove', 'grill', 'kettle', 'microwave', 'rice_cooker'], ['nothing but an oven', 'oven'], ['nothing at all']]) ask(`the whole cookbook with ${name}`, 'allInKitchen', { appliances })
+  const before = newPlan(MAN, { kitchens: ['italian'], appliances: ['microwave', 'hob'] }).answers
+  ask('which answers leave the week as it is', 'keepsDishes', { before, after: [
+    before, { ...before, appliances: ['oven', 'hob', 'microwave'] }, { ...before, way: 'original' }, { ...before, appliances: ['hob'] }, { ...before, appliances: ['hob', 'oven', 'air_fryer'] },
+    { ...before, stop: 2 }, { ...before, diet: 'vegan' }, { ...before, leaveOut: ['milk'] }, { ...before, kitchens: ['italian', 'thai'] }, { ...before, appliances: ['microwave', 'hob', 'oven'], stop: 0 },
+    { ...before, guests: [{ id: 'B6B1C1D0-0000-4000-8000-000000000001', name: '', sex: 'female', kg: 60, goal: 'maintain', level: 'light' }] },
+  ] })
   ask('what lies next to a dish', 'sidesFor', { dish: 'ME06', answers: who(), hidden: ['banana'] })
   ask('what lies next to a breakfast for a vegan', 'sidesFor', { dish: 'AR178', answers: who({ diet: 'vegan' }), hidden: [] })
 

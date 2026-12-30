@@ -67,6 +67,14 @@ enum PlanTools {
 
     static func steps(of dish: Cookbook.Dish, _ book: Cookbook) -> [Cookbook.Step] { dish.steps ?? book.steps[dish.id] ?? [] }
 
+    /// Whether every dish of the week stays with these answers: a tool more, someone else at dinner and the other way to weigh take
+    /// none away. The same as `keepsDishes` in src/lib/cookbook/tools.ts.
+    static func keepsDishes(_ old: MealPlan.Answers, _ new: MealPlan.Answers) -> Bool {
+        var same = new
+        (same.appliances, same.guests, same.way) = (old.appliances, old.guests, old.way)
+        return same == old && Set(old.appliances).isSubset(of: new.appliances)
+    }
+
     /// A dish of the plan the way this kitchen cooks it. Nil for a recipe of the person.
     static func cooked(_ id: String, _ plan: MealPlan, _ book: Cookbook) -> Cookbook.Dish? {
         book.dishes.first { $0.id == id }.map { inKitchen($0, plan.answers.appliances, book) }

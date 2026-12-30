@@ -173,8 +173,16 @@ struct MealPlanWeek: View {
     }
 
     private func replace(_ next: MealPlan) {
-        let (opened, book) = (plan, table.book)
-        Task { await desk.change(session) { PlanMerge.plan(from: opened, to: next, onto: $0, book: book) } }
+        let (opened, today, facts, book) = (plan, session.data.accountDay(), table.facts, table.book)
+        Task {
+            if PlanTools.keepsDishes(opened.answers, next.answers) {
+                await desk.change(session) { PlanMerge.plan(from: opened, to: next, onto: $0, book: book) }
+            } else { // a tool that is gone can leave meals behind that nobody here can cook
+                await desk.plan(session) {
+                    MealPlanFlow.answered($0, PlanMerge.plan(from: opened, to: next, onto: $0, book: book).answers, today: today, facts, book)
+                }
+            }
+        }
     }
 
     private func log(_ portions: [MealPlan.Portion], _ meal: String, _ day: String) {
@@ -216,7 +224,7 @@ struct MealPlanDayCard: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     if !isOpen, let main, let dish = plan.days[day]?[main.meal]?.dish {
-                        DishPhoto(dish: dish, book: table.book, size: 54)
+                        DishPhoto(dish: dish, book: table.book, size: 54).toolSign(PlanTools.cooked(dish, plan, table.book), on: 54, isAlone: true)
                     }
                     Image(systemName: "chevron.down")
                         .font(.system(size: 13, weight: .bold))
@@ -251,7 +259,7 @@ struct MealPlanDayCard: View {
         let left = spots.filter { day != today || PlanGoal.stillToCome(day, $0.meal, table.facts) }
         guard !left.isEmpty else { return language.text("All done for today.") }
         let planned = left.compactMap { plan.days[day]?[$0.meal] }
-        let minutes = planned.compactMap { MealPlanFlow.minutes($0, table.book) }.reduce(0, +)
+        let minutes = planned.compactMap { MealPlanFlow.minutes($0, plan, table.book) }.reduce(0, +)
         let kcal = planned.reduce(0) { $0 + PlanPlate.totals($1.foods, table.book).kcal } + left.compactMap { table.usual(plan, $0)?.kcal }.reduce(0, +)
         return language.format(day == today && left.count < spots.count ? "Still to come: %1$@ of cooking, %2$@ kcal" : "%1$@ of cooking, %2$@ kcal",
                                PlateSay(words: table.words).time(minutes).unbroken, MealPlanNames.number(kcal))
@@ -275,7 +283,7 @@ struct MealPlanMealRow: View {
         if let planned = plan.days[spot.day]?[spot.meal], let meal = session.plannedMeal(spot.meal, on: spot.day, table.book, table.words) {
             let isPast = spot.day == session.data.accountDay() && !PlanGoal.stillToCome(spot.day, spot.meal, table.facts)
             VStack(alignment: .leading, spacing: 12) {
-                Button(action: toggle) { head(meal, isPast: isPast) }
+                Button(action: toggle) { head(meal, isPast: isPast, isPast || isEaten ? nil : PlanTools.cooked(planned.dish, plan, table.book)) }
                     .buttonStyle(.plain)
                     .accessibilityElement(children: .combine)
                     .accessibilityAddTraits(.isButton)
@@ -314,7 +322,7 @@ struct MealPlanMealRow: View {
     }
 
     /// `cautions` stand in full below an open meal. A closed one only has a sign for them, so that the day stays easy to read.
-    private func words(_ name: String, _ figures: String?, size: CGFloat, cautions: [String] = []) -> some View {
+    private func words(_ name: String, _ figures: String?, size: CGFloat, cautions: [String] = [], cooked: Cookbook.Dish? = nil) -> some View {
         VStack(alignment: .leading, spacing: 3) {
             Text(time).font(APEXFont.body(14, weight: .semibold, cap: 28)).foregroundStyle(light.tint)
             Text(name).font(APEXFont.display(size, weight: .semibold, cap: 32)).foregroundStyle(PlateColor.text)
@@ -328,6 +336,7 @@ struct MealPlanMealRow: View {
                 }
                 .font(APEXFont.body(14, cap: 28))
             }
+            if let cooked { ToolLine(dish: cooked, isSigned: cooked.photo == nil || textSize >= .accessibility1) }
         }
         .multilineTextAlignment(.leading)
         .fixedSize(horizontal: false, vertical: true)
@@ -338,19 +347,20 @@ struct MealPlanMealRow: View {
         DrawnTick(isOn: true, tint: PlateColor.good, size: 26).accessibilityRepresentation { Text(language.text("Eaten")) }
     }
 
-    private func head(_ meal: PlannedMeal, isPast: Bool) -> some View {
+    private func head(_ meal: PlannedMeal, isPast: Bool, _ cooked: Cookbook.Dish?) -> some View {
         let isBig = isOpen && !isPast && table.book.dishes.first { $0.id == meal.dish }?.photo != nil
         return VStack(alignment: .leading, spacing: 10) {
             if isBig {
                 DishPhoto(dish: meal.dish, book: table.book, size: 190)
+                    .toolSign(cooked, on: 190)
                     .shadow(color: .black.opacity(0.5), radius: 20, y: 14)
                     .frame(maxWidth: .infinity)
             }
             HStack(alignment: .center, spacing: 14) {
                 words(meal.name, figures(meal.minutes, meal.kcal, meal.protein), size: isOpen ? 21 : 18,
-                      cautions: isOpen || isPast ? [] : table.cautions(meal.portions))
+                      cautions: isOpen || isPast ? [] : table.cautions(meal.portions), cooked: cooked)
                 if isEaten { eatenTick } else if !isBig, textSize < .accessibility1 {
-                    DishPhoto(dish: meal.dish, book: table.book, size: 62)
+                    DishPhoto(dish: meal.dish, book: table.book, size: 62).toolSign(cooked, on: 62)
                 }
             }
         }
@@ -396,6 +406,7 @@ struct MealPlanMealRow: View {
             if planned.from == nil, PlanLimits.isMain(spot.meal, table.facts.enabled) {
                 Button(language.text(spot.day == session.data.accountDay() ? "Something else today" : "Something else that day")) { open(.simpler(spot)) }
                     .buttonStyle(PlateButton(isMain: false))
+                    .accessibilityIdentifier("meal-plan-simpler")
             }
         }
     }

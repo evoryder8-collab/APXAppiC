@@ -56,6 +56,7 @@ struct MealPlanReady: View {
                 .font(APEXFont.display(25, weight: .bold, cap: 36))
                 .fixedSize(horizontal: false, vertical: true)
             MealPlanFigures(meal: meal)
+            if let cooked = PlanTools.cooked(meal.dish, plan, table.book) { ToolLine(dish: cooked, isSigned: true, opens: true) }
             MealPlanCaution(foods: meal.portions, table: table)
         }
         .multilineTextAlignment(.center)

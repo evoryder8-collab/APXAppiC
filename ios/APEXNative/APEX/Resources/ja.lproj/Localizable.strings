@@ -6589,6 +6589,28 @@
 "Logs one glass of water in your own size." = "いつもの量で水1杯を記録します。";
 "Ticks the supplements that are due right now." = "今の時間のサプリメントにチェックを入れます。";
 "Opens today’s workout." = "今日のワークアウトを開きます。";
+/* The tools at home */
+"What's in your kitchen?" = "キッチンに何がある？";
+"The usual things are ticked. Tap to change." = "よくあるものは選んであります。タップで変更できます。";
+"This is what you told us last time. Tap to change." = "前回教えてもらった内容です。タップで変更できます。";
+"That's my kitchen" = "これがうちのキッチン";
+"Asked once. You can change it under the plate." = "聞くのは一度だけ。お皿の下でいつでも変更できます。";
+"Dishes you can cook with these come first. The others stay further down, with a small yellow sign." = "これで作れる料理が先に並びます。ほかの料理は下のほうに、小さな黄色いマーク付きで残ります。";
+"What you can cook with your tools comes first." = "手持ちの道具で作れるものが先に並びます。";
+"Needs %@" = "%@が必要です";
+"You said you have no %@" = "%@はないと教えてくれました";
+"%1$@ or %2$@" = "%1$@や%2$@";
+"%1$@, no %2$@ needed" = "%1$@作れます（%2$@不要）";
+"On your stove" = "コンロで";
+"In your microwave" = "電子レンジで";
+"In your oven" = "オーブンで";
+"In your air fryer" = "エアフライヤーで";
+"In your rice cooker" = "炊飯器で";
+"So this dish never lands in your week by itself. You can still pick it." = "だから、この料理が自動で一週間に入ることはありません。それでも選べます。";
+"Pick it anyway" = "それでも選ぶ";
+"I have one now" = "今はある";
+"I have them now" = "今はある";
+
 "How FITR MAX works" = "FITR MAXのしくみ";
 "What the app does for you, and why. One short page each." = "アプリがしてくれることとその理由を、1つずつ短いページで。";
 "For example" = "たとえば";
@@ -6838,11 +6860,9 @@
 "Mostly %1$@, then %2$@" = "主に%1$@、次に%2$@";
 "Unfair advantage" = "知っている人だけ得をする";
 "Your kitchen has %@" = "キッチンにあるもの：%@";
-"What is in your kitchen?" = "キッチンに何がある？";
-"Dishes that need something else stay away." = "ほかの道具が必要な料理は出てきません。";
 "Kettle" = "電気ケトル";
 "Microwave" = "電子レンジ";
-"Hob" = "コンロ";
+"Stove" = "コンロ";
 "Oven" = "オーブン";
 "Grill" = "グリル";
 "Air fryer" = "エアフライヤー";

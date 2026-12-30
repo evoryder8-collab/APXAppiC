@@ -18,7 +18,7 @@ struct PlateSheets: View {
         case .dishes: PlateSheet { PlateDishes(model: model, say: say, log: log, take: take) }.apexTaskSheet()
         case .moods: PlateSheet { PlateMoods(model: model) }.apexTransientSheet(.fraction(0.76))
         case .eater: PlateSheet { PlateEater(model: model, say: say) }.apexTransientSheet(.fraction(0.76))
-        case .equipment: PlateSheet { PlateEquipment(model: model) }.apexTransientSheet()
+        case .equipment: PlateSheet { PlateEquipment(model: model) }.apexTransientSheet(.fraction(0.86))
         case .advantage: PlateSheet { PlateAdvantage(index: $advantage) }.apexTaskSheet()
         }
     }
@@ -220,27 +220,24 @@ private struct PlateAnswer: ButtonStyle {
 
 struct PlateEquipment: View {
     @State private var language = LanguageState.shared
+    @State private var has: [String]
     let model: PlateModel
 
+    init(model: PlateModel) {
+        self.model = model
+        _has = State(initialValue: model.plan.answers.appliances)
+    }
+
     var body: some View {
-        let has = model.plan.answers.appliances
-        PlatePage(title: language.text("What is in your kitchen?")) {
-            PlateWrap(isCentred: false) {
-                ForEach(Cookbook.appliances, id: \.self) { each in
-                    Button(language.text(PlateExtras.names[each] ?? each)) {
-                        model.choose(appliances: has.contains(each) ? has.filter { $0 != each } : has + [each])
-                    }
-                    .buttonStyle(PlateChip(isChosen: has.contains(each)))
-                    .accessibilityAddTraits(has.contains(each) ? .isSelected : [])
-                    .accessibilityIdentifier("plate-has-\(each)")
-                }
-            }
-            .sensoryFeedback(.selection, trigger: has)
-            Text(language.text("Dishes that need something else stay away."))
+        PlatePage(title: language.text("What's in your kitchen?")) {
+            Text(language.text("Dishes you can cook with these come first. The others stay further down, with a small yellow sign."))
                 .font(APEXFont.body(15, weight: .medium, cap: 32))
                 .foregroundStyle(PlateColor.soft)
-                .padding(.top, 14)
+                .fixedSize(horizontal: false, vertical: true)
+            ToolTiles(has: $has, height: 104).padding(.top, 14)
         } footer: {}
+        // One new week is enough for five taps.
+        .onDisappear { if Set(has) != Set(model.plan.answers.appliances) { model.choose(appliances: has) } }
     }
 }
 

@@ -81,6 +81,11 @@ final class PlateScreenTests: XCTestCase {
         await laid(model) { $0.shown?.serving.dish.stop == 0 && $0.shown?.serving.dish.kitchen == "thai" }
         model.rest()
         XCTAssertTrue(saved.isEmpty)
+        model.choose(appliances: Cookbook.appliances)
+        XCTAssertEqual(saved.last?.answers.appliances, Cookbook.appliances, "The kitchen is the same tomorrow")
+        XCTAssertEqual(saved.last?.answers.kitchens, ["mediterranean"], "Thai was for tonight only")
+        XCTAssertEqual(model.plan.answers.kitchens, ["thai"])
+        await laid(model) { $0.shown?.serving.dish.stop == 0 && $0.shown?.serving.dish.kitchen == "thai" }
         let easy = try XCTUnwrap(model.shown?.serving.chosen())
         model.take(easy)
         let kept = try XCTUnwrap(saved.last)

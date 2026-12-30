@@ -29,6 +29,13 @@ extension AppSession {
         try await updateAndSend { $0.ended() }
     }
 
+    /// The tools of the plan before this one, so whoever comes back finds their answer. Nil for the first plan and without a connection.
+    func lastTools() async -> [String]? {
+        guard let operation = accountOperationLease(), !isDeveloperSandbox, !APEXRuntimeEnvironment.usesLocalUITestFixture(),
+              let had = try? await service.lastPlanTools(ownerID: operation.ownerID), accountOperationIsCurrent(operation) else { return nil }
+        return Cookbook.appliances.filter(had.contains)
+    }
+
     private func updateAndSend(_ change: @escaping @MainActor @Sendable (PlanRecord) -> PlanRecord) async throws {
         guard let operation = accountOperationLease() else { throw CancellationError() }
         try await updateMealPlan(operation, change)
