@@ -16,27 +16,27 @@ struct Cookbook: Sendable {
         let fat: Double
         let salt: Double
         let fibre: Double
-        let sugar: Double?
-        let saturated: Double?
+        var sugar: Double?
+        var saturated: Double?
         let step: Double
-        let max: Double
-        let unit: String?
-        let unitGrams: Double?
+        var max: Double
+        var unit: String?
+        var unitGrams: Double?
         /// Comes in whole pieces: an egg, a slice.
-        let whole: Bool?
+        var whole: Bool?
         /// Cooked grams from one gram.
-        let cooked: Double?
+        var cooked: Double?
         let tags: [String]
-        let animal: Bool?
+        var animal: Bool?
         /// Only stands beside a dish without animal food.
-        let plain: Bool?
+        var plain: Bool?
         /// Bread or cooked rice that lies next to the food anyway.
-        let free: Bool?
-        let family: String?
+        var free: Bool?
+        var family: String?
         /// One thing with nothing added, see "Pure" in docs/MEAL-PLAN.md.
-        let pure: Bool?
+        var pure: Bool?
         /// What the shop sells, and how many days it keeps once open.
-        let pack: Pack?
+        var pack: Pack?
         let source: String
     }
 
@@ -53,25 +53,25 @@ struct Cookbook: Sendable {
         let serves: Int
         let meal: String
         /// One portion.
-        let foods: [MealPlan.Portion]
-        let contains: [String]
-        let diet: String?
-        let rennet: Bool?
-        let broadBeans: Bool?
-        let alcohol: Bool?
+        var foods: [MealPlan.Portion]
+        var contains: [String]
+        var diet: String?
+        var rennet: Bool?
+        var broadBeans: Bool?
+        var alcohol: Bool?
         /// What it feels like: soup, fresh, grill, hearty; for breakfast and snacks sweet or savoury.
-        let mood: String?
-        let needs: [String]?
+        var mood: String?
+        var needs: [String]?
         /// Meant to be eaten raw: ceviche, sashimi, tartare.
-        let raw: Bool?
+        var raw: Bool?
         /// Something soaks or rests overnight, so it starts the evening before.
-        let ahead: Bool?
-        let photo: String?
-        let own: String?
-        let latin: String?
-        let place: String?
-        let source: String?
-        let note: String?
+        var ahead: Bool?
+        var photo: String?
+        var own: String?
+        var latin: String?
+        var place: String?
+        var source: String?
+        var note: String?
     }
 
     /// `[action, foods, minutes?, degrees?]` in the file. The words of an action stand in names/<lang>.json.
@@ -110,7 +110,7 @@ struct Cookbook: Sendable {
         let units: [String: [String]]
     }
 
-    let foods: [String: Ingredient]
+    var foods: [String: Ingredient]
     let dishes: [Dish]
     let kitchens: [Kitchen]
     /// By dish id, in cooking order.

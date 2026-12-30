@@ -75,6 +75,10 @@ struct MealPlan: Codable, Equatable, Sendable {
         var way: Way
         /// Cooked on this day, eaten again today.
         var from: String?
+        /// Foods whose grams the person set. Gone from `foods` means taken off the plate.
+        var hand: [String]?
+        /// The person chose this dish, so nothing replaces it.
+        var mine: Bool?
         var why: [Reason]?
     }
 
@@ -86,14 +90,15 @@ struct MealPlan: Codable, Equatable, Sendable {
     }
 
     struct Recipe: Codable, Equatable, Identifiable, Sendable {
-        var id: UUID
+        /// Kept as it was written: a planned dish names it as `own:<id>`, and a UUID would come back in capitals.
+        var id: String
         var name: String
         var serves: Double
         var meal: String
         var foods: [Portion]
     }
 
-    struct DayGoal: Codable, Equatable, Sendable {
+    struct DayGoal: Codable, Hashable, Sendable {
         var kcal: Double
         var protein: Double
         var carbs: Double
