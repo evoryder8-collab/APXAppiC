@@ -16,7 +16,7 @@
 "BA110": [["drain", ["roasted_pepper_jar"]], ["chop", ["garlic", "dill"]], ["mix", ["skuta_lean", "sourcream", "garlic", "dill", "roasted_pepper_jar"]], ["microwave", ["skuta_lean", "roasted_pepper_jar", "butter"], 2], ["top", ["walnut"]], ["side", ["bread_dark"]]],
 "BA114": [["drain", ["sardine_oil"]], ["peel", ["egg_boiled"]], ["cut", ["egg_boiled", "tomato", "onion"]], ["layer", ["lettuce", "corn", "tomato", "onion", "egg_boiled", "sardine_oil"]], ["dress", ["greek2", "lemon_juice"]], ["side", ["bread_dark"]]],
 "BA112": [["pour_over", ["bulgur_dry"], 10], ["drain", ["chickpeas_tin"]], ["cut", ["tomato", "cucumber", "spring_onion", "parsley"]], ["mix", ["bulgur_dry", "chickpeas_tin", "tomato", "cucumber", "spring_onion", "parsley"]], ["dress", ["olive_oil", "lemon_juice"]], ["peel", ["egg_boiled"]], ["top", ["sirene", "egg_boiled"]]],
-"BA04": [["microwave_through", ["strudel", "cottage", "egg", "sunflower_oil"], 1], ["side", ["yog_low", "tomato"]]],
+"BA04": [["microwave", ["cheese_pie"], 1], ["side", ["yog_low", "tomato"]]],
 "BA160": [["layer", ["greek2", "oats", "berries"]], ["top", ["walnut", "honey"]]],
 "BA01": [["slice", ["tomato", "pepper"]], ["side", ["dried_beef", "quark_low", "ajvar", "tomato", "pepper", "bread"]]],
 "BA05": [["crush", ["cornbread"]], ["mix", ["cornbread", "yog_low", "quark_low"]], ["peel", ["egg_boiled"]], ["slice", ["cucumber", "egg_boiled"]], ["side", ["egg_boiled", "cucumber"]]],
