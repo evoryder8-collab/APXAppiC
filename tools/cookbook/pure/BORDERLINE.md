@@ -47,6 +47,7 @@ The numbers say how many of about 100 shop products name no additive at all (Ope
 - Feta, mozzarella, halloumi, ricotta, cottage cheese, paneer, cream cheese and every soft or blue cheese: out, whatever the label says.
 - Liver and liver sausage: out.
 - Raw sprouts: out. Cooked bean sprouts are in.
+- Natto: out. The packs come with a sachet of sauce. Tempeh is in.
 - Roast chicken, turkey, beef, pork or duck from the shop: out. Salted, and often with sugar or starch.
 - Smoked, cured or salted fish and meat, anchovies, dried shrimp: out.
 - Mustard (27), capers (76), gherkins, miso (81), soy and fish sauce: out. Mostly salt, sulphites or a long list.
