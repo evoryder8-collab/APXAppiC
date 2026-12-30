@@ -25,6 +25,7 @@ struct MealPlanSettings: View {
             VStack(spacing: 14) {
                 MealPlanRow(symbol: "frying.pan", title: language.text("How you cook"),
                             detail: answers.kitchens.compactMap { table.words.kitchens[$0] }.formatted(.list(type: .and).locale(language.language.locale))) { page = .cooking }
+                    .accessibilityIdentifier("meal-plan-cooking")
                 MealPlanRow(symbol: "oven", title: language.text("What's in your kitchen?"), detail: ToolSay.kitchen(answers.appliances, isNamed: false)) { page = .tools }
                     .accessibilityIdentifier("meal-plan-tools")
                 MealPlanRow(symbol: "carrot", title: language.text("What you eat"), detail: language.text(diet(answers))) { page = .diet }
