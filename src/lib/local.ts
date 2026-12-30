@@ -1,4 +1,5 @@
 /* localStorage persistence: full data cache + pending op queue for offline writes. */
+import { NO_PLAN, type PlanRecord } from './cookbook/planStore.ts'
 import type { AppData } from './types.ts'
 import { EMPTY_DATA } from './types.ts'
 
@@ -6,6 +7,7 @@ const LEGACY_CACHE_KEY = 'apex.cache.v1'
 const LEGACY_QUEUE_KEY = 'apex.queue.v1'
 const CACHE_KEY = 'apex.cache.v2'
 const QUEUE_KEY = 'apex.queue.v2'
+const MEAL_PLAN_KEY = 'apex.meal-plan.v1'
 const ATOMIC_MUTATION_KEY = 'apex.atomic-mutation.v1'
 
 /* localStorage can be unavailable even while the page is usable (private
@@ -14,6 +16,7 @@ const ATOMIC_MUTATION_KEY = 'apex.atomic-mutation.v1'
    instead of throwing from an interaction and silently abandoning the
    server write. A reload may still require storage to be available. */
 const volatileQueues = new Map<string, SyncOp[]>()
+const volatilePlans = new Map<string, PlanRecord>()
 
 function scopedKey(base: string, scope: string): string {
   return `${base}.${scope}`
@@ -147,22 +150,44 @@ export function saveQueue(queue: SyncOp[], scope = 'local'): boolean {
     volatileQueues.set(scope, [...queue])
     return false
   }
-  const serialized = JSON.stringify(queue)
+  const saved = storeOverCache(scopedKey(QUEUE_KEY, scope), JSON.stringify(queue), scope)
+  if (saved) volatileQueues.delete(scope)
+  else volatileQueues.set(scope, [...queue])
+  return saved
+}
+
+/** The meal plan with what the server does not have yet. It is not part of the cache, which can be fetched again. */
+export function loadPlanRecord(scope = 'local'): PlanRecord {
+  const volatile = volatilePlans.get(scope)
+  if (volatile) return volatile
   try {
-    localStorage.setItem(scopedKey(QUEUE_KEY, scope), serialized)
-    volatileQueues.delete(scope)
+    return { ...NO_PLAN, ...JSON.parse(localStorage.getItem(scopedKey(MEAL_PLAN_KEY, scope)) ?? '{}') as Partial<PlanRecord> }
+  } catch {
+    return NO_PLAN
+  }
+}
+
+export function savePlanRecord(record: PlanRecord, scope = 'local'): boolean {
+  const serialized = JSON.stringify(record)
+  const saved = storeOverCache(scopedKey(MEAL_PLAN_KEY, scope), serialized, scope)
+  if (saved) volatilePlans.delete(scope)
+  else volatilePlans.set(scope, JSON.parse(serialized) as PlanRecord)
+  return saved
+}
+
+function storeOverCache(key: string, serialized: string, scope: string): boolean {
+  try {
+    localStorage.setItem(key, serialized)
     return true
   } catch {
-    /* The outbox is the only copy that can reconstruct an offline edit after
+    /* This is the only copy that can reconstruct an offline edit after
        reload. If the full cache consumed the localStorage quota, sacrifice
-       that reproducible cache and retry the much smaller write-intent queue. */
+       that reproducible cache and retry the much smaller write-intent. */
     try {
       localStorage.removeItem(scopedKey(CACHE_KEY, scope))
-      localStorage.setItem(scopedKey(QUEUE_KEY, scope), serialized)
-      volatileQueues.delete(scope)
+      localStorage.setItem(key, serialized)
       return true
     } catch {
-      volatileQueues.set(scope, [...queue])
       return false
     }
   }
@@ -213,9 +238,11 @@ export function saveCacheAndQueueAtomically(
 export function clearAllLocal(scope = 'local'): void {
   recoverInterruptedAtomicMutation(scope)
   volatileQueues.delete(scope)
+  volatilePlans.delete(scope)
   try {
     localStorage.removeItem(scopedKey(CACHE_KEY, scope))
     localStorage.removeItem(scopedKey(QUEUE_KEY, scope))
+    localStorage.removeItem(scopedKey(MEAL_PLAN_KEY, scope))
     localStorage.removeItem(scopedKey(ATOMIC_MUTATION_KEY, scope))
     if (scope === 'local') {
       localStorage.removeItem(LEGACY_CACHE_KEY)

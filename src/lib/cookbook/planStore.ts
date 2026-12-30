@@ -1,0 +1,146 @@
+import type { SupabaseClient } from '@supabase/supabase-js'
+import { mergePlan, sameJSON } from './mergePlan.ts'
+import type { Cookbook, MealPlan } from './types.ts'
+
+/** Keeps a person's meal plan on this device and in step with the server. The iPhone does the same in PlanRecord.swift. */
+
+/** A plan written by a newer app is kept, but not read, changed or overwritten. */
+const VERSION = 1
+const DAYS_KEPT = 56
+const TRIES = 8
+
+export type PlanRow = { id: string; revision: number; plan: MealPlan }
+
+export type PlanRecord = {
+  /** The newest plan the server told us. What waits below was made from it, so it is the base of a merge. */
+  row: PlanRow | null
+  /** A change the server does not have yet. */
+  unsent: { id: string; plan: MealPlan } | null
+  /** Ended here, and the server does not know yet. */
+  ending: string[]
+  /** A plan from a newer app that `unsent` cannot be merged with. */
+  ahead: PlanRow | null
+  allowed: boolean
+}
+
+export const NO_PLAN: PlanRecord = { row: null, unsent: null, ending: [], ahead: null, allowed: true }
+
+/** What a screen sees. */
+export type StoredPlan = { plan: MealPlan | null; needsNewerApp: boolean; waiting: boolean; allowed: boolean }
+
+export function storedPlan({ row, unsent, ending, ahead, allowed }: PlanRecord): StoredPlan {
+  const now = unsent ?? (row && !ending.includes(row.id) ? row : null)
+  const needsNewerApp = [now, ahead].some((each) => each && each.plan.v > VERSION)
+  return { plan: needsNewerApp ? null : now?.plan ?? null, needsNewerApp, waiting: !!unsent || ending.length > 0, allowed }
+}
+
+/** `edit` gets the plan as it stands now, or null when none is running. `today` is a day key. */
+export function changePlan(record: PlanRecord, edit: (plan: MealPlan | null) => MealPlan, today: string): PlanRecord {
+  const { plan, needsNewerApp } = storedPlan(record)
+  if (needsNewerApp) return record
+  const id = record.unsent?.id ?? (plan && record.row ? record.row.id : crypto.randomUUID())
+  const next = edit(plan)
+  // The server takes 256 KB. Without this a daily user would reach that after about half a year and nothing would be saved again.
+  const first = new Date(Date.parse(today) - DAYS_KEPT * 86_400_000).toISOString().slice(0, 10)
+  const recent = <T>(byDay: Record<string, T>) => Object.fromEntries(Object.entries(byDay).filter(([day]) => day >= first))
+  return { ...record, unsent: { id, plan: { ...next, days: recent(next.days), bought: recent(next.bought) } } }
+}
+
+export function endPlan(record: PlanRecord): PlanRecord {
+  const id = (record.unsent ?? record.row)?.id
+  return id && storedPlan(record).plan ? { ...record, unsent: null, ending: [...record.ending, id] } : record
+}
+
+/** Takes over what a read found, unless this device moved on since the read began (`before`). */
+export function adoptRow(record: PlanRecord, before: PlanRow | null, found: PlanRow | null): PlanRecord {
+  const isAt = (row: PlanRow | null) => record.row?.id === row?.id && record.row?.revision === row?.revision
+  if (!isAt(before) || isAt(found) || record.unsent || found && record.ending.includes(found.id)) return record
+  return { ...record, row: found }
+}
+
+type Book = Pick<Cookbook, 'foods' | 'dishes'>
+export type SaveReply = { accepted: boolean; row: PlanRow | null } | 'closed'
+export type PlanServer = {
+  read(): Promise<{ row: PlanRow | null; allowed: boolean }>
+  save(id: string, revision: number, plan: MealPlan): Promise<SaveReply>
+  end(id: string): Promise<void>
+}
+
+/** Another plan is running now. Of a change to the old one only what was left out since, the diet and the recipes go over. */
+function carryOver(base: MealPlan | null, mine: MealPlan, theirs: MealPlan, book: Book): MealPlan {
+  const leftOut = mine.answers.leaveOut.filter((each) => !base?.answers.leaveOut.includes(each))
+  const answers = { ...theirs.answers, leaveOut: [...theirs.answers.leaveOut, ...leftOut],
+    diet: mine.answers.diet === base?.answers.diet ? theirs.answers.diet : mine.answers.diet }
+  const recipes = mine.recipes.filter((each) => !base?.recipes.some((old) => sameJSON(old, each)))
+  return mergePlan(null, { ...theirs, answers, recipes }, theirs, book)
+}
+
+/** `now` may hold a change made while `sent` was on its way. */
+function answered(now: PlanRecord, sent: NonNullable<PlanRecord['unsent']>, reply: SaveReply, book: Book | null): PlanRecord {
+  if (reply === 'closed') return { ...now, allowed: false }
+  const { accepted, row } = reply
+  const mine = now.unsent?.id === sent.id ? now.unsent : null
+  // Another tab was faster, and what waits was made from its newer row.
+  if (row && now.row?.id === row.id && now.row.revision > row.revision) return now
+  if (accepted) return { ...now, row, ahead: null, allowed: true, unsent: mine && sameJSON(mine.plan, sent.plan) ? null : now.unsent }
+  // Ended on another device, so there is nothing left to change.
+  if (!row) return { ...now, row: now.row?.id === sent.id ? null : now.row, ahead: null, unsent: mine ? null : now.unsent }
+  if (row.plan.v > VERSION) return { ...now, ahead: row }
+  if (!mine || !book) return { ...now, row, ahead: null }
+  const base = now.row?.id === mine.id ? now.row.plan : null
+  const plan = (row.id === mine.id ? mergePlan : carryOver)(base, mine.plan, row.plan, book)
+  return { ...now, row, ahead: null, unsent: sameJSON(plan, row.plan) ? null : { id: row.id, plan } }
+}
+
+export type PlanPlace = { load(): PlanRecord; store(record: PlanRecord): void; active(): boolean }
+
+/** Sends what waits, or asks for the newest plan when nothing does. An error leaves everything waiting for the next time. */
+export async function syncPlan(here: PlanPlace, server: PlanServer, cookbook: () => Promise<Book>): Promise<void> {
+  let sentSomething = false
+  for (let tries = 0; tries < TRIES && here.active(); tries += 1) {
+    const { row, unsent, ending } = here.load()
+    if (ending.length) {
+      const [id] = ending
+      await server.end(id)
+      const now = here.load()
+      here.store({ ...now, row: now.row?.id === id ? null : now.row, ending: now.ending.filter((each) => each !== id) })
+    } else if (unsent && row?.id === unsent.id && sameJSON(unsent.plan, row.plan)) {
+      here.store({ ...here.load(), unsent: null })
+    } else if (unsent) {
+      const reply = await server.save(unsent.id, row?.id === unsent.id ? row.revision : 0, unsent.plan)
+      sentSomething = true
+      const book = reply !== 'closed' && !reply.accepted && reply.row ? await cookbook() : null
+      const next = answered(here.load(), unsent, reply, book)
+      here.store(next)
+      if (!next.allowed || next.ahead) return
+    } else break
+  }
+  if (sentSomething || !here.active()) return
+  const before = here.load().row
+  const found = await server.read()
+  const now = here.load(), next = adoptRow(now, before, found.row)
+  if (next !== now || now.allowed !== found.allowed) here.store({ ...next, allowed: found.allowed })
+}
+
+export function planServer(client: SupabaseClient): PlanServer {
+  return {
+    async read() {
+      const [plan, access] = await Promise.all([
+        client.from('meal_plans').select('id, revision, plan').is('ended_at', null).maybeSingle(),
+        client.rpc('meal_plan_my_access'),
+      ])
+      if (plan.error) throw plan.error
+      return { row: plan.data as PlanRow | null, allowed: (access.data as { allowed?: boolean } | null)?.allowed !== false }
+    },
+    async save(id, revision, plan) {
+      const { data, error } = await client.rpc('save_meal_plan', { p_id: id, p_revision: revision, p_plan: plan })
+      if (error?.message === 'premium_required') return 'closed'
+      if (error) throw error
+      return data as SaveReply
+    },
+    async end(id) {
+      const { error } = await client.rpc('end_meal_plan', { p_id: id })
+      if (error) throw error
+    },
+  }
+}
