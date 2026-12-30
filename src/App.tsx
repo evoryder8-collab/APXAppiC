@@ -41,6 +41,7 @@ const EASE = [0.22, 1, 0.36, 1] as const
 const Portal = lazy(() => import('./pages/Portal').then((module) => ({ default: module.Portal })))
 const SimpleHome = lazy(() => import('./pages/SimpleHome').then((module) => ({ default: module.SimpleHome })))
 const Nutrition = lazy(() => import('./pages/Nutrition').then((module) => ({ default: module.Nutrition })))
+const MealPlanPlate = lazy(() => import('./pages/MealPlanPlate').then((module) => ({ default: module.MealPlanPlate })))
 const WorkoutSection = lazy(() => import('./pages/WorkoutSection').then((module) => ({ default: module.WorkoutSection })))
 const AvatarPage = lazy(() => import('./pages/AvatarPage').then((module) => ({ default: module.AvatarPage })))
 const Settings = lazy(() => import('./pages/Settings').then((module) => ({ default: module.Settings })))
@@ -106,6 +107,7 @@ function AnimatedRoutes() {
     <Routes location={location} key={location.pathname}>
       <Route path="/" element={<Page><AvatarStartingPoints key={data.profile?.user_id} />{settingsOnly ? <AccountFeature capability="can_rebuild_fitness_plan"><WorkoutSection slug="transition" accent={ACCENTS.teal} title="Transition Phase" /></AccountFeature> : <FinishedSetup>{simple ? <SimpleHome /> : <Portal />}</FinishedSetup>}</Page>} />
       <Route path="/nutrition" element={<AccountFeature capability="can_use_nutrition"><Page><FinishedSetup><Nutrition /></FinishedSetup></Page></AccountFeature>} />
+      <Route path="/meal-plan/plate" element={<AccountFeature capability="can_use_nutrition"><Page><FinishedSetup><MealPlanPlate /></FinishedSetup></Page></AccountFeature>} />
       <Route
         path="/transition"
         element={
@@ -285,7 +287,8 @@ function Shell() {
           <AnimatedRoutes />
         </Suspense>
       </ErrorBoundary>
-      {!workoutPlayerOpen && (
+      {/* On the plate it would lie on the slider. */}
+      {!workoutPlayerOpen && !location.pathname.startsWith('/meal-plan/') && (
         <ProfileSwitcher
           activePersona={selectedPersona}
           busy={switchingPersona}
