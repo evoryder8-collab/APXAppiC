@@ -242,7 +242,7 @@ test('an authored protocol keeps its own figures at any weight', () => {
   const targets = computeTargets(thin, { trainingGoal: 'fat_loss', planWeeks: 12 }, { asOf: new Date('2026-09-02T12:00:00Z') })
   assert.deepEqual([targets.kcal, targets.protein_g, targets.fat_g, targets.carbs_g], [2200, 85, 90, 262])
   assert.deepEqual(targets.reviewReasons, [])
-  assert.equal(presetForPerson(goalPresetForPlan('recomp'), thin).factor, 0.9)
+  assert.equal(presetForPerson(goalPresetForPlan('recomp'), thin, 1_000).factor, 0.9)
 })
 
 test('a typing slip in the morning score is refused, never turned into a perfect score', () => {

@@ -40,7 +40,7 @@ final class MealMacroGuidanceParityTests: XCTestCase {
     func testEveryTargetMatchesTheTableTheWebsiteReads() throws {
         let today = Date().apexDateKey
         let year = try XCTUnwrap(Int(today.prefix(4)))
-        XCTAssertGreaterThan(Self.fixture.energyTargets.count, 400)
+        XCTAssertEqual(Self.fixture.energyTargets.count, 476)
         for row in Self.fixture.energyTargets {
             let cell = row.split(separator: " ").map(String.init)
             let (sex, fat, bmr, plan) = (cell[0], Double(cell[4]), Double(cell[5]), cell[8] == "-" ? nil : cell[8])
@@ -66,6 +66,7 @@ final class MealMacroGuidanceParityTests: XCTestCase {
             )
             let notes = (shown.reviewReasons.contains(.lowBodyWeight) ? "B" : "")
                 + (shown.reviewReasons.contains(.lowCalorieTarget) ? "L" : "")
+                + (shown.reviewReasons.contains(.proteinLimit) ? "P" : "")
             XCTAssertEqual(
                 [shown.tdee, shown.targetCalories, shown.proteinG, shown.fatG, shown.carbsG].map(String.init) + [notes.isEmpty ? "-" : notes],
                 Array(cell[10...15]), row

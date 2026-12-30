@@ -524,7 +524,7 @@ struct NutritionTargetSheet: View {
 
     private var goalPresets: [NutritionGoalPreset] {
         NutritionGoalPolicy.presets(context: NutritionGoalPolicy.context(from: session.data.settings))
-            .map { $0.applied(to: session.data.weighedProfile()) }
+            .map { $0.applied(to: session.data.weighedProfile(), settings: session.data.settings) }
     }
 
     private var activeGoalLabel: String {

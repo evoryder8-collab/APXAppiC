@@ -648,6 +648,12 @@ final class MealComposerTests: XCTestCase {
         let one = blocks(off: ["breakfast", "dinner", "snack", "post_workout"])
         XCTAssertEqual(MealBlocks.guideShare(for: "lunch", enabled: one), 1, accuracy: 1e-9)
 
+        // Without dinner the evening meal is the dinner: 0.30 of 0.95, not 0.15 of 0.80.
+        let evening = blocks(off: ["dinner"])
+        XCTAssertEqual(total(evening), 1, accuracy: 1e-9)
+        XCTAssertEqual(MealBlocks.guideShare(for: "post_workout", enabled: evening), 0.30 / 0.95, accuracy: 1e-9)
+        XCTAssertEqual(MealBlocks.guideShare(for: "post-workout", enabled: evening), 0.30 / 0.95, accuracy: 1e-9)
+
         // The meals keep their relative size: lunch stays a fifth larger than breakfast.
         XCTAssertEqual(
             MealBlocks.guideShare(for: "lunch", enabled: three) / MealBlocks.guideShare(for: "breakfast", enabled: three),

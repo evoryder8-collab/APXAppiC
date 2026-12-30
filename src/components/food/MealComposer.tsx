@@ -35,7 +35,7 @@ import { ErrorBoundary } from '../Recovery'
 import { DialogPanel, GlassCard } from '../ui'
 import { BarcodeIcon } from '../Icons'
 import { readableError, translateInterfaceText, useLanguage } from '../../lib/i18n'
-import { guideShare, mealBlockIdempotencyKey, mealBlockLabel, normalizeMealBlockSettings, type MealBlockIdentity, type MealBlockKind } from '../../lib/mealBlocks'
+import { macroGuide, mealBlockIdempotencyKey, mealBlockLabel, normalizeMealBlockSettings, type MealBlockIdentity, type MealBlockKind } from '../../lib/mealBlocks'
 import { useStore } from '../../store/AppStore'
 import { rankMealHistoryRecommendations } from '../../lib/mealExperience'
 import { mealFinishTime, pickedFinishTime, timeZoneFromSettings, zonedClock } from '../../lib/mealTiming'
@@ -444,14 +444,7 @@ export function MealComposer({
     && (data.settings?.addons.adaptive_post_workout_dinner ?? true)
     && finishedTime >= '19:00'
   const guideSlot: MealSlot = postWorkoutDinnerActive ? 'dinner' : slot
-  const mealShare = guideShare(mealKind, mealBlockSettings.blocks)
-  const mealMacroTargets = dailyTargets
-    ? {
-        protein: Math.max(1, Math.round(dailyTargets.protein_g * mealShare)),
-        carbs: Math.max(1, Math.round(dailyTargets.carbs_g * mealShare)),
-        fat: Math.max(1, Math.round(dailyTargets.fat_g * mealShare)),
-      }
-    : null
+  const mealMacroTargets = dailyTargets ? macroGuide(mealKind, mealBlockSettings.blocks, dailyTargets) : null
   const protocolKey = data.profile
     ? `${data.profile.persona}:${guideSlot}:${data.profile.goal}:${language}${postWorkoutDinnerActive ? ':post-workout-dinner' : ''}`
     : ''

@@ -72,9 +72,14 @@ test('zero-block day reports sedentary observed burn while retaining the habitua
 })
 
 test('activity target policy does not invent a BMR multiplier floor', () => {
-  const estimate = estimateActivityDay(baseProfile, [], ACTIVITY_BY_ID, 0.5)
+  const estimate = estimateActivityDay({ ...baseProfile, activity_level: 'sedentary' }, [], ACTIVITY_BY_ID, 0.9)
   const bmr = activityBmr(baseProfile)
-  assert.equal(estimate.targetKcal, Math.round(bmr * 1.55 * 0.5))
+  assert.equal(estimate.targetKcal, Math.round(bmr * 1.2 * 0.9))
+})
+
+test('no day asks for more than 20 % less than the person burns', () => {
+  const estimate = estimateActivityDay(baseProfile, [], ACTIVITY_BY_ID, 0.5)
+  assert.equal(estimate.targetKcal, Math.round(activityBmr(baseProfile) * 1.55 * 0.8))
 })
 
 test('Quick Mode uses the selected multiplier before applying the goal factor', () => {
@@ -162,9 +167,9 @@ test('observed wearable energy does not replace habitual target or macro context
   }, [], ACTIVITY_BY_ID, undefined, 100)
 
   assert.equal(estimate.targetKcal, 1674)
-  assert.equal(estimate.proteinG, 147)
+  assert.equal(estimate.proteinG, 146)
   assert.equal(estimate.fatG, 49)
-  assert.equal(estimate.carbsG, 161)
+  assert.equal(estimate.carbsG, 162)
 })
 
 test('championship prefill reaches extra active without manual blocks', () => {

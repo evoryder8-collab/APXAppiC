@@ -1297,7 +1297,7 @@ final class EnergyEngineTests: XCTestCase {
                 }
                 XCTAssertEqual(Double(targets.targetCalories), try scored(thin, plan).kcal, accuracy: 2, "The Avatar agrees: " + label)
                 // The choice in a goal picker and in the plan briefing promises what the target does.
-                XCTAssertEqual(chosen.applied(to: thin).factor, max(1, chosen.factor), label)
+                XCTAssertEqual(chosen.applied(to: thin, settings: nil).factor, max(1, chosen.factor), label)
             }
         }
         // 18.4 against 18.5: the usual target returns by itself.
@@ -1310,6 +1310,37 @@ final class EnergyEngineTests: XCTestCase {
         // Logged activity describes the day and leaves the held target where it is.
         let active = EnergyEngine.targets(profile: person(45, .recomp), logs: [log(typeID: "walk", kcal: 400)], catalog: [])
         XCTAssertEqual(active.targetCalories, EnergyEngine.targets(profile: person(45, .maintain), logs: [], catalog: []).tdee)
+    }
+
+    /// Website twin: 'every limit on the target is said directly under the calorie number'.
+    func testEveryLimitOnTheTargetIsExplainedAndAsksForNoReview() {
+        let born = "\(Calendar(identifier: .gregorian).component(.year, from: Date()) - 40)-01-01"
+        let cut = NutritionPlanContext(trainingGoal: "fat_loss", planWeeks: 4)
+        func woman(_ weight: Double, height: Double, birthdate: String, bmr: Double? = nil) -> Profile {
+            profile(weight: weight, goal: .recomp, sex: "female", bodyFatPercent: nil, bodyFatSource: nil,
+                    customBMR: bmr, heightCM: height, birthdate: birthdate)
+        }
+        let small = woman(45, height: 150, birthdate: born)
+        let lifted = EnergyEngine.targets(profile: small, logs: [], catalog: [], planContext: cut)
+        XCTAssertEqual([lifted.tdee, lifted.targetCalories], [1_232, 1_200], "985 kcal before")
+        XCTAssertEqual(lifted.calorieNotes, [.lowCalorieTarget])
+        XCTAssertFalse(lifted.requiresReview)
+        // Every choice in the picker promises the same number, 3 % below what she burns.
+        for preset in NutritionGoalPolicy.presets(context: cut).map({ $0.applied(to: small, settings: nil) }) {
+            XCTAssertEqual((1_232 * preset.factor).rounded(), 1_200, preset.label)
+            XCTAssertEqual(preset.explanation, NutritionReviewReason.lowCalorieTarget.message)
+            XCTAssertEqual(preset.energyGoal, .recomp)
+        }
+        // The stop is above what this body burns. Eating more than that is no muscle gain.
+        let lowBurn = NutritionGoalPolicy.preset(for: .recomp, context: cut)
+            .applied(to: woman(50, height: 150, birthdate: born, bmr: 900), settings: nil)
+        XCTAssertGreaterThan(lowBurn.factor, 1)
+        XCTAssertEqual(lowBurn.energyGoal, .maintain)
+
+        let large = EnergyEngine.targets(profile: woman(95, height: 165, birthdate: "1966-01-01", bmr: 1_520), logs: [], catalog: [], planContext: cut)
+        XCTAssertEqual([large.targetCalories, large.proteinG, large.fatG, large.carbsG], [1_459, 128, 67, 86], "171 g protein before")
+        XCTAssertEqual(large.calorieNotes, [.proteinLimit])
+        XCTAssertFalse(large.reviewReasons.contains(.lowCalorieTarget))
     }
 
     /// Website twin: 'an authored protocol keeps its own figures at any weight'.
@@ -1326,7 +1357,7 @@ final class EnergyEngineTests: XCTestCase {
                        [usual.targetCalories, usual.proteinG, usual.fatG, usual.carbsG])
         XCTAssertFalse(light.calorieNotes.contains(.lowBodyWeight))
         let preset = NutritionGoalPolicy.preset(for: .recomp, context: nil)
-        XCTAssertEqual(preset.applied(to: constantine(45)), preset)
+        XCTAssertEqual(preset.applied(to: constantine(45), settings: nil), preset)
     }
 
     func testMacroPolicyMatchesCrossClientLiteralFixtures() {
@@ -1571,7 +1602,7 @@ final class EnergyEngineTests: XCTestCase {
         let targetStart = try XCTUnwrap(guideSource.range(of: "static func macroGuide("))
         let targetEnd = try XCTUnwrap(
             guideSource.range(
-                of: "return (Double(targets.proteinG)",
+                of: "return (Double(targets.targetCalories)",
                 range: targetStart.upperBound..<guideSource.endIndex
             )
         )

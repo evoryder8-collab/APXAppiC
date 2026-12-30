@@ -9,6 +9,7 @@ import type {
 } from './types'
 import { personalTargetFor } from './personalProtocol.ts'
 import { bodyFatIsEnergyEligible } from './profilePolicy.ts'
+import { TARGET_REVIEW_REASON_LABELS } from './nutritionTargetPresentation.ts'
 import { SUPABASE_ENUMS } from './supabaseEnums.ts'
 
 const TRAINING_GOAL_ALIASES: Record<string, TrainingGoal> = {
@@ -184,6 +185,8 @@ export interface NutritionGoalPreset {
   factor: number
   explanation: string
   caution: string
+  /** Why the factor is not the plan's own. */
+  reasons: TargetReviewReason[]
 }
 
 export function nutritionPlanContext(
@@ -213,7 +216,7 @@ function preset(
   explanation: string,
   caution: string,
 ): NutritionGoalPreset {
-  return { goal, label, factor, explanation, caution }
+  return { goal, label, factor, explanation, caution, reasons: [] }
 }
 
 /**
@@ -277,29 +280,53 @@ export function goalPresetForPlan(goal: Goal, context?: NutritionPlanContext): N
 }
 
 /** What a factor does to energy, as the goal whose eating rules fit it. A fat-loss plan fills all three
-    slots with deficits, so the slot a preset sits in says nothing about how it should be fed. */
-export function energyGoalOf(factor: number): Goal {
-  return factor < 1 ? 'recomp' : factor > 1 ? 'bulk' : 'maintain'
+    slots with deficits, so the slot a preset sits in says nothing about how it should be fed. Someone lifted to the
+    lowest energy is not gaining on purpose, even when it is more than they burn. */
+export function energyGoalOf({ factor, reasons }: Pick<NutritionGoalPreset, 'factor' | 'reasons'>): Goal {
+  return factor < 1 ? 'recomp' : factor > 1 && !reasons.includes('low_calorie_target') ? 'bulk' : 'maintain'
 }
 
+type EnergyLimits = Pick<Profile, 'weight_kg' | 'height_cm' | 'sex'>
+
 /** Below a body mass index of 18.5. */
-export function isUnderweight(p: Pick<Profile, 'weight_kg' | 'height_cm'>): boolean {
+function isUnderweight(p: EnergyLimits): boolean {
   const metres = p.height_cm / 100
   return p.weight_kg / (metres * metres) < 18.5
 }
 
-/** The preset as this person may follow it. Nobody underweight is asked to eat below what their body burns:
-    the preset then keeps their weight until it is back in range. Authored protocols keep their own figures. */
+/** The factor as someone who burns `burn` kcal a day may follow it, and why it moved. Nobody underweight eats below
+    what they burn. Nobody is asked to eat less than 1,200 kcal (women) or 1,500, nor more than 20 % or 600 kcal below
+    what they burn. */
+export function allowedEnergy(factor: number, p: EnergyLimits, burn: number): Pick<NutritionGoalPreset, 'factor' | 'reasons'> {
+  const reasons: TargetReviewReason[] = []
+  if (factor < 1 && isUnderweight(p)) {
+    factor = 1
+    reasons.push('low_body_weight')
+  }
+  const lowest = Math.max(p.sex === 'female' ? 1_200 : 1_500, burn * 0.8, burn - 600)
+  if (burn > 0 && Math.round(burn * factor) < Math.round(lowest)) {
+    factor = lowest / burn
+    reasons.push('low_calorie_target')
+  }
+  return { factor, reasons }
+}
+
+/** The preset as this person may follow it. Authored protocols keep their own figures. */
 export function presetForPerson(
   preset: NutritionGoalPreset,
-  p: Parameters<typeof isUnderweight>[0] & Parameters<typeof personalTargetFor>[0],
+  p: EnergyLimits & Parameters<typeof personalTargetFor>[0],
+  burn: number,
 ): NutritionGoalPreset {
-  if (preset.factor >= 1 || !isUnderweight(p) || personalTargetFor(p)) return preset
+  if (personalTargetFor(p)) return preset
+  const allowed = allowedEnergy(preset.factor, p, burn)
+  if (allowed.reasons.length === 0) return preset
   return {
     ...preset,
-    factor: 1,
-    explanation: 'Your weight is low for your height. This target keeps your weight instead of lowering it.',
-    caution: 'Wearable estimates are a starting point, not a metabolic measurement.',
+    ...allowed,
+    explanation: TARGET_REVIEW_REASON_LABELS[allowed.reasons[0]],
+    caution: allowed.reasons.includes('low_body_weight')
+      ? 'Wearable estimates are a starting point, not a metabolic measurement.'
+      : preset.caution,
   }
 }
 
@@ -324,6 +351,10 @@ export type TargetReviewReason =
   | 'macro_infeasible'
   | 'low_body_weight'
   | 'low_calorie_target'
+  | 'protein_limit'
+
+/** A limit that was used explains the number beside it. It is not a question about the person's details. */
+const EXPLAINED_LIMITS = new Set<TargetReviewReason>(['low_calorie_target', 'protein_limit'])
 
 export interface Targets {
   bmrMifflin: number
@@ -380,12 +411,14 @@ export interface MacroTargets {
   carbs_g: number
   protein_g_per_kg: number
   fat_energy_share: number
+  protein_limited: boolean
 }
 
 /* APEX protects protein inside the athlete-supported range, keeps fat near the
    middle of the adult AMDR with a body-weight floor, then assigns the remaining
    energy to carbohydrate. Activity and goal therefore update all three targets
-   instead of leaving protein and fat frozen while only carbohydrate moves. */
+   instead of leaving protein and fat frozen while only carbohydrate moves.
+   Protein stops at 35 % of the energy; what it gives up goes to carbohydrate. */
 export function computeMacroTargets(
   weightKg: number,
   activityLevel: ActivityLevel,
@@ -393,7 +426,8 @@ export function computeMacroTargets(
   targetKcal: number,
 ): MacroTargets {
   const proteinGPerKg = Math.min(2.4, Math.max(1.6, PROTEIN_G_PER_KG[activityLevel] + GOAL_PROTEIN_ADJUSTMENT[goal]))
-  const proteinG = Math.round(weightKg * proteinGPerKg)
+  const wantedProteinG = Math.round(weightKg * proteinGPerKg)
+  const proteinG = Math.min(wantedProteinG, Math.round(targetKcal * 0.35 / 4))
   const fatEnergyShare = FAT_ENERGY_SHARE[goal]
   const fatFromEnergy = targetKcal * fatEnergyShare / 9
   const fatFloor = weightKg * FAT_FLOOR_G_PER_KG[goal]
@@ -407,6 +441,7 @@ export function computeMacroTargets(
     carbs_g: carbsG,
     protein_g_per_kg: Math.round(proteinGPerKg * 100) / 100,
     fat_energy_share: fatEnergyShare,
+    protein_limited: proteinG < wantedProteinG,
   }
 }
 
@@ -587,12 +622,13 @@ export function computeTargets(
 
   const activityFactor = ACTIVITY_MULTIPLIERS[p.activity_level].factor
   const tdee = Math.round(restingEnergy * activityFactor)
-  const chosen = goalPresetForPlan(p.goal, planContext)
-  const preset = presetForPerson(chosen, p)
-  if (preset !== chosen) reviewReasons.push('low_body_weight')
+  const burn = options.restingEnergy == null ? tdee : restingEnergy * activityFactor
+  const preset = presetForPerson(goalPresetForPlan(p.goal, planContext), p, burn)
   const selectedFactor = preset.factor
-  const kcal = Math.round((options.restingEnergy == null ? tdee : restingEnergy * activityFactor) * selectedFactor)
-  const macros = computeMacroTargets(p.weight_kg, p.activity_level, energyGoalOf(selectedFactor), kcal)
+  const kcal = Math.round(burn * selectedFactor)
+  const macros = computeMacroTargets(p.weight_kg, p.activity_level, energyGoalOf(preset), kcal)
+  reviewReasons.push(...preset.reasons)
+  if (macros.protein_limited) reviewReasons.push('protein_limit')
   const macroKcal = macros.protein_g * 4 + macros.fat_g * 9 + macros.carbs_g * 4
   const isPublishable = finitePositive(tdee)
     && finitePositive(selectedFactor)
@@ -607,7 +643,7 @@ export function computeTargets(
     return blockedTargets(
       mifflin,
       katch,
-      [...reviewReasons, 'macro_infeasible'],
+      [...reviewReasons.filter((reason) => !EXPLAINED_LIMITS.has(reason)), 'macro_infeasible'],
       kcal,
       tdee,
       activeBmr,
@@ -615,7 +651,6 @@ export function computeTargets(
       targetProvenance,
     )
   }
-  if (kcal < (p.sex === 'female' ? 1_200 : 1_500)) reviewReasons.push('low_calorie_target')
   return {
     bmrMifflin: mifflin,
     bmrKatch: katch,
@@ -628,7 +663,7 @@ export function computeTargets(
     bmrSource,
     activeBmr,
     targetProvenance,
-    reviewState: reviewReasons.length > 0 ? 'review_recommended' : 'ready',
+    reviewState: reviewReasons.every((reason) => EXPLAINED_LIMITS.has(reason)) ? 'ready' : 'review_recommended',
     reviewReasons,
     isPublishable,
   }
@@ -824,7 +859,7 @@ export function targetsOnDay(
 ): Targets {
   const had = pastTargets(history, day, today)
   if (!had) return current
-  const reviewReasons = current.reviewReasons.filter((reason) => reason !== 'low_body_weight' && reason !== 'low_calorie_target')
+  const reviewReasons = current.reviewReasons.filter((reason) => reason !== 'low_body_weight' && !EXPLAINED_LIMITS.has(reason))
   return { ...current, kcal: Math.round(had.kcal), protein_g: Math.round(had.protein_g),
     fat_g: Math.round(had.fat_g), carbs_g: Math.round(had.carbs_g), reviewReasons,
     reviewState: reviewReasons.length === 0 && current.reviewState === 'review_recommended' ? 'ready' : current.reviewState }

@@ -49,11 +49,13 @@ export function NutritionTargetStatus({ targets, translate }: NutritionTargetSta
         </div>
       </dl>
 
-      {needsReview && (
+      {targets.reviewReasons.length > 0 && (
         <div className="mt-2.5 border-t border-current/10 pt-2.5" role="status" aria-live="polite">
-          <p className={`text-[11px] font-black ${targets.isPublishable ? 'text-amber-900' : 'text-rose-800'}`}>
-            {translate(stateLabel)}
-          </p>
+          {needsReview && (
+            <p className={`text-[11px] font-black ${targets.isPublishable ? 'text-amber-900' : 'text-rose-800'}`}>
+              {translate(stateLabel)}
+            </p>
+          )}
           <ul className="mt-1 space-y-1">
             {targets.reviewReasons.map((reason) => (
               <li key={reason} className="text-[10px] leading-relaxed font-semibold text-ink-soft">

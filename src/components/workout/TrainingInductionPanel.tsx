@@ -29,6 +29,7 @@ import {
 } from '../../lib/trainingInduction'
 import { ACCENTS } from '../../lib/theme'
 import { buildPlanBriefing, type PlanBriefing, type PlanBriefingBulletIcon } from '../../lib/planBriefing'
+import { usualBurn } from '../../lib/activity'
 import { presetForPerson, recommendedGoalForTrainingGoal } from '../../lib/nutrition'
 import { planBriefingExit, startingInSimple } from '../../lib/simpleMode'
 import { useStore } from '../../store/AppStore'
@@ -303,7 +304,7 @@ function PlanBriefingDeck({ briefing, person, language, selectedEnergyGoal, onSe
                 <p className="font-mono text-[9px] font-black tracking-[.14em] text-violet-700 uppercase">{controls.energy}</p>
                 <div className="mt-2 grid grid-cols-3 gap-2">
                   {slide.energyPresets.map((choice) => {
-                    const preset = person ? presetForPerson(choice, person) : choice
+                    const preset = person ? presetForPerson(choice, person, usualBurn(person)) : choice
                     const recommended = preset.goal === slide.recommendedGoal
                     const selected = preset.goal === selectedEnergyGoal
                     const delta = Math.round((preset.factor - 1) * 100)

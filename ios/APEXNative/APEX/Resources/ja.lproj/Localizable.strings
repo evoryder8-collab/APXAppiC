@@ -5582,7 +5582,8 @@
 "The macro floors do not fit this calorie target." = "栄養素の最低量がこのカロリー目標内に収まりません。";
 "This account is outside autonomous adult calorie guidance." = "このアカウントは成人向け自動カロリー案内の対象外です。";
 "The birthdate must be corrected before calorie guidance." = "カロリー案内の前に生年月日を修正してください。";
-"This calorie target is unusually low and should be reviewed." = "このカロリー目標は非常に低いため、確認が必要です。";
+"This is the lowest we go for you, so your body still gets what it needs." = "体に必要なものを摂れるよう、これより低い目標にはしません。";
+"Your protein stops at about a third of your calories, so there is room for vegetables, fruit and grains." = "野菜、果物、穀物を食べる余裕を残すため、タンパク質はカロリーの約3分の1までにしています。";
 "Saved as indirect calorimetry" = "間接熱量測定として保存しました";
 "Returned to calculated resting energy" = "計算された安静時エネルギーに戻しました";
 "Enter a resting-energy value from 800 to 4000 kcal/day." = "安静時エネルギーは800〜4000 kcal/日の範囲で入力してください。";

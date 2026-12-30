@@ -216,7 +216,7 @@ test('standard demographic matrix remains finite, formula-exact and macro-feasib
     {
       label: 'high-BMI female low activity',
       subject: profile({ sex: 'female', birthdate: '1981-01-01', weight_kg: 160, height_cm: 165, activity_level: 'sedentary' }),
-      expected: [2245, 2694, 256, 128, 129],
+      expected: [2245, 2694, 236, 128, 149],
     },
     {
       label: 'measured resting energy',
@@ -421,10 +421,10 @@ test('implausible resting energy and infeasible macro floors block publication',
     sex: 'female', weight_kg: 160, height_cm: 165, birthdate: '1981-01-01',
     custom_bmr: 800, activity_level: 'sedentary', goal: 'maintain',
   }), undefined, { asOf })
-  assert.equal(infeasible.kcal, 960)
+  assert.equal(infeasible.kcal, 1_200)
   assert.equal(infeasible.reviewState, 'blocked')
   assert.equal(infeasible.isPublishable, false)
-  assert.ok(infeasible.reviewReasons.includes('macro_infeasible'))
+  assert.deepEqual(infeasible.reviewReasons, ['legacy_bmr_needs_review', 'macro_infeasible'], 'no limit is explained beside a target nobody gets')
   assert.deepEqual([infeasible.protein_g, infeasible.fat_g, infeasible.carbs_g], [0, 0, 0])
 })
 
@@ -543,7 +543,7 @@ function targetRow(line: string): string {
     settings: { user_id: subject.user_id, addons: { training_induction } } as unknown as AppData['settings'] }, today)!.targets
   const avatar = computeTargets(subject, nutritionPlanContext(training_induction), { asOf: new Date(`${today}T12:00:00Z`) })
   const reasons = screen.reviewReasons as string[]
-  const notes = `${reasons.includes('low_body_weight') ? 'B' : ''}${reasons.includes('low_calorie_target') ? 'L' : ''}`
+  const notes = `${reasons.includes('low_body_weight') ? 'B' : ''}${reasons.includes('low_calorie_target') ? 'L' : ''}${reasons.includes('protein_limit') ? 'P' : ''}`
   return [screen.tdee, screen.kcal, screen.protein_g, screen.fat_g, screen.carbs_g, notes || '-',
     avatar.kcal, avatar.protein_g, avatar.fat_g, avatar.carbs_g].join(' ')
 }
@@ -552,7 +552,7 @@ function targetRow(line: string): string {
 test('every goal, level and plan length gives the targets the iPhone gives', () => {
   const { energyTargets } = JSON.parse(readFileSync(
     new URL('../ios/APEXNative/APEXTests/Fixtures/macro-guidance-parity.json', import.meta.url), 'utf8')) as { energyTargets: string[] }
-  assert.equal(energyTargets.length, 459)
+  assert.equal(energyTargets.length, 476)
   const wrong = energyTargets.filter((line) => targetRow(line) !== line.split(' ').slice(10).join(' '))
   assert.deepEqual(wrong.map((line) => `${line} but got ${targetRow(line)}`), [])
 })

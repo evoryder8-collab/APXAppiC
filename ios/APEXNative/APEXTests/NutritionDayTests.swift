@@ -755,6 +755,10 @@ final class NutritionDayTests: XCTestCase {
             try XCTUnwrap(MealBlocks.macroGuide(for: "lunch", day: past, data: fixture)).protein,
             Double(had.proteinG) * share, accuracy: 0.001, "A meal added to that day is guided by the same targets"
         )
+        XCTAssertEqual(
+            try XCTUnwrap(MealBlocks.macroGuide(for: "lunch", day: past, data: fixture)).kcal,
+            Double(had.targetCalories) * share, accuracy: 0.001, "and by the same calories"
+        )
 
         XCTAssertEqual(fixture.nutritionTargets(on: day(0)), today, "Today reads against today's targets")
         XCTAssertLessThan(simpleRing(ate: had, against: today), 100)
@@ -773,6 +777,38 @@ final class NutritionDayTests: XCTestCase {
         let shown = try XCTUnwrap(fixture.nutritionTargets(on: past))
         XCTAssertEqual(shown.targetCalories, had.targetCalories)
         XCTAssertEqual(shown.calorieNotes, [])
+    }
+
+    /// Someone who was asked to eat 985 kcal by an earlier build reads the lowest energy today without doing anything.
+    /// The days behind them keep the 985, and nothing written before is changed.
+    func testTheLowestEnergyComesByItselfAndLeavesEarlierDaysAsTheyWere() throws {
+        var fixture = data(weight: 45)
+        let year = try XCTUnwrap(Int(day(0).prefix(4)))
+        fixture.profile?.sex = "female"
+        fixture.profile?.heightCM = 150
+        fixture.profile?.birthdate = "\(year - 40)-01-01"
+        fixture.profile?.activityLevel = .sedentary
+        fixture.profile?.goal = .recomp
+        fixture.settings?.addons["training_induction"] = .object(["goal": .string("fat_loss"), "plan_weeks": .number(4)])
+        fixture.dailyLogs = [weighIn(day(-14), nil)]
+        try recalculate(&fixture, on: day(-20))
+        var history = fixture.scoreGoalHistory
+        history.current?.targets.kcal = 985
+        history.current?.targets.fatG = 31
+        history.current?.targets.carbsG = 95
+        fixture.settings?.keep(history)
+        let (written, logs) = (try XCTUnwrap(history.current), fixture.dailyLogs)
+
+        try recalculate(&fixture, on: day(0))
+        XCTAssertEqual(fixture.nutritionTargets(on: day(0))?.targetCalories, 1_200)
+        XCTAssertEqual(fixture.nutritionTargets(on: day(0))?.calorieNotes, [.lowCalorieTarget])
+        for offset in [-14, -1] {
+            let shown = try XCTUnwrap(fixture.nutritionTargets(on: day(offset)))
+            XCTAssertEqual([shown.targetCalories, shown.carbsG], [985, 95])
+            XCTAssertEqual(shown.calorieNotes, [], "Today's reason does not describe that day's number")
+        }
+        XCTAssertEqual(fixture.scoreGoalHistory.past, [.init(until: day(0), goals: written)])
+        XCTAssertEqual(fixture.dailyLogs, logs)
     }
 
     // Website twin: 'today reads its own targets even when a clock set ahead noted a later change'.

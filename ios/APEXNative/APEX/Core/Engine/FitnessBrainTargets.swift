@@ -13,13 +13,6 @@ public enum FitnessBrainTargets {
 
     static let goalFactor: [FBGoal: Double] = [.recomp: 0.90, .maintain: 1, .bulk: 1.05]
 
-    static let proteinGPerKG: [FBActivityLevel: Double] = [
-        .sedentary: 1.6, .light: 1.75, .moderate: 1.9, .very: 2, .extra: 2.1,
-    ]
-    static let goalProteinAdjustment: [FBGoal: Double] = [.recomp: 0.2, .maintain: 0, .bulk: -0.1]
-    static let fatEnergyShare: [FBGoal: Double] = [.recomp: 0.25, .maintain: 0.275, .bulk: 0.28]
-    static let fatFloorGPerKG: [FBGoal: Double] = [.recomp: 0.7, .maintain: 0.8, .bulk: 0.8]
-
     struct PersonalProtocol {
         let calories: [FBGoal: [FBActivityLevel: Double]]
         let protein: [FBGoal: Double]
@@ -146,30 +139,19 @@ public enum FitnessBrainTargets {
         }
         let goal = Goal(rawValue: p.goal.rawValue) ?? .maintain
         let preset = NutritionGoalPolicy.preset(for: goal, context: planContext)
-            .applied(weightKG: p.weightKG, heightCM: p.heightCM)
-        // The macro rules follow what the preset does to energy, as the target on screen does.
-        let macroGoal = FBGoal(rawValue: preset.energyGoal.rawValue) ?? p.goal
+            .applied(weightKG: p.weightKG, heightCM: p.heightCM, sex: p.sex, burn: tdee)
         let kcal = jsRound(tdee * preset.factor)
-        let proteinPerKG = min(
-            2.4,
-            max(
-                1.6,
-                (proteinGPerKG[p.activityLevel] ?? 1.6)
-                    + (goalProteinAdjustment[macroGoal] ?? 0)
-            )
+        // The macro rules follow what the preset does to energy, as the target on screen does.
+        let macros = EnergyEngine.macroTargets(
+            weightKG: p.weightKG, level: ActivityLevel(rawValue: p.activityLevel.rawValue) ?? .sedentary,
+            goal: preset.energyGoal, targetCalories: Int(kcal)
         )
-        let proteinG = jsRound(p.weightKG * proteinPerKG)
-        let fatFromEnergy = kcal * (fatEnergyShare[macroGoal] ?? 0.275) / 9
-        let fatFloor = p.weightKG * (fatFloorGPerKG[macroGoal] ?? 0.8)
-        let fatG = jsRound(max(fatFloor, fatFromEnergy))
-        let requestedMacroEnergy = proteinG * 4 + fatG * 9
-        if requestedMacroEnergy > kcal {
+        if macros.requiresReview {
             return blockedTargets(mifflin: mifflin, katch: katch)
         }
-        let carbsG = max(0, ((kcal - proteinG * 4 - fatG * 9) / 4).rounded(.down))
         return FBTargets(
             bmrMifflin: mifflin, bmrKatch: katch, tdee: tdee, kcal: kcal,
-            proteinG: proteinG, fatG: fatG, carbsG: carbsG, waterL: 2.75
+            proteinG: Double(macros.proteinG), fatG: Double(macros.fatG), carbsG: Double(macros.carbsG), waterL: 2.75
         )
     }
 
