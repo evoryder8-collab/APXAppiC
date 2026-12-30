@@ -446,6 +446,7 @@ struct MealComposerView: View {
                     )
                     if suggestion.id == hintedMeal {
                         TipRow(text: language.text("You built this one by hand last time. Tap it and every food is filled in."),
+                               topic: Tip.usualMeal.topic,
                                close: closeHint)
                             .padding(.top, -5)
                             .modifier(TakesTheDay(tip: .usualMeal))
@@ -1809,6 +1810,7 @@ private struct MealFoodPicker: View {
                             TipRow(
                                 text: language.text("Make it a favourite and it is first next time."),
                                 action: (language.text("Make favourite"), { toggleFavourite(food) }),
+                                topic: Tip.favourite.topic,
                                 close: closeHint
                             )
                             // Closer to its own food than to the next one, which "it" could also mean.

@@ -11,13 +11,11 @@ import { dice } from '../../src/lib/cookbook/numbers.ts'
 import { servePlate } from '../../src/lib/cookbook/plate.ts'
 import { MEALS } from '../../src/lib/cookbook/shopping.ts'
 import { dayOf, mealsOf, newPlan } from './people.mjs'
-import { standIn } from './stand-in.mjs'
 
 const read = (name) => JSON.parse(readFileSync(new URL(`../../shared/cookbook/${name}.json`, import.meta.url)))
-const real = { foods: read('foods'), dishes: read('dishes'), kitchens: read('kitchens'), steps: {} }
-const book = standIn(real, read('names/en').dishes)
+const book = { foods: read('foods'), dishes: read('dishes'), kitchens: read('kitchens'), steps: {} }
 
-const KITCHENS = real.kitchens.map(({ id }) => id).filter((id) => id !== 'pure'), THIN = ['argentinian', 'brazilian', 'indonesian', 'mexican', 'peruvian', 'turkish']
+const KITCHENS = book.kitchens.map(({ id }) => id).filter((id) => id !== 'pure'), THIN = ['argentinian', 'brazilian', 'indonesian', 'mexican', 'peruvian', 'turkish']
 const ALLERGENS = ['gluten', 'crustacean', 'egg', 'fish', 'peanut', 'soy', 'milk', 'nuts', 'celery', 'mustard', 'sesame', 'sulphite', 'lupin', 'mollusc']
 const SMALL = { sex: 'woman', kg: 50, cm: 156, age: 58, level: 'sedentary', goal: 'lose' }, LARGE = { sex: 'man', kg: 105, cm: 194, age: 26, level: 'very', goal: 'build' }
 
@@ -110,13 +108,13 @@ function report(weeks) {
 function plates() {
   const people = ['woman', 'man'].flatMap((sex) => ['lose', 'stay', 'build'].flatMap((goal) => (sex === 'woman' ? [[52, 160], [64, 167], [80, 170]] : [[66, 172], [80, 179], [98, 186]])
     .flatMap(([kg, cm]) => ['light', 'moderate'].map((level) => ({ sex, goal, kg, cm, age: 32, level })))))
-  const sides = Object.fromEntries(real.kitchens.map((kitchen) => [kitchen.id, kitchen.sides])), hits = { original: [0, 0, 0], tailored: [0, 0, 0] }
+  const sides = Object.fromEntries(book.kitchens.map((kitchen) => [kitchen.id, kitchen.sides])), hits = { original: [0, 0, 0], tailored: [0, 0, 0] }
   let ms = 0
-  for (const dish of real.dishes) if (dish.meal === 'lunch' || dish.meal === 'dinner') for (const who of people) {
+  for (const dish of book.dishes) if (dish.meal === 'lunch' || dish.meal === 'dinner') for (const who of people) {
     const goal = mealGoal(dayOf(who).goal, 'dinner', ['breakfast', 'lunch', 'dinner', 'snack'])
     for (const way of ['original', 'tailored']) {
       const start = performance.now()
-      hits[way][servePlate(dish, goal, { way, sides: sides[dish.kitchen] ?? [], book: real }).hit]++
+      hits[way][servePlate(dish, goal, { way, sides: sides[dish.kitchen] ?? [], book }).hit]++
       ms += performance.now() - start
     }
   }
