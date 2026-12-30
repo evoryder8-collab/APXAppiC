@@ -31,6 +31,7 @@ struct SettingsView: View {
     @State private var showAccessRecovery = false
     @State private var showLogout = false
     @State private var showFoodDataAcknowledgements = false
+    @State private var showGuide = false
     @State private var pendingNewbieMode = false
     @State private var confirmRestorePlan = false
     @State private var timeZoneDraft = ""
@@ -51,6 +52,7 @@ struct SettingsView: View {
                 APEXTopBar(profile: profile)
                 pageHeader
                 identityCard
+                guideCard
                 if session.isDeveloperSandbox {
                     membershipCard
                 }
@@ -859,6 +861,40 @@ struct SettingsView: View {
                 DeleteAccountButton()
             }
         }
+    }
+
+    private var guideCard: some View {
+        let hasNew = profile.map { !Guide.of(language.language).new(for: $0.userID, defaults: session.defaults).isEmpty } ?? false
+        return Button { showGuide = true } label: {
+            GlassCard(radius: 31, padding: 20) {
+                StackingRow(spacing: 12) {
+                    Image(systemName: "lightbulb.fill")
+                        .foregroundStyle(APEXColor.violet)
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 8) {
+                            Text(language.text("How FITR MAX works"))
+                                .font(APEXFont.display(20, cap: 34))
+                            if hasNew { Circle().fill(APEXColor.violet).frame(width: 8, height: 8) }
+                        }
+                        Text(language.text("What the app does for you, and why. One short page each."))
+                            .font(APEXFont.body(12, weight: .medium, cap: 29))
+                            .foregroundStyle(APEXColor.secondaryInk)
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    Image(systemName: "chevron.right")
+                        .foregroundStyle(APEXColor.secondaryInk)
+                }
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityElement(children: .combine)
+        .accessibilityValue(hasNew ? language.text("New") : "")
+        .accessibilityIdentifier("settings-guide")
+        .sheet(isPresented: $showGuide) { GuideView() }
     }
 
     private var legalCard: some View {
