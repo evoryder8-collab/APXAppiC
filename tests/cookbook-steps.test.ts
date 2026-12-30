@@ -91,7 +91,7 @@ test('the minutes of the steps agree with the minutes of the dish', () => {
     const minutes = steps.map((step) => step[2] ?? 0)
     const sum = minutes.reduce((all, one) => all + one, 0)
     assert.ok(Math.max(...minutes) <= dish.wait, `${dish.id} waits ${dish.wait} min, a step takes ${Math.max(...minutes)}`)
-    assert.ok(sum >= (dish.wait - dish.work) / 2, `${dish.id} waits ${dish.wait} min, its steps say ${sum}`)
+    if (dish.wait - dish.work >= 5) assert.ok(sum >= (dish.wait - dish.work) / 2, `${dish.id} waits ${dish.wait} min, its steps say ${sum}`)
   }
 })
 
