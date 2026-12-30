@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { draftPlan } from '../../lib/cookbook/facts'
 import { nextMain } from '../../lib/cookbook/flow'
+import { eatAlong } from '../../lib/cookbook/guest'
 import { lastTools } from '../../lib/cookbook/planStore'
 import { ALLERGENS, type Allergen, type Diet, type Guest, type MealPlan, type PlanAnswers, type Stop } from '../../lib/cookbook/types'
 import { supabase } from '../../lib/supabase'
@@ -128,18 +129,19 @@ function SafetyQuestion({ desk, kitchen, words, onNone, onLeave }: { desk: PlanD
   )
 }
 
-/** Who else sits at dinner. The app asks for nothing about the person themselves. */
+/** Who else sits at dinner. The app asks for nothing about the person themselves. Whoever was only picked on a plate counts from here on. */
 export function GuestQuestion({ words, plate, guests, onChange }: { words: FlowWords; plate: PlateWords; guests: Guest[]; onChange: (guests: Guest[]) => void }) {
-  const [guest] = guests
+  const [guest] = eatAlong(guests)
+  const invite = () => onChange(guests.length ? guests.map(({ onPlate: _, ...known }) => known) : [{ id: crypto.randomUUID(), ...SOMEONE }])
   return (
     <>
       <div className="picks tall" role="group" aria-label={words.who}>
-        <button type="button" aria-pressed={!guest} onClick={() => onChange([])}><b>{words.justMe}</b></button>
-        <button type="button" aria-pressed={!!guest} onClick={() => guest || onChange([{ id: crypto.randomUUID(), ...SOMEONE }])}><b>{words.someone}</b><span>{words.someoneHint}</span></button>
+        <button type="button" aria-pressed={!guest} onClick={() => guest && onChange(guests.filter(({ onPlate }) => onPlate))}><b>{words.justMe}</b></button>
+        <button type="button" aria-pressed={!!guest} onClick={() => guest || invite()}><b>{words.someone}</b><span>{words.someoneHint}</span></button>
       </div>
       {guest && (
         <>
-          <GuestForm words={plate} guest={guest} onGuest={(next) => onChange([next, ...guests.slice(1)])} />
+          <GuestForm words={plate} guest={guest} onGuest={(next) => onChange(guests.map((each) => each.id === next.id ? next : each))} />
           <p className="small">{words.adults}</p>
         </>
       )}

@@ -6948,6 +6948,7 @@
 "This one is eaten raw. Buy it very fresh, and made for that." = "Se mănâncă crud. Cumpără foarte proaspăt și potrivit pentru asta.";
 "Recipe from %@" = "Rețetă de la %@";
 "Added. You can still change every amount in your day." = "Adăugat. În ziua ta poți schimba oricând fiecare cantitate.";
+"The plan does not know this food, so it only goes into your day." = "Planul nu cunoaște acest aliment, așa că intră doar în ziua ta.";
 "Add all %d foods to breakfast" = "Adaugă toate cele %d alimente la micul dejun";
 "Add all %d foods to lunch" = "Adaugă toate cele %d alimente la prânz";
 "Add all %d foods to dinner" = "Adaugă toate cele %d alimente la cină";

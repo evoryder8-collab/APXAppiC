@@ -6,6 +6,9 @@ import type { Goal, Guest } from './types.ts'
 const HEIGHT = { female: 166, male: 179 }, AGE = 32
 const FACTOR: Record<Guest['goal'], number> = { recomp: 0.88, maintain: 1, bulk: 1.07 }
 
+/** Who counts at every dinner: those named under "Who else eats dinner?", and nobody who was only picked on a plate. */
+export const eatAlong = (guests: readonly Guest[]): Guest[] => guests.filter((guest) => !guest.onPlate)
+
 /** The day of someone the app does not know, worked out by the rules of everyone's target, with the same lowest energy. */
 export function guestDay({ sex, kg, goal, level }: Omit<Guest, 'id' | 'name'>): Goal {
   const height_cm = HEIGHT[sex], moves = level in ACTIVITY_MULTIPLIERS ? level as ActivityLevel : 'light'

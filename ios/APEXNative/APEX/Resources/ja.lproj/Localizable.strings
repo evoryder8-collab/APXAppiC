@@ -6969,6 +6969,7 @@
 "This one is eaten raw. Buy it very fresh, and made for that." = "生で食べます。生食用の、とても新鮮なものを買ってください。";
 "Recipe from %@" = "レシピ：%@";
 "Added. You can still change every amount in your day." = "追加しました。量は一日の記録でいつでも変えられます。";
+"The plan does not know this food, so it only goes into your day." = "プランにない食品なので、一日の記録にだけ入ります。";
 "Add all %d foods to breakfast" = "すべての食品（%d品）を朝食に追加";
 "Add all %d foods to lunch" = "すべての食品（%d品）を昼食に追加";
 "Add all %d foods to dinner" = "すべての食品（%d品）を夕食に追加";

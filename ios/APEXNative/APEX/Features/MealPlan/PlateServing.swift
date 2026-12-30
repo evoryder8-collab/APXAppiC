@@ -58,6 +58,11 @@ extension PlateServing {
         return next
     }
 
+    /// Whether the plan can hold it. It keeps to the foods of `book`, so that another device can weigh every meal.
+    func isPlannable(_ book: Cookbook) -> Bool {
+        (foods.map(\.food) + hand + (planned.instead ?? [:]).values).allSatisfy { book.foods[$0] != nil }
+    }
+
     // MARK: - Changing it
 
     /// One step more or less of one food. Nothing else moves until "Fit the rest". Nil when there is no step left.
@@ -174,6 +179,12 @@ extension PlanTable {
         dish(planned.dish).map { PlateServing($0, planned, PlanGoal.goalOf(day, meal, facts), book) }
     }
 
+    /// Whether this person eats a food. A meal with another one in it is taken out of the plan again.
+    func mayHold(_ key: String, hidden: Set<String> = []) -> Bool {
+        let alone = Cookbook.Dish(id: "own:", kitchen: "own", stop: 0, score: 0, work: 0, wait: 0, serves: 1, meal: "dinner", foods: [.init(key, 1)], contains: [])
+        return PlanEater.mayEat(alone, plan.answers, hidden: hidden, book)
+    }
+
     /// Foods that do the same work, the ones most dishes use first: fish for fish, rice for rice, and a ready one where nothing is cooked.
     func standIns(for key: String, in serving: PlateServing) -> [String] {
         guard let old = serving.book.foods[key] else { return [] }
@@ -192,12 +203,8 @@ extension PlanTable {
         func portion(_ key: String) -> Double { used[key].map { $0.grams / $0.dishes } ?? old.max / 2 }
         func apart(_ a: Double, _ b: Double) -> Double { abs(log((a + 1) / (b + 1))) }
         let on = Set(serving.foods.map(\.food))
-        func isAllowed(_ key: String) -> Bool {
-            let alone = Cookbook.Dish(id: "own:", kitchen: "own", stop: 0, score: 0, work: 0, wait: 0, serves: 1, meal: "dinner", foods: [.init(key, 1)], contains: [])
-            return PlanEater.mayEat(alone, plan.answers, hidden: hidden, book)
-        }
         return book.foods.compactMap { each, food -> (key: String, away: Double)? in
-            guard each != key, !on.contains(each), food.kind == old.kind, let often = used[each]?.often, isAllowed(each) else { return nil }
+            guard each != key, !on.contains(each), food.kind == old.kind, let often = used[each]?.often, mayHold(each, hidden: hidden) else { return nil }
             var away = food.family != nil && food.family == old.family ? 0.0 : sort(food) == sort(old) ? 1 : 3
             away += food.state == old.state ? 0 : isCold(old) && !isCold(food) ? 4 : 1
             away += apart(worth(food), worth(old))

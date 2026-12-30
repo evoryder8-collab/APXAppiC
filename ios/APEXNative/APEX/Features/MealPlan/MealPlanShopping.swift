@@ -47,7 +47,7 @@ struct MealPlanShopping: View {
                 }
                 .mealPlanGlass(padding: 16)
             }
-            if !plan.answers.guests.isEmpty {
+            if !plan.answers.guests.eatAlong.isEmpty {
                 MealPlanLine(symbol: "person.2", text: language.text("Dinner is counted for both of you."), topic: "both_of_us")
             }
             if !isWhole {

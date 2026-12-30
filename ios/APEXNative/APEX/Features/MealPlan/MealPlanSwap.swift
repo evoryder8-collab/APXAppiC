@@ -57,6 +57,7 @@ struct MealPlanSwap: View {
             // Half a page ends before the second answer on the smallest phone.
             .apexTransientSheet(textSize.isAccessibilitySize ? .large : .fraction(0.66))
             .modifier(PlateRoomLight(light: light))
+            .modifier(MealPlanMessage())
         }
         .task {
             let (plan, spot, facts, book) = (plan, spot, table.facts, table.book)

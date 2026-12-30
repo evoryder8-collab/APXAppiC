@@ -37,7 +37,7 @@ export type PlateWords = {
   fit: string; fitted: string; closest: string
   beside: string; brings: Record<Nutrient, string>; taste: string
   less: (food: string) => string; plus: (food: string) => string; about: (count: string) => string; cooked: (grams: number) => string; raw: string
-  missing: string; missingHint: string; leaveOut: string; takeThese: string; search: string; scan: string; searching: string; nothing: string; unknownCode: string
+  missing: string; missingHint: string; leaveOut: string; takeThese: string; search: string; scan: string; searching: string; nothing: string; unknownCode: string; onlyDay: string
   cooking: string; degrees: (count: number) => string; source: (host: string) => string; eatenRaw: string; ahead: string
   forWhom: string; who: Record<Eats, string>; yourGoal: string; wants: Record<Guest['goal'], string>; yourMeal: string; theirMeal: string
   numbers: (goal: { kcal: number; protein: number; carbs: number; fat: number }) => string[]
@@ -101,6 +101,7 @@ const en: PlateWords = {
   less: (food) => `Less: ${food}`, plus: (food) => `More: ${food}`, about: (count) => `about ${count}`, cooked: (grams) => `${grams}\u00a0g cooked`, raw: 'weighed raw',
   missing: 'I don’t have this', missingHint: 'Tap a food you don’t have, and something else takes its place.', leaveOut: 'Leave it out', takeThese: 'Does the same job', search: 'Search another food', scan: 'Scan barcode',
   searching: 'Searching', nothing: 'Nothing found. Try a shorter word.', unknownCode: 'This product is not known yet. Search for it by name.',
+  onlyDay: 'The plan does not know this food, so it only goes into your day.',
   cooking: 'How to cook it', degrees: (count) => `${count} °C`, source: (host) => `Recipe from ${host}`, eatenRaw: 'This one is eaten raw. Buy it very fresh, and made for that.', ahead: 'Something soaks or rests overnight. Start the evening before.',
   forWhom: 'Who is this for?', who: { self: 'Myself', guest: 'Someone else', both: 'Both of us' },
   yourGoal: 'Your goal from your profile', wants: { recomp: 'lose fat', maintain: 'keep your weight', bulk: 'build muscle' }, yourMeal: 'This meal', theirMeal: 'Their meal',
@@ -161,6 +162,7 @@ const ro: PlateWords = {
   less: (food) => `Mai puțin: ${food}`, plus: (food) => `Mai mult: ${food}`, about: (count) => `cam ${count}`, cooked: (grams) => `${grams}\u00a0g după gătire`, raw: 'cântărit crud',
   missing: 'Nu am asta', missingHint: 'Atinge un aliment pe care nu îl ai și altceva îi ia locul.', leaveOut: 'Fără el', takeThese: 'Fac aceeași treabă', search: 'Caută alt aliment', scan: 'Scanează codul de bare',
   searching: 'Căutăm', nothing: 'Nu am găsit nimic. Încearcă un cuvânt mai scurt.', unknownCode: 'Produsul nu este cunoscut încă. Caută-l după nume.',
+  onlyDay: 'Planul nu cunoaște acest aliment, așa că intră doar în ziua ta.',
   cooking: 'Cum se gătește', degrees: (count) => `${count} °C`, source: (host) => `Rețetă de la ${host}`, eatenRaw: 'Se mănâncă crud. Cumpără foarte proaspăt și potrivit pentru asta.', ahead: 'Ceva stă la înmuiat sau la odihnit peste noapte. Începe cu o seară înainte.',
   forWhom: 'Pentru cine este?', who: { self: 'Pentru mine', guest: 'Altcineva', both: 'Amândoi' },
   yourGoal: 'Obiectivul tău din profil', wants: { recomp: 'să slăbești', maintain: 'să îți păstrezi greutatea', bulk: 'să pui masă musculară' }, yourMeal: 'Masa asta', theirMeal: 'Masa lor',
@@ -217,6 +219,7 @@ const th: PlateWords = {
   less: (food) => `ลด ${food}`, plus: (food) => `เพิ่ม ${food}`, about: (count) => `ประมาณ ${count} ชิ้น`, cooked: (grams) => `สุกแล้ว ${grams} ก.`, raw: 'ชั่งตอนดิบ',
   missing: 'ไม่มีสิ่งนี้', missingHint: 'แตะอาหารที่ไม่มี แล้วอย่างอื่นจะมาแทน', leaveOut: 'ไม่ใส่', takeThese: 'ใช้แทนกันได้', search: 'ค้นหาอาหารอื่น', scan: 'สแกนบาร์โค้ด',
   searching: 'กำลังค้นหา', nothing: 'ไม่พบ ลองใช้คำที่สั้นกว่านี้', unknownCode: 'ยังไม่รู้จักสินค้านี้ ค้นหาด้วยชื่อได้',
+  onlyDay: 'แผนไม่รู้จักอาหารนี้ จึงเข้าไปในวันของคุณเท่านั้น',
   cooking: 'วิธีทำ', degrees: (count) => `${count} °C`, source: (host) => `สูตรจาก ${host}`, eatenRaw: 'จานนี้กินดิบ เลือกของสดมากที่ขายสำหรับกินดิบ', ahead: 'มีบางอย่างต้องแช่หรือพักข้ามคืน เริ่มตั้งแต่เย็นวันก่อน',
   forWhom: 'จานนี้สำหรับใคร', who: { self: 'ตัวฉัน', guest: 'คนอื่น', both: 'เราสองคน' },
   yourGoal: 'เป้าหมายจากโปรไฟล์ของคุณ', wants: { recomp: 'ลดไขมัน', maintain: 'รักษาน้ำหนัก', bulk: 'สร้างกล้ามเนื้อ' }, yourMeal: 'มื้อนี้', theirMeal: 'มื้อของเขา',

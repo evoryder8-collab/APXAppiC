@@ -34,6 +34,8 @@ export function IngredientsSheet({ kit, words, table, start, day, meal, eats, gu
   const [fitted, setFitted] = useState(false), [moved, setMoved] = useState<string[]>([]), [missing, setMissing] = useState<string | null>(null)
   const [others, setOthers] = useState(start.others ?? {})
   const [busy, setBusy] = useState(false), [failed, setFailed] = useState(false)
+  /** The plan keeps to the foods of the cookbook, so another device can read it. */
+  const isNew = [...now.foods.map(([key]) => key), ...now.hand, ...Object.values(now.instead)].some((key) => others[key])
   const isFixed = isAdded || !!now.pot // what is in the day already shows the grams it has there
   const nameOf = (key: string) => others[key] ? displayFoodName(others[key], language) : names.foods[key] ?? key
   const title = names.dishes[dish.id] ?? dish.own ?? dish.id
@@ -116,14 +118,13 @@ export function IngredientsSheet({ kit, words, table, start, day, meal, eats, gu
               {isAdded ? words.takeOut[meal] : now.pot ? words.addShare(meal) : words.add(now.foods.length, meal)}
             </button>
           )}
-          {onTake && !isAdded && Object.keys(others).length === 0 && (
-            <button type="button" className="main-button quiet" onClick={() => onTake(forTonight(now, isTonight))}>{isTonight ? words.tonight : words.takeIt}</button>
-          )}
+          {onTake && !isAdded && (isNew ? <p className="hint" role="status">{words.onlyDay}</p>
+            : <button type="button" className="main-button quiet" onClick={() => onTake(forTonight(now, isTonight))}>{isTonight ? words.tonight : words.takeIt}</button>)}
         </>
       )}>
       {cooked.missing && onTools && !isFine && !isAdded ? (
         <NoTool missing={cooked.missing} words={words} onHave={() => onTools(APPLIANCES.filter((each) => appliances.includes(each) || cooked.missing!.includes(each)))}
-          onAnyway={() => onTake && !Object.keys(others).length ? onTake(forTonight(now, isTonight)) : (setFine(true), adds.current?.focus())} />
+          onAnyway={() => onTake && !isNew ? onTake(forTonight(now, isTonight)) : (setFine(true), adds.current?.focus())} />
       ) : <ToolLine dish={cooked} words={words} sign onOpen={onReason} />}
       <div className="choice" role="group" aria-label={words.waysLabel}>
         {(['original', 'tailored'] as const).map((way) => <button key={way} type="button" aria-pressed={now.way === way} disabled={isAdded} onClick={() => pickWay(way)}>{words.ways[way]}</button>)}

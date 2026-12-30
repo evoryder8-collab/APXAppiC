@@ -71,7 +71,7 @@ export function Plate({ kit, plan, facts, wants, day, meal, onAnswers, diary, pl
     return () => window.clearTimeout(timer)
   }, [stop, rest])
 
-  const [someone] = useState<Guest>(() => ({ id: crypto.randomUUID(), ...SOMEONE })), guest = answers.guests[0] ?? someone
+  const [someone] = useState<Guest>(() => ({ id: crypto.randomUUID(), ...SOMEONE, onPlate: true })), guest = answers.guests[0] ?? someone
   const theirs = useMemo(() => guestFacts(guest, facts), [guest, facts])
   const table = useMemo(() => setTable(plan, eats === 'guest' ? theirs : facts, book), [plan, facts, theirs, eats, book])
 

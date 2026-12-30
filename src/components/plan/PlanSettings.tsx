@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { broughtBack } from '../../lib/cookbook/flow'
+import { eatAlong } from '../../lib/cookbook/guest'
 import { learnSwaps } from '../../lib/cookbook/learn'
 import { answersOn, sameJSON } from '../../lib/cookbook/mergePlan'
 import type { MealPlan, PlanAnswers } from '../../lib/cookbook/types'
@@ -25,7 +26,7 @@ export function PlanSettings({ desk, plan, onReason, onCards, onClose }: { desk:
       <ul className="rows">
         <li><Link to="/meal-plan/plate"><b>{words.cook}</b><span>{listed(answers.kitchens.map((id) => names.kitchens[id] ?? id), all)}, {PLATE_WORDS[language].stops[answers.stop].toLocaleLowerCase(language)}</span></Link></li>
         <li><button type="button" aria-haspopup="dialog" onClick={() => setPage('eat')}><b>{words.eat}</b><span>{eats}</span></button></li>
-        <li><button type="button" aria-haspopup="dialog" onClick={() => setPage('who')}><b>{words.who}</b><span>{answers.guests.length ? words.someone : all.justMe}</span></button></li>
+        <li><button type="button" aria-haspopup="dialog" onClick={() => setPage('who')}><b>{words.who}</b><span>{eatAlong(answers.guests).length ? words.someone : all.justMe}</span></button></li>
         <li><Link to="/meal-plan/recipes"><b>{words.recipes}</b><span>{plan.recipes.length ? listed(plan.recipes.map(({ name }) => name), all) : words.recipesHint}</span></Link></li>
         <li><Link to="/guide"><b>{words.guide}</b></Link></li>
         <li><button type="button" aria-haspopup="dialog" onClick={onCards}><b>{words.cards}</b></button></li>

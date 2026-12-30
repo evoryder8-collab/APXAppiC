@@ -22,7 +22,7 @@ struct PlateEater: View {
                     PlateChoice(options: [("female", "Woman"), ("male", "Man")], chosen: guest.sex) { change(\.sex, $0) }
                 }
                 question("Body weight", value: WeightUnit.current(session.data.settings).format(kilograms: kg ?? guest.kg)) {
-                    Slider(value: Binding { kg ?? guest.kg } set: { kg = $0 }, in: 40...150, step: 1) { isMoving in
+                    Slider(value: Binding { kg ?? guest.kg } set: { kg = $0 }, in: 35...250, step: 1) { isMoving in
                         guard !isMoving, let now = kg else { return }
                         change(\.kg, now)
                         kg = nil

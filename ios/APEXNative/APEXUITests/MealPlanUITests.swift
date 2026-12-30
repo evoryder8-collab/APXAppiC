@@ -144,6 +144,146 @@ final class MealPlanUITests: XCTestCase {
         XCTAssertTrue(dinner.label.hasPrefix(dish), "One tool more leaves the week as it is")
     }
 
+    /// The button stands at the same place on every page, and a second quick tap answered a question nobody had read.
+    func testTwoQuickTapsAnswerOneQuestion() {
+        let app = openDoor(), next = app.buttons["meal-plan-next"]
+        tap(["meal-plan-door"], in: app)
+        XCTAssertTrue(app.buttons["tool-oven"].waitForExistence(timeout: 8))
+        next.doubleTap()
+        XCTAssertTrue(app.staticTexts["What do you eat?"].waitForExistence(timeout: 4), "The allergies were asked")
+        XCTAssertFalse(app.buttons["meal-plan-none"].exists)
+        next.doubleTap()
+        XCTAssertTrue(app.buttons["meal-plan-none"].waitForExistence(timeout: 4), "The health question was asked")
+        XCTAssertFalse(app.staticTexts["Who else eats dinner?"].exists)
+        app.buttons["meal-plan-none"].doubleTap()
+        XCTAssertTrue(app.staticTexts["Who else eats dinner?"].waitForExistence(timeout: 4))
+        next.doubleTap()
+        XCTAssertTrue(app.buttons["plate-done"].waitForExistence(timeout: 8), "The plate is seen before the week is made")
+        XCTAssertFalse(app.buttons["meal-plan-cards"].waitForExistence(timeout: 2))
+    }
+
+    /// The plate stays open while the week is filled again around it, so a dish taken after that must land in the new week.
+    func testADishTakenAfterAToolWasTakenAwayStaysInTheWeek() {
+        let app = openDoor(), day = calendarKey(offset: 1), oven = app.buttons["tool-oven"], dinner = app.buttons["meal-plan-meal-\(day)-dinner"]
+        openWeek(app, day)
+        let before = dinner.label
+        tap(["meal-plan-simpler", "plate-equipment", "tool-oven"], in: app)
+        XCTAssertTrue(becomes(oven, "isSelected == false"))
+        tap(["plate-close"], in: app)
+        XCTAssertTrue(oven.waitForNonExistence(timeout: 6))
+        XCTAssertTrue(scrollUpUntilVisible(app.buttons["plate-more"], in: app))
+        tap(["plate-more"], in: app)
+        let dish = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'plate-dish-'")).firstMatch
+        XCTAssertTrue(dish.waitForExistence(timeout: 6))
+        let name = dish.label.components(separatedBy: ", ")[0]
+        XCTAssertFalse(before.contains(name), "Another dish than the one the week has")
+        dish.tap()
+        tap(["ingredients-take"], in: app)
+        XCTAssertTrue(dinner.waitForExistence(timeout: 6))
+        XCTAssertTrue(becomes(dinner, "label CONTAINS %@", name), "\(name) was chosen, and the week says: \(dinner.label)")
+        capture("taken-after-a-tool-went")
+    }
+
+    /// A drink is no food a plate can be weighed with, and the page says so. A food of the cookbook stays in the plan, one from
+    /// the shelf only goes into the day.
+    func testAnotherFoodStaysInThePlanOrThePageSaysThatItDoesNot() {
+        let app = openDoor(arguments: ["-fitr-ui-test-barcode", "7610000000017"]), day = calendarKey(offset: 1)
+        openWeek(app, day)
+        tap(["meal-plan-foods", "ingredients-food"], in: app)
+        app.buttons["Scan barcode"].tap()
+        tap(["own-food-add"], in: app)
+        let name = app.descendants(matching: .any)["own-food-name"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 6))
+        XCTAssertTrue(becomes(name, "hasKeyboardFocus == true"))
+        name.typeText("Apple juice")
+        app.buttons["own-food-basis"].tap()
+        app.buttons["Per 100 ml"].tap()
+        for (field, value) in [("kcal", "46"), ("protein", "0"), ("carbs", "11"), ("fat", "0")] {
+            let input = app.textFields["own-food-\(field)"]
+            XCTAssertTrue(scrollUntilVisible(input, in: app, attempts: 8), field)
+            input.tap()
+            input.typeText(value)
+        }
+        tap(["own-food-save", "food-amount-confirm"], in: app)
+        XCTAssertTrue(app.staticTexts["This label is not complete, so the plan cannot weigh it."].waitForExistence(timeout: 8))
+        capture("foods-incomplete")
+
+        let search = app.textFields["ingredients-search"]
+        search.tap()
+        search.typeText("turkey")
+        let turkey = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'ingredients-instead-' AND label CONTAINS[c] 'turkey'")).firstMatch
+        XCTAssertTrue(turkey.waitForExistence(timeout: 6), "The cookbook answers first")
+        XCTAssertFalse(app.staticTexts["This label is not complete, so the plan cannot weigh it."].exists)
+        capture("foods-search")
+        turkey.tap()
+        let row = app.buttons.matching(NSPredicate(format: "identifier == 'ingredients-food' AND label CONTAINS[c] 'turkey'")).firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 6))
+        XCTAssertFalse(app.staticTexts["ingredients-only-day"].exists)
+        tap(["ingredients-original", "plate-close"], in: app)
+        XCTAssertTrue(row.waitForNonExistence(timeout: 6))
+        tap(["meal-plan-foods"], in: app)
+        XCTAssertTrue(row.waitForExistence(timeout: 8), "It is in the plan now")
+        XCTAssertTrue(app.buttons["ingredients-original"].isSelected)
+
+        tap(["ingredients-food"], in: app)
+        search.tap()
+        search.typeText("swiss rolled")
+        let shelf = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Swiss rolled oats'")).firstMatch
+        XCTAssertTrue(shelf.waitForExistence(timeout: 8))
+        shelf.tap()
+        XCTAssertTrue(app.staticTexts["ingredients-only-day"].waitForExistence(timeout: 6))
+        capture("foods-only-day")
+    }
+
+    func testATypedRecipeIsNotLostByASwipe() {
+        let app = openDoor(), day = calendarKey(offset: 1), name = app.textFields["meal-plan-recipe-name"]
+        func swipeAway() {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.1))
+                .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.95)), withVelocity: .fast, thenHoldForDuration: 0)
+        }
+        openWeek(app, day)
+        XCTAssertTrue(scrollUpUntilVisible(app.buttons["meal-plan-settings"], in: app))
+        tap(["meal-plan-settings", "meal-plan-recipes", "meal-plan-add-recipe"], in: app)
+        XCTAssertTrue(name.waitForExistence(timeout: 6))
+        swipeAway()
+        XCTAssertTrue(name.waitForNonExistence(timeout: 6), "An empty page closes with a swipe")
+        tap(["meal-plan-add-recipe"], in: app)
+        XCTAssertTrue(name.waitForExistence(timeout: 6))
+        name.tap()
+        name.typeText("Sunday pasta\n")
+        swipeAway()
+        sleep(1)
+        XCTAssertEqual(name.value as? String, "Sunday pasta")
+        let discard = app.buttons["Discard"]
+        func shut() { app.buttons.matching(NSPredicate(format: "label == 'Close'")).allElementsBoundByIndex.last { $0.isHittable }?.tap() }
+        shut()
+        XCTAssertTrue(discard.waitForExistence(timeout: 6), "The cross asks first")
+        capture("recipe-discard")
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.84)).tap() // beside the question means no
+        XCTAssertTrue(discard.waitForNonExistence(timeout: 6))
+        XCTAssertEqual(name.value as? String, "Sunday pasta")
+        shut()
+        XCTAssertTrue(discard.waitForExistence(timeout: 6))
+        discard.tap()
+        XCTAssertTrue(name.waitForNonExistence(timeout: 6))
+    }
+
+    private func tap(_ names: [String], in app: XCUIApplication) {
+        for name in names {
+            let button = app.buttons[name].firstMatch
+            XCTAssertTrue(button.waitForExistence(timeout: 12), name)
+            XCTAssertTrue(scrollUntilVisible(button, in: app), name)
+            XCTAssertTrue(becomes(button, "isHittable == true"), name)
+            button.tap()
+        }
+    }
+
+    /// The shortest way to a running week, with the dinner of `day` open.
+    private func openWeek(_ app: XCUIApplication, _ day: String) {
+        tap(["meal-plan-door", "meal-plan-next", "meal-plan-next", "meal-plan-none", "meal-plan-next", "plate-done", "meal-plan-week",
+             "meal-plan-day-\(day)", "meal-plan-meal-\(day)-dinner"], in: app)
+    }
+
     /// Past the kitchen and the diet.
     private func openSafety(_ app: XCUIApplication) {
         app.buttons["meal-plan-door"].tap()
@@ -153,9 +293,9 @@ final class MealPlanUITests: XCTestCase {
         app.buttons["meal-plan-next"].tap()
     }
 
-    private func openDoor(_ language: String = "en") -> XCUIApplication {
+    private func openDoor(_ language: String = "en", arguments: [String] = []) -> XCUIApplication {
         let app = configuredApp()
-        app.launchArguments += ["-apex.ui-test-language", language]
+        app.launchArguments += ["-apex.ui-test-language", language] + arguments
         app.launch()
         openSimpleHome(app)
         XCTAssertTrue(scrollUntilVisible(app.buttons["meal-plan-door"], in: app))

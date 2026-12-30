@@ -2,6 +2,7 @@ import { displayFoodName, type FoodRecord } from '../food.ts'
 import type { IntroLanguage } from '../introLanguage.ts'
 import { bend } from './day.ts'
 import { goalOf, inTime, mealShare, stillToCome, type PlanFacts } from './goal.ts'
+import { eatAlong } from './guest.ts'
 import { habit } from './learn.ts'
 import { isMain, type GaveWay } from './limits.ts'
 import { addDays, daysBetween, inOrder, minuteOfDay } from './numbers.ts'
@@ -247,10 +248,11 @@ export function forTheShop(plan: MealPlan, facts: PlanFacts, list?: string): Mea
     planned.foods = eaten.has(planned) ? [...planned.foods, ...gone] : gone
     eaten.add(planned)
   }
+  const guests = eatAlong(plan.answers.guests)
   for (const [day, meals] of Object.entries(days)) {
-    if (!meals.dinner || !plan.answers.guests.length) continue
+    if (!meals.dinner || !guests.length) continue
     const mine = goalOf(day, 'dinner', facts).kcal
-    const share = plan.answers.guests.reduce((sum, guest) => sum + goalOf(day, 'dinner', guestFacts(guest, facts)).kcal / Math.max(1, mine), 1)
+    const share = guests.reduce((sum, guest) => sum + goalOf(day, 'dinner', guestFacts(guest, facts)).kcal / Math.max(1, mine), 1)
     meals.dinner.foods = meals.dinner.foods.map(([food, grams]) => [food, grams * share])
   }
   return { ...plan, days }

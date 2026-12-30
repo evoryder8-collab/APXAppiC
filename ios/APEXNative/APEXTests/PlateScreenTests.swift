@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import APEX
 
@@ -93,6 +94,32 @@ final class PlateScreenTests: XCTestCase {
         XCTAssertEqual(kept.days["2026-12-31"], plan.days["2026-12-31"])
     }
 
+    /// The way to keep a choice knows the plan it was made on, and the plan changes while the plate is open.
+    func testAPlanThatComesBackBringsItsOwnWayToKeepAChoice() async throws {
+        let model = await model(.single(day: Self.day, meal: "dinner"))
+        model.choose(appliances: ["hob"])
+        XCTAssertEqual(saved.count, 1)
+        var later: [MealPlan] = []
+        model.adopt(try XCTUnwrap(saved.last)) { later.append($0) }
+        let dish = try XCTUnwrap(model.shown?.serving.chosen())
+        model.take(dish)
+        XCTAssertEqual(saved.count, 1, "The way of the old plan would put the old week back")
+        XCTAssertEqual(later.last?.days[Self.day]?["dinner"], dish)
+        XCTAssertEqual(later.last?.answers.appliances, ["hob"])
+    }
+
+    func testALateRecommendationDoesNotCoverWhatWasChosenMeanwhile() async throws {
+        let model = await model()
+        let asking = Task { await model.recommend(nil, seen: []) }
+        while !model.isLooking { await Task.yield() }
+        model.choose(kitchens: ["thai"])
+        await asking.value
+        XCTAssertNil(model.picked)
+        XCTAssertFalse(model.isLooking)
+        await laid(model) { $0.shown?.serving.dish.kitchen == "thai" }
+        XCTAssertEqual(model.shown?.serving.dish.kitchen, "thai")
+    }
+
     func testRecommendMeShowsOneDishAndNeverTheSameTwice() async throws {
         let model = await model()
         let moods = await model.moods()
@@ -113,6 +140,7 @@ final class PlateScreenTests: XCTestCase {
         await laid(model) { $0.shown?.serving.totals.kcal != mine }
         XCTAssertLessThan(try XCTUnwrap(model.shown?.serving.totals.kcal), mine)
         XCTAssertEqual(saved.last?.answers.guests.count, 1, "They are remembered")
+        XCTAssertEqual(saved.last?.answers.guests.eatAlong, [], "But nobody buys for them every evening")
         model.choose(.both)
         await laid(model) { $0.shown?.serving.pot != nil }
         XCTAssertNotNil(model.shown?.serving.pot)
@@ -213,6 +241,43 @@ final class PlateScreenTests: XCTestCase {
         XCTAssertTrue(rich.serving(try XCTUnwrap(rich.dish(baked.id)), Self.day, "dinner").isAsWritten(book))
     }
 
+    // MARK: - Messages
+
+    /// A message shown by a page underneath closes every page above it, with all that was typed there. And when each of them shows
+    /// it, none appears.
+    func testAFailureIsSaidOnTheTopPageAndClosesNothing() async throws {
+        struct Pages: View {
+            let desk: MealPlanDesk
+            var body: some View {
+                Color.clear.modifier(MealPlanMessage()).sheet(isPresented: .constant(true)) {
+                    Color.clear.modifier(MealPlanMessage()).sheet(isPresented: .constant(true)) { Color.clear.modifier(MealPlanMessage()) }
+                }
+                .environment(desk)
+            }
+        }
+        let desk = MealPlanDesk(), window = UIWindow(windowScene: try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first))
+        window.rootViewController = UIHostingController(rootView: Pages(desk: desk))
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        /// What lies on the first page, from the bottom up.
+        func pile() -> [Bool] {
+            sequence(first: window.rootViewController?.presentedViewController) { $0?.presentedViewController }.prefix { $0 != nil }.map { $0 is UIAlertController }
+        }
+        func becomes(_ wanted: [Bool]) async -> Bool {
+            for _ in 0..<500 where pile() != wanted { try? await Task.sleep(for: .milliseconds(20)) }
+            try? await Task.sleep(for: .milliseconds(600))
+            return pile() == wanted
+        }
+        let isOpen = await becomes([false, false])
+        XCTAssertTrue(isOpen && desk.pages.count == 3)
+        desk.failure = "No connection"
+        let isSaid = await becomes([false, false, true])
+        XCTAssertTrue(isSaid, "\(pile())")
+        desk.failure = nil
+        let isGone = await becomes([false, false])
+        XCTAssertTrue(isGone, "\(pile())")
+    }
+
     // MARK: - The week
 
     func testAChangeInTheWeekIsKeptAndTwoSwapsAreRemembered() throws {
@@ -238,6 +303,47 @@ final class PlateScreenTests: XCTestCase {
         XCTAssertNotNil(scanned.grams("4000000000000"))
         IngredientSheet.put(scanned, Self.day, "dinner", into: &plan, Self.facts, book)
         XCTAssertEqual(plan, kept)
+        XCTAssertFalse(scanned.isPlannable(book))
+        let gone = scanned.without("4000000000000", table)
+        XCTAssertFalse(gone.isPlannable(book), "Taken off again it is still named as what stood in for the other one")
+        IngredientSheet.put(gone, Self.day, "dinner", into: &plan, Self.facts, book)
+        XCTAssertEqual(plan, kept)
+    }
+
+    /// "Original recipe" on one meal: this meal only, and no new week takes it away.
+    func testTheRecipeAsWrittenIsForOneMealAndStays() throws {
+        let table = PlanTable(MealPlan(answers: .init(kitchens: ["mediterranean"]), madeFor: Self.facts.goal, seed: 1), Self.facts, book), meal = "dinner"
+        var plan = PlanWeek.fillPlan(table.plan, from: Self.day, days: 7, Self.facts, book).plan
+        let planned = try XCTUnwrap(plan.days[Self.day]?[meal]), before = plan
+        XCTAssertEqual(planned.way, .tailored)
+        let written = try XCTUnwrap(table.serving(planned, Self.day, meal)).fitted(table, way: .original)
+        IngredientSheet.put(written, Self.day, meal, into: &plan, Self.facts, book)
+        XCTAssertEqual(plan.answers, before.answers)
+        XCTAssertEqual(plan.days[Self.day]?[meal]?.foods, written.foods)
+        XCTAssertEqual(plan.days[Self.day]?[meal]?.way, .original)
+        XCTAssertEqual(plan.days.filter { $0.key != Self.day }, before.days.filter { $0.key != Self.day })
+        var answers = plan.answers
+        answers.kitchens = ["thai"]
+        let next = MealPlanFlow.answered(plan, answers, today: Self.day, Self.facts, book).plan
+        XCTAssertEqual(next.days[Self.day]?[meal]?.dish, planned.dish)
+        XCTAssertEqual(next.days[Self.day]?[meal]?.way, .original)
+    }
+
+    /// Something else out of the cookbook stays in the plan, and nobody is offered what the plan would throw out again.
+    func testAFoodSearchedInTheCookbookStaysInThePlan() throws {
+        func table(_ diet: MealPlan.Diet) -> PlanTable {
+            PlanTable(MealPlan(answers: .init(diet: diet, kitchens: ["mediterranean"]), madeFor: Self.facts.goal, seed: 1), Self.facts, book)
+        }
+        let words = try XCTUnwrap(Cookbook.words(.english)), finder = MealPlanFoodFinder(book, words), eatsAll = table(.everything)
+        var plan = PlanWeek.fillPlan(eatsAll.plan, from: Self.day, days: 3, Self.facts, book).plan
+        let planned = try XCTUnwrap(plan.days[Self.day]?["dinner"]), serving = try XCTUnwrap(eatsAll.serving(planned, Self.day, "dinner"))
+        let old = try XCTUnwrap(serving.foods.first { book.foods[$0.food]?.kind == .protein }).food
+        let found = try XCTUnwrap(finder.search("turkey").first { eatsAll.mayHold($0) && serving.grams($0) == nil })
+        IngredientSheet.put(serving.taking(found, for: old, eatsAll), Self.day, "dinner", into: &plan, Self.facts, book)
+        let tended = MealPlanFlow.tended(plan, today: Self.day, Self.facts, book).plan
+        XCTAssertTrue(tended.days[Self.day]?["dinner"]?.foods.contains { $0.food == found } == true)
+        XCTAssertFalse(table(.vegan).mayHold(found))
+        XCTAssertTrue(table(.vegan).mayHold("chickpeas_tin"))
     }
 
     // MARK: - Photographs
