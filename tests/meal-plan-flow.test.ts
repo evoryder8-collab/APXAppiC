@@ -36,6 +36,7 @@ test('with fewer than three days left the plan goes on by itself, and the days t
   for (const [later, goesOn] of [[3, false], [4, true], [9, true]] as const) {
     const day = addDays(today, later), next = flow.tended(plan, day, { ...facts, now: '06:00' }, book).plan
     assert.equal(flow.daysAhead(next, day).length, goesOn ? 7 : 4, `after ${later} days`)
+    assert.equal(flow.wentOn(plan, next, day), later === 4, `after ${later} days`)
     for (const old of flow.daysAhead(plan, day)) assert.deepEqual(Object.values(next.days[old]).map(({ dish }) => dish), Object.values(plan.days[old]).map(({ dish }) => dish))
   }
 })
@@ -66,13 +67,16 @@ test('new answers fill the days again, but not what was chosen or is over, and o
 
 test('a swap is remembered, a food that was taken off counts by itself, and both can come back', () => {
   const spot = { day: today, meal: 'dinner' as const }, old = plan.days[today].dinner!, food = old.foods[0][0]
-  const without: PlannedDish = { ...old, foods: old.foods.slice(1) }
+  const without: PlannedDish = { ...old, foods: old.foods.slice(1), hand: [food] }
   const next = flow.swapped(plan, spot, { ...old, dish: 'mediterranean-0', mine: true })
   assert.deepEqual(next.swaps, [{ day: today, meal: 'dinner', dish: old.dish }])
   assert.deepEqual(flow.placed(plan, spot, { ...old, dish: 'mediterranean-0' }).swaps, [], 'only tonight is no swap')
-  const once = flow.tookOff(flow.placed(plan, spot, without), spot, without.foods)
+  const once = flow.tookOff(flow.placed(plan, spot, without), spot, without)
   assert.deepEqual(once.swaps, [{ day: today, meal: 'dinner', dish: old.dish, food }], 'the same dinner counts once')
   assert.deepEqual(learnSwaps(once).foods, [])
+  const [, kept] = old.foods.map(([key]) => key)
+  assert.deepEqual(flow.tookOff(plan, spot, { ...without, hand: [kept] }).swaps, [], 'what "Fit the rest" let go was not swapped away')
+  assert.deepEqual(flow.tookOff(plan, spot, { ...without, hand: undefined }, { [food]: 'another' }).swaps.map((swap) => swap.food), [food], 'a replaced food was')
   const other = { day: addDays(today, 1), meal: 'dinner' as const }
   const twice = flow.placed({ ...once, days: { ...once.days, [other.day]: { dinner: old } } }, other, without)
   assert.deepEqual(learnSwaps(twice).foods, [food])
@@ -121,6 +125,9 @@ test('a changed recipe is weighed again where it stands, and an own recipe goes 
   const next = flow.withRecipe(cooked, less, today, facts, book)
   assert.deepEqual(next.days[today].dinner!.foods.map(([food]) => food).filter((food) => food === 'greek0'), [])
   assert.deepEqual(next.days[addDays(today, 1)], cooked.days[addDays(today, 1)])
+  const byHand = { ...mine.planned, foods: mine.planned.foods.map(([key, grams]): [string, number] => [key, key === 'potato_raw' ? 210 : grams]), hand: ['potato_raw', 'greek0'] }
+  const again = flow.withRecipe(flow.swapped(known, spot, byHand), less, today, facts, book).days[today].dinner!
+  assert.deepEqual([again.foods.find(([key]) => key === 'potato_raw')?.[1], again.hand], [210, ['potato_raw']], 'grams set by hand stay for what is still in it')
 })
 
 test('a pot names the meal that finishes it, and an overnight dish asks for something tonight', () => {

@@ -89,9 +89,9 @@ export function servePlanned(table: Table, dish: CookbookDish, planned: PlannedD
   return { dish, book, goal, way: planned.way, foods: planned.foods, sides: planned.sides ?? [], totals: sum, hit: verdict(sum, goal), hand: planned.hand ?? [], learned }
 }
 
-/** For this one meal of the plan. */
-export const forTonight = ({ dish, foods, sides, way, hand }: Serving): PlannedDish =>
-  ({ dish: dish.id, foods, ...(sides.length && { sides }), way, ...(hand.length && { hand }), mine: true, why: [{ kind: 'tonight_only' }] })
+/** For this one meal of the plan. "Only for tonight" would be wrong under Thursday's lunch. */
+export const forTonight = ({ dish, foods, sides, way, hand }: Serving, isTonight = true): PlannedDish =>
+  ({ dish: dish.id, foods, ...(sides.length && { sides }), way, ...(hand.length && { hand }), mine: true, ...(isTonight && { why: [{ kind: 'tonight_only' as const }] }) })
 
 export const besides = (table: Table, dish: CookbookDish): string[] =>
   sidesFor(dish, table.plan.answers, new Set([...table.facts.hidden ?? [], ...table.away]), table.book)
