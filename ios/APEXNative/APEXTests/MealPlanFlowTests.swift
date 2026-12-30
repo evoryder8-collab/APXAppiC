@@ -363,7 +363,8 @@ final class MealPlanFlowTests: XCTestCase {
         ] as [(String, AppLanguage, String)] {
             XCTAssertEqual(try read(line, language).lines.map(\.food), [food], line)
         }
-        XCTAssertEqual(try read("200 ml water\n200 ml Wasser", .german).lines.map(\.text), ["200 ml water"], "Water has nothing to weigh")
+        XCTAssertEqual(try read("1 lemon", .english).lines.map(\.isGuess), [true], "One lemon is not one spoon of juice")
+        XCTAssertEqual(try read("200 ml Wasser\n200 ml water", .german).lines, [], "Water has nothing to weigh")
         for language in AppLanguage.allCases {
             let words = try XCTUnwrap(Cookbook.words(language))
             for food in ["salt", "butter", "egg", "milk", "mango", "pear", "celery", "lime_juice", "feta", "honey", "melon", "peanut", "beef_mince_raw"] {

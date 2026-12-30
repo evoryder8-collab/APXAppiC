@@ -136,6 +136,8 @@ struct MealPlanFoodFinder: Sendable {
         switch unit {
         case nil, "piece", "slice", "clove", "tin":
             if unit == "tin", food?.unit != "tin" { return food?.pack.map { $0.grams * count } }
+            // Half a lemon is not half a spoon of juice.
+            if unit == nil, ["tablespoon", "teaspoon", "pinch"].contains(food?.unit) { return nil }
             return food?.unitGrams.map { $0 * count }
         case "tablespoon", "teaspoon":
             let spoon = food?.unit == "tablespoon" ? food?.unitGrams ?? 13 : food?.unit == "teaspoon" ? (food?.unitGrams ?? 4) * 3 : 13
