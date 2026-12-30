@@ -136,6 +136,20 @@ test('soups, doughs and whatever drinks water while it cooks get a liquid', () =
   assert.deepEqual(dry, [])
 })
 
+test('onions, roots and other firm vegetables are cut before they go into the pan', () => {
+  const firm = ['onion', 'shallot', 'garlic', 'carrot', 'leek', 'celery', 'celeriac', 'courgette_raw', 'cauliflower', 'broccoli', 'pumpkin_raw']
+  const cuts = ['cut', 'slice', 'chop', 'grate', 'halve', 'hollow', 'shred', 'blend', 'crush', 'mash']
+  const pan = ['soften', 'stir_fry', 'fry_through', 'fry_golden', 'add_simmer']
+  const whole: string[] = []
+  for (const { dish, steps } of cooked) {
+    for (const food of firm) {
+      const first = steps.findIndex(([action, list]) => pan.includes(action) && list.includes(food))
+      if (first >= 0 && !steps.slice(0, first).some(([action, list]) => cuts.includes(action) && list.includes(food))) whole.push(`${dish.id} ${food}`)
+    }
+  }
+  assert.deepEqual(whole, [])
+})
+
 test('every food that needs handling stands in a step, and tinned beans are drained', () => {
   for (const { dish, steps } of cooked) {
     const named = new Set(steps.flatMap(([, list]) => list))
