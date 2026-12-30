@@ -33,7 +33,7 @@
 "IT191": [["microwave_through", ["fava"], 4], ["dress", ["olive_oil"]], ["top", ["pecorino"]]],
 "IT193": [["fill", ["bresaola", "ricotta_low", "walnut", "rocket"]]],
 "IT196": [["drain", ["white_beans_rinsed"]], ["mash", ["white_beans_rinsed", "olive_oil", "garlic", "lemon_juice"]], ["toast", ["bread"]], ["top", ["white_beans_rinsed"]]],
-"IT194": [["peel", ["egg_boiled"]], ["cut", ["egg_boiled"]], ["drain", ["tuna"]], ["mash", ["tuna", "mayo_light", "capers"]], ["fill", ["egg_boiled", "tuna"]], ["cut", ["tomato"]], ["side", ["tomato"]]],
+"IT194": [["peel", ["egg_boiled"]], ["drain", ["tuna"]], ["mash", ["tuna", "mayo_light", "capers"]], ["fill", ["egg_boiled", "tuna"]], ["cut", ["tomato"]], ["side", ["tomato"]]],
 "IT192": [["cut", ["fennel", "carrot", "celery", "pepper"]], ["mix", ["ricotta_low", "olive_oil", "salt"]], ["side", ["fennel", "carrot", "celery", "pepper", "ricotta_low"]]],
 "IT103": [["prick", ["potato_skin"]], ["microwave_through", ["potato_skin"], 8], ["cut", ["potato_skin", "tomato"]], ["slice", ["onion"]], ["drain", ["mackerel_can"]], ["mix", ["potato_skin", "tomato", "onion", "mackerel_can", "olives", "capers"]], ["dress", ["olive_oil", "vinegar"]]],
 "IT130": [["slice", ["mozzarella", "tomato"]], ["fill", ["tortilla", "mozzarella", "tomato"]], ["fry_golden", ["tortilla"], 4], ["top", ["rocket", "olive_oil"]]],
