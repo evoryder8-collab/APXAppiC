@@ -184,7 +184,7 @@ final class PlanRecordTests: XCTestCase {
 
 /// Answers like save_meal_plan and end_meal_plan. tests/meal-plans-db-integration.sql holds the real ones to the same rules.
 private final class StubPlans: Sendable {
-    struct State { var row: PlanRow?; var ended: Set<UUID> = []; var closed = false; var saves = 0 }
+    struct State { var row: PlanRow?; var tools: [String]?; var ended: Set<UUID> = []; var closed = false; var saves = 0 }
     let state = OSAllocatedUnfairLock(initialState: State())
     var row: PlanRow? { state.withLock { $0.row } }
 
@@ -197,6 +197,9 @@ private final class StubPlans: Sendable {
         struct Save: Decodable { let p_id: UUID; let p_revision: Int; let p_plan: JSONValue }
         struct Answer: Encodable { let accepted: Bool; let row: PlanRow? }
         return switch path.split(separator: "/").last {
+        // Asked for the tools of the last plan, the server also looks at those that ended.
+        case "meal_plans" where server.seen.last { $0.hasPrefix("GET \(path)?") }?.contains("appliances") == true:
+            json(state.withLock(\.tools).map { [["tools": $0]] } ?? [])
         case "meal_plans": json(row.map { [$0] } ?? [])
         case "meal_plan_my_access": json(["allowed": !state.withLock(\.closed), "paid_only": false])
         case "end_meal_plan": {
@@ -256,6 +259,20 @@ final class MealPlanStoreTests: XCTestCase {
         let read = await eventually { app.mealPlan != nil }
         XCTAssertTrue(read, "The saved plan is there without a connection.")
         return app
+    }
+
+    func testWhoeverComesBackFindsTheirToolsTicked() async throws {
+        let phone = try await StubPhone(signInAge: 600), app = try await start(phone)
+        var tools = await app.lastTools()
+        XCTAssertNil(tools, "Without a connection the usual five stay ticked.")
+        try connect(phone)
+        tools = await app.lastTools()
+        XCTAssertNil(tools, "The first plan has none before it.")
+        plans.state.withLock { $0.tools = ["rice_cooker", "a new one", "hob"] }
+        tools = await app.lastTools()
+        XCTAssertEqual(tools, ["hob", "rice_cooker"], "In the order of the question, and only what this app knows.")
+        let asked = try XCTUnwrap(phone.server.seen.last { $0.hasPrefix("GET /rest/v1/meal_plans?") })
+        XCTAssertFalse(asked.contains("ended"), "An ended plan counts too.")
     }
 
     func testAPlanMadeOfflineSurvivesARestartAndReachesTheServer() async throws {

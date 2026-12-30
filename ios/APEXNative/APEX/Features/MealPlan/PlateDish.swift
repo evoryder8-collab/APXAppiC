@@ -28,6 +28,7 @@ struct PlateDish: View {
                     }
                 }
                 .animation(APEXMotion.calm, value: dinner?.serving.dish.id)
+                .toolSign(dinner?.serving.dish, on: size)
                 .accessibilityHidden(true) // the name stands below
             title.padding(.top, 14)
             buttons.padding(.top, 12)
@@ -129,6 +130,7 @@ private struct PlateTitle: View {
             }
             .font(APEXFont.body(14.5, weight: .medium, cap: 30))
             .foregroundStyle(PlateColor.words)
+            ToolLine(dish: dish, isSigned: dish.photo == nil, opens: true)
             if !cautions.isEmpty { PlateCautions(texts: cautions).padding(.top, 4) }
             ForEach(dinner.reasons, id: \.self) { reason in
                 // The line fills its row. Under a centred name it only gets the row it needs.

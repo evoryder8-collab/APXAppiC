@@ -667,6 +667,15 @@ actor SupabaseService {
         return FoundMealPlan(row: row, allowed: access?.allowed ?? true)
     }
 
+    /// What the person answered for their newest plan, ended or not.
+    func lastPlanTools(ownerID: UUID) async throws -> [String]? {
+        struct Row: Decodable { let tools: [String]? }
+        guard let client else { throw APEXServiceError.configurationMissing }
+        let rows: [Row] = try await client.from("meal_plans").select("tools:plan->answers->appliances").eq("user_id", value: ownerID)
+            .order("created_at", ascending: false).limit(1).execute().value
+        return rows.first?.tools
+    }
+
     /// `revision` is the one the plan was changed from. An older one is refused with the newest plan.
     func saveMealPlan(_ change: PlanRecord.Change, revision: Int) async throws -> PlanReply {
         assertRemoteMutationAllowed()

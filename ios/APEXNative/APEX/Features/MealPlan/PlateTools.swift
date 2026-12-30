@@ -11,10 +11,16 @@ enum ToolSay {
         return dish.madeWith.map(madeWith)
     }
 
+    /// "Your kitchen has microwave, stove and oven", or only the names under a title that already says it.
+    static func kitchen(_ has: [String], isNamed: Bool = true) -> String {
+        let all = list(names(Cookbook.appliances.filter(has.contains)))
+        return all.isEmpty ? language.text("What's in your kitchen?") : isNamed ? language.format("Your kitchen has %@", all) : all.prefix(1).uppercased() + all.dropFirst()
+    }
+
     /// "Needs an oven and a blender". Only English puts a small word before each of them.
     static func needs(_ tools: [String]) -> String {
         let each = names(tools).map { language.language == .english ? ("ao".contains($0.prefix(1)) ? "an " : "a ") + $0 : $0 }
-        return language.format("Needs %@", each.formatted(.list(type: .and).locale(language.language.locale)))
+        return language.format("Needs %@", list(each))
     }
 
     static func lacking(_ tools: [String]) -> String { language.format("You said you have no %@", either(tools)) }
@@ -35,6 +41,8 @@ enum ToolSay {
         let keepsCapital = language.language == .german || language.language == .swissGerman
         return tools.compactMap { PlateExtras.names[$0] }.map { keepsCapital ? language.text($0) : language.lowercased($0) }
     }
+
+    private static func list(_ names: [String]) -> String { names.formatted(.list(type: .and).locale(language.language.locale)) }
 
     private static func either(_ tools: [String]) -> String {
         let names = names(tools)
@@ -77,6 +85,8 @@ struct ToolQuestion: View {
 struct ToolTiles: View {
     @Environment(\.dynamicTypeSize) private var textSize
     @Binding var has: [String]
+    /// Low enough for all eight on the smallest phone.
+    var height: CGFloat = 66
 
     var body: some View {
         let all = Cookbook.appliances, perRow = textSize.isAccessibilitySize ? 1 : 2
@@ -84,8 +94,9 @@ struct ToolTiles: View {
             ForEach(Array(stride(from: 0, to: all.count, by: perRow)), id: \.self) { start in
                 HStack(spacing: 10) {
                     ForEach(all[start..<min(start + perRow, all.count)], id: \.self) { tool in
-                        ToolTile(tool: tool, isOn: has.contains(tool)) {
-                            if has.contains(tool) { has.removeAll { $0 == tool } } else { has.append(tool) }
+                        // Alone in its row a photo needs more height, or only a strip of it is seen.
+                        ToolTile(tool: tool, isOn: has.contains(tool), height: perRow == 1 ? 139 : height) {
+                            has = all.filter { ($0 == tool) != has.contains($0) }
                         }
                     }
                 }
@@ -98,17 +109,15 @@ struct ToolTiles: View {
 private struct ToolTile: View {
     @Environment(\.plateLight) private var light
     @Environment(\.displayScale) private var scale
-    @Environment(\.dynamicTypeSize) private var textSize
     @State private var language = LanguageState.shared
     @State private var picture: CGImage?
     let tool: String
     let isOn: Bool
+    let height: CGFloat
     let toggle: () -> Void
 
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
-        // Low enough for all eight on the smallest phone. Alone in its row a photo needs more, or only a strip of it is seen.
-        let least: CGFloat = textSize.isAccessibilitySize ? 139 : 66
         Button(action: toggle) {
             Color(red: 0.078, green: 0.09, blue: 0.122)
                 .overlay {
@@ -130,7 +139,7 @@ private struct ToolTile: View {
                 .clipShape(shape)
                 .overlay { shape.strokeBorder(isOn ? light.tint : .white.opacity(0.2), lineWidth: isOn ? 1.5 : 1) }
                 .contentShape(shape)
-                .frame(minHeight: least, idealHeight: least, maxHeight: 139)
+                .frame(minHeight: height, idealHeight: height, maxHeight: 139)
         }
         .buttonStyle(.plain)
         .animation(APEXMotion.calm, value: isOn)
@@ -153,7 +162,7 @@ private struct ToolTile: View {
 
 /// The yellow sign of a dish that needs a tool nobody here has. The words next to it say which one.
 struct ToolSign: View {
-    var size: CGFloat = 25
+    let size: CGFloat
 
     var body: some View {
         Image(systemName: "exclamationmark.triangle.fill")
@@ -164,14 +173,36 @@ struct ToolSign: View {
             // The dark rim keeps it apart from whatever lies on the plate.
             .background { Image(systemName: "triangle.fill").resizable().foregroundStyle(PlateColor.night).padding(-size * 0.08) }
             .frame(width: size, height: size)
-            .accessibilityHidden(true)
     }
 }
 
 extension View {
-    /// Puts the sign on the upper right edge of a photo.
-    func toolSign(_ dish: Cookbook.Dish?, size: CGFloat = 25) -> some View {
-        overlay(alignment: .topTrailing) { if dish?.missing != nil { ToolSign(size: size).offset(x: size * 0.2, y: -size * 0.12) } }
+    /// Puts the sign on the upper right edge of the plate in a photo this wide. `isAlone` where no words stand next to it, so a
+    /// screen reader gets them from here.
+    func toolSign(_ dish: Cookbook.Dish?, on photo: CGFloat, isAlone: Bool = false) -> some View {
+        overlay(alignment: .topTrailing) {
+            if let dish, dish.missing != nil, dish.photo != nil {
+                ToolSign(size: photo < 100 ? 25 : max(32, photo * 0.13))
+                    .offset(x: photo < 100 ? 5 : -photo * 0.07, y: photo < 100 ? -3 : photo * 0.04)
+                    .accessibilityHidden(!isAlone)
+                    .accessibilityLabel(isAlone ? ToolSay.line(dish) ?? "" : "")
+                    .transition(.opacity)
+            }
+        }
+    }
+}
+
+/// Says why the order of a list changed. Nothing where every dish can be cooked.
+struct ToolOrder: View {
+    let dishes: [Cookbook.Dish]
+
+    var body: some View {
+        if dishes.contains(where: { $0.lacks > 0 }) {
+            Text(LanguageState.shared.text("What you can cook with your tools comes first."))
+                .font(APEXFont.body(15, weight: .medium, cap: 32))
+                .foregroundStyle(PlateColor.soft)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 }
 
@@ -200,7 +231,7 @@ struct ToolLine: View {
 
     private func line(_ text: String) -> some View {
         HStack(spacing: 6) {
-            if isSigned, dish.missing != nil { ToolSign(size: 16) }
+            if isSigned, dish.missing != nil { ToolSign(size: 16).accessibilityHidden(true) }
             Text(text).font(APEXFont.body(14, weight: .semibold, cap: 32)).fixedSize(horizontal: false, vertical: true)
             if opens { Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).accessibilityHidden(true) }
         }
@@ -266,10 +297,10 @@ struct ToolLook: View {
                     VStack(alignment: .leading, spacing: 18) {
                         NoToolCard(missing: ["oven"], anyway: {}, have: { _ in })
                         NoToolCard(missing: ["oven", "blender"], anyway: {}, have: { _ in })
-                        Text(LanguageState.shared.text("What you can cook with your tools comes first.")).font(APEXFont.body(15, cap: 32)).foregroundStyle(PlateColor.soft)
+                        ToolOrder(dishes: shown)
                         ForEach(shown) { dish in
                             HStack(spacing: 14) {
-                                DishPhoto(dish: dish.id, book: book, size: 58).toolSign(dish)
+                                DishPhoto(dish: dish.id, book: book, size: 58).toolSign(dish, on: 58)
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(verbatim: dish.id).font(APEXFont.body(17, weight: .semibold, cap: 34)).foregroundStyle(PlateColor.text)
                                     ToolLine(dish: dish, isSigned: dish.photo == nil)

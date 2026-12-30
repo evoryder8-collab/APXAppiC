@@ -59,19 +59,12 @@ struct PlateExtras: View {
             }
             Button { open(.equipment) } label: {
                 HStack(spacing: 5) {
-                    Text(equipment)
+                    Text(ToolSay.kitchen(model.plan.answers.appliances))
                     Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).accessibilityHidden(true)
                 }
             }
             .buttonStyle(PlateLink())
             .accessibilityIdentifier("plate-equipment")
         }
-    }
-
-    private var equipment: String {
-        let has = Cookbook.appliances.filter(model.plan.answers.appliances.contains).compactMap { Self.names[$0] }
-        guard !has.isEmpty else { return language.text("What is in your kitchen?") }
-        let keepsCapital = language.language == .german || language.language == .swissGerman
-        return language.format("Your kitchen has %@", say.list(has.map { keepsCapital ? language.text($0) : language.lowercased($0) }))
     }
 }

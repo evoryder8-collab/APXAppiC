@@ -54,12 +54,9 @@ enum MealPlanFlow {
     /// never seen again. What was eaten today stays, and so does what they chose, as far as they may still eat it. The other way to
     /// weigh, tailored or original, keeps every dish. Someone else at dinner, or one tool more, leaves the week as it is.
     static func answered(_ plan: MealPlan, _ answers: MealPlan.Answers, today: String, _ facts: PlanFacts, _ book: Cookbook) -> PlanWeek.Filled {
-        var next = plan, otherwise = answers
+        var next = plan
         next.answers = answers
-        otherwise.way = plan.answers.way
-        otherwise.guests = plan.answers.guests
-        if Set(plan.answers.appliances).isSubset(of: answers.appliances) { otherwise.appliances = plan.answers.appliances }
-        if otherwise == plan.answers {
+        if PlanTools.keepsDishes(plan.answers, answers) {
             guard answers.way != plan.answers.way else { return .init(plan: next) }
             let table = PlanTable(next, facts, book)
             for (spot, planned) in toCome(plan, today: today, facts) where !isUnknown(planned, plan, book) {
@@ -146,10 +143,9 @@ enum MealPlanFlow {
         PlanGoal.inTime(facts).map(\.meal).filter { plan.days[day]?[$0] != nil }.map { Spot(day: day, meal: $0) }
     }
 
-    /// Hands-on minutes of one meal. Nil for a recipe of the person, whose minutes nobody knows.
-    static func minutes(_ planned: MealPlan.Dish, _ book: Cookbook) -> Int? {
-        if planned.from != nil { return 2 }
-        return book.dishes.first { $0.id == planned.dish }?.work
+    /// Hands-on minutes of one meal with the tools at home. Nil for a recipe of the person, whose minutes nobody knows.
+    static func minutes(_ planned: MealPlan.Dish, _ plan: MealPlan, _ book: Cookbook) -> Int? {
+        planned.from != nil ? 2 : PlanTools.cooked(planned.dish, plan, book)?.work
     }
 
     /// The meal that finishes the pot of this one, a day or two later.

@@ -136,6 +136,16 @@ final class MealPlanFlowTests: XCTestCase {
         XCTAssertNotEqual(days { $0.appliances = ["kettle"] }, plan.days, "What nobody can cook any more goes")
     }
 
+    func testTheMinutesAreThoseOfTheToolsAtHome() throws {
+        let book = try book(), potato = try XCTUnwrap(book.dishes.first { $0.id == "US107" })
+        func minutes(_ tools: [String]) throws -> Int {
+            let plan = MealPlan(answers: .init(appliances: tools), madeFor: facts().goal, seed: 1)
+            return try XCTUnwrap(MealPlanFlow.minutes(.init(dish: potato.id, foods: potato.foods, way: .original), plan, book))
+        }
+        XCTAssertEqual(try minutes(["microwave"]), potato.work)
+        XCTAssertGreaterThan(try minutes(["hob"]), potato.work, "A pot is more work than the microwave")
+    }
+
     func testNewAnswersAreNoPlanThatWentOnByItself() throws {
         let known = facts(at: "09:00"), book = try book(), plan = try week(known)
         let next = MealPlanFlow.answered(plan, answers(plan) { $0.stop = 2 }, today: today, known, book).plan

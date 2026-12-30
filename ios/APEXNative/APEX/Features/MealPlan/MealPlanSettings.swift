@@ -2,7 +2,7 @@ import SwiftUI
 
 /// Everything about the plan that can be changed, and the two ways to stop it: for a while, or for good.
 struct MealPlanSettings: View {
-    private enum Page: String, Identifiable { case cooking, diet, guests, recipes, guide; var id: Self { self } }
+    private enum Page: String, Identifiable { case cooking, tools, diet, guests, recipes, guide; var id: Self { self } }
 
     @Environment(AppSession.self) private var session
     @Environment(\.dismiss) private var dismiss
@@ -23,6 +23,8 @@ struct MealPlanSettings: View {
             VStack(spacing: 14) {
                 MealPlanRow(symbol: "frying.pan", title: language.text("How you cook"),
                             detail: answers.kitchens.compactMap { table.words.kitchens[$0] }.formatted(.list(type: .and).locale(language.language.locale))) { page = .cooking }
+                MealPlanRow(symbol: "oven", title: language.text("What's in your kitchen?"), detail: ToolSay.kitchen(answers.appliances, isNamed: false)) { page = .tools }
+                    .accessibilityIdentifier("meal-plan-tools")
                 MealPlanRow(symbol: "carrot", title: language.text("What you eat"), detail: language.text(diet(answers))) { page = .diet }
                 MealPlanRow(symbol: "person.2", title: language.text("Who else eats dinner?"),
                             detail: answers.guests.first.map { $0.name.isEmpty ? language.text("Someone eats with me") : $0.name } ?? language.text("Just me")) { page = .guests }
@@ -90,6 +92,11 @@ struct MealPlanSettings: View {
             PlateView(purpose: .change, plan: changed ?? plan, facts: table.facts, book: table.book, words: table.words, save: { changed = $0 },
                       log: { portions, meal in Task { await desk.log(session, portions, as: meal, on: session.data.accountDay()) } }, done: { self.page = nil })
                 .apexTaskSheet()
+        case .tools:
+            MealPlanPage(title: language.text("What's in your kitchen?"),
+                         hint: language.text("Dishes you can cook with these come first. The others stay further down, with a small yellow sign.")) {
+                ToolTiles(has: answers.appliances, height: 104)
+            }
         case .diet: MealPlanPage(title: language.text("What you eat")) { MealPlanDietQuestion(answers: answers, isTitled: false) }
         case .guests: MealPlanPage(title: language.text("Who else eats dinner?")) { MealPlanGuestQuestion(guests: answers.guests, isTitled: false) }
         case .recipes: MealPlanRecipes(desk: desk, table: table, plan: plan)

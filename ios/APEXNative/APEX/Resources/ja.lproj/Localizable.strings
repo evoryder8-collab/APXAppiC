@@ -6859,8 +6859,6 @@
 "Mostly %1$@, then %2$@" = "主に%1$@、次に%2$@";
 "Unfair advantage" = "知っている人だけ得をする";
 "Your kitchen has %@" = "キッチンにあるもの：%@";
-"What is in your kitchen?" = "キッチンに何がある？";
-"Dishes that need something else stay away." = "ほかの道具が必要な料理は出てきません。";
 "Kettle" = "電気ケトル";
 "Microwave" = "電子レンジ";
 "Stove" = "コンロ";

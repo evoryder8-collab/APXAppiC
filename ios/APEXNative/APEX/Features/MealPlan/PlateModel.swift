@@ -63,6 +63,8 @@ final class PlateModel {
     let day: String
     let meal: String
     private(set) var plan: MealPlan
+    /// The answers the plan keeps. `plan` has the kitchens and the way of this plate in them, and those can be for one meal only.
+    @ObservationIgnored private var lasting: MealPlan.Answers
     private(set) var stop: Int
     private(set) var eats = PlateEats.myself
     /// What lies on the plate. It stays until the next one is ready, so the plate is never empty in between.
@@ -84,7 +86,7 @@ final class PlateModel {
     @ObservationIgnored private let someone = MealPlan.Guest(id: UUID(), name: "", sex: "female", kg: 65, goal: .maintain, level: .light)
 
     init(_ purpose: PlateView.Purpose, _ plan: MealPlan, _ facts: PlanFacts, _ book: Cookbook, today: String, save: @escaping (MealPlan) -> Void) {
-        (self.purpose, self.plan, self.facts, self.book, self.today, self.save) = (purpose, plan, facts, book, today, save)
+        (self.purpose, self.plan, self.facts, self.book, self.today, self.save, lasting) = (purpose, plan, facts, book, today, save, plan.answers)
         if case .single(let day, let meal) = purpose {
             (self.day, self.meal) = (day, meal)
             let planned = plan.days[day]?[meal]
@@ -101,6 +103,9 @@ final class PlateModel {
 
     /// The plan came back from outside, with the choices made here or with what another device changed.
     func adopt(_ next: MealPlan) {
+        lasting = next.answers
+        var next = next
+        if isSingle { (next.answers.kitchens, next.answers.way) = (plan.answers.kitchens, plan.answers.way) }
         guard next != plan else { return }
         let old = (plan, planned), isWaiting = plan.answers.stop != stop && !isSingle
         plan = next
@@ -146,7 +151,13 @@ final class PlateModel {
         resting?.cancel()
         guard !isSingle, plan.answers.stop != stop else { return }
         plan.answers.stop = stop
-        save(plan)
+        keep()
+    }
+
+    private func keep() {
+        var next = plan
+        if isSingle { (next.answers.kitchens, next.answers.way) = (lasting.kitchens, lasting.way) }
+        save(next)
     }
 
     func choose(kitchens: [String]) {
@@ -176,7 +187,7 @@ final class PlateModel {
         edit(&plan.answers)
         if !isSingle { plan.answers.stop = stop }
         resting?.cancel()
-        if isLasting { save(plan) }
+        if isLasting { keep() }
         lay()
     }
 
@@ -201,7 +212,7 @@ final class PlateModel {
     func take(_ dish: MealPlan.Dish) {
         plan.swaps += room?.table.swappedAway(day, meal, dish) ?? []
         plan.days[day, default: [:]][meal] = dish
-        save(plan)
+        keep()
     }
 
     func recommend(_ mood: String?, seen: [String]) async {

@@ -20,7 +20,7 @@ extension AppSession {
         let sum = PlanPlate.totals(planned.foods, book)
         return PlannedMeal(
             day: day, meal: meal, dish: planned.dish, name: MealPlanNames(plan, words).dish(planned.dish), portions: planned.foods,
-            kcal: Int(sum.kcal.rounded()), protein: Int(sum.protein.rounded()), minutes: MealPlanFlow.minutes(planned, book)
+            kcal: Int(sum.kcal.rounded()), protein: Int(sum.protein.rounded()), minutes: MealPlanFlow.minutes(planned, plan, book)
         )
     }
 
