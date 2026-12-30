@@ -213,7 +213,7 @@ The names are the same in both languages; Swift puts them into enums `PlanPlate`
 - `shoppingList(plan, from, days, book)`: every food once, summed, in packs the shop sells, by aisle. A food with `buyAs` is bought
   as that one, gram for gram (a boiled egg is an egg). What lasts (oil, spices, sauces) is bought once: `cupboard` says what should
   still stand in the kitchen after a month of this plan, and the list only asks to look.
-- The week search counts every food the first time a week needs it (1, what lasts 0.5, what stands in the kitchen 0, times 0.3, or 0.6 at "Almost none"), so
+- The week search counts every food the first time a week needs it (1, what lasts 0.5, what stands in the kitchen 0, times 0.3, or 0.5 at "Almost none"), so
   the dishes of a week share their foods: about 40 things to buy for three meals a day instead of 50. The same dish twice costs more than that saves.
 - `openPacks(plan, day, book)`: what is left of a pack that was opened, while it keeps. "Half a tin of chickpeas".
 
