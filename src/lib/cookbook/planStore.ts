@@ -21,17 +21,19 @@ export type PlanRecord = {
   /** A plan from a newer app that `unsent` cannot be merged with. */
   ahead: PlanRow | null
   allowed: boolean
+  /** The server has answered once on this device. */
+  isKnown: boolean
 }
 
-export const NO_PLAN: PlanRecord = { row: null, unsent: null, ending: [], ahead: null, allowed: true }
+export const NO_PLAN: PlanRecord = { row: null, unsent: null, ending: [], ahead: null, allowed: true, isKnown: false }
 
-/** What a screen sees. */
-export type StoredPlan = { plan: MealPlan | null; needsNewerApp: boolean; waiting: boolean; allowed: boolean }
+/** What a screen sees. Until `isKnown`, no plan here does not mean that there is none. */
+export type StoredPlan = { plan: MealPlan | null; needsNewerApp: boolean; waiting: boolean; allowed: boolean; isKnown: boolean }
 
-export function storedPlan({ row, unsent, ending, ahead, allowed }: PlanRecord): StoredPlan {
+export function storedPlan({ row, unsent, ending, ahead, allowed, isKnown }: PlanRecord): StoredPlan {
   const now = unsent ?? (row && !ending.includes(row.id) ? row : null)
   const needsNewerApp = [now, ahead].some((each) => each && each.plan.v > VERSION)
-  return { plan: needsNewerApp ? null : now?.plan ?? null, needsNewerApp, waiting: !!unsent || ending.length > 0, allowed }
+  return { plan: needsNewerApp ? null : now?.plan ?? null, needsNewerApp, waiting: !!unsent || ending.length > 0, allowed, isKnown }
 }
 
 /** `edit` gets the plan as it stands now, or null when none is running, and answers null when nothing should change. `today` is a day key. */
@@ -120,7 +122,7 @@ export async function syncPlan(here: PlanPlace, server: PlanServer, cookbook: ()
   const before = here.load().row
   const found = await server.read()
   const now = here.load(), next = adoptRow(now, before, found.row)
-  if (next !== now || now.allowed !== found.allowed) here.store({ ...next, allowed: found.allowed })
+  if (next !== now || now.allowed !== found.allowed || !now.isKnown) here.store({ ...next, allowed: found.allowed, isKnown: true })
 }
 
 export function planServer(client: SupabaseClient): PlanServer {

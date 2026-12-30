@@ -25,7 +25,7 @@ This is the reference for the iPhone app and the website. Both read the same fil
 |---|---|
 | `shared/cookbook/foods.json` | food key to values per 100 g, unit, tags, pack, source (type `CookbookFood`) |
 | `shared/cookbook/dishes.json` | dishes with foods in grams for one portion and their allergens (`CookbookDish`) |
-| `shared/cookbook/steps.json` | dish id to its cooking steps (`CookbookStep[]`), joined from `tools/cookbook/steps/<kitchen>.json` |
+| `shared/cookbook/steps.json` | dish id to its cooking steps (`CookbookStep[]`). A dish's `needs` follows from them |
 | `shared/cookbook/kitchens.json` | thirty kitchens and Pure, their region, light and what lies next to a dish |
 | `shared/cookbook/actions.json` | cooking actions: id to the appliance they need and whether they cook food through |
 | `shared/cookbook/names/<lang>.json` | names of foods, dishes, kitchens, regions, actions, units, `how`, tips, `cautions` |
@@ -158,7 +158,7 @@ The names are the same in both languages; Swift puts them into enums `PlanPlate`
 - Open packs (`leftover`): see Shopping.
 - Limits per day: kcal within 5 % of the target, protein reaches the aim, 25 g fibre, 400 g vegetables and fruit, salt
   at most 6 g, free sugar at most 10 % of kcal, 20 g protein in each main meal.
-- Limits per week: salt 5 g a day on average, saturated fat 10 % of kcal, 350 g cooked red meat, one portion of
+- Limits per week: salt 5 g a day on average, saturated fat 10 % of kcal, 350 g cooked red meat, one portion (100 g) of
   processed meat, no dish more than three times, no breakfast or snack more than four times.
 - Aims, given up in this order when a week cannot hold them all: photo first, variety, whole grain, oily fish once,
   400 g to 600 g vegetables. Limits are given up only for the person's own wish, and then the plan says which one and

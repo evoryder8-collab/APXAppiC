@@ -1946,7 +1946,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     }
   }, [adoptSession])
 
-  const mealPlan = useMemo(() => storedPlan(planRecord), [planRecord])
+  // Without a server there is nobody to ask.
+  const mealPlan = useMemo(() => storedPlan({ ...planRecord, isKnown: planRecord.isKnown || isLocalMode }), [planRecord])
   const syncStatus: SyncStatus = isLocalMode ? 'local'
     : queueLen > 0 || mealPlan.waiting && mealPlan.allowed || !online ? 'queued' : 'synced'
 

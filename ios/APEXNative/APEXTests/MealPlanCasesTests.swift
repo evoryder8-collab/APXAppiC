@@ -131,7 +131,7 @@ final class MealPlanCasesTests: XCTestCase {
                 .object(["food": .string($0.food), "aisle": .string($0.aisle.rawValue), "need": .number($0.need), "buy": .number($0.buy),
                          "packs": $0.packs.map(JSONValue.number) ?? .null])
             })
-        case "keeps": return try json(dishes().map { PlanEater.keeps($0, book) })
+        case "keeps": return try json(dishes().map { PlanEater.keeps($0) })
         case "dayMinutes":
             let plan: MealPlan = try given.read("plan")
             return try json(given.read("days", [String].self).map { PlanWeek.dayMinutes(plan, $0, book) })

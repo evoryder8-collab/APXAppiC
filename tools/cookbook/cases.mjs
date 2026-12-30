@@ -67,7 +67,7 @@ export const CALLS = {
   habit: ({ history, meal }) => habit(history, meal),
   openPacks: ({ plan, day }, { book }) => openPacks(plan, day, book),
   shoppingList: ({ plan, from, days }, { book }) => shoppingList(plan, from, days, book),
-  keeps: ({ dishes }, { book, find }) => dishes.map((id) => keeps(find(id), book)),
+  keeps: ({ dishes }, { find }) => dishes.map((id) => keeps(find(id))),
   dayMinutes: ({ plan, days }, { book }) => days.map((day) => dayMinutes(plan, day, book)),
   clearPlan: ({ plan, from }) => clearPlan(plan, from).days,
   fillPlan: ({ plan, from, days, facts }, { book }) => { const { plan: { days: filled, madeFor }, gaveWay } = fillPlan(plan, from, days, facts, book); return { madeFor, days: filled, gaveWay } },
@@ -177,7 +177,7 @@ function questions() {
   ask('too old to use', 'openPacks', { plan: shop, day: '2027-01-12' }, 'packs')
   ask('a shopping list', 'shoppingList', { plan: shop, from: D[0], days: 7 }, 'packs')
 
-  ask('how many days a dish keeps', 'keeps', { dishes: ['ME06', 'TH08', 'RO103', 'IT145'] })
+  ask('good for tomorrow, or not', 'keeps', { dishes: ['ME06', 'TH08', 'RO103', 'IT145'] })
   ask('a pot counts once', 'dayMinutes', { plan: shop, days: D })
   ask('new answers from tomorrow', 'clearPlan', { plan: { ...shop, days: { ...shop.days, [D[2]]: { lunch: plate('IT107', [['tomato', 200]], { hand: ['tomato'] }), dinner: plate('VB05', [['chickpeas_tin', 130]], { mine: true }), snack: plate('BA28', [['fig', 40]]) } } }, from: D[1] })
 

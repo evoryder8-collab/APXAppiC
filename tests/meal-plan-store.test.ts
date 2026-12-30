@@ -256,6 +256,19 @@ describe('a plan on this device and on the server', () => {
     assert.deepEqual(Object.keys(device.sees.plan!.bought), ['2026-12-30'])
   })
 
+  test('no plan here says nothing until the server has answered once', async () => {
+    const { server } = await twoDevices(), tablet = new Device(server)
+    server.down = true
+    await assert.rejects(tablet.sync())
+    assert.deepEqual([tablet.sees.plan, tablet.sees.isKnown], [null, false])
+    server.down = false
+    await tablet.sync()
+    assert.deepEqual([tablet.sees.plan, tablet.sees.isKnown], [START, true])
+    const other = new Device(new Server())
+    await other.sync()
+    assert.deepEqual([other.sees.plan, other.sees.isKnown], [null, true], 'nobody has a plan, and that is an answer too')
+  })
+
   test('a plan that did not change is not sent', async () => {
     const { server, phone } = await twoDevices()
     const saves = server.saves
@@ -318,7 +331,7 @@ test('the store of the website keeps a change through a restart, merges it, and 
   await page.evaluate(() => window.fixture.signOut())
   await page.waitForFunction(() => window.fixture.mealPlan.plan === null)
   await page.evaluate((id) => window.fixture.signIn(id), bob)
-  await settled()
+  await page.waitForFunction(() => window.fixture.mealPlan.isKnown)
   assert.equal(await page.evaluate(() => window.fixture.mealPlan.plan), null)
   await page.evaluate((id) => window.fixture.signIn(id), ann)
   await page.waitForFunction(() => window.fixture.mealPlan.plan !== null)
