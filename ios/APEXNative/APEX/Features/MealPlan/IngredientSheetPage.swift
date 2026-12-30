@@ -117,7 +117,7 @@ struct IngredientPage: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("ingredients-verdict")
             if !now.hand.isEmpty, now.hit != .onGoal, !isFitted, !isAdded {
-                Button(language.text("Fit the rest")) { change(now.fitted(table), isFitted: true) }
+                Button(language.text("Fit the rest")) { change(now.fitAgain(table), isFitted: true) }
                     .buttonStyle(PlateChip(isChosen: true))
                     .accessibilityIdentifier("ingredients-fit")
                     .transition(.opacity)
@@ -257,24 +257,24 @@ struct IngredientPage: View {
     }
 
     private func step(_ key: String, _ direction: Double) {
-        if let next = now.moved(key, by: direction) { change(next) }
+        if let next = now.setByHand(key, by: direction) { change(next) }
     }
 
     private func choose(_ way: MealPlan.Way) {
         guard way != now.way else { return }
         changeWay?(way)
-        guard now.pot != nil, let guest else { return change(now.fitted(table, way: way)) }
-        change(table.with(way).serving(start.dish, day, meal, with: guest))
+        guard now.pot != nil, let guest else { return change(now.fitAgain(table, way: way)) }
+        change(table.with(way).serve(start.dish, day, meal, with: guest))
     }
 
     private func replace(_ key: String, with found: IngredientMissing.Found) {
         switch found {
-        case .nothing: change(now.without(key, table), isFitted: true)
-        case .food(let other): change(now.taking(other, for: key, table), isFitted: true)
+        case .nothing: change(now.leaveOut(key, table), isFitted: true)
+        case .food(let other): change(now.takeInstead(other, for: key, table), isFitted: true)
         case .label(let food, let label):
             let other = food.id.lowercased()
             others[other] = food
-            change(now.taking(other, label: label, for: key, table), isFitted: true)
+            change(now.takeInstead(other, label: label, for: key, table), isFitted: true)
         }
     }
 }

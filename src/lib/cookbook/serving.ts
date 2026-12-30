@@ -195,7 +195,9 @@ export function foodRow(key: string, food: CookbookFood, name: string): FoodReco
 export function otherFood(row: FoodRecord): OtherFood | null {
   const { kcal_100: kcal, protein_100: protein, carbs_100: carbs, fat_100: fat } = row
   if (row.nutrition_basis !== 'per_100g' || kcal == null || protein == null || carbs == null || fat == null) return null
-  return { key: row.id.toLowerCase(), food: { id: row.id, kcal, protein, carbs, fat, salt: row.salt_100 ?? 0, fibre: row.fibre_100 ?? 0, source: row.source } }
+  return { key: row.id.toLowerCase(), food: {
+    id: row.id, kcal, protein, carbs, fat, salt: row.salt_100 ?? 0, fibre: row.fibre_100 ?? 0, sugar: row.sugar_100 ?? undefined, saturated: row.saturated_fat_100 ?? undefined, source: row.source,
+  } }
 }
 
 export const mealItems = (foods: readonly Amount[], rowOf: (key: string) => FoodRecord): ComposerFoodItem[] =>

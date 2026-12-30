@@ -25,25 +25,25 @@ struct PlateRoom: Sendable {
         if let planned, let dish = table.dish(planned.dish) {
             if dish.stop == stop {
                 guard eats == .myself else { return dinner(PlanPlate.changedDish(dish, planned, table.book)) }
-                return table.serving(planned, day, meal).map { PlateDinner(serving: $0, reasons: planned.why ?? [], more: table.more(at: stop, not: dish.id)) }
+                return table.servePlanned(planned, day, meal).map { PlateDinner(serving: $0, reasons: planned.why ?? [], more: table.moreAt(stop, not: dish.id)) }
             }
             if let near = PlanDay.tonight(table.plan, day, meal, stop: stop, table.facts, table.book), let dish = table.dish(near.planned.dish) {
                 return dinner(dish)
             }
         }
-        guard let shown = table.dish(at: stop, day, meal) else { return nil }
+        guard let shown = table.dishAt(stop, day, meal) else { return nil }
         return dinner(shown.dish, because: shown.from.map { [.init(kind: .secondKitchen, kitchen: $0)] } ?? [])
     }
 
     func dinner(_ dish: Cookbook.Dish, because: [MealPlan.Reason] = []) -> PlateDinner {
-        let serving = table.serving(dish, day, meal, with: guest), chicken = (serving.planned.why ?? []).filter { $0.kind == .plainChicken }
-        return PlateDinner(serving: serving, reasons: because.filter { $0.kind != .plainChicken } + chicken, more: table.more(at: dish.stop, not: dish.id))
+        let serving = table.serve(dish, day, meal, with: guest), chicken = (serving.planned.why ?? []).filter { $0.kind == .plainChicken }
+        return PlateDinner(serving: serving, reasons: because.filter { $0.kind != .plainChicken } + chicken, more: table.moreAt(dish.stop, not: dish.id))
     }
 
     /// The meal a dish of the list would be eaten as.
     func meal(of dish: Cookbook.Dish) -> String { dish.meal == "breakfast" || dish.meal == "snack" ? dish.meal : meal }
 
-    func serving(_ dish: Cookbook.Dish) -> PlateServing { table.serving(dish, day, meal(of: dish), with: guest) }
+    func serving(_ dish: Cookbook.Dish) -> PlateServing { table.serve(dish, day, meal(of: dish), with: guest) }
 }
 
 /// The plate as the person left it: their choices, and the dinner that follows from them.

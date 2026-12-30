@@ -37,6 +37,8 @@ This is the reference for the iPhone app and the website. Both read the same fil
 | `src/lib/cookbook/` | types and engine of the website |
 | `ios/APEXNative/APEX/Core/Engine/MealPlan.swift`, `Cookbook.swift`, `Plan*.swift` | types and engine of the iPhone |
 
+A rule both sides have carries the same name on both, and `tools/cookbook/cases.mjs` asks it in `CALLS`. A new rule gets a question there.
+
 App languages: en, de, de-CH, es, it, ja, pt, ro, th. The website has en, ro, th. `de-CH` is `de` with "ss" for
 "ß" and Swiss words where they differ. Portuguese is European.
 
@@ -214,11 +216,15 @@ The names are the same in both languages; Swift puts them into enums `PlanPlate`
 - Only a food the person replaced or took off, or a dish they swapped, goes into `swaps`. What "Fit the rest" lets go does not.
 - An own recipe that was changed: its planned meals are weighed again. Grams set by hand and foods in `instead` stay, unless
   their food left the recipe.
+- An own recipe that was deleted: the plan puts another dish in its place, tonight too. That is no break.
 - The shopping list knows what was really eaten, and everyone who eats along (`eatAlong`). That is whoever was answered under "Who
   else eats dinner?", in the setup or the settings. Somebody picked on a plate as "Someone else" carries `onPlate`: the app remembers
   them, and nobody buys for them every evening. "Someone eats with me" takes the mark away. A plan from before has none, so its
   person counts.
-- A plan with a dish or a food this version does not know stays as it is: not weighed, not replaced, not thrown away.
+- A plan with a dish or a food this version does not know stays as it is: not weighed, not replaced, not thrown away. Such a dinner
+  is never cooked twice, so the lunch after it is a meal of its own.
+- The plan says that it goes on when it got days after its last one, not when a day in the middle was filled. Once something was
+  eaten today, it does not name today's calories any more, because `bend` has weighed the rest of the day.
 - A food from the server's search or a scan goes into the meal that is logged, and into own recipes, as the lowercase `id` of its row in
   `foods`. A planned dish keeps to the foods of the cookbook, and the page says so when it cannot take a change over. Every device
   asks for the rows the plan names. On the plate a food without a salt value may be logged, where its salt stays unknown, and the

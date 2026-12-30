@@ -130,6 +130,15 @@ enum MealPlanFlow {
             }
         }
         var filled = PlanWeek.fillPlan(known, from: from, days: days, facts, book)
+        // The dinner `fillPlan` thought of for this place is never cooked, so its second half is a lunch of its own.
+        for (spot, planned) in unknown where spot.meal == "dinner" {
+            let again = PlanNumbers.addDays(spot.day, 1)
+            guard var lunch = filled.plan.days[again]?["lunch"], lunch.from == spot.day, lunch.dish != planned.dish else { continue }
+            lunch.from = nil
+            lunch.why?.removeAll { $0.kind == .cookTwice }
+            if lunch.why?.isEmpty == true { lunch.why = nil }
+            filled.plan.days[again]?["lunch"] = lunch
+        }
         for (spot, planned) in unknown { filled.plan.days[spot.day, default: [:]][spot.meal] = planned }
         return filled
     }
@@ -218,7 +227,7 @@ enum MealPlanFlow {
     // MARK: - Own recipes
 
     /// The next meal this recipe is for. A dinner may be eaten at lunch where nobody planned a dinner.
-    static func spot(for recipe: MealPlan.Recipe, in plan: MealPlan, today: String, _ facts: PlanFacts) -> Spot? {
+    static func placeFor(_ recipe: MealPlan.Recipe, in plan: MealPlan, today: String, _ facts: PlanFacts) -> Spot? {
         for day in daysAhead(plan, today: today) where day != today || PlanGoal.stillToCome(day, recipe.meal, facts) {
             if plan.days[day]?[recipe.meal] != nil { return Spot(day: day, meal: recipe.meal) }
         }
@@ -235,7 +244,7 @@ enum MealPlanFlow {
 
     /// A changed recipe is weighed anew where it already stands in the week. Grams set by hand and replaced foods stay, unless
     /// their food left the recipe.
-    static func with(_ plan: MealPlan, recipe: MealPlan.Recipe, today: String, _ facts: PlanFacts, _ book: Cookbook) -> MealPlan {
+    static func withRecipe(_ plan: MealPlan, _ recipe: MealPlan.Recipe, today: String, _ facts: PlanFacts, _ book: Cookbook) -> MealPlan {
         var next = plan
         guard let known = plan.recipes.firstIndex(where: { $0.id == recipe.id }) else {
             next.recipes.append(recipe)
@@ -256,7 +265,8 @@ enum MealPlanFlow {
         return next
     }
 
-    static func without(_ plan: MealPlan, recipe: String) -> MealPlan {
+    /// Its planned meals stay until `tended` puts another dish there. Days emptied here would look like a break.
+    static func withoutRecipe(_ plan: MealPlan, _ recipe: String) -> MealPlan {
         var next = plan
         next.recipes.removeAll { $0.id == recipe }
         return next

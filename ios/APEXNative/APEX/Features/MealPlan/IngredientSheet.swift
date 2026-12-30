@@ -37,7 +37,7 @@ struct IngredientSheet: View {
             let (plan, facts, book, day, meal) = (plan, facts, book, day, meal)
             opened = await Task.detached(priority: .userInitiated) {
                 let table = PlanTable(plan, facts, book)
-                return table.serving(planned, day, meal).map { (table, $0) }
+                return table.servePlanned(planned, day, meal).map { (table, $0) }
             }.value
         }
     }

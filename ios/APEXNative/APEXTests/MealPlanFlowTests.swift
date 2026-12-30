@@ -361,22 +361,22 @@ final class MealPlanFlowTests: XCTestCase {
         var recipe = MealPlan.Recipe(id: "abc", name: "Sunday pasta", serves: 2, meal: "dinner", foods: [.init("pasta_dry", 200), .init("chicken_breast_raw", 300)])
         XCTAssertNotNil(book.foods["pasta_dry"])
         XCTAssertNotNil(book.foods["chicken_breast_raw"])
-        var plan = MealPlanFlow.with(try week(known), recipe: recipe, today: today, known, book)
+        var plan = MealPlanFlow.withRecipe(try week(known), recipe, today: today, known, book)
         XCTAssertEqual(plan.recipes, [recipe])
-        XCTAssertEqual(MealPlanFlow.spot(for: recipe, in: plan, today: today, known), .init(day: today, meal: "dinner"))
+        XCTAssertEqual(MealPlanFlow.placeFor(recipe, in: plan, today: today, known), .init(day: today, meal: "dinner"))
         plan.days[today]?["dinner"] = .init(dish: "own:abc", foods: [.init("pasta_dry", 100), .init("chicken_breast_raw", 150)], way: .original, mine: true)
         recipe.foods = [.init("pasta_dry", 200), .init("chicken_breast_raw", 200)]
-        plan = MealPlanFlow.with(plan, recipe: recipe, today: today, known, book)
+        plan = MealPlanFlow.withRecipe(plan, recipe, today: today, known, book)
         XCTAssertEqual(plan.days[today]?["dinner"]?.foods.count, 2)
         XCTAssertEqual(plan.recipes.count, 1)
         plan.days[today]?["dinner"]?.hand = ["pasta_dry", "chicken_breast_raw"]
         plan.days[today]?["dinner"]?.foods = [.init("pasta_dry", 140), .init("chicken_breast_raw", 90)]
         recipe.foods = [.init("pasta_dry", 200), .init("chickpeas_tin", 240)]
-        let fewer = try XCTUnwrap(MealPlanFlow.with(plan, recipe: recipe, today: today, known, book).days[today]?["dinner"])
+        let fewer = try XCTUnwrap(MealPlanFlow.withRecipe(plan, recipe, today: today, known, book).days[today]?["dinner"])
         XCTAssertEqual(fewer.hand, ["pasta_dry"])
         XCTAssertEqual(fewer.foods.first { $0.food == "pasta_dry" }?.grams, 140, "Grams set by hand stay")
         XCTAssertFalse(fewer.foods.contains { $0.food == "chicken_breast_raw" })
-        XCTAssertTrue(MealPlanFlow.without(plan, recipe: "abc").recipes.isEmpty)
+        XCTAssertTrue(MealPlanFlow.withoutRecipe(plan, "abc").recipes.isEmpty)
 
         // "I have no chicken, I take tofu", and then the recipe changes.
         let table = PlanTable(plan, known, book), goal = PlanGoal.goalOf(today, "dinner", known)
@@ -384,11 +384,11 @@ final class MealPlanFlowTests: XCTestCase {
         XCTAssertEqual(tofu.instead, ["chicken_breast_raw": "tofu"])
         plan.days[today]?["dinner"] = tofu
         recipe.foods = [.init("pasta_dry", 160), .init("chicken_breast_raw", 300)]
-        let still = MealPlanFlow.with(plan, recipe: recipe, today: today, known, book).days[today]?["dinner"]
+        let still = MealPlanFlow.withRecipe(plan, recipe, today: today, known, book).days[today]?["dinner"]
         XCTAssertEqual(still?.instead, tofu.instead)
         XCTAssertEqual(still?.foods.map(\.food).sorted(), ["pasta_dry", "tofu"])
         recipe.foods = [.init("pasta_dry", 160), .init("chickpeas_tin", 240)]
-        let without = MealPlanFlow.with(plan, recipe: recipe, today: today, known, book).days[today]?["dinner"]
+        let without = MealPlanFlow.withRecipe(plan, recipe, today: today, known, book).days[today]?["dinner"]
         XCTAssertNil(without?.instead, "Nothing to replace any more")
         XCTAssertEqual(without?.foods.map(\.food).sorted(), ["chickpeas_tin", "pasta_dry"])
     }

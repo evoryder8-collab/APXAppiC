@@ -22,7 +22,7 @@ function Shopping({ desk, plan }: { desk: PlanDesk; plan: MealPlan }) {
   const start = listStart(plan, today), last = daysAhead(plan, start).at(-1) ?? start
   const days = Array.from({ length: WEEK }, (_, index) => addDays(start, index)).filter((day) => day <= last)
   const [reach, setReach] = useState<number | null>(null), until = Math.min(reach ?? days.length, days.length)
-  const basis = forTheShop(plan, facts, start), items = shoppingList(basis, start, until, book).filter(({ food }) => book.foods[food]), buy = items.filter((item) => item.buy > 0), home = items.filter((item) => item.buy <= 0)
+  const basis = forTheShop(plan, facts, book, start), items = shoppingList(basis, start, until, book).filter(({ food }) => book.foods[food]), buy = items.filter((item) => item.buy > 0), home = items.filter((item) => item.buy <= 0)
   const atHome = home.filter(({ aisle }) => aisle !== 'sauces_spices'), cupboard = home.filter(({ aisle }) => aisle === 'sauces_spices')
   const inBasket = plan.bought[start] ?? [], left = buy.filter(({ food }) => !inBasket.includes(food)), open = openPacks(basis, start, book)
   const isWhole = !days.slice(0, until).some((day) => Object.values(plan.days[day] ?? {}).some((planned) => isUnknown(planned, plan, book)))
