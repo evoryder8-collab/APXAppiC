@@ -164,7 +164,7 @@ struct MealPlanRecipeEditor: View {
                 ForEach($rows) { row($0) }
                 ForEach(unknown, id: \.self) { line in
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(answers.diet == .everything && answers.leaveOut.isEmpty ? language.format("Not found: %@", line) : MealPlanRecipes.nobodyKnows(line, language))
+                        Text(says(line))
                             .font(APEXFont.body(15, cap: 30)).foregroundStyle(PlateColor.words)
                             .fixedSize(horizontal: false, vertical: true)
                         FlowLayout(spacing: 8) {
@@ -219,6 +219,12 @@ struct MealPlanRecipeEditor: View {
 
     // MARK: - Foods
 
+    /// A line that was saved with the recipe may stand for a food in the list that nobody looked at yet.
+    private func says(_ line: String) -> String {
+        guard answers.diet == .everything, answers.leaveOut.isEmpty else { return MealPlanRecipes.nobodyKnows(line, language) }
+        return language.format(recipe.unknown?.contains(line) == true ? "You wrote “%@”. Check the food and the amount." : "Not found: %@", line)
+    }
+
     private func label(_ key: String) -> String { MealPlanNames(nil, table.words, foods: added + session.planFoods).food(key) }
 
     private func row(_ row: Binding<Row>) -> some View {
@@ -255,6 +261,12 @@ struct MealPlanRecipeEditor: View {
                     .font(APEXFont.body(14, cap: 30))
                     .foregroundStyle(light.tint)
                     .fixedSize(horizontal: false, vertical: true)
+            }
+            if each.unsure != nil {
+                Button(language.text("That's right")) { row.wrappedValue.unsure = nil }
+                    .buttonStyle(PlateLink())
+                    .padding(.leading, -10)
+                    .accessibilityLabel("\(language.text("That's right")): \(label(each.food))")
             }
         }
     }
@@ -339,10 +351,19 @@ struct MealPlanRecipeEditor: View {
         }
     }
 
+    /// The lines somebody still has to look at. "Rice with furikake" was read as rice, so until a person says that this is right it may
+    /// hold anything, like a line nobody found a food for.
+    static func unclear(_ lines: [String]) -> [String]? {
+        var seen: Set<String> = []
+        let all = lines.map { String($0.prefix(most.letters)) }.filter { seen.insert($0).inserted }.prefix(most.lines)
+        return all.isEmpty ? nil : Array(all)
+    }
+
     private func save() {
         isSaving = true
         let next = MealPlan.Recipe(id: recipe.id, name: name.trimmingCharacters(in: .whitespaces), serves: Double(serves), meal: meal,
-                                   foods: PlanPlate.joined(rows.filter { $0.grams > 0 }.map { .init($0.food, $0.grams) }), unknown: unknown.isEmpty ? nil : unknown)
+                                   foods: PlanPlate.joined(rows.filter { $0.grams > 0 }.map { .init($0.food, $0.grams) }),
+                                   unknown: Self.unclear(rows.compactMap(\.unsure) + unknown))
         for food in added where next.foods.contains(where: { $0.food == food.id.lowercased() }) { session.keepPlanFood(food) }
         let (today, facts, book) = (session.data.accountDay(), table.facts, added.reduce(table.book) { $0.adding($1) })
         Task {

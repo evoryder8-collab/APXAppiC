@@ -222,7 +222,8 @@ The names are the same in both languages; Swift puts them into enums `PlanPlate`
 - A line becomes a food only by whole words. One word in one and many (`endings`) is the same word, similar spelling is not, so
   paste is no pasta. `also` holds what else a food is called.
 - When the line says more than the name of the food, or the name more than the line, the row says so (`isUnsure`) and shows the
-  line. When what it says more is a food itself, nothing is found: cashew butter is no butter.
+  line. When what it says more is a food itself, nothing is found: cashew butter is no butter. Until someone taps "That's right",
+  such a line is saved as `unknown` too, because "rice with furikake" is rice, and holds sesame.
 - Water, headings and the method are left out. Everything else nobody knows is shown, and saved in the recipe as `unknown`, a
   list of lines as they were typed. The field is only there when there are any. Such a recipe stays off the table of whoever
   leaves something out or does not eat everything, and `lineInTheWay` names the line. A food found for it takes its place.

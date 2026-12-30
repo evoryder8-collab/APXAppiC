@@ -519,4 +519,19 @@ final class MealPlanFlowTests: XCTestCase {
         XCTAssertEqual(MealPlanLimitWords.most([gave(.variety, nil), gave(.fibre, day(1)), gave(.protein, day(2))], from: today)?.limit, .protein)
         XCTAssertNil(MealPlanLimitWords.most([gave(.protein, day(-1))], from: today), "Yesterday needs no advice")
     }
+
+    /// "Rice with furikake" is read as rice, and holds sesame. Nobody said that this is right.
+    func testALineThatIsNotSureKeepsARecipeFromWhoeverLeavesSomethingOut() throws {
+        let line = "200 g rice with furikake", book = try book(), words = try XCTUnwrap(Cookbook.words(.english))
+        let read = try XCTUnwrap(MealPlanFoodFinder(book, words).read(line, serves: 1).lines.first)
+        XCTAssertTrue(read.isUnsure && read.food != nil)
+        XCTAssertNil(MealPlanRecipeEditor.unclear([]))
+        XCTAssertEqual(MealPlanRecipeEditor.unclear([line, line]), [line])
+        var recipe = MealPlan.Recipe(id: "a", name: "Seaweed rice", serves: 1, meal: "dinner", foods: [.init("rice_dry", 80), .init("egg", 120)])
+        recipe.unknown = MealPlanRecipeEditor.unclear([line])
+        var answers = MealPlan.Answers(kitchens: ["japanese"])
+        XCTAssertNil(MealPlanFlow.lineInTheWay(recipe, answers, book))
+        answers.leaveOut = ["sesame"]
+        XCTAssertEqual(MealPlanFlow.lineInTheWay(recipe, answers, book), line)
+    }
 }

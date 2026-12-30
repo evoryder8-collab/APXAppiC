@@ -66,9 +66,12 @@ export function RecipeEditor({ desk, draft, isNew, onChange, onSaved, onClose }:
   const foods = new Map<string, number>()
   for (const { food: key, grams } of rows) if (grams > 0) foods.set(key, Math.min(MOST_GRAMS, (foods.get(key) ?? 0) + grams))
   const isComplete = !!name.trim() && foods.size > 0
+  // "Rice with furikake" was read as rice. Until a person says that this is right it may hold anything, like a line nobody found a food for.
+  const unclear = [...new Set([...rows.flatMap(({ unsure }) => unsure ? [unsure.slice(0, LONGEST_LINE)] : []), ...unknown])].slice(0, MOST_LINES)
+  const wasSaved = (line: string) => !!desk.running!.recipes.find(({ id }) => id === draft.id)?.unknown?.includes(line)
   const save = () => {
     setBusy(true)
-    const recipe: OwnRecipe = { id: draft.id, name: name.trim(), serves, meal, foods: [...foods], ...(unknown.length && { unknown }) }, { today, facts } = known!
+    const recipe: OwnRecipe = { id: draft.id, name: name.trim(), serves, meal, foods: [...foods], ...(unclear.length && { unknown: unclear }) }, { today, facts } = known!
     desk.change((plan) => {
       const { book } = knowing(kit!, { ...plan, recipes: [...plan.recipes, recipe] }, [...food.foods, ...added])
       return withRecipe(plan, recipe, today, facts, book)
@@ -103,10 +106,11 @@ export function RecipeEditor({ desk, draft, isNew, onChange, onSaved, onClose }:
               onChange={(event) => setRow(id, { grams: Math.min(MOST_GRAMS, Math.max(0, Math.round(event.target.valueAsNumber || 0))), guess: undefined })} /> {plate.gram}</label>
             <button type="button" aria-label={words.takeOut(nameOf(key))} onClick={() => { onChange((now) => ({ rows: now.rows.filter((row) => row.id !== id) })); list.current?.focus() }}>×</button>
             {(unsure || guess) && <span>{unsure ? words.unsure(unsure) : words.guess(guess!)}</span>}
+            {unsure && <span className="line-links"><button type="button" className="quiet-link" aria-label={`${words.right}: ${nameOf(key)}`} onClick={() => { setRow(id, { unsure: undefined }); list.current?.focus() }}>{words.right}</button></span>}
           </li>
         ))}
         {unknown.map((line) => (
-          <li key={line} className="unknown">{eatsAll ? words.unknown(line) : words.nobodyKnows(line)}
+          <li key={line} className="unknown">{!eatsAll ? words.nobodyKnows(line) : wasSaved(line) ? words.unsure(line) : words.unknown(line)}
             <span className="line-links">
               <button type="button" className="quiet-link" aria-label={`${words.findIt}: ${line}`} onClick={() => setLooking(line)}>{words.findIt}</button>
               <button type="button" className="quiet-link" aria-label={`${words.skip}: ${line}`} onClick={() => { onChange((now) => ({ unknown: now.unknown.filter((each) => each !== line) })); if (line === looking) setLooking(''); list.current?.focus() }}>{words.skip}</button>

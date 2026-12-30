@@ -6702,6 +6702,7 @@
 "The amounts for the whole recipe, weighed raw." = "Die Mengen für das ganze Rezept, roh gewogen.";
 "Not found: %@" = "Nicht gefunden: %@";
 "You wrote “%@”. Check the food and the amount." = "Du hast „%@“ geschrieben. Prüf die Zutat und die Menge.";
+"That's right" = "Stimmt so";
 "We do not know what is in “%@”. Find the food, or leave the line out if it is fine for you." = "Wir wissen nicht, was in „%@“ steckt. Such die Zutat, oder lass die Zeile weg, wenn das für dich in Ordnung ist.";
 "Leave it out" = "Weglassen";
 "Paste a recipe" = "Rezept einfügen";

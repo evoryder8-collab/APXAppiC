@@ -280,6 +280,32 @@ describe('the way into the meal plan, the week and its pages', () => {
     await page.context().close()
   })
 
+  it('takes a line it is not sure of for unknown until someone says that the food is right', async () => {
+    const { backend, saved } = planBackend(plannedWeek({ leaveOut: ['sesame'] })), page = await open(backend, '/meal-plan/recipes'), line = '200 g rice with furikake'
+    const own = () => saved.at(-1)?.recipes[0]
+    await page.press(words.recipe.add)
+    await page.press(words.recipe.paste)
+    await page.locator('.paste').fill(`Seaweed rice\n${line}\n2 eggs`)
+    await page.press(words.recipe.read)
+    await page.getByText(words.recipe.unsure(line)).waitFor()
+    await page.press(words.recipe.save)
+    await until(() => !!own())
+    assert.deepEqual(own()!.unknown, [line])
+    await page.getByRole('button', { name: new RegExp(`^${words.recipe.serve}`) }).click()
+    await page.getByText(words.recipe.nobodyKnows(line)).waitFor()
+
+    await page.getByRole('button', { name: /^Seaweed rice/ }).click()
+    await page.press(words.recipe.paste)
+    await page.locator('.paste').fill('100 g rice with sprinkles')
+    await page.press(words.recipe.read)
+    await page.getByRole('button', { name: new RegExp(`^${words.recipe.right}`) }).click()
+    await page.press(`${words.recipe.skip}: ${line}`)
+    await page.press(words.recipe.save)
+    await until(() => !('unknown' in own()!))
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
   it('knows the name of a food from the shared catalogue that only a recipe of another device names', async () => {
     const jar = label('5a7a', { name: 'Jar from the corner shop' }), recipe = { id: 'r', name: 'Satay rice', serves: 2, meal: 'dinner' as const, foods: [['rice_dry', 200], [jar.id, 78]] as [string, number][] }
     const { backend } = planBackend({ ...plannedWeek(), recipes: [recipe] })
