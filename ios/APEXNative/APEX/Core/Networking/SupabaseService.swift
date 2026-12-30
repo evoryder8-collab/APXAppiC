@@ -506,72 +506,127 @@ actor SupabaseService {
         let user = try await client.auth.session.user
         let ownerID = user.id
 
-        async let profile: [Profile] = client.from("profile").select().limit(1).execute().value
-        async let settings: [UserSettings] = client.from("settings").select().limit(1).execute().value
-        async let meals: [Meal] = client.from("meals").select().order("sort_order").execute().value
-        async let mealLogs: [MealLog] = loadOwnedRows(client: client, table: "meal_logs", ownerID: ownerID, orderBy: "date", ascending: false)
-        async let supplements: [Supplement] = client.from("supplements").select().order("sort_order").execute().value
-        async let supplementLogs: [SupplementLog] = loadOwnedRows(client: client, table: "supplement_logs", ownerID: ownerID, orderBy: "date", ascending: false)
-        async let programs: [Program] = loadOwnedRows(client: client, table: "programs", ownerID: ownerID)
-        async let programDays: [ProgramDay] = loadOwnedRows(client: client, table: "program_days", ownerID: ownerID, orderBy: "sort_order")
-        async let exercises: [Exercise] = loadOwnedRows(client: client, table: "exercises", ownerID: ownerID, orderBy: "sort_order")
-        async let workoutSessions = loadAllWorkoutSessions(client: client, ownerID: ownerID)
-        async let workoutLogs = loadAllWorkoutLogs(client: client, ownerID: ownerID)
-        async let deloadMarks: [DeloadMark] = client.from("deload_marks").select().order("date", ascending: false).limit(180).execute().value
-        async let activityTypes: [ActivityType] = client.from("activity_types").select().execute().value
-        async let activityLogs: [ActivityLog] = loadOwnedRows(client: client, table: "activity_logs", ownerID: ownerID, orderBy: "date", ascending: false)
-        async let dailyLogs: [DailyLog] = loadOwnedRows(client: client, table: "daily_logs", ownerID: ownerID, orderBy: "date", ascending: false)
-        async let hydrationEvents: [HydrationEvent] = optionalSchemaRows {
-            try await loadOwnedRows(client: client, table: "hydration_events", ownerID: ownerID, orderBy: "occurred_at", ascending: false)
+        // Every table is a task of its own that says where its rows belong. As forty `async let` in one function the compiler
+        // needed 10 GB: it writes out for each of them what happens to all the others when it fails.
+        typealias Part = @Sendable (inout DashboardData) -> Void
+        return try await withThrowingTaskGroup(of: Part.self) { group in
+            func load<Rows: Sendable>(
+                _ field: WritableKeyPath<DashboardData, Rows> & Sendable, _ rows: @escaping @Sendable () async throws -> Rows
+            ) {
+                group.addTask {
+                    let found = try await rows()
+                    return { $0[keyPath: field] = found }
+                }
+            }
+
+            load(\.profile) {
+                let rows: [Profile] = try await client.from("profile").select().limit(1).execute().value
+                return rows.first
+            }
+            load(\.settings) {
+                let rows: [UserSettings] = try await client.from("settings").select().limit(1).execute().value
+                return rows.first
+            }
+            load(\.meals) { try await client.from("meals").select().order("sort_order").execute().value }
+            load(\.mealLogs) { try await self.loadOwnedRows(client: client, table: "meal_logs", ownerID: ownerID, orderBy: "date", ascending: false) }
+            load(\.supplements) { try await client.from("supplements").select().order("sort_order").execute().value }
+            load(\.supplementLogs) { try await self.loadOwnedRows(client: client, table: "supplement_logs", ownerID: ownerID, orderBy: "date", ascending: false) }
+            load(\.programs) { try await self.loadOwnedRows(client: client, table: "programs", ownerID: ownerID) }
+            load(\.programDays) { try await self.loadOwnedRows(client: client, table: "program_days", ownerID: ownerID, orderBy: "sort_order") }
+            load(\.exercises) { try await self.loadOwnedRows(client: client, table: "exercises", ownerID: ownerID, orderBy: "sort_order") }
+            load(\.workoutSessions) { try await self.loadAllWorkoutSessions(client: client, ownerID: ownerID) }
+            load(\.workoutLogs) { try await self.loadAllWorkoutLogs(client: client, ownerID: ownerID) }
+            load(\.deloadMarks) { try await client.from("deload_marks").select().order("date", ascending: false).limit(180).execute().value }
+            load(\.activityTypes) { try await client.from("activity_types").select().execute().value }
+            load(\.activityLogs) { try await self.loadOwnedRows(client: client, table: "activity_logs", ownerID: ownerID, orderBy: "date", ascending: false) }
+            load(\.dailyLogs) { try await self.loadOwnedRows(client: client, table: "daily_logs", ownerID: ownerID, orderBy: "date", ascending: false) }
+            load(\.hydrationEvents) {
+                try await self.optionalSchemaRows {
+                    try await self.loadOwnedRows(client: client, table: "hydration_events", ownerID: ownerID, orderBy: "occurred_at", ascending: false)
+                }
+            }
+            load(\.hydrationPresets) {
+                try await self.optionalSchemaRows {
+                    try await client.from("hydration_presets").select().order("sort_order").execute().value
+                }
+            }
+            load(\.hydrationPreferences) {
+                let rows: [HydrationAccountPreferences] = try await self.optionalSchemaRows {
+                    try await client.from("hydration_preferences").select().limit(1).execute().value
+                }
+                return rows.first
+            }
+            load(\.foundMealPlan) { try await self.findMealPlan(client: client, ownerID: ownerID) }
+            load(\.events) { try await client.from("events").select().order("start_date", ascending: false).limit(180).execute().value }
+            load(\.mealPresets) {
+                let rows: [MealPreset] = try await self.loadOwnedRows(client: client, table: "meal_presets", ownerID: ownerID)
+                return rows.filter { !$0.archived }
+            }
+            load(\.loggedMeals) { try await self.loadOwnedRows(client: client, table: "logged_meals", ownerID: ownerID) }
+            load(\.snapshots) { try await self.loadOwnedRows(client: client, table: "rpg_snapshots", ownerID: ownerID, orderBy: "date", ascending: false) }
+            load(\.healthMetrics) { try await self.loadOwnedRows(client: client, table: "health_metrics", ownerID: ownerID, orderBy: "date", ascending: false) }
+            load(\.fitnessEvidence) {
+                try await self.optionalSchemaRows {
+                    try await Self.collectPaginatedRows { range in
+                        try await client
+                            .from("fitness_evidence").select()
+                            .eq("user_id", value: ownerID)
+                            .order("measured_at", ascending: false)
+                            .order("id", ascending: true)
+                            .range(from: range.lowerBound, to: range.upperBound)
+                            .execute()
+                            .value
+                    }
+                }
+            }
+            load(\.importedActivities) {
+                try await Self.collectPaginatedRows { range in
+                    try await client
+                        .from("imported_activities")
+                        .select()
+                        .eq("user_id", value: ownerID)
+                        .order("date", ascending: false)
+                        .order("id", ascending: false)
+                        .range(from: range.lowerBound, to: range.upperBound)
+                        .execute()
+                        .value
+                }
+            }
+            load(\.progressPhotos) { try await client.from("progress_photos").select().order("local_date", ascending: false).limit(ProgressPhotoEngine.pageSize).execute().value }
+            load(\.orbitRoutes) { try await client.from("orbit_routes").select().order("updated_at", ascending: false).limit(120).execute().value }
+            load(\.orbitRuns) { try await self.loadOrbitRuns(client: client, ownerID: ownerID, held: heldRuns) }
+            load(\.orbitShoes) { try await client.from("orbit_shoes").select().order("updated_at", ascending: false).limit(80).execute().value }
+            load(\.orbitSegments) { try await client.from("orbit_segments").select().order("updated_at", ascending: false).limit(240).execute().value }
+            load(\.orbitPosters) { try await client.from("orbit_posters").select().order("created_at", ascending: false).limit(180).execute().value }
+            load(\.orbitInductions) { try await client.from("orbit_inductions").select().order("updated_at", ascending: false).limit(20).execute().value }
+            load(\.orbitCampaigns) { try await client.from("orbit_campaigns").select().order("updated_at", ascending: false).limit(20).execute().value }
+            load(\.orbitCampaignSessions) { try await client.from("orbit_campaign_sessions").select().order("date").limit(800).execute().value }
+            group.addTask {
+                let (foods, preferences, presetItems, entries) = try await self.loadFoods(client: client, ownerID: ownerID)
+                return {
+                    $0.foods = foods
+                    $0.foodPreferences = preferences
+                    $0.mealPresetItems = presetItems
+                    $0.loggedFoodEntries = entries
+                }
+            }
+
+            var data = DashboardData()
+            data.accountCreation = .init(userID: ownerID, date: user.createdAt)
+            data.hasCompleteMealHistory = true
+            for try await part in group { part(&data) }
+            return data
         }
-        async let hydrationPresets: [HydrationPreset] = optionalSchemaRows {
-            try await client.from("hydration_presets").select().order("sort_order").execute().value
-        }
-        async let hydrationPreferences: [HydrationAccountPreferences] = optionalSchemaRows {
-            try await client.from("hydration_preferences").select().limit(1).execute().value
-        }
-        async let foundMealPlan = findMealPlan(client: client, ownerID: ownerID)
-        async let events: [EventRecord] = client.from("events").select().order("start_date", ascending: false).limit(180).execute().value
+    }
+
+    /// The newest foods, and every older one that a favourite, a saved meal or a logged meal still names.
+    private func loadFoods(
+        client: SupabaseClient, ownerID: UUID
+    ) async throws -> (foods: [Food], preferences: [FoodPreference], presetItems: [MealPresetItem], entries: [LoggedFoodEntry]) {
         async let recentFoods: [Food] = client.from("foods").select().order("updated_at", ascending: false).order("id").limit(250).execute().value
         async let foodPreferences: [FoodPreference] = loadOwnedRows(client: client, table: "food_preferences", ownerID: ownerID)
-        async let mealPresets: [MealPreset] = loadOwnedRows(client: client, table: "meal_presets", ownerID: ownerID)
         async let mealPresetItems: [MealPresetItem] = loadOwnedRows(client: client, table: "meal_preset_items", ownerID: ownerID)
-        async let loggedMeals: [LoggedMeal] = loadOwnedRows(client: client, table: "logged_meals", ownerID: ownerID)
         async let loggedFoodEntries: [LoggedFoodEntry] = loadOwnedRows(client: client, table: "logged_food_entries", ownerID: ownerID)
-        async let snapshots: [RPGSnapshot] = loadOwnedRows(client: client, table: "rpg_snapshots", ownerID: ownerID, orderBy: "date", ascending: false)
-        async let healthMetrics: [HealthMetric] = loadOwnedRows(client: client, table: "health_metrics", ownerID: ownerID, orderBy: "date", ascending: false)
-        async let fitnessEvidence: [FitnessEvidenceRecord] = optionalSchemaRows {
-            try await Self.collectPaginatedRows { range in
-                try await client
-                    .from("fitness_evidence").select()
-                    .eq("user_id", value: ownerID)
-                    .order("measured_at", ascending: false)
-                    .order("id", ascending: true)
-                    .range(from: range.lowerBound, to: range.upperBound)
-                    .execute()
-                    .value
-            }
-        }
-        async let importedActivities: [ImportedActivity] = Self.collectPaginatedRows { range in
-            try await client
-                .from("imported_activities")
-                .select()
-                .eq("user_id", value: ownerID)
-                .order("date", ascending: false)
-                .order("id", ascending: false)
-                .range(from: range.lowerBound, to: range.upperBound)
-                .execute()
-                .value
-        }
-        async let progressPhotos: [ProgressPhoto] = client.from("progress_photos").select().order("local_date", ascending: false).limit(ProgressPhotoEngine.pageSize).execute().value
-        async let orbitRoutes: [OrbitRouteRecord] = client.from("orbit_routes").select().order("updated_at", ascending: false).limit(120).execute().value
-        async let orbitRuns = loadOrbitRuns(client: client, ownerID: ownerID, held: heldRuns)
-        async let orbitShoes: [OrbitShoe] = client.from("orbit_shoes").select().order("updated_at", ascending: false).limit(80).execute().value
-        async let orbitSegments: [OrbitSegment] = client.from("orbit_segments").select().order("updated_at", ascending: false).limit(240).execute().value
-        async let orbitPosters: [OrbitPoster] = client.from("orbit_posters").select().order("created_at", ascending: false).limit(180).execute().value
-        async let orbitInductions: [OrbitInduction] = client.from("orbit_inductions").select().order("updated_at", ascending: false).limit(20).execute().value
-        async let orbitCampaigns: [OrbitCampaign] = client.from("orbit_campaigns").select().order("updated_at", ascending: false).limit(20).execute().value
-        async let orbitCampaignSessions: [OrbitCampaignSession] = client.from("orbit_campaign_sessions").select().order("date").limit(800).execute().value
 
         let preferences = try await foodPreferences
         let presetItems = try await mealPresetItems
@@ -596,50 +651,7 @@ actor SupabaseService {
                 .range(from: request.range.lowerBound, to: request.range.upperBound)
                 .execute().value
         }
-
-        return try await DashboardData(
-            accountCreation: .init(userID: ownerID, date: user.createdAt),
-            profile: profile.first,
-            settings: settings.first,
-            meals: meals,
-            mealLogs: mealLogs,
-            supplements: supplements,
-            supplementLogs: supplementLogs,
-            programs: programs,
-            programDays: programDays,
-            exercises: exercises,
-            workoutSessions: workoutSessions,
-            workoutLogs: workoutLogs,
-            deloadMarks: deloadMarks,
-            activityTypes: activityTypes,
-            activityLogs: activityLogs,
-            dailyLogs: dailyLogs,
-            hydrationEvents: hydrationEvents,
-            hydrationPresets: hydrationPresets,
-            hydrationPreferences: hydrationPreferences.first,
-            foundMealPlan: foundMealPlan,
-            events: events,
-            foods: foods,
-            foodPreferences: preferences,
-            mealPresets: mealPresets.filter { !$0.archived },
-            mealPresetItems: presetItems,
-            loggedMeals: loggedMeals,
-            loggedFoodEntries: foodEntries,
-            hasCompleteMealHistory: true,
-            snapshots: snapshots,
-            healthMetrics: healthMetrics,
-            fitnessEvidence: fitnessEvidence,
-            importedActivities: importedActivities,
-            progressPhotos: progressPhotos,
-            orbitRoutes: orbitRoutes,
-            orbitRuns: orbitRuns,
-            orbitShoes: orbitShoes,
-            orbitSegments: orbitSegments,
-            orbitPosters: orbitPosters,
-            orbitInductions: orbitInductions,
-            orbitCampaigns: orbitCampaigns,
-            orbitCampaignSessions: orbitCampaignSessions
-        )
+        return (foods, preferences, presetItems, foodEntries)
     }
 
     private func findMealPlan(client: SupabaseClient, ownerID: UUID) async throws -> FoundMealPlan? {
