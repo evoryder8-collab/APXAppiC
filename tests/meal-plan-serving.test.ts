@@ -7,7 +7,7 @@ import { describe, facts as factsLine, stepLine, verdictLine } from '../src/comp
 import type { FoodRecord } from '../src/lib/food.ts'
 import type { PlanFacts } from '../src/lib/cookbook/goal.ts'
 import { setTable } from '../src/lib/cookbook/table.ts'
-import type { Cookbook, CookbookWords, PlanAnswers, Stop } from '../src/lib/cookbook/types.ts'
+import type { Cookbook, CookbookDish, CookbookWords, PlanAnswers, PlanMeal, Stop } from '../src/lib/cookbook/types.ts'
 import { besides, dishAt, fitAgain, foodRow, forTonight, guestFacts, leaveOut, mealItems, moreAt, otherFood, serve, servePlanned, setByHand, standIns, takeInstead } from '../src/lib/cookbook/serving.ts'
 import { reasonLine } from '../src/lib/cookbook/reasons.ts'
 
@@ -34,6 +34,17 @@ test('the second photographed dinner of a place is only for whoever cannot eat t
   const shown = (dishes: typeof book.dishes) => dishAt(setTable(newPlan(goal, { appliances: APPLIANCES, kitchens: ['mediterranean'] }), facts, { ...book, dishes }), DAY, 'dinner', 0)!.dish.id
   assert.equal(shown([second, ...book.dishes]), first.id)
   assert.equal(shown([second, ...book.dishes.filter(({ id }) => id !== first.id)]), '!')
+})
+
+test('a dish with a photo of its own comes before one without, but never before the two dinners of the place', () => {
+  const shown = (dishes: CookbookDish[], meal: PlanMeal) => dishAt(setTable(newPlan(goal, { appliances: APPLIANCES, kitchens: ['mediterranean'] }), facts, { ...book, dishes }), DAY, meal, 0)!.dish.id
+  const main = dinner(), second = { ...main, id: '#', photo: `${main.photo}v` }, other = { ...main, id: '!', photo: '!' } // fits as well, and sorts first
+  const rest = book.dishes.filter(({ photo }) => !photo?.startsWith(main.photo!))
+  assert.equal(shown([other, second, main, ...rest], 'dinner'), main.id)
+  assert.equal(shown([other, second, ...rest], 'dinner'), '#')
+  assert.equal(shown([other, ...rest], 'dinner'), '!')
+  const usual = shown(book.dishes, 'breakfast'), late = moreAt(table, 0, usual).findLast(({ meal }) => meal === 'breakfast')!.dish
+  assert.equal(shown(book.dishes.map((dish) => dish.id === late.id ? { ...dish, photo: late.id.toLowerCase() } : dish), 'breakfast'), late.id)
 })
 
 test('a diet the photos do not suit gets a dish without one, and says when it comes from another kitchen', () => {

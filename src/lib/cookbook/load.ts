@@ -49,8 +49,7 @@ export const photoAddress = (file: string): string => `${import.meta.env.BASE_UR
 export const hasEveryName = (words: CookbookWords, book: Pick<Cookbook, 'foods' | 'dishes' | 'kitchens'>): boolean =>
   Object.keys(book.foods).every((key) => words.foods?.[key]) && book.dishes.every(({ id }) => words.dishes?.[id])
   && book.kitchens.every(({ id, region }) => words.kitchens?.[id] && words.regions?.[region] && words.tips?.[id])
-  && book.dishes.every(({ id, photo }) => !photo || words.how?.[id])
-  && !!words.actions && !!words.units
+  && !!words.actions && !!words.units && !!words.how
 
 export function fillGaps(own: Partial<CookbookWords>, english: CookbookWords): CookbookWords {
   const parts = Object.keys(english) as (keyof CookbookWords)[]

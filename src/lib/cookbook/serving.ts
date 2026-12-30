@@ -34,16 +34,19 @@ function bestOf(dishes: readonly CookbookDish[], goal: Goal, table: Table): Cook
 
 export type Shown = { dish: CookbookDish; /** Not from the first kitchen, because that one has nothing here. */ from?: string }
 
-/** The dish of this stop: the one with a photo first, then any other of this kitchen, then the next kitchens. */
+/** The main dinner of a place (`thai-1`), the second one for whoever cannot eat it (`thai-1v`), any other dish with a photo, the
+ * rest. Dishes of other kitchens are Pure as well, but Pure has dinners of its own. */
+const rankOf = ({ kitchen, stop, photo }: CookbookDish, kitchens: readonly string[]): number => {
+  const place = kitchens.includes(kitchen) ? [`${kitchen}-${stop}`, `${kitchen}-${stop}v`].indexOf(photo ?? '') : -1
+  return place >= 0 ? place : photo ? 2 : 3
+}
+
+/** The dish of this stop: the highest rank this person may eat in this kitchen, then the next kitchens. */
 export function dishAt(table: Table, day: string, meal: PlanMeal, stop: Stop): Shown | null {
   const goal = goalOf(day, meal, table.facts), here = offeredAt(table, meal, stop), [chosen, region, others] = kitchensAround(table.plan.answers, table.book)
   for (const kitchens of [...chosen.map((kitchen) => [kitchen]), region, others]) {
-    const found = here.filter((dish) => kitchens.some((kitchen) => table.isOf(dish, kitchen))), photos = found.filter((dish) => dish.photo)
-    // Dishes of other kitchens are Pure as well, but Pure has photos of its own.
-    const own = photos.filter((dish) => kitchens.includes(dish.kitchen)), any = own.length ? own : photos
-    // thai-1v is for whoever cannot eat thai-1.
-    const first = any.filter(({ photo }) => !photo!.endsWith('v') || !any.some((each) => each.photo === photo!.slice(0, -1)))
-    const dish = first.length === 1 ? first[0] : bestOf(first.length ? first : found, goal, table)
+    const found = here.filter((dish) => kitchens.some((kitchen) => table.isOf(dish, kitchen))), highest = Math.min(...found.map((dish) => rankOf(dish, kitchens)))
+    const first = found.filter((dish) => rankOf(dish, kitchens) === highest), dish = first.length === 1 ? first[0] : bestOf(first, goal, table)
     if (dish) return kitchens[0] === chosen[0] ? { dish } : { dish, from: dish.kitchen }
   }
   return null
