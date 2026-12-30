@@ -217,6 +217,26 @@ describe('the way into the meal plan, the week and its pages', () => {
     await page.context().close()
   })
 
+  it('leaves the breakfast someone always has to them, and says so under the shopping list', async () => {
+    const plan = plannedWeek(), { backend } = planBackend({ ...plan, days: Object.fromEntries(Object.entries(plan.days).map(([day, { breakfast: _, ...rest }]) => [day, rest])) })
+    for (const back of [1, 2, 3, 4, 5, 6]) {
+      const day = addDays(TODAY, -back), id = `00000000-0000-4000-8000-0000000002${back}0`, at = `${day}T07:30:00Z`, sum = { kcal: 370, protein_g: 13, carbs_g: 60, fat_g: 7 }
+      backend.rows('logged_meals').push({
+        id, user_id: ME, local_date: day, meal_slot: 'breakfast', display_name: 'Breakfast', source_preset_id: null, source_planned_meal_id: null, logged_at: at, client_idempotency_key: id,
+        logged_as: 'custom', total_kcal: 370, total_protein_g: 13, total_carbs_g: 60, total_fat_g: 7, created_at: at, updated_at: at,
+      })
+      backend.rows('logged_food_entries').push({
+        id: `00000000-0000-4000-8000-0000000003${back}0`, meal_id: id, user_id: ME, food_id: null, sort_order: 0, snapshot_name: 'My oats', snapshot_brand: null, snapshot_preparation_state: 'dry',
+        snapshot_nutrition_basis: 'per_100g', snapshot_kcal_100: 370, snapshot_protein_100: 13, snapshot_carbs_100: 60, snapshot_fat_100: 7, snapshot_fibre_100: 10, snapshot_sugar_100: 1,
+        snapshot_saturated_fat_100: 1, snapshot_salt_100: 0, snapshot_water_ml_100: null, quantity: 100, unit: 'g', equivalent_amount: 100, ...sum, fibre_g: 10, sugar_g: 1, saturated_fat_g: 1, salt_g: 0, water_ml: null, created_at: at,
+      })
+    }
+    const page = await open(backend, '/meal-plan/shopping')
+    await page.getByText(words.shop.always('My oats')).waitFor()
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
   it('offers the plan\'s dish where a meal is logged', async () => {
     const { backend } = planBackend(plannedWeek()), page = await open(backend, '/nutrition')
     await page.getByRole('button').filter({ hasText: /^Lunch13:00/ }).click()

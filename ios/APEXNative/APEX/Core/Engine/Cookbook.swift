@@ -39,6 +39,8 @@ struct Cookbook: Sendable {
         var pure: Bool?
         /// What the shop sells, and how many days it keeps once open.
         var pack: Pack?
+        /// The food to buy for it, gram for gram: a boiled egg is bought as an egg.
+        var buyAs: String?
         let source: String
     }
 
@@ -151,6 +153,8 @@ struct Cookbook: Sendable {
         var cook: [String: String] = [:]
         /// Singular, then plural.
         let units: [String: [String]]
+        /// What a dish says to those it could harm, such as "broad_beans".
+        var cautions: [String: String]?
 
         /// These words, and those of another language where one is missing.
         fileprivate func filled(from other: Words) -> Words {
@@ -158,7 +162,8 @@ struct Cookbook: Sendable {
                 other[keyPath: part].merging(self[keyPath: part]) { $1 }
             }
             return Words(foods: all(\.foods), dishes: all(\.dishes), how: all(\.how), kitchens: all(\.kitchens), regions: all(\.regions),
-                         tips: all(\.tips), actions: all(\.actions), cook: all(\.cook), units: all(\.units))
+                         tips: all(\.tips), actions: all(\.actions), cook: all(\.cook), units: all(\.units),
+                         cautions: (other.cautions ?? [:]).merging(cautions ?? [:]) { $1 })
         }
     }
 
@@ -173,7 +178,8 @@ struct Cookbook: Sendable {
                             "sesame", "sulphite", "lupin", "mollusc"]
     /// Warnings that no answer filters out, in the order they are shown.
     static let cautions = ["broad_beans", "blood_thinners", "grapefruit", "iodine", "vitamin_a", "choking"]
-    static let appliances = ["kettle", "microwave", "hob", "oven", "grill", "air_fryer", "rice_cooker", "blender"]
+    /// In the order the app asks for them.
+    static let appliances = ["microwave", "hob", "oven", "air_fryer", "kettle", "blender", "grill", "rice_cooker"]
     /// What someone can feel like, for lunch and dinner and for breakfast and snacks.
     static let moods = (main: ["soup", "fresh", "grill", "hearty"], light: ["sweet", "savoury"])
 

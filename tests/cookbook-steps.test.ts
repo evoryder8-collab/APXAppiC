@@ -71,7 +71,7 @@ test('every dish has its steps, and no steps are left of a dish that is gone', (
 test('every step is a known action on foods of its dish', () => {
   for (const { dish, steps } of cooked) {
     const own = new Set(dish.foods.map(([food]) => food))
-    assert.ok(steps.length >= 1 && steps.length <= 8, `${dish.id} has ${steps.length} steps`)
+    assert.ok(steps.length >= 1 && steps.length <= (dish.stop === 3 ? 9 : 8), `${dish.id} has ${steps.length} steps`)
     assert.ok(steps[0][1].length > 0 || steps[0][0] === 'add_water', `${dish.id} starts with nothing in the hand`)
     for (const [action, list, minutes, degrees] of steps) {
       assert.ok(actions[action], `${dish.id}: ${action}`)

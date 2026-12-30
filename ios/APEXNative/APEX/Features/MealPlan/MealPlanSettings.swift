@@ -1,0 +1,133 @@
+import SwiftUI
+
+/// Everything about the plan that can be changed, and the two ways to stop it: for a while, or for good.
+struct MealPlanSettings: View {
+    private enum Page: String, Identifiable { case cooking, tools, diet, guests, recipes, guide; var id: Self { self } }
+
+    @Environment(AppSession.self) private var session
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.plateLight) private var light
+    @State private var language = LanguageState.shared
+    @State private var page: Page?
+    @State private var asksToEnd = false
+    /// Changed answers, until their page closes. One new week is enough for five taps.
+    @State private var changed: MealPlan?
+    /// The plan as it was when a page opened, so what another device changes meanwhile stays.
+    @State private var opened: MealPlan?
+    let desk: MealPlanDesk
+    let table: MealPlanDesk.Table
+    let plan: MealPlan
+    let close: () -> Void
+
+    var body: some View {
+        let answers = plan.answers, names = MealPlanNames(plan, table.words, foods: session.planFoods), away = PlanLearn.learnSwaps(plan)
+        MealPlanPage(title: language.text("Your plan")) {
+            VStack(spacing: 14) {
+                MealPlanRow(symbol: "frying.pan", title: language.text("How you cook"),
+                            detail: answers.kitchens.compactMap { table.words.kitchens[$0] }.formatted(.list(type: .and).locale(language.language.locale))) { page = .cooking }
+                MealPlanRow(symbol: "oven", title: language.text("What's in your kitchen?"), detail: ToolSay.kitchen(answers.appliances, isNamed: false)) { page = .tools }
+                    .accessibilityIdentifier("meal-plan-tools")
+                MealPlanRow(symbol: "carrot", title: language.text("What you eat"), detail: language.text(diet(answers))) { page = .diet }
+                MealPlanRow(symbol: "person.2", title: language.text("Who else eats dinner?"),
+                            detail: answers.guests.first.map { $0.name.isEmpty ? language.text("Someone eats with me") : $0.name } ?? language.text("Just me")) { page = .guests }
+                MealPlanRow(symbol: "book.closed", title: language.text("Your own recipes"),
+                            detail: plan.recipes.isEmpty ? language.text("Fitted to you like every other dish") : names.recipes) { page = .recipes }
+                MealPlanRow(symbol: "questionmark.circle", title: language.text("How the plan works")) { page = .guide }
+            }
+            .mealPlanGlass()
+
+            if !away.foods.isEmpty || !away.dishes.isEmpty {
+                VStack(alignment: .leading, spacing: 10) {
+                    MealPlanLine(symbol: "arrow.uturn.backward", text: language.text("You swapped these away twice, so they stay away."), topic: "swapped_away")
+                    ForEach(away.foods, id: \.self) { food in back(names.food(food)) { MealPlanFlow.broughtBack($0, food: food) } }
+                    ForEach(away.dishes, id: \.self) { dish in back(names.dish(dish)) { MealPlanFlow.broughtBack($0, dish: dish) } }
+                }
+                .mealPlanGlass()
+            }
+
+            VStack(alignment: .leading, spacing: 12) {
+                Text(language.text("Take a break")).font(APEXFont.display(21, cap: 34)).accessibilityAddTraits(.isHeader)
+                Text(language.text("Holidays, a wedding, a full fridge. The plan goes on by itself afterwards."))
+                    .font(APEXFont.body(15, cap: 30))
+                    .foregroundStyle(PlateColor.words)
+                    .fixedSize(horizontal: false, vertical: true)
+                FlowLayout(spacing: 10) {
+                    Button(language.text("3 days")) { pause(3) }.buttonStyle(PlateButton(isMain: false))
+                    Button(language.text("1 week")) { pause(7) }.buttonStyle(PlateButton(isMain: false))
+                }
+            }
+            .mealPlanGlass()
+
+            Button(language.text("End this plan"), role: .destructive) { asksToEnd = true }
+                .buttonStyle(PlateLink())
+                .frame(maxWidth: .infinity)
+        }
+        .sheet(item: $page, onDismiss: apply) { page in
+            sheet(page).modifier(PlateRoomLight(light: light))
+        }
+        .onChange(of: page) { if page != nil { opened = plan } }
+        .confirmationDialog(language.text("End this plan?"), isPresented: $asksToEnd, titleVisibility: .visible) {
+            Button(language.text("End this plan"), role: .destructive) {
+                Task { if await desk.end(session) { close() } }
+            }
+            Button(language.text("Keep it"), role: .cancel) {}
+        } message: {
+            Text(language.text("Your answers, the coming days and your own recipes go with it. What you logged stays."))
+        }
+    }
+
+    private func back(_ name: String, _ edit: @escaping @MainActor @Sendable (MealPlan) -> MealPlan) -> some View {
+        StackingRow(spacing: 12) {
+            Text(name).font(APEXFont.body(16, weight: .semibold, cap: 32)).fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button(language.text("Bring it back")) { Task { await desk.change(session, edit) } }.buttonStyle(PlateLink())
+        }
+    }
+
+    @ViewBuilder private func sheet(_ page: Page) -> some View {
+        let answers = Binding(get: { (changed ?? plan).answers }, set: { next in
+            var now = changed ?? plan
+            now.answers = next
+            changed = now
+        })
+        switch page {
+        case .cooking:
+            PlateView(purpose: .change, plan: changed ?? plan, facts: table.facts, book: table.book, words: table.words, save: { changed = $0 },
+                      log: { portions, meal in Task { await desk.log(session, portions, as: meal, on: session.data.accountDay()) } }, done: { self.page = nil })
+                .apexTaskSheet()
+        case .tools:
+            MealPlanPage(title: language.text("What's in your kitchen?"),
+                         hint: language.text("Dishes you can cook with these come first. The others stay further down, with a small yellow sign.")) {
+                ToolTiles(has: answers.appliances, height: 104)
+            }
+        case .diet: MealPlanPage(title: language.text("What you eat")) { MealPlanDietQuestion(answers: answers, isTitled: false) }
+        case .guests: MealPlanPage(title: language.text("Who else eats dinner?")) { MealPlanGuestQuestion(guests: answers.guests, isTitled: false) }
+        case .recipes: MealPlanRecipes(desk: desk, table: table, plan: plan)
+        case .guide: GuideView()
+        }
+    }
+
+    private func apply() {
+        guard let next = changed, let opened else { return }
+        changed = nil
+        guard next.answers != plan.answers else { return }
+        let (today, facts, book) = (session.data.accountDay(), table.facts, table.book)
+        Task {
+            await desk.plan(session) {
+                MealPlanFlow.answered($0, PlanMerge.plan(from: opened, to: next, onto: $0, book: book).answers, today: today, facts, book)
+            }
+        }
+    }
+
+    private func pause(_ days: Int) {
+        let (today, facts, book) = (session.data.accountDay(), table.facts, table.book)
+        Task {
+            if await desk.plan(session, { MealPlanFlow.paused($0, today: today, days: days, facts, book) }) { dismiss() }
+        }
+    }
+
+    private func diet(_ answers: MealPlan.Answers) -> String {
+        let name = MealPlanDietQuestion.diets.first { $0.0 == answers.diet }?.1 ?? "Everything"
+        return answers.leaveOut.isEmpty ? name : "With what you leave out"
+    }
+}

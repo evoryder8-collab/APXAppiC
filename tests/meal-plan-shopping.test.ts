@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { openPacks, shoppingList } from '../src/lib/cookbook/shopping.ts'
-import type { Cookbook, MealPlan, PlannedDish } from '../src/lib/cookbook/types.ts'
+import { ALLERGENS, type Cookbook, type CookbookFood, type MealPlan, type PlannedDish } from '../src/lib/cookbook/types.ts'
 import { newPlan } from '../tools/cookbook/people.mjs'
 
 const real = JSON.parse(readFileSync(new URL('../shared/cookbook/foods.json', import.meta.url), 'utf8')) as Cookbook['foods']
@@ -41,6 +41,22 @@ test('every food once, summed, in whole packs and pieces, and what is open at ho
   assert.equal(by.banana, undefined)
   const aisles = list.map(({ aisle }) => aisle)
   assert.deepEqual(aisles.filter((aisle, i) => aisle !== aisles[i - 1]).length, new Set(aisles).size, 'one aisle after the other')
+})
+
+test('what is boiled at home is bought raw, and oil and spices only once a month', () => {
+  for (const [key, food] of Object.entries(real)) if (food.buyAs) assert.deepEqual([real[food.buyAs]?.buyAs, real[food.buyAs]?.tags, real[food.buyAs]?.pure], [undefined, food.tags, food.pure], key)
+  const day = { lunch: dish([['egg_boiled', 110], ['potato_skin', 200], ['olive_oil', 10]]), dinner: dish([['egg', 55], ['potato_raw', 120], ['paprika', 2]]) }
+  const weeks = plan({ '2027-01-04': day, '2027-01-11': day }), bought = (from: string) => shoppingList(weeks, from, 7, book).filter((each) => each.buy > 0)
+  assert.deepEqual(bought('2027-01-04').map(({ food, need }) => [food, need]), [['potato_raw', 320], ['egg', 165], ['olive_oil', 10], ['paprika', 2]])
+  assert.deepEqual(bought('2027-01-11').map(({ food }) => food), ['potato_raw', 'egg'])
+  weeks.days['2027-01-05'] = { dinner: dish([['olive_oil', 440]]) }
+  assert.deepEqual(bought('2027-01-11').map(({ food }) => food), ['potato_raw', 'egg', 'olive_oil'], 'the bottle is empty')
+})
+
+test('a scanned food lies where the food it stands for lies', () => {
+  const scanned = (kind: CookbookFood['kind']) => ({ ...real.pasta_dry, state: 'ready' as const, kind, tags: [...ALLERGENS] })
+  const list = shoppingList(plan({ '2027-01-04': { lunch: dish([['noodles', 80], ['peas', 100], ['tuna', 100]]) } }), '2027-01-04', 1, { foods: { noodles: scanned('starch'), peas: scanned('veg'), tuna: scanned('protein') } })
+  assert.deepEqual(Object.fromEntries(list.map(({ food, aisle }) => [food, aisle])), { noodles: 'dry_tins', peas: 'produce', tuna: 'meat_fish' })
 })
 
 test('granola and crackers do not lie with the yoghurt, although they hold milk', () => {

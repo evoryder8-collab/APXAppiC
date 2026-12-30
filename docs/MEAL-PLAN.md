@@ -155,6 +155,7 @@ The names are the same in both languages; Swift puts them into enums `PlanPlate`
   `guideShare`. When dinner is switched off, the evening block takes dinner's weight.
 
 **Eater** (`eater.ts`)
+- `isForFew(dish, book)`: a dish with a food tagged `offal`. It is never the first idea of "Recommend me", costs a week something, and stays in every list.
 - `mayEat(dish, answers, hidden, book)`: diet, allergens (food tags and the dish's `contains`), foods the person hid.
   Whoever leaves out peanut gets no lupin either, because many react to both.
 - `dishFor(dish, answers, book)`: bought roast chicken becomes plain cooked breast for anyone who leaves out gluten, milk, soy,
@@ -209,7 +210,11 @@ The names are the same in both languages; Swift puts them into enums `PlanPlate`
   `foods`. A planned dish keeps to the foods of the cookbook.
 
 **Shopping** (`shopping.ts`)
-- `shoppingList(plan, from, days, book)`: every food once, summed, in packs the shop sells, by aisle.
+- `shoppingList(plan, from, days, book)`: every food once, summed, in packs the shop sells, by aisle. A food with `buyAs` is bought
+  as that one, gram for gram (a boiled egg is an egg). What lasts (oil, spices, sauces) is bought once: `cupboard` says what should
+  still stand in the kitchen after a month of this plan, and the list only asks to look.
+- The week search counts every food the first time a week needs it (1, what lasts 0.5, what stands in the kitchen 0, times 0.3, or 0.5 at "Almost none"), so
+  the dishes of a week share their foods: about 40 things to buy for three meals a day instead of 50. The same dish twice costs more than that saves.
 - `openPacks(plan, day, book)`: what is left of a pack that was opened, while it keeps. "Half a tin of chickpeas".
 
 ## Lowest energy and protein

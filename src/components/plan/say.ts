@@ -13,7 +13,7 @@ export const amount = (grams: number, language: IntroLanguage): string =>
   new Intl.NumberFormat(NUMBER[language], { maximumFractionDigits: 1 }).format(grams < 10 ? Math.round(grams * 2) / 2 : Math.round(grams))
 
 const PART: Record<number, string> = { 0: '', 0.25: '¼', 0.5: '½', 0.75: '¾' }
-const pieces = (count: number): string => `${Math.floor(count) || ''}${PART[count % 1]}`
+export const pieces = (count: number): string => `${Math.floor(count) || ''}${PART[count % 1]}`
 
 /** Breaks a line only between the facts, never inside of one. */
 const listed = (parts: unknown[]): string => parts.filter((part) => typeof part === 'string' && part).map((part) => (part as string).replaceAll(' ', '\u00a0')).join(', ')
@@ -51,11 +51,12 @@ export const bringsLine = (food: CookbookFood, words: PlateWords): string =>
   words.brings[food.protein * 4 > food.kcal * 0.25 ? 'protein' : food.fat * 9 > food.kcal * 0.6 ? 'fat' : 'carbs']
 
 /** "Couscous, dry: cover with boiling water, lid on, 5 min". Null when none of its foods is on the plate any more. */
-export function stepLine([action, foods, minutes, degrees]: CookbookStep, nameOf: (key: string) => string | null, names: CookbookWords, words: PlateWords): string | null {
+/** `size` is this plate against the recipe. The number of `add_water` is millilitres, not minutes. */
+export function stepLine([action, foods, minutes, degrees]: CookbookStep, size: number, nameOf: (key: string) => string | null, names: CookbookWords, words: PlateWords): string | null {
   const here = foods.map(nameOf).filter((name) => name !== null), does = names.actions[action] ?? action
   if (foods.length && !here.length) return null
   return [here.length ? `${here.map((name, index) => index ? midSentence(name) : name).join(', ')}: ${midSentence(does)}` : does,
-    minutes && words.time(minutes), degrees && words.degrees(degrees)].filter(Boolean).join(', ')
+    minutes && (action === 'add_water' ? `${Math.round(minutes * size / 10) * 10}\u00a0ml` : words.time(minutes)), degrees && words.degrees(degrees)].filter(Boolean).join(', ')
 }
 
 export const sourceHost = (source: string | undefined): string | null => {

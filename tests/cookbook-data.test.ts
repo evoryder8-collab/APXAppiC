@@ -10,7 +10,7 @@ const dishes = read<CookbookDish[]>('dishes')
 
 const LANGUAGES = ['de', 'de-CH', 'en', 'es', 'it', 'ja', 'pt', 'ro', 'th']
 const FLESH = ['meat', 'fish', 'crustacean', 'mollusc']
-const TAGS = [...ALLERGENS, ...'meat beef pork veg fruit honey alcohol rennet red processed whole oily sweet ultra'.split(' ')]
+const TAGS = [...ALLERGENS, ...'meat beef pork veg fruit honey alcohol rennet red processed whole oily sweet ultra offal'.split(' ')]
 /** Every tag that a dish must own up to: those of its foods, and what the dish itself may hold. */
 const holds = (dish: CookbookDish) => new Set([...dish.contains, ...dish.foods.flatMap(([key]) => foods[key].tags)])
 const wrongFoods = (wrong: (food: CookbookFood, has: (tag: string) => boolean) => boolean) =>
@@ -59,6 +59,13 @@ test('every food that needs a caution has it, and every language has the sentenc
   }
   // A note is English only, and it stays when the food is swapped away.
   assert.deepEqual(wrongDishes(({ note = '' }) => /favism|G6PD|blood thinner|warfarin|medicine|iodine|thyroid|vitamin A\b|\bchok|under five/i.test(note)), [])
+})
+
+test('what the app lays next to a dish by itself needs no caution and holds no nuts', () => {
+  const sides = [...new Set(read<{ sides: string[] }[]>('kitchens').flatMap(kitchen => kitchen.sides))]
+  assert.ok(sides.length > 10)
+  assert.deepEqual(sides.filter(key => foods[key].caution || foods[key].tags.some(tag => ['nuts', 'peanut'].includes(tag))), [])
+  assert.deepEqual(Object.keys(foods).filter(key => /liver$|gizzard|tripe|heart$|haggis/.test(key) && key !== 'palm_heart' && !foods[key].tags.includes('offal')), [])
 })
 
 test('no name calls the roast chicken bought', () => {

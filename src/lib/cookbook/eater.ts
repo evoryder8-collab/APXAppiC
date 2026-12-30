@@ -98,5 +98,8 @@ export function sidesFor(dish: CookbookDish, answers: Eats & Pick<PlanAnswers, '
   })
 }
 
+/** Liver, tripe and the like: loved by a few. Such a dish is never the first idea, and always in the lists. */
+export const isForFew = (dish: CookbookDish, book: Foods): boolean => dish.foods.some(([key]) => book.foods[key]?.tags.includes('offal'))
+
 /** Whether what is left of a dish is good for tomorrow's lunch. Nothing that is eaten raw or only put together is. */
 export const keeps = (dish: CookbookDish): boolean => !dish.raw && dish.serves >= 2 && dish.stop > 0

@@ -94,6 +94,11 @@ enum PlanEater {
         }
     }
 
+    /// Liver, tripe and the like: loved by a few. Such a dish is never the first idea, and always in the lists.
+    static func isForFew(_ dish: Cookbook.Dish, _ book: Cookbook) -> Bool {
+        dish.foods.contains { book.foods[$0.food]?.tags.contains("offal") == true }
+    }
+
     /// Whether what is left of a dish is good for tomorrow's lunch. Nothing that is eaten raw or only put together is.
     static func keeps(_ dish: Cookbook.Dish) -> Bool { dish.raw != true && dish.serves >= 2 && dish.stop > 0 }
 }

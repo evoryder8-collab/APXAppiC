@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { alternatives, bend, recommend, tonight } from '../src/lib/cookbook/day.ts'
+import { isForFew } from '../src/lib/cookbook/eater.ts'
 import { goalOf, type EatenMeal, type PlanFacts } from '../src/lib/cookbook/goal.ts'
 import { habit, learnHand, learnSwaps } from '../src/lib/cookbook/learn.ts'
 import { addDays } from '../src/lib/cookbook/numbers.ts'
@@ -110,6 +111,9 @@ test('Recommend me: answers that have a dish, another one each time, and an open
   }
   assert.ok(seen.length > 20)
   assert.deepEqual([...new Set(stops)], [1, 0, 2, 3], 'this stop, then the simpler one, then the harder ones')
+  assert.ok(dish(seen[0]).photo, 'the first idea has a picture')
+  const quick = seen.filter((id) => dish(id).stop === 1), liver = quick.map((id) => isForFew(dish(id), book))
+  assert.ok(liver.includes(true) && !liver.slice(0, liver.indexOf(true)).includes(true) && liver.slice(liver.indexOf(true)).every(Boolean), 'liver comes last')
 
   // Half a tin of chickpeas from yesterday comes before a better fit.
   const open: MealPlan = { ...plan, days: { [addDays(day, -1)]: { dinner: { dish: 'ME06', foods: [['chickpeas_tin', 120]], way: 'tailored' } } } }

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { basket, dayName, foodList, kitchenAmount, weekday } from '../components/plan/dayWords'
 import { FLOW_WORDS } from '../components/plan/flowWords'
-import { useReason } from '../components/plan/Meal'
+import { useReason, usualSays } from '../components/plan/Meal'
 import { ReasonLine } from '../components/plan/ReasonLine'
 import { PageTop, Room, RunningPlan } from '../components/plan/Room'
 import type { PlanDesk } from '../components/plan/usePlan'
@@ -22,6 +22,7 @@ function Shopping({ desk, plan }: { desk: PlanDesk; plan: MealPlan }) {
   const days = Array.from({ length: WEEK }, (_, index) => addDays(start, index)).filter((day) => day <= last)
   const [reach, setReach] = useState<number | null>(null), until = Math.min(reach ?? days.length, days.length)
   const items = shoppingList(forTheShop(plan, facts), start, until, book), buy = items.filter((item) => item.buy > 0), home = items.filter((item) => item.buy <= 0)
+  const atHome = home.filter(({ aisle }) => aisle !== 'sauces_spices'), cupboard = home.filter(({ aisle }) => aisle === 'sauces_spices')
   const inBasket = plan.bought[start] ?? [], left = buy.filter(({ food }) => !inBasket.includes(food)), open = openPacks(plan, start, book)
   const aisles = (Object.keys(shop.aisles) as (keyof typeof shop.aisles)[]).flatMap((aisle) => {
     const here = buy.filter((item) => item.aisle === aisle)
@@ -71,7 +72,9 @@ function Shopping({ desk, plan }: { desk: PlanDesk; plan: MealPlan }) {
           </section>
         ))}
       </div>
-      {home.length > 0 && <p className="small">{shop.home(foodList(home.map(({ food }) => food), names, words))}</p>}
+      {atHome.length > 0 && <p className="small">{shop.home(foodList(atHome.map(({ food }) => food), names, words))}</p>}
+      {cupboard.length > 0 && <p className="small">{shop.cupboard(foodList(cupboard.map(({ food }) => food), names, words))}</p>}
+      {[...desk.usual].map(([meal, usual]) => !plan.days[start]?.[meal] && <ReasonLine key={meal} topic="habit" text={shop.always(usualSays(usual, desk).name)} onOpen={onReason} />)}
       {page}
     </Room>
   )

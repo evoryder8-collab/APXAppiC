@@ -34,7 +34,8 @@ extension Locale {
         "alergări", "alimente", "ani", "antrenamente", "categorii", "clienți", "contacte", "elemente", "exerciții",
         "finalizări", "fotografii", "luni", "lucruri", "mese", "metri", "miliarde", "mililitri", "minute", "mișcări",
         "note", "notițe", "ore", "pași", "puncte", "repetări", "runde", "săptămâni", "secunde", "serii", "sesiuni", "seturi", "suplimente",
-        "mențineri", "unități", "verificări", "zile",
+        "mențineri", "unități", "verificări", "zile", "porții", "ouă", "felii", "conserve", "bile", "linguri", "lingurițe", "prafuri", "foi",
+        "plicuri", "căței",
     ]
     private static let placeholder = try! NSRegularExpression(
         pattern: #"%(?:%|(?:([0-9]+)\$)?([-+0-9.]*(?:ll?)?[dfu@])(?: (\p{L}+))?)"#

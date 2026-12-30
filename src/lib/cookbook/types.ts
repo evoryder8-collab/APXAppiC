@@ -50,6 +50,8 @@ export type CookbookFood = {
   pure?: boolean
   /** What the shop sells, and how many days it keeps once open. */
   pack?: { grams: number; days: number }
+  /** The food to buy for it, gram for gram: a boiled egg is bought as an egg. */
+  buyAs?: string
   source: string
 }
 

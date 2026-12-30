@@ -21,16 +21,18 @@ final class PlanShelf {
         let hero: Int
         let no: Int
         let keeps: Bool
+        /// Every food on it, by its number in `trouble`.
+        let basket: [Int]
 
         init(_ dish: Cookbook.Dish, _ plate: PlanPlate.Plate, count: PlanLimits.Count, less: Bool, far: Double, home: UInt64,
-             cost: Double, packs: [(food: Int, grams: Double)], hero: Int, no: Int, keeps: Bool) {
+             cost: Double, packs: [(food: Int, grams: Double)], hero: Int, no: Int, keeps: Bool, basket: [Int]) {
             (self.dish, self.plate, self.count, self.less, self.far, self.home) = (dish, plate, count, less, far, home)
-            (self.cost, self.packs, self.hero, self.no, self.keeps) = (cost, packs, hero, no, keeps)
+            (self.cost, self.packs, self.hero, self.no, self.keeps, self.basket) = (cost, packs, hero, no, keeps, basket)
         }
 
         func with(cost: Double? = nil, plate: PlanPlate.Plate? = nil, count: PlanLimits.Count? = nil, no: Int? = nil) -> Option {
             Option(dish, plate ?? self.plate, count: count ?? self.count, less: less, far: far, home: home, cost: cost ?? self.cost,
-                   packs: packs, hero: hero, no: no ?? self.no, keeps: keeps)
+                   packs: packs, hero: hero, no: no ?? self.no, keeps: keeps, basket: basket)
         }
     }
 
@@ -66,12 +68,17 @@ final class PlanShelf {
     private var heroes: [String: Int] = ["": -1]
     private var packAt: [String: Int] = [:]
     private(set) var packed: [Cookbook.Ingredient.Pack] = []
+    private let stands: Set<String>
+    private var troubleAt: [String: Int] = [:]
+    /// What a food costs the first time a week needs it. What lasts is bought once, and what stands in the kitchen is not bought.
+    private(set) var trouble: [Double] = []
     var dishes: Int { numbers.count }
     private var weighed: [Weighing: PlanPlate.Plate] = [:]
 
     init(_ table: PlanTable, first: String) {
         self.table = table
         around = PlanTable.kitchensAround(table.plan.answers, table.book)
+        stands = PlanShopping.cupboard(table.plan, first, table.book)
         var recent: [String: Double] = [:] // what the two weeks before had costs more, and last week costs most
         for ago in (1...14).reversed() {
             guard let day = table.plan.days[PlanNumbers.addDays(first, -ago)] else { continue }
@@ -88,6 +95,13 @@ final class PlanShelf {
         packAt[food] = packed.count
         packed.append(pack)
         return packed.count - 1
+    }
+
+    private func trouble(of food: String) -> Int {
+        if let known = troubleAt[food] { return known }
+        troubleAt[food] = trouble.count
+        trouble.append(stands.contains(food) ? 0 : PlanShopping.lasts(table.book.foods[food]) ? 0.5 : 1)
+        return trouble.count - 1
     }
 
     private func number(of key: String, in numbers: inout [String: Int]) -> Int {
@@ -110,13 +124,15 @@ final class PlanShelf {
         cost -= dish.photo == nil ? 0 : 0.05
         cost += recent[dish.id] ?? 0
         cost += swappedOnce ? 0.6 : 0
+        cost += PlanEater.isForFew(dish, table.book) ? 0.6 : 0
         cost += answers.stop < 2 ? 0.02 * Double(dish.work) : 0
         var home: UInt64 = 0
         for (i, kitchen) in around.chosen.enumerated() where table.isOf(dish, kitchen) { home |= 1 << i }
         return Option(
             dish, plate, count: PlanLimits.countPlate(plate.foods, table.book), less: less, far: far, home: home, cost: cost,
             packs: plate.foods.compactMap { each in pack(of: each.food).map { ($0, each.grams) } },
-            hero: number(of: hero, in: &heroes), no: number(of: dish.id, in: &numbers), keeps: PlanEater.keeps(dish)
+            hero: number(of: hero, in: &heroes), no: number(of: dish.id, in: &numbers), keeps: PlanEater.keeps(dish),
+            basket: plate.foods.map { trouble(of: table.book.foods[$0.food]?.buyAs ?? $0.food) }
         )
     }
 

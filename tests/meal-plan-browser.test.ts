@@ -114,7 +114,15 @@ describe('the plate of the meal plan', () => {
     await sheet.getByRole('button', { name: /^Add all/ }).waitFor()
     await page.keyboard.press('Escape')
     await sheet.waitFor({ state: 'detached' })
-    assert.equal(await page.evaluate(() => document.activeElement?.textContent), words.ingredients, 'the focus goes back to its button')
+    // Safari never gives a button the focus when it is clicked, so there is none to give back.
+    if (process.env.TEST_BROWSER !== 'webkit') assert.equal(await page.evaluate(() => document.activeElement?.textContent), words.ingredients, 'the focus goes back to its button')
+    const button = page.getByRole('button', { name: words.ingredients, exact: true }), box = (await button.boundingBox())!
+    await button.click()
+    await sheet.getByRole('button', { name: /^Add all/ }).waitFor()
+    await page.evaluate(() => { document.querySelector<HTMLDialogElement>('.plan-sheet')!.close() })
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+    await page.waitForTimeout(600)
+    assert.equal(await sheet.count(), 1, 'a tap while the sheet still goes away opens it again')
     assert.deepEqual(page.errors, [])
     await page.context().close()
   })

@@ -93,7 +93,8 @@ export function IngredientsSheet({ kit, words, table, start, day, meal, eats, gu
   }
   const beside = now.foods.filter(([key]) => now.sides.includes(key)), own = now.foods.filter(([key]) => !now.sides.includes(key))
   const plain = own.filter(([key]) => now.book.foods[key]?.kind === 'taste'), foods = own.filter(([key]) => now.book.foods[key] && now.book.foods[key].kind !== 'taste')
-  const cooking = stepsOf(cooked, table.book).map((each) => stepLine(each, (key) => {
+  const total = (all: [string, number][]) => all.reduce((sum, [, grams]) => sum + grams, 0), size = total(own) / Math.max(1, total(cooked.foods))
+  const cooking = stepsOf(cooked, table.book).map((each) => stepLine(each, size, (key) => {
     const at = now.instead[key] ?? key
     return now.foods.some(([on]) => on === at) ? nameOf(at) : null
   }, names, words)).filter((line) => line !== null)

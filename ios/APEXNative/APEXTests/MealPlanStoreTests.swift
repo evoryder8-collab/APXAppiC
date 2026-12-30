@@ -79,6 +79,26 @@ final class PlanRecordTests: XCTestCase {
         XCTAssertEqual(kept.count, book.dishes.count - holding.count, "Only those with nuts go.")
     }
 
+    func testAnOpenScreenKeepsWhatAnotherDeviceChangedMeanwhile() throws {
+        let opened = try start(), meals = opened.days.flatMap { day, meals in meals.keys.map { (day, $0) } }.sorted { $0.0 + $0.1 < $1.0 + $1.1 }
+        let (one, two) = (meals[0], try XCTUnwrap(meals.last)), other = book.dishes[3], third = book.dishes[7]
+        var next = opened, now = opened
+        next.days[one.0]?[one.1] = .init(dish: other.id, foods: other.foods, way: .original)
+        now.days[two.0]?[two.1] = .init(dish: third.id, foods: third.foods, way: .original)
+        now.answers.stop = 3
+        let kept = PlanMerge.plan(from: opened, to: next, onto: now, book: book)
+        XCTAssertEqual(kept.days[one.0]?[one.1]?.dish, other.id)
+        XCTAssertEqual(kept.days[two.0]?[two.1]?.dish, third.id)
+        XCTAssertEqual(kept.answers.stop, 3)
+        XCTAssertEqual(PlanMerge.plan(from: opened, to: next, onto: opened, book: book), next)
+        // The next tap comes before the screen has drawn the last one.
+        var after = next
+        after.days[one.0]?[one.1] = .init(dish: third.id, foods: third.foods, way: .original)
+        XCTAssertEqual(PlanMerge.plan(from: opened, to: after, onto: next, book: book).days, after.days)
+        now.answers.leaveOut = ["nuts"]
+        XCTAssertEqual(PlanMerge.plan(from: opened, to: next, onto: now, book: book).answers.leaveOut, ["nuts"], "An allergy from the other phone is never lost")
+    }
+
     func testFieldsOfANewerAppGoThroughAChangeMadeHere() throws {
         let raw = filled(filled(shared.start), .object([
             "later": .string("kept"), "answers.later": .bool(true),
@@ -86,6 +106,7 @@ final class PlanRecordTests: XCTestCase {
         ]))
         let record = PlanRecord(row: PlanRow(id: UUID(), revision: 4, plan: raw))
         XCTAssertEqual(record.changed(today: "2026-12-30") { $0! }.unsent?.plan, raw, "Nothing changed, so nothing is rewritten.")
+        XCTAssertEqual(record.changed(today: "2026-12-30") { _ in nil }, record, "No answer changes nothing.")
 
         let changed = try XCTUnwrap(record.changed(today: "2026-12-30") {
             var plan = $0!
@@ -183,7 +204,7 @@ final class PlanRecordTests: XCTestCase {
 
 /// Answers like save_meal_plan and end_meal_plan. tests/meal-plans-db-integration.sql holds the real ones to the same rules.
 private final class StubPlans: Sendable {
-    struct State { var row: PlanRow?; var ended: Set<UUID> = []; var closed = false; var saves = 0 }
+    struct State { var row: PlanRow?; var tools: [String]?; var ended: Set<UUID> = []; var closed = false; var saves = 0 }
     let state = OSAllocatedUnfairLock(initialState: State())
     var row: PlanRow? { state.withLock { $0.row } }
 
@@ -196,6 +217,9 @@ private final class StubPlans: Sendable {
         struct Save: Decodable { let p_id: UUID; let p_revision: Int; let p_plan: JSONValue }
         struct Answer: Encodable { let accepted: Bool; let row: PlanRow? }
         return switch path.split(separator: "/").last {
+        // Asked for the tools of the last plan, the server also looks at those that ended.
+        case "meal_plans" where server.seen.last { $0.hasPrefix("GET \(path)?") }?.contains("appliances") == true:
+            json(state.withLock(\.tools).map { [["tools": $0]] } ?? [])
         case "meal_plans": json(row.map { [$0] } ?? [])
         case "meal_plan_my_access": json(["allowed": !state.withLock(\.closed), "paid_only": false])
         case "end_meal_plan": {
@@ -257,6 +281,20 @@ final class MealPlanStoreTests: XCTestCase {
         return app
     }
 
+    func testWhoeverComesBackFindsTheirToolsTicked() async throws {
+        let phone = try await StubPhone(signInAge: 600), app = try await start(phone)
+        var tools = await app.lastTools()
+        XCTAssertNil(tools, "Without a connection the usual five stay ticked.")
+        try connect(phone)
+        tools = await app.lastTools()
+        XCTAssertNil(tools, "The first plan has none before it.")
+        plans.state.withLock { $0.tools = ["rice_cooker", "a new one", "hob"] }
+        tools = await app.lastTools()
+        XCTAssertEqual(tools, ["hob", "rice_cooker"], "In the order of the question, and only what this app knows.")
+        let asked = try XCTUnwrap(phone.server.seen.last { $0.hasPrefix("GET /rest/v1/meal_plans?") })
+        XCTAssertFalse(asked.contains("ended"), "An ended plan counts too.")
+    }
+
     func testAPlanMadeOfflineSurvivesARestartAndReachesTheServer() async throws {
         let phone = try await StubPhone(signInAge: 600)
         var app = try await start(phone)
@@ -274,6 +312,8 @@ final class MealPlanStoreTests: XCTestCase {
         XCTAssertTrue(sent)
         XCTAssertEqual(plans.row.flatMap { PlanRecord.read($0.plan) }, wanted)
         XCTAssertEqual(plans.row?.revision, 1)
+        let known = await eventually { app.mealPlan?.isKnown == true }
+        XCTAssertTrue(known, "Without a connection nobody knew whether there was a plan.")
 
         try await app.changeMealPlan { var plan = $0!; plan.bought["2026-12-30"] = ["onion"]; return plan }
         let again = await eventually { self.plans.row?.revision == 2 && app.mealPlan?.waiting == false }
@@ -359,7 +399,7 @@ final class MealPlanStoreTests: XCTestCase {
         let phone = try await StubPhone(signInAge: 600)
         try connect(phone)
         let app = try await start(phone)
-        let arrived = await eventually { app.mealPlan == StoredPlan(plan: theirs, allowed: false) }
+        let arrived = await eventually { app.mealPlan == StoredPlan(plan: theirs, allowed: false, isKnown: true) }
         XCTAssertTrue(arrived, "Shown: \(String(describing: app.mealPlan))")
 
         try await app.changeMealPlan { var plan = $0!; plan.seed = 99; return plan }
@@ -381,6 +421,58 @@ final class MealPlanStoreTests: XCTestCase {
         await app.refresh()
         XCTAssertTrue(phone.server.seen.contains { $0.hasPrefix("GET /rest/v1/meal_plans") })
         XCTAssertEqual(app.mealPlan, StoredPlan(plan: kept))
+        await app.signOut()
+    }
+
+    /// She changes her answers, and while the new week is put together the plan is ended on her other phone.
+    func testAPlanEndedWhileItWasBeingChangedStaysEnded() async throws {
+        let phone = try await StubPhone(signInAge: 600), app = try await start(phone), desk = MealPlanDesk(), old = plan("AR136")
+        try await app.changeMealPlan { _ in old }
+        let gate = DispatchSemaphore(value: 0)
+        let change = Task { await desk.plan(app) { plan in gate.wait(); return .init(plan: plan) } }
+        let isThinking = await eventually { desk.isPlanning }
+        XCTAssertTrue(isThinking)
+        try await app.endMealPlan()
+        gate.signal()
+        _ = await change.value
+        XCTAssertNil(app.mealPlan?.plan)
+        await desk.change(app) { $0 }
+        XCTAssertNil(app.mealPlan?.plan)
+        await app.signOut()
+    }
+
+    /// Two people, one phone. The second one gets neither the plan nor the "there is none" of the first.
+    func testTheNextAccountOnThisPhoneStartsWithoutAnAnswer() async throws {
+        let first = plan("AR136"), next = UUID(), phone = try await StubPhone(signInAge: 600)
+        let row = PlanRow(id: UUID(), revision: 1, plan: try XCTUnwrap(PlanRecord.json(first)))
+        plans.state.withLock { $0.row = row }
+        try connect(phone)
+        let app = try await start(phone)
+        let arrived = await eventually { app.mealPlan == StoredPlan(plan: first, isKnown: true) }
+        XCTAssertTrue(arrived)
+        await app.signOut()
+        XCTAssertNil(app.mealPlan)
+
+        let access = AccountAccessEnvelope(userID: next, state: .granted, expiresAt: nil, updatedAt: nil, serverNow: Date().ISO8601Format(),
+                                           sponsoredSeatActive: false, minimumBuild: 0, updateRequired: false, webBetaCodesEnabled: false)
+        let signedIn = StubServer.Reply.json(200, #"{"access_token":"next","token_type":"bearer","expires_in":3600,"expires_at":4102444800,"refresh_token":"r","user":{"id":"\#(next.uuidString.lowercased())","app_metadata":{},"user_metadata":{},"aud":"authenticated","created_at":"2026-12-01T00:00:00Z","updated_at":"2026-12-01T00:00:00Z"}}"#)
+        let silent = StubServer.Reply.json(404, #"{"code":"PGRST205","message":"Could not find the table in the schema cache"}"#)
+        try phone.serverAnswers(APEXDebugFixture.dashboard(userID: next), access: access, token: signedIn) { path, _ in
+            path.contains("meal_plan") ? silent : nil
+        }
+        await app.signIn(email: "next@example.com", password: "test")
+        XCTAssertEqual(app.data.profile?.userID, next)
+        let read = await eventually { app.mealPlan != nil }
+        XCTAssertTrue(read)
+        XCTAssertEqual(app.mealPlan, StoredPlan(), "No plan of the first account, and no answer yet for this one.")
+
+        plans.state.withLock { $0.row = nil }
+        try phone.serverAnswers(APEXDebugFixture.dashboard(userID: next), access: access, token: signedIn) { [plans, server = phone.server] path, _ in
+            plans.reply(path, on: server)
+        }
+        await app.refresh()
+        let known = await eventually { app.mealPlan == StoredPlan(isKnown: true) }
+        XCTAssertTrue(known, "Shown: \(String(describing: app.mealPlan))")
         await app.signOut()
     }
 

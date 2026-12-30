@@ -5,7 +5,7 @@ import { measure } from '../../lib/cookbook/plate.ts'
 import { midSentence } from '../../lib/cookbook/reasons.ts'
 import type { ShoppingItem } from '../../lib/cookbook/shopping.ts'
 import type { FlowWords } from './flowWords.ts'
-import { amount } from './say.ts'
+import { amount, pieces } from './say.ts'
 import type { PlateWords } from './words.ts'
 
 /** Days, numbers and amounts as the person's language writes them. */
@@ -40,15 +40,18 @@ export const foodList = (keys: readonly string[], names: CookbookWords, words: F
 /** "½ tin" or "2 eggs", and grams where a kitchen has to weigh. */
 export function kitchenAmount(key: string, grams: number, book: Cookbook, names: CookbookWords, language: IntroLanguage, words: PlateWords): string {
   const food = book.foods[key], found = food && measure(food, grams), unit = found && names.units[found.unit]
-  if (!found || !unit || found.unit === 'piece') return `${amount(grams, language)}${NO_BREAK}${words.gram}`
-  const part = ({ 0.25: '¼', 0.5: '½', 0.75: '¾' } as Record<number, string>)[found.count % 1] ?? ''
-  return `${Math.floor(found.count) || ''}${part}${NO_BREAK}${unit[found.count > 1 ? 1 : 0]}`
+  if (!found) return `${amount(grams, language)}${NO_BREAK}${words.gram}`
+  return found.unit === 'piece' || !unit ? words.about(pieces(found.count)) : `${pieces(found.count)}${NO_BREAK}${unit[found.count > 1 ? 1 : 0]}`
 }
 
 /** What goes into the basket: "2 tins", "2 × 450 g", "600 g". */
 export function basket({ food: key, buy, packs }: ShoppingItem, book: Cookbook, names: CookbookWords, language: IntroLanguage, words: PlateWords): string {
   const food = book.foods[key]
-  if (!packs || !food?.pack || food.unitGrams === food.pack.grams) return kitchenAmount(key, buy, book, names, language, words)
+  if (!packs || !food?.pack || food.unitGrams === food.pack.grams) {
+    // The kitchen uses three quarters of a pepper, the shop sells a whole one.
+    const piece = food?.unit === 'piece' || food?.unit === 'clove' ? food.unitGrams : undefined
+    return kitchenAmount(key, piece ? Math.ceil(buy / piece - 1e-9) * piece : buy, book, names, language, words)
+  }
   const one = `${amount(food.pack.grams, language)}${NO_BREAK}${words.gram}`
   return packs > 1 ? `${packs}${NO_BREAK}×${NO_BREAK}${one}` : one
 }

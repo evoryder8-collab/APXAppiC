@@ -34,8 +34,14 @@ main:has(.plate-room) { overflow-x: clip; overflow-y: visible; }
 .flow-top button { color: #f4f6fa; cursor: pointer; }
 .flow-top button:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 .flow-top ~ .plate-room { --above: 162px; margin-top: 0; }
-/* under the way back the plate leaves room for the slider, which stands above the button */
-.flow-top ~ .plate-room:not(.flow-room) .plate { width: min(80%, 26dvh); min-width: 170px; }
+/* On a phone the questions have the screen to themselves, as in the iPhone app. */
+@media (max-width: 700px) {
+  body:has(.flow-top) header.fixed { display: none; }
+  .flow-top { margin-top: -84px; }
+  .flow-top ~ .plate-room { --above: 96px; }
+}
+/* A short window takes the room from the plate, so the slider and the first kitchens stand above the button. */
+.flow-top ~ .plate-room:not(.flow-room) .plate { width: clamp(130px, 44dvh - 155px, 26dvh); min-width: 0; }
 .flow-top ~ .plate-room .dish { min-height: 96px; }
 .plan-sheet .picks ~ h2 { margin-top: 28px; font-size: 21px; }
 .picks { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 18px; }

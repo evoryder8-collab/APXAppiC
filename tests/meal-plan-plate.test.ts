@@ -143,7 +143,7 @@ test('bought roast chicken gives way to plain breast, but a sauce with the same 
 test('Pure takes any dish of pure foods, cooks it in olive oil, and puts only pure things next to it', () => {
   const pure = new Set(['lentils_cooked', 'potato', 'olive_oil', 'banana', 'walnut'])
   const foods = Object.fromEntries(Object.entries(book.foods).map(([key, food]) => [key, { ...food, pure: pure.has(key) }]))
-  const shelf: Cookbook = { ...book, foods, kitchens: [...book.kitchens, { id: 'pure', region: 'pure', light: ['', ''], sides: ['bread', 'banana', 'walnut'] }] }
+  const shelf: Cookbook = { ...book, foods, kitchens: [{ id: 'pure', region: 'pure', light: ['', ''], sides: ['bread', 'banana', 'walnut'] }] }
   const who = answers({ kitchens: ['pure'] })
   const potato = { ...couscous, id: 'x', foods: [['potato', 200], ['oil', 5], ['olive_oil', 5]] as [string, number][] }
   assert.deepEqual(dishFor(potato, who, shelf).foods, [['potato', 200], ['olive_oil', 10]])

@@ -7,6 +7,7 @@ import { dayName, weekday } from './dayWords'
 import { DOOR } from './doorWords'
 import { FLOW_WORDS } from './flowWords'
 import { mealFigures, shownMeal, timeOf } from './Meal'
+import { stayAway } from './Tools'
 import { usePlan } from './usePlan'
 
 /** The next meal of the plan that runs. A tap opens the week. */
@@ -25,7 +26,7 @@ export function PlanNow() {
         </>
       )}
       <span className="door-week">{words.week}<ChevronRightIcon className="door-more" /></span>
-      {meal?.dish?.photo && <img src={photoAddress(`${meal.dish.photo}.avif`)} width={1000} height={1000} alt="" loading="lazy" draggable={false} />}
+      {meal?.dish?.photo && <img src={photoAddress(`${meal.dish.photo}.avif`)} width={1000} height={1000} alt="" loading="lazy" draggable={false} onError={stayAway} />}
     </Link>
   )
 }
