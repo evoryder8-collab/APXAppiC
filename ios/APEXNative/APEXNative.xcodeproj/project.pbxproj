@@ -78,6 +78,7 @@
 		A0BA02718D6F94D1C16847CE /* WidgetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E79F6319A71706658E54308E /* WidgetTests.swift */; };
 		E44E210A6C9271EC123D1EAA /* DayMomentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03924C8C8BE55C4A8EB8A4C2 /* DayMomentTests.swift */; };
 		D871593AF4899EC2144DF111 /* TipConditionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A4F88BDA55F5624B6DAB5F7 /* TipConditionTests.swift */; };
+		1C58E99909F296BBD74CFADE /* GuideTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3CC653CF9541B7D80FD172C /* GuideTests.swift */; };
 		8279AAE637C8D6C061DA1ECE /* CelebrationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 693B9F7C72A9212B4FA2DB45 /* CelebrationTests.swift */; };
 		4BA1C1CA49B22875660913DA /* TrophyTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A28CBAF2904054858B8A39EC /* TrophyTests.swift */; };
 		875EDA83D3DD3767D38CDAEB /* OwnFoodTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A581D8C354FB6EB8F97ABD37 /* OwnFoodTests.swift */; };
@@ -111,6 +112,7 @@
 		2A61FDD8CF11B5B70A53165C /* MealBlocks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C2B0838F9D735BF37008FFE /* MealBlocks.swift */; };
 		CEF350F2E021233D3A6BBB28 /* Cookbook.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AD28E19FECC7BB96E0BB11C /* Cookbook.swift */; };
 		5D0FA517D1C19F2670E5AEE8 /* MealPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87E08C7CC908F9A6EE53D70E /* MealPlan.swift */; };
+		E9944EC0782159E81A526C23 /* Guide.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4CE8CC7DC1DA09202446B9E /* Guide.swift */; };
 		2AE730DE0EF104F7DDDA1520 /* ExerciseCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F22D3ABC94F97A0A6511460 /* ExerciseCatalog.swift */; };
 		2B52272AF5BC8F9DCB1E4500 /* FoodRegionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83CB8593ABFEA904B505BC65 /* FoodRegionTests.swift */; };
 		2C0C4EFB8089AF18E47CC813 /* SupplementCatalogue.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D60D6A952E3D2AEB29D6431 /* SupplementCatalogue.swift */; };
@@ -205,6 +207,7 @@
 		14407EBDAB20261108000011 /* award-objects in Resources */ = {isa = PBXBuildFile; fileRef = 14407EBDAB20261108000012 /* award-objects */; };
 		D165DC5E538D8C212482E81D /* meal-photos in Resources */ = {isa = PBXBuildFile; fileRef = 6C9A369F2B8BE762F9B32ACC /* meal-photos */; };
 		5F60ED978EDA484B0FD96225 /* cookbook in Resources */ = {isa = PBXBuildFile; fileRef = 71261C2D7A5CE95357B2DCF4 /* cookbook */; };
+		A5007147D7AB619CE9CDBDB4 /* guide in Resources */ = {isa = PBXBuildFile; fileRef = 0AEF9ABA0656717B7BC12378 /* guide */; };
 		B12F11DE2026110800000019 /* leg-anatomy in Resources */ = {isa = PBXBuildFile; fileRef = B12F11DE2026110800000020 /* leg-anatomy */; };
 		14407EBDAB20261108000009 /* hero-lift-landmarks.json in Resources */ = {isa = PBXBuildFile; fileRef = 14407EBDAB2026110800000A /* hero-lift-landmarks.json */; };
 		1A4F0CEDAB2026110900001A /* water-volume-landmarks.json in Resources */ = {isa = PBXBuildFile; fileRef = 1A4F0CEDAB20261109000019 /* water-volume-landmarks.json */; };
@@ -628,6 +631,7 @@
 		14407EBDAB20261108000012 /* award-objects */ = {isa = PBXFileReference; lastKnownFileType = folder; path = "../../public/award-objects"; sourceTree = SOURCE_ROOT; };
 		6C9A369F2B8BE762F9B32ACC /* meal-photos */ = {isa = PBXFileReference; lastKnownFileType = folder; path = "../../public/meal-photos"; sourceTree = SOURCE_ROOT; };
 		71261C2D7A5CE95357B2DCF4 /* cookbook */ = {isa = PBXFileReference; lastKnownFileType = folder; path = "../../shared/cookbook"; sourceTree = SOURCE_ROOT; };
+		0AEF9ABA0656717B7BC12378 /* guide */ = {isa = PBXFileReference; lastKnownFileType = folder; path = "../../shared/guide"; sourceTree = SOURCE_ROOT; };
 		B12F11DE2026110800000020 /* leg-anatomy */ = {isa = PBXFileReference; lastKnownFileType = folder; path = "../../public/leg-anatomy"; sourceTree = SOURCE_ROOT; };
 		14407EBDAB2026110800000A /* hero-lift-landmarks.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "../../shared/hero-lift-landmarks.json"; sourceTree = SOURCE_ROOT; };
 		1A4F0CEDAB20261109000019 /* water-volume-landmarks.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "../../shared/water-volume-landmarks.json"; sourceTree = SOURCE_ROOT; };
@@ -727,6 +731,7 @@
 		7C2B0838F9D735BF37008FFE /* MealBlocks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealBlocks.swift; sourceTree = "<group>"; };
 		0AD28E19FECC7BB96E0BB11C /* Cookbook.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cookbook.swift; sourceTree = "<group>"; };
 		87E08C7CC908F9A6EE53D70E /* MealPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealPlan.swift; sourceTree = "<group>"; };
+		F4CE8CC7DC1DA09202446B9E /* Guide.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Guide.swift; sourceTree = "<group>"; };
 		7CB8A64AA612AB7662D5FCFD /* WatchAmount.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = WatchAmount.xcstrings; sourceTree = "<group>"; };
 		7CFF0404C3D3F56EA6D5FF7A /* th */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = th; path = th.lproj/LocalizableShort.strings; sourceTree = "<group>"; };
 		7D5BCB187A0A27A97258B96D /* Localizable.strings */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = Localizable.strings; path = de.lproj/Localizable.strings; sourceTree = "<group>"; };
@@ -809,6 +814,7 @@
 		E79F6319A71706658E54308E /* WidgetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetTests.swift; sourceTree = "<group>"; };
 		03924C8C8BE55C4A8EB8A4C2 /* DayMomentTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayMomentTests.swift; sourceTree = "<group>"; };
 		3A4F88BDA55F5624B6DAB5F7 /* TipConditionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TipConditionTests.swift; sourceTree = "<group>"; };
+		D3CC653CF9541B7D80FD172C /* GuideTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GuideTests.swift; sourceTree = "<group>"; };
 		693B9F7C72A9212B4FA2DB45 /* CelebrationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CelebrationTests.swift; sourceTree = "<group>"; };
 		A28CBAF2904054858B8A39EC /* TrophyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrophyTests.swift; sourceTree = "<group>"; };
 		A581D8C354FB6EB8F97ABD37 /* OwnFoodTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OwnFoodTests.swift; sourceTree = "<group>"; };
@@ -1252,6 +1258,7 @@
 				E79F6319A71706658E54308E /* WidgetTests.swift */,
 				03924C8C8BE55C4A8EB8A4C2 /* DayMomentTests.swift */,
 				3A4F88BDA55F5624B6DAB5F7 /* TipConditionTests.swift */,
+				D3CC653CF9541B7D80FD172C /* GuideTests.swift */,
 				693B9F7C72A9212B4FA2DB45 /* CelebrationTests.swift */,
 				A28CBAF2904054858B8A39EC /* TrophyTests.swift */,
 				A581D8C354FB6EB8F97ABD37 /* OwnFoodTests.swift */,
@@ -1369,6 +1376,7 @@
 				14407EBDAB20261108000012 /* award-objects */,
 				6C9A369F2B8BE762F9B32ACC /* meal-photos */,
 				71261C2D7A5CE95357B2DCF4 /* cookbook */,
+				0AEF9ABA0656717B7BC12378 /* guide */,
 				B12F11DE2026110800000020 /* leg-anatomy */,
 				14407EBDAB2026110800000A /* hero-lift-landmarks.json */,
 				1A4F0CEDAB20261109000019 /* water-volume-landmarks.json */,
@@ -1548,6 +1556,7 @@
 				7C2B0838F9D735BF37008FFE /* MealBlocks.swift */,
 				0AD28E19FECC7BB96E0BB11C /* Cookbook.swift */,
 				87E08C7CC908F9A6EE53D70E /* MealPlan.swift */,
+				F4CE8CC7DC1DA09202446B9E /* Guide.swift */,
 				4FDB18182DA0A32F7CCB39EC /* MealFinishedAtReplacement.swift */,
 				741F4FF917AA63ADBC33F2F2 /* MealMacroGuidance.swift */,
 				E6A1160480AC757FD1D1C9DE /* MealMemory.swift */,
@@ -1877,6 +1886,7 @@
 				14407EBDAB20261108000011 /* award-objects in Resources */,
 				D165DC5E538D8C212482E81D /* meal-photos in Resources */,
 				5F60ED978EDA484B0FD96225 /* cookbook in Resources */,
+				A5007147D7AB619CE9CDBDB4 /* guide in Resources */,
 				B12F11DE2026110800000019 /* leg-anatomy in Resources */,
 				14407EBDAB20261108000009 /* hero-lift-landmarks.json in Resources */,
 				1A4F0CEDAB2026110900001A /* water-volume-landmarks.json in Resources */,
@@ -2106,6 +2116,7 @@
 				2A61FDD8CF11B5B70A53165C /* MealBlocks.swift in Sources */,
 				CEF350F2E021233D3A6BBB28 /* Cookbook.swift in Sources */,
 				5D0FA517D1C19F2670E5AEE8 /* MealPlan.swift in Sources */,
+				E9944EC0782159E81A526C23 /* Guide.swift in Sources */,
 				48303D0F50307649C7299C9C /* MealComposerView.swift in Sources */,
 				FAAFF2840006406F6F68D96B /* MealFinishedAtReplacement.swift in Sources */,
 				E0237E5C79F9711A20499E8A /* MealMacroGuidance.swift in Sources */,
@@ -2273,6 +2284,7 @@
 				A0BA02718D6F94D1C16847CE /* WidgetTests.swift in Sources */,
 				E44E210A6C9271EC123D1EAA /* DayMomentTests.swift in Sources */,
 				D871593AF4899EC2144DF111 /* TipConditionTests.swift in Sources */,
+				1C58E99909F296BBD74CFADE /* GuideTests.swift in Sources */,
 				8279AAE637C8D6C061DA1ECE /* CelebrationTests.swift in Sources */,
 				4BA1C1CA49B22875660913DA /* TrophyTests.swift in Sources */,
 				875EDA83D3DD3767D38CDAEB /* OwnFoodTests.swift in Sources */,
