@@ -268,10 +268,10 @@ before the plan: the same foods in place of the planned meal on three days of th
 A tapped reminder opens the meal as the plan has it now, and "Log it" on the note logs the dish it names. Where the plan's
 card is not shown, no place offers the plan, and while the plan is closed for an account they stop at today.
 
-`meal_plans` is a live table: an open app reads the plan again when another device saved it. What it reads that way it does
-not correct before something about the person changed, or two devices that know different things would answer each other
-without end. The iPhone listens to all its tables on one channel, and the server refuses the whole channel for one table that
-is not live. So the migration runs before the build that listens.
+`meal_plans` is a live table: an open app reads the plan again when another device saved it. The website leaves what it
+reads that way alone until its next look, a minute later at most. Otherwise two devices that know different things would
+answer each other without end. The iPhone listens to all its tables on one channel, and the server refuses the whole
+channel for one table that is not live. So the migration runs before the build that listens.
 
 Look: dark frosted glass, luminous gradient in the light of the chosen kitchen, thin crisp edges, never flat, never
 jelly. No halo rings. The light behind the plate gets warmer the more is cooked. Each stop gives one small tap in the hand.
