@@ -193,8 +193,8 @@ struct PlateSay {
                 let name = label.prefix { !",(、（".contains($0) }.trimmingCharacters(in: .whitespaces)
                 return index == 0 ? name : inside(name)
             }), does.prefix(1).lowercased(with: language.language.locale) + does.dropFirst()),
-            step.minutes.map { isWater ? language.format("%d ml", Int((Double($0) * size / 10).rounded()) * 10) : time($0) },
-            step.degrees.map { "\($0) °C" },
+            step.minutes.map { (isWater ? language.format("%d ml", Int((Double($0) * size / 10).rounded()) * 10) : time($0)).unbroken },
+            step.degrees.map { "\($0) °C".unbroken },
         ], breaking: true)
     }
 

@@ -29,7 +29,7 @@ final class PlateStageView: UIView {
     var pixels = 1000
 
     /// The photo on the plate and those next to it. No other photo stays in memory.
-    private var ready: [String: CGImage] = [:]
+    private(set) var ready: [String: CGImage] = [:]
     /// The photos, the newest on top, and the shadow under them. They come and go together.
     private let table = CALayer()
     private var photos: [CALayer] = []

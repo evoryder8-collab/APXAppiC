@@ -55,7 +55,7 @@ final class PlateScreenTests: XCTestCase {
         XCTAssertEqual(saved.last?.answers.kitchens, ["thai"])
     }
 
-    func testARecommendedDishIsWeighedAgainForTheOriginalRecipe() async throws {
+    func testARecommendedDishIsWeighedAgainAndStays() async throws {
         let model = await model()
         await model.recommend(nil, seen: [])
         let dish = try XCTUnwrap(model.picked).dinner.serving.dish
@@ -64,6 +64,9 @@ final class PlateScreenTests: XCTestCase {
         await laid(model) { $0.shown?.serving.way == .original }
         XCTAssertEqual(model.shown?.serving.way, .original)
         XCTAssertEqual(model.shown?.serving.dish.id, dish.id)
+        model.choose(.both)
+        await laid(model) { $0.shown?.serving.pot != nil }
+        XCTAssertEqual(model.shown?.serving.dish.id, dish.id, "Found for me, eaten by both of us")
     }
 
     func testTonightOnlyChangesOneMealAndNoAnswer() async throws {
@@ -247,6 +250,21 @@ final class PlateScreenTests: XCTestCase {
         for (stop, name) in ["mediterranean-0", "mediterranean-1", "mediterranean-2", "brazilian-1"].enumerated() { stage.view.show(name, stop: stop) }
         try await Task.sleep(for: .seconds(1.5))
         XCTAssertLessThan(stage.picture().difference(to: first, in: 0..<1), 0.01)
+    }
+
+    func testOnlyThePhotoOnThePlateAndItsNeighboursStayInMemoryNoLargerThanShown() async throws {
+        let stage = Stage()
+        stage.view.pixels = 300
+        for kitchen in ["brazilian", "mediterranean", "thai"] {
+            for stop in 0...3 {
+                let four = (0...3).map { "\(kitchen)-\($0)" }
+                stage.view.show(four[stop], stop: stop)
+                stage.view.warm(four.filter { $0 != four[stop] })
+                for _ in 0..<60 where stage.view.ready.count < 4 { try await Task.sleep(for: .milliseconds(50)) }
+                XCTAssertEqual(stage.view.ready.keys.sorted(), four)
+                XCTAssertTrue(stage.view.ready.values.allSatisfy { $0.width == 300 })
+            }
+        }
     }
 
     func testACautionFollowsTheFoodsOnThePlateAndNotTheRecipe() throws {

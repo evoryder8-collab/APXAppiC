@@ -157,7 +157,6 @@ final class PlateModel {
     func choose(_ next: PlateEats) {
         guard next != eats else { return }
         eats = next
-        unpick()
         if next != .myself, plan.answers.guests.isEmpty { choose(guest) } else { lay() }
     }
 
