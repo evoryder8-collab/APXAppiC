@@ -4,7 +4,7 @@ import { planFacts, type KnownFacts } from '../../lib/cookbook/facts'
 import { answered, daysAhead, knowing, wentOn } from '../../lib/cookbook/flow'
 import { habit } from '../../lib/cookbook/learn'
 import type { GaveWay } from '../../lib/cookbook/limits'
-import { sameJSON } from '../../lib/cookbook/mergePlan'
+import { answersOn, sameJSON } from '../../lib/cookbook/mergePlan'
 import { mealItems } from '../../lib/cookbook/serving'
 import type { Cookbook, MealPlan, PlanAnswers, PlanMeal } from '../../lib/cookbook/types'
 import { displayFoodName, foodNeedsPrivateMaterialization, isPlannedPrescriptionFood, rankFoods, type ComposerFoodItem, type FoodRecord } from '../../lib/food'
@@ -95,16 +95,20 @@ export function usePlan() {
   const takeBreak = (days: number) => rework((plan) => days ? think(book!, 'paused', plan, known!.today, days, known!.facts) : think(book!, 'resumed', plan, known!.today, known!.facts))
 
   // The answers and the week they make are saved together. Until then `answering` holds them, and the old dishes are not shown.
-  const [answering, setAnswering] = useState<Partial<PlanAnswers> | null>(null), asked = useRef<Partial<PlanAnswers> | null>(null)
+  // Another tab may save its own answers meanwhile, so what is saved in the end is what was changed since `seen`.
+  const [answering, setAnswering] = useState<PlanAnswers | null>(null), asked = useRef<{ seen: PlanAnswers; now: PlanAnswers } | null>(null)
   const answer = async (wanted: Partial<PlanAnswers>, isClosing = false) => {
-    const all = asked.current = { ...asked.current, ...wanted }, isLatest = () => asked.current === all
+    if (!running) return
+    const { seen, now } = asked.current ?? { seen: running.answers, now: running.answers }
+    const mine = asked.current = { seen, now: { ...now, ...wanted } }, isLatest = () => asked.current === mine
+    const all = (plan: MealPlan) => answersOn(seen, mine.now, plan.answers)
     const done = () => { asked.current = null; setAnswering(null) }
     // A page that goes away waits for no worker.
-    const close = () => { if (isLatest()) { done(); change((plan) => answered(plan, all, known!.today, known!.facts, book!)) } }
+    const close = () => { if (isLatest()) { done(); change((plan) => answered(plan, all(plan), known!.today, known!.facts, book!)) } }
     if (isClosing) return close()
-    setAnswering(all)
+    setAnswering(mine.now)
     window.addEventListener('pagehide', close)
-    try { await rework((plan) => think(book!, 'answered', plan, all, known!.today, known!.facts), isLatest) } finally {
+    try { await rework((plan) => think(book!, 'answered', plan, all(plan), known!.today, known!.facts), isLatest) } finally {
       window.removeEventListener('pagehide', close)
       if (isLatest()) done()
     }

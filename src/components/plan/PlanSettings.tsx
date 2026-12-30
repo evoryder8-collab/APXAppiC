@@ -2,8 +2,8 @@ import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { broughtBack } from '../../lib/cookbook/flow'
 import { learnSwaps } from '../../lib/cookbook/learn'
-import { sameJSON } from '../../lib/cookbook/mergePlan'
-import { ALLERGENS, type Allergen, type MealPlan, type PlanAnswers } from '../../lib/cookbook/types'
+import { answersOn, sameJSON } from '../../lib/cookbook/mergePlan'
+import type { MealPlan, PlanAnswers } from '../../lib/cookbook/types'
 import { useStore } from '../../store/AppStore'
 import { dishName, listed } from './dayWords'
 import { FLOW_WORDS } from './flowWords'
@@ -61,19 +61,14 @@ export function PlanSettings({ desk, plan, onReason, onCards, onClose }: { desk:
 }
 
 /** One question of the setup, asked again. What is answered here counts when it leaves the screen, whichever way: one new week is
- * enough for five taps. Only what was touched is sent, so nothing another tab saved meanwhile is taken back. */
+ * enough for five taps. Only what was touched counts, so nothing another tab saved meanwhile is taken back. */
 function Question({ title, desk, answers, onClose, children }: {
   title: string; desk: PlanDesk; answers: PlanAnswers; onClose: () => void; children: (now: PlanAnswers, change: (next: Partial<PlanAnswers>) => void) => ReactNode
 }) {
   const words = FLOW_WORDS[desk.language], [opened] = useState(answers), [now, setNow] = useState(answers)
   useLeaving((isClosing) => {
-    const isTouched = (each: Allergen) => now.leaveOut.includes(each) !== opened.leaveOut.includes(each)
-    const leaveOut = ALLERGENS.filter((each) => (isTouched(each) ? now : answers).leaveOut.includes(each)), touched: Partial<PlanAnswers> = {
-      ...(now.diet !== opened.diet && now.diet !== answers.diet && { diet: now.diet }),
-      ...(ALLERGENS.some((each) => leaveOut.includes(each) !== answers.leaveOut.includes(each)) && { leaveOut }),
-      ...(!sameJSON(now.guests, opened.guests) && !sameJSON(now.guests, answers.guests) && { guests: now.guests }),
-    }
-    if (Object.keys(touched).length) void desk.answer(touched, isClosing)
+    const next = answersOn(opened, now, answers)
+    if (!sameJSON(next, answers)) void desk.answer(next, isClosing)
   })
   return <PlanSheet title={title} close={words.close} back={words.plan} onClose={onClose}>{children(now, (next) => setNow({ ...now, ...next }))}</PlanSheet>
 }

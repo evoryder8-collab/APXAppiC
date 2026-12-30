@@ -4,7 +4,7 @@ import { build } from 'vite'
 import dishes from '../shared/cookbook/dishes.json' with { type: 'json' }
 import foods from '../shared/cookbook/foods.json' with { type: 'json' }
 import shared from '../shared/cookbook/merge-cases.json' with { type: 'json' }
-import { mergePlan, sameJSON } from '../src/lib/cookbook/mergePlan.ts'
+import { answersOn, mergePlan, sameJSON } from '../src/lib/cookbook/mergePlan.ts'
 import {
   changePlan, endPlan, NO_PLAN, storedPlan, syncPlan, type PlanRecord, type PlanRow, type PlanServer, type SaveReply,
 } from '../src/lib/cookbook/planStore.ts'
@@ -107,6 +107,16 @@ async function twoDevices() {
   assert.deepEqual(laptop.sees.plan, START)
   return { server, phone, laptop }
 }
+
+test('what two tabs answered at the same time is all there, and an untouched list stays as it stands', () => {
+  const seen = { ...START.answers, leaveOut: ['soy', 'milk'], appliances: ['hob', 'oven'] } as MealPlan['answers']
+  const on = (now: object, theirs: object) => answersOn(seen, { ...seen, ...now }, { ...seen, ...theirs })
+  assert.deepEqual(on({ leaveOut: ['egg', 'soy', 'milk'] }, { leaveOut: ['nuts', 'soy', 'milk'], stop: 4 }), { ...seen, leaveOut: ['egg', 'soy', 'milk', 'nuts'], stop: 4 })
+  assert.deepEqual(on({ leaveOut: ['soy'] }, { leaveOut: ['egg', 'soy', 'milk'] }).leaveOut, ['egg', 'soy'], 'taken off here, added there')
+  assert.deepEqual(on({ leaveOut: ['milk', 'soy'] }, {}), seen, 'off and on again')
+  assert.deepEqual(on({ appliances: ['oven'] }, { appliances: ['hob', 'oven', 'grill'], leaveOut: ['soy', 'milk', 'newer'] }), { ...seen, appliances: ['oven', 'grill'], leaveOut: ['soy', 'milk', 'newer'] })
+  assert.deepEqual(on({ leaveOut: ['egg', 'soy', 'milk'] }, { leaveOut: ['soy', 'milk', 'newer'] }).leaveOut, ['egg', 'soy', 'milk', 'newer'], 'an allergen only a newer app knows')
+})
 
 describe('a plan on this device and on the server', () => {
   test('a change made without a connection is there after a restart and goes out later', async () => {

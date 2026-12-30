@@ -129,10 +129,14 @@ describe('the meal plan keeps what a person did', () => {
     await b.addInitScript(() => sessionStorage.setItem('apex.entry-granted.v1', '1'))
     await b.goto(a.url())
     await b.getByRole('heading', { name: words.week }).waitFor()
+    // A person has the tab in front where they tap. The system gives one behind it next to no time.
+    await a.bringToFront()
     await ask(a, words.settings.eat)
+    await b.bringToFront()
     await leavesOut(b, milk)
     await done(b)
     await until(() => saved.some(({ answers }) => answers.leaveOut.includes('milk')))
+    await a.bringToFront()
     // The question was open here all the time, without the milk.
     await a.press(words.choose)
     await a.tick(egg)
@@ -149,6 +153,7 @@ describe('the meal plan keeps what a person did', () => {
     for (const page of [a, b]) await page.evaluate(() => { location.hash = '/meal-plan/shopping' })
     await a.getByRole('checkbox').nth(0).click()
     await until(() => b.getByRole('checkbox').nth(0).isChecked())
+    await b.bringToFront()
     await b.getByRole('checkbox').nth(1).click()
     await until(() => a.getByRole('checkbox').nth(1).isChecked())
     assert.equal(Object.values((await a.record()).bought).flat().length, 2)
@@ -156,6 +161,33 @@ describe('the meal plan keeps what a person did', () => {
     const count = await until(() => true).then(() => a.waitForTimeout(2500)).then(() => saved.length)
     await a.waitForTimeout(2500)
     assert.equal(saved.length, count)
+    assert.deepEqual([...a.errors, ...b.errors], [])
+    await a.context().close()
+  })
+
+  it('keeps what two tabs leave out at the same time', async () => {
+    const { backend, saved } = planBackend(week), a = await open(backend), b = watched(await a.context().newPage())
+    await b.addInitScript(() => sessionStorage.setItem('apex.entry-granted.v1', '1'))
+    await b.goto(a.url())
+    await b.getByRole('heading', { name: words.week }).waitFor()
+    // Here the new week waits until the other tab has saved.
+    await a.evaluate(() => {
+      const send = Worker.prototype.postMessage, held: (() => void)[] = []
+      Worker.prototype.postMessage = function (this: Worker, message: unknown) { held.push(() => send.call(this, message)) } as typeof send
+      Object.assign(window, { goOn: () => { Worker.prototype.postMessage = send; held.forEach((each) => each()) } })
+    })
+    await a.bringToFront()
+    await leavesOut(a, egg)
+    await done(a)
+    await b.bringToFront()
+    await leavesOut(b, milk)
+    await done(b)
+    await until(() => saved.some(({ answers }) => answers.leaveOut.join() === 'milk'))
+    await a.bringToFront()
+    await a.evaluate(() => (window as unknown as { goOn: () => void }).goOn())
+    await until(() => saved.some(({ answers }) => answers.leaveOut.includes('egg')))
+    for (const page of [a, b]) await until(async () => (await page.record()).answers.leaveOut.join() === 'egg,milk')
+    assert.equal(withMilk(saved.at(-1)!), 0)
     assert.deepEqual([...a.errors, ...b.errors], [])
     await a.context().close()
   })
