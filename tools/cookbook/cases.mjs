@@ -1,0 +1,220 @@
+/** Writes shared/cookbook/cases.json: what every public function of the engine gives for the shared cookbook. The iPhone must
+ * give the same. Run it again whenever the engine or the cookbook changes.
+ *
+ *   node tools/cookbook/cases.mjs */
+import { readFileSync, writeFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { alternatives, bend, recommend, tonight } from '../../src/lib/cookbook/day.ts'
+import { canCook, dishFor, isPure, mayEat, sidesFor } from '../../src/lib/cookbook/eater.ts'
+import { goalOf, mealGoal, stillToCome } from '../../src/lib/cookbook/goal.ts'
+import { habit, learnHand, learnSwaps } from '../../src/lib/cookbook/learn.ts'
+import { brokenWeek, countPlate, helpsFor } from '../../src/lib/cookbook/limits.ts'
+import { addDays, daysBetween, dice, inOrder, round } from '../../src/lib/cookbook/numbers.ts'
+import { measure, refitPlate, replaceFood, servePlate, sharePlate, totals, verdict } from '../../src/lib/cookbook/plate.ts'
+import { openPacks, shoppingList } from '../../src/lib/cookbook/shopping.ts'
+import { clearPlan, dayMinutes, fillPlan, keeps } from '../../src/lib/cookbook/week.ts'
+import { mealsOf, newPlan } from './people.mjs'
+
+const file = new URL('../../shared/cookbook/cases.json', import.meta.url)
+const read = (name) => JSON.parse(readFileSync(new URL(`../../shared/cookbook/${name}.json`, import.meta.url)))
+const shared = { foods: read('foods'), dishes: read('dishes'), kitchens: read('kitchens'), steps: {} }
+
+/** A book of a case is the shared cookbook with a few things set. `only` keeps nothing but these dishes. */
+export function bookOf({ foods = {}, dishes = {}, kitchens = [], only } = {}) {
+  return {
+    foods: { ...shared.foods, ...Object.fromEntries(Object.entries(foods).map(([key, set]) => [key, { ...shared.foods[key], ...set }])) },
+    dishes: shared.dishes.filter(({ id }) => !only || only.includes(id)).map((dish) => ({ ...dish, ...dishes[dish.id] })),
+    kitchens: [...kitchens, ...shared.kitchens.filter(({ id }) => !kitchens.some((each) => each.id === id))], steps: {},
+  }
+}
+
+/** A dish or a food is given by its key. */
+export const CALLS = {
+  dice: ({ seed, sides, times }) => { const roll = dice(seed); return Array.from({ length: times }, () => roll(sides)) },
+  addDays: ({ day, by }) => by.map((each) => addDays(day, each)),
+  daysBetween: ({ from, to }) => to.map((each) => daysBetween(from, each)),
+  round: ({ values }) => values.map(round),
+  mealGoal: ({ day, meal, enabled }) => mealGoal(day, meal, enabled),
+  goalOf: ({ day, meal, facts }) => goalOf(day, meal, facts),
+  stillToCome: ({ day, facts }) => facts.meals.filter(({ meal }) => stillToCome(day, meal, facts)).map(({ meal }) => meal),
+  totals: ({ foods }, { book }) => totals(foods, book),
+  verdict: ({ goal, plates }) => plates.map((each) => verdict(each, goal)),
+  servePlate: ({ dish, goal, ...how }, { book, find }) => servePlate(find(dish), goal, { ...how, book }),
+  refitPlate: ({ planned, goal, sides }, { book, find }) => refitPlate(planned, find(planned.dish), goal, { sides, book }),
+  sharePlate: ({ dish, goals, ...how }, { book, find }) => sharePlate(find(dish), goals, { ...how, book }),
+  replaceFood: ({ dish, food, other }, { book, find }) => { const { dish: { foods, contains } } = replaceFood(find(dish), food, other.food ? other : { key: other.key, food: book.foods[other.key] }, book); return { foods, contains } },
+  measure: ({ amounts }, { book }) => amounts.map(([food, grams]) => measure(book.foods[food], grams)),
+  dishFor: ({ dish, answers }, { book, find }) => { const { foods, contains } = dishFor(find(dish), answers, book); return { foods, contains } },
+  isPure: ({ dishes }, { book, find }) => dishes.map((id) => isPure(find(id), book)),
+  mayEat: ({ dishes, answers, hidden }, { book, find }) => dishes.map((id) => mayEat(dishFor(find(id), answers, book), answers, new Set(hidden), book)),
+  canCook: ({ dishes, answers }, { find }) => dishes.map((id) => canCook(find(id), answers)),
+  sidesFor: ({ dish, answers, hidden }, { book, find }) => sidesFor(dishFor(find(dish), answers, book), answers, new Set(hidden), book),
+  countPlate: ({ foods }, { book }) => countPlate(foods, book),
+  brokenWeek: ({ plan, last, facts }, { book }) => brokenWeek(plan, last, facts, book),
+  helpsFor: ({ limits, plan, facts }) => limits.map((limit) => helpsFor(limit, plan, facts)),
+  learnHand: ({ history, plan }) => Object.fromEntries([...learnHand(history, plan)].sort((a, b) => inOrder(a[0], b[0]))),
+  learnSwaps: ({ plan }) => learnSwaps(plan),
+  habit: ({ history, meal }) => habit(history, meal),
+  openPacks: ({ plan, day }, { book }) => openPacks(plan, day, book),
+  shoppingList: ({ plan, from, days }, { book }) => shoppingList(plan, from, days, book),
+  keeps: ({ dishes }, { book, find }) => dishes.map((id) => keeps(find(id), book)),
+  dayMinutes: ({ plan, days }, { book }) => days.map((day) => dayMinutes(plan, day, book)),
+  clearPlan: ({ plan, from }) => clearPlan(plan, from).days,
+  fillPlan: ({ plan, from, days, facts }, { book }) => { const { plan: { days: filled, madeFor }, gaveWay } = fillPlan(plan, from, days, facts, book); return { madeFor, days: filled, gaveWay } },
+  bend: ({ plan, day, eaten, facts }, { book }) => bend(plan, day, eaten, facts, book).days[day],
+  tonight: ({ plan, day, meal, stop, facts, because }, { book }) => tonight(plan, day, meal, stop, facts, book, because),
+  alternatives: ({ plan, day, meal, facts, first }, { book }) => alternatives(plan, day, meal, facts, book).slice(0, first),
+  recommend: ({ plan, day, meal, mood, seen, facts }, { book }) => recommend(plan, day, meal, mood, seen, facts, book),
+}
+
+const short = (value) => typeof value === 'number' ? Number(value.toFixed(4)) + 0 : Array.isArray(value) ? value.map(short)
+  : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).filter(([, each]) => each !== undefined).map(([key, each]) => [key, short(each)])) : value
+export function run({ call, book = 'shared', in: given }, books) {
+  const mine = bookOf(books[book])
+  return short(CALLS[call](given, { book: mine, find: (id) => mine.dishes.find((dish) => dish.id === id) }))
+}
+
+const MAN = { kcal: 2134, protein: 156, carbs: 245, fat: 59 }, WOMAN = { kcal: 1200, protein: 88, carbs: 137, fat: 33 }, BUILDER = { kcal: 3740, protein: 200, carbs: 473, fat: 116 }
+const DINNER = { kcal: 674, protein: 49, carbs: 77, fat: 19 }, SMALL = { kcal: 379, protein: 28, carbs: 43, fat: 10 }, BIG = { kcal: 1181, protein: 63, carbs: 149, fat: 37 }
+const D = ['2027-01-04', '2027-01-05', '2027-01-06', '2027-01-07'], FOUR = ['breakfast', 'lunch', 'snack', 'dinner']
+const facts = (goal, over = {}) => ({ goal, lowest: goal === WOMAN ? 1200 : 1500, meals: mealsOf(), ...over })
+const who = (over = {}) => ({ diet: 'everything', leaveOut: [], kitchens: ['mediterranean'], ...over })
+const plate = (dish, foods, over = {}) => ({ dish, foods, way: 'tailored', ...over })
+const ate = (day, meal, foods, sums = {}) => ({ day, meal, kcal: 0, protein: 0, carbs: 0, fat: 0, ...sums, foods })
+const COUSCOUS = [['couscous_dry', 75], ['sardine_oil', 110], ['chickpeas_tin', 100], ['tomato', 130], ['pepper', 100]]
+
+const books = {
+  packs: { foods: { chickpeas_tin: { pack: { grams: 240, days: 3 } }, greek2: { pack: { grams: 500, days: 5 } }, coconut_milk_light: { pack: { grams: 400, days: 3 } } } },
+  // A few real dishes, one of them with a food that is not pure, and what the tags will say about them.
+  pure: {
+    foods: Object.fromEntries(['cod_raw', 'courgette', 'carrot', 'tomato', 'potato', 'potato_skin', 'olive_oil', 'lemon_juice', 'salt', 'trout_raw', 'cabbage', 'garlic', 'parsley', 'couscous_dry', 'chickpeas_tin', 'pumpkin_seeds',
+      'cucumber', 'sardine_oil', 'rice_cooked', 'greek0', 'greek2', 'mint', 'egg_boiled', 'onion', 'egg', 'mozzarella', 'basil', 'lettuce', 'oats', 'milk', 'banana', 'brazil_nut', 'apple', 'almond', 'fig', 'walnut', 'corn', 'butter',
+      'orange', 'edamame', 'blackeye', 'flocao', 'coriander', 'lime_juice'].map((key) => [key, { pure: true }])),
+    dishes: { FR18: { mood: 'hearty' }, BA121: { mood: 'grill' }, AR122: { mood: 'fresh' }, VB05: { mood: 'fresh' }, IN112: { mood: 'soup' }, BR101: { mood: 'hearty' }, DE135: { mood: 'fresh' }, AR178: { mood: 'sweet' }, BR169: { mood: 'sweet' }, BA28: { mood: 'sweet' }, BR184: { mood: 'savoury' } },
+    kitchens: [{ id: 'pure', region: 'pure', light: ['#e9f7c8', '#7fd18b'], sides: ['potato', 'rice_cooked', 'banana', 'apple', 'orange', 'greek2', 'walnut', 'almond', 'edamame', 'bread'] }],
+    only: ['FR18', 'BA121', 'AR122', 'VB05', 'IN112', 'BR101', 'DE135', 'AR178', 'BR169', 'BA28', 'BR184'],
+  },
+}
+
+/** The questions. What is right about the answers is checked in tests/meal-plan-*.test.ts; here they only have to stay the same. */
+function questions() {
+  const all = [], ask = (name, call, given, book) => all.push({ name, call, ...(book && { book }), in: given })
+  const filled = (plan, from, days, given, book) => fillPlan(plan, from, days, given, bookOf(books[book])).plan
+
+  ask('the number maker', 'dice', { seed: 7, sides: 1000, times: 8 })
+  ask('the number maker with a seed past its range', 'dice', { seed: 4294967296, sides: 6, times: 8 })
+  ask('days over the end of a year and a leap day', 'addDays', { day: '2027-12-30', by: [-1, 0, 2, 61, 791] })
+  ask('days between two days, over the change of the clock', 'daysBetween', { from: '2027-03-27', to: ['2027-03-27', '2027-03-29', '2027-03-01', '2028-03-27'] })
+  ask('a half goes up', 'round', { values: [0.5, 1.5, 2.5, 2.4999, 0] })
+
+  ask('dinner of four meals', 'mealGoal', { day: MAN, meal: 'dinner', enabled: FOUR })
+  ask('the evening block takes the place of a dinner that is off', 'mealGoal', { day: MAN, meal: 'post_workout', enabled: ['breakfast', 'lunch', 'post_workout'] })
+  ask('one meal is the whole day', 'mealGoal', { day: MAN, meal: 'dinner', enabled: ['dinner'] })
+  const trains = facts(MAN, { training: { [D[0]]: '17:30' } })
+  ask('the meal before a workout', 'goalOf', { day: D[0], meal: 'snack', facts: trains })
+  ask('the meal after a workout', 'goalOf', { day: D[0], meal: 'dinner', facts: trains })
+  ask('a day with a goal of its own', 'goalOf', { day: D[1], meal: 'lunch', facts: facts(MAN, { goals: { [D[1]]: BUILDER } }) })
+  ask('what is still to come at five', 'stillToCome', { day: D[0], facts: facts(MAN, { now: '17:00', eaten: [ate(D[0], 'snack', [['apple', 150]])] }) })
+
+  ask('values of a plate, with a food nobody knows', 'totals', { foods: [...COUSCOUS, ['scan:1', 50]] })
+  ask('on the goal, close, cannot', 'verdict', { goal: DINNER, plates: [DINNER, { kcal: 720, protein: 44, carbs: 87, fat: 22 }, { kcal: 750, protein: 42, carbs: 100, fat: 20 }, { kcal: 674, protein: 38, carbs: 77, fat: 19 }] })
+  const sides = ['bread', 'pita', 'banana', 'apple', 'greek2', 'walnut'], tailored = { way: 'tailored', sides }
+  ask('a dish for a man', 'servePlate', { dish: 'ME06', goal: DINNER, ...tailored })
+  ask('the same dish for a small woman', 'servePlate', { dish: 'ME06', goal: SMALL, ...tailored })
+  ask('the same dish for a large man, with something next to it', 'servePlate', { dish: 'ME06', goal: BIG, ...tailored })
+  ask('the original recipe only changes its size', 'servePlate', { dish: 'ME06', goal: DINNER, way: 'original', sides })
+  ask('a stir-fry with rice', 'servePlate', { dish: 'TH08', goal: DINNER, ...tailored })
+  ask('whole eggs', 'servePlate', { dish: 'AR122', goal: DINNER, ...tailored })
+  ask('150 g of chickpeas set by hand', 'servePlate', { dish: 'ME06', goal: DINNER, ...tailored, fixed: { chickpeas_tin: 150 } })
+  ask('fit the rest', 'refitPlate', { planned: plate('ME06', [...COUSCOUS.slice(0, 1), ['sardine_oil', 60], ...COUSCOUS.slice(2)], { hand: ['sardine_oil'] }), goal: DINNER, sides })
+  ask('fit the rest after a food was taken off', 'refitPlate', { planned: plate('ME06', COUSCOUS.filter(([key]) => key !== 'chickpeas_tin'), { hand: ['chickpeas_tin'] }), goal: DINNER, sides })
+  ask('one pot for two', 'sharePlate', { dish: 'ME06', goals: [DINNER, SMALL], ...tailored })
+  ask('no sardines: tuna', 'replaceFood', { dish: 'ME06', food: 'sardine_oil', other: { key: 'tuna' } })
+  ask('no sardines: something scanned, which may hold anything', 'replaceFood', { dish: 'ME06', food: 'sardine_oil', other: { key: 'scan:1', food: { id: 'scan:1', kcal: 180, protein: 24, carbs: 2, fat: 8, salt: 1.1, fibre: 0, source: 'label' } } })
+  ask('kitchen measures', 'measure', { amounts: [['egg', 110], ['egg', 55], ['chickpeas_tin', 120], ['bread', 80], ['olive_oil', 7], ['tomato', 130], ['rice_cooked', 200]] })
+
+  ask('bought chicken gives way to plain breast', 'dishFor', { dish: 'RO103', answers: who({ leaveOut: ['mustard'] }) })
+  ask('and stays for everyone else', 'dishFor', { dish: 'RO103', answers: who() })
+  const some = ['ME06', 'TH08', 'RO103', 'VB05', 'IT107', 'DE135', 'CN107', 'AR122']
+  for (const diet of ['everything', 'no_pork', 'pescatarian', 'vegetarian', 'vegan']) ask(`who eats what: ${diet}`, 'mayEat', { dishes: some, answers: who({ diet }), hidden: [] })
+  ask('several allergens left out at once', 'mayEat', { dishes: some, answers: who({ leaveOut: ['gluten', 'milk', 'soy', 'mustard'] }), hidden: [] })
+  ask('a hidden food', 'mayEat', { dishes: some, answers: who(), hidden: ['tomato'] })
+  ask('a dish that needs an oven', 'canCook', { dishes: ['ME06', 'TH08'], answers: { kitchen: ['kettle', 'hob'] } }, 'oven')
+  books.oven = { dishes: { ME06: { needs: ['kettle'] }, TH08: { needs: ['hob', 'oven'] } } }
+  ask('what lies next to a dish', 'sidesFor', { dish: 'ME06', answers: who(), hidden: ['banana'] })
+  ask('what lies next to a breakfast for a vegan', 'sidesFor', { dish: 'AR178', answers: who({ diet: 'vegan' }), hidden: [] })
+
+  ask('what a plate adds to the limits', 'countPlate', { foods: [['beef_mince_lean_raw', 150], ['oats', 50], ['salmon_raw', 100], ['apple', 150], ['honey', 10], ['bread', 60]] })
+  const salty = newPlan(MAN)
+  for (const day of D) salty.days[day] = { lunch: plate('ME06', [...COUSCOUS, ['soy_sauce', 40]]), dinner: plate('ME06', COUSCOUS) }
+  ask('a week that breaks a lot', 'brokenWeek', { plan: salty, last: D[3], facts: facts(MAN) })
+  ask('what would help', 'helpsFor', { limits: ['protein', 'kcal', 'variety', 'no_dish'], plan: newPlan(MAN, { stop: 0, kitchens: ['pure'], way: 'original', kitchen: ['kettle'] }), facts: { goal: MAN, lowest: 1500, meals: mealsOf('dinner'), hidden: ['egg'] } })
+
+  const rice = newPlan(MAN), log = []
+  for (const day of D) { rice.days[day] = { dinner: plate('TH08', [['rice_cooked', 200], ['chicken_breast_raw', 150]]) }; log.push(ate(day, 'dinner', [['rice_cooked', 140], ['chicken_breast_raw', 150]])) }
+  ask('four times less rice', 'learnHand', { history: log, plan: rice })
+  ask('three times is not enough', 'learnHand', { history: log.slice(1), plan: rice })
+  ask('swapped away twice', 'learnSwaps', { plan: { ...newPlan(MAN), swaps: [{ day: D[0], meal: 'dinner', dish: 'TH08', food: 'coriander' }, { day: D[1], meal: 'lunch', dish: 'ME06', food: 'coriander' }, { day: D[2], meal: 'dinner', dish: 'IT107' }, { day: D[3], meal: 'dinner', dish: 'IT107' }, { day: D[3], meal: 'lunch', dish: 'VB05' }] } })
+  const oats = [0, 1, 2, 3, 4].map((i) => ate(addDays(D[0], i), 'breakfast', [['oats', 60], ['milk', 200 + i]]))
+  ask('the same breakfast five days running', 'habit', { history: oats, meal: 'breakfast' })
+  ask('four days are no habit', 'habit', { history: oats.slice(1), meal: 'breakfast' })
+
+  const shop = newPlan(MAN)
+  shop.days = { [D[0]]: { breakfast: plate('AR178', [['greek2', 280]]), dinner: plate('ME06', COUSCOUS) }, [D[1]]: { lunch: plate('ME06', COUSCOUS, { from: D[0] }), dinner: plate('AR122', [['egg', 165], ['tomato', 160], ['olive_oil', 6]]) }, [D[2]]: { dinner: plate('VB05', [['chickpeas_tin', 130], ['couscous_dry', 60]]) } }
+  ask('half a tin and half a pot', 'openPacks', { plan: shop, day: D[2] }, 'packs')
+  ask('too old to use', 'openPacks', { plan: shop, day: '2027-01-12' }, 'packs')
+  ask('a shopping list', 'shoppingList', { plan: shop, from: D[0], days: 7 }, 'packs')
+
+  ask('how many days a dish keeps', 'keeps', { dishes: ['ME06', 'TH08', 'RO103', 'IT145'] })
+  ask('a pot counts once', 'dayMinutes', { plan: shop, days: D })
+  ask('new answers from tomorrow', 'clearPlan', { plan: { ...shop, days: { ...shop.days, [D[2]]: { lunch: plate('IT107', [['tomato', 200]], { hand: ['tomato'] }), dinner: plate('VB05', [['chickpeas_tin', 130]], { mine: true }), snack: plate('BA28', [['fig', 40]]) } } }, from: D[1] })
+
+  const fill = (name, plan, days, given, book, from = D[0]) => ask(name, 'fillPlan', { plan, from, days, facts: given }, book)
+  fill('two days', newPlan(MAN, { stop: 1, kitchens: ['italian'] }), 2, facts(MAN), 'packs')
+  fill('dinners of a week from two kitchens', newPlan(MAN, { stop: 2, kitchens: ['thai', 'italian'] }), 7, { ...facts(MAN), meals: mealsOf('dinner') })
+  fill('a small woman, vegan', newPlan(WOMAN, { stop: 0, kitchens: ['indian'], diet: 'vegan' }), 2, facts(WOMAN))
+  fill('a large man, gluten, milk and egg left out', newPlan(BUILDER, { stop: 2, kitchens: ['mexican'], leaveOut: ['gluten', 'milk', 'egg'] }), 2, facts(BUILDER))
+  fill('three days, a pot eaten twice', newPlan(MAN, { stop: 2, kitchens: ['romanian'] }, 3), 3, facts(MAN), 'packs')
+  fill('starting at five in the afternoon, with a workout the next day', newPlan(MAN, { stop: 0, kitchens: ['peruvian'] }), 2, facts(MAN, { now: '17:00', training: { [D[1]]: '17:30' } }))
+  fill('everything hidden', newPlan(MAN), 1, facts(MAN, { hidden: Object.keys(books.pure.foods).slice(0, 3) }), 'three')
+  books.three = { only: ['FR18'] }
+  const kept = newPlan(MAN, { stop: 1, kitchens: ['italian'] })
+  kept.days = { [D[0]]: { dinner: plate('no-longer-there', [['tomato', 200]], { mine: true }), lunch: plate('ME06', [...COUSCOUS, ['scan:1', 40]], { mine: true }) } }
+  fill('a dish that is gone, and one with a scanned food', kept, 1, facts(MAN))
+  const small = filled(newPlan(MAN, { stop: 1, kitchens: ['italian'] }), D[0], 2, facts(MAN))
+  fill('the goal moved', small, 1, facts(BUILDER), undefined, D[1])
+  fill('Pure, with few dishes', newPlan(MAN, { stop: 1, kitchens: ['pure', 'italian'] }), 4, { ...facts(MAN), meals: mealsOf('lunch', 'dinner') }, 'pure')
+
+  const day = D[1], now = facts(MAN, { now: '14:00' }), lunch = (by) => ate(day, 'lunch', [], { kcal: 674 * by, protein: 49 * by, carbs: 77 * by, fat: 19 * by })
+  ask('after a bigger lunch', 'bend', { plan: small, day, eaten: [lunch(1.5)], facts: now })
+  ask('after a small lunch', 'bend', { plan: small, day, eaten: [lunch(0.4)], facts: now })
+  ask('a little more moves nothing', 'bend', { plan: small, day, eaten: [lunch(1.1)], facts: now })
+  ask('almost no cooking tonight', 'tonight', { plan: small, day, meal: 'dinner', stop: 0, facts: now })
+  ask('a short night', 'tonight', { plan: small, day, meal: 'dinner', stop: 0, facts: now, because: { kind: 'short_night', minutes: 40 } })
+  ask('the best three to swap to', 'alternatives', { plan: small, day, meal: 'dinner', facts: now, first: 3 })
+
+  const pure = newPlan(MAN, { stop: 1, kitchens: ['pure'] })
+  ask('dishes that are pure', 'isPure', { dishes: ['FR18', 'VB05', 'DE135'] }, 'pure')
+  ask('olive oil in a Pure kitchen', 'dishFor', { dish: 'TH08', answers: who({ kitchens: ['pure'] }) }, 'wok')
+  books.wok = { foods: Object.fromEntries(shared.dishes.find(({ id }) => id === 'TH08').foods.map(([key]) => key).filter((key) => key !== 'oil').concat('olive_oil').map((key) => [key, { pure: true }])) }
+  ask('next to a Pure dish', 'sidesFor', { dish: 'FR18', answers: who({ kitchens: ['pure'] }), hidden: [] }, 'pure')
+  ask('Recommend me: surprise me', 'recommend', { plan: pure, day, meal: 'dinner', seen: [], facts: now }, 'pure')
+  ask('Recommend me: grill, and nothing after it', 'recommend', { plan: pure, day, meal: 'dinner', mood: 'grill', seen: ['BA121'], facts: now }, 'pure')
+  ask('Recommend me: another one, from another stop', 'recommend', { plan: pure, day, meal: 'dinner', seen: ['FR18', 'BA121', 'AR122'], facts: now }, 'pure')
+  ask('Recommend me: a snack', 'recommend', { plan: pure, day, meal: 'snack', mood: 'savoury', seen: [], facts: now }, 'pure')
+  ask('Recommend me: half a tin first', 'recommend', { plan: { ...newPlan(MAN, { stop: 0 }), days: { [D[0]]: { dinner: plate('ME06', [['chickpeas_tin', 120]]) } } }, day, meal: 'dinner', seen: [], facts: now }, 'packs')
+  return all
+}
+
+export function write() {
+  const cases = questions().map((each) => ({ ...each, out: run(each, books) })), line = JSON.stringify
+  const about = 'Written by tools/cookbook/cases.mjs, never by hand. Each case calls one function of the engine with the shared cookbook, or with one of the books here, which is the shared cookbook with a few things set. Numbers may differ by 0.001.'
+  return `{\n"about": ${line(about)},\n"books": {\n${Object.entries(books).map(([name, book]) => `  ${line(name)}: ${line(book)}`).join(',\n')}\n},\n"cases": [\n${cases.map(({ name, call, book, in: given, out }) =>
+    `{ "name": ${line(name)}, "call": ${line(call)},${book ? ` "book": ${line(book)},` : ''}\n  "in": ${line(given)},\n  "out": ${line(out ?? null)} }`).join(',\n')}\n]\n}\n`
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const text = write()
+  writeFileSync(file, text)
+  console.log(JSON.parse(text).cases.length, 'cases,', Math.round(text.length / 1024), 'KB')
+}
