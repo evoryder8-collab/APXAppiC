@@ -5,6 +5,9 @@ export type FoodKind = 'protein' | 'starch' | 'pulse' | 'fat' | 'veg' | 'taste' 
 export const ALLERGENS = ['gluten', 'crustacean', 'egg', 'fish', 'peanut', 'soy', 'milk', 'nuts', 'celery', 'mustard',
   'sesame', 'sulphite', 'lupin', 'mollusc'] as const
 export type Allergen = (typeof ALLERGENS)[number]
+/** Warnings that no answer filters out, in the order they are shown. Their sentences stand in names/<lang>.json. */
+export const CAUTIONS = ['broad_beans', 'blood_thinners', 'grapefruit', 'iodine', 'vitamin_a', 'choking'] as const
+export type Caution = (typeof CAUTIONS)[number]
 export type Diet = 'everything' | 'no_pork' | 'pescatarian' | 'vegetarian' | 'vegan'
 export const APPLIANCES = ['kettle', 'microwave', 'hob', 'oven', 'grill', 'air_fryer', 'rice_cooker', 'blender'] as const
 export type Appliance = (typeof APPLIANCES)[number]
@@ -35,6 +38,7 @@ export type CookbookFood = {
   /** Cooked grams from one gram. */
   cooked?: number
   tags: string[]
+  caution?: Caution
   animal?: boolean
   /** Only stands beside a dish without animal food. */
   plain?: boolean
@@ -61,7 +65,6 @@ export type CookbookDish = {
   contains: string[]
   diet?: 'vegetarian' | 'vegan'
   rennet?: boolean
-  broadBeans?: boolean
   alcohol?: boolean
   mood?: Mood
   needs?: Appliance[]
@@ -98,6 +101,7 @@ export type CookbookWords = {
   tips: Record<string, string[]>
   actions: Record<string, string>
   units: Record<string, [one: string, many: string]>
+  cautions: Record<Caution, string>
 }
 
 /** The words of an action stand in names/<lang>.json. */

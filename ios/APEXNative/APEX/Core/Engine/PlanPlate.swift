@@ -77,9 +77,10 @@ enum PlanPlate {
         return food.step
     }
 
-    /// A pinch stays a pinch: small amounts to the half gram, larger ones to five.
+    /// A pinch stays a pinch: saffron to the tenth of a gram, small amounts to the half gram, larger ones to five.
     private static func pinch(_ grams: Double) -> Double {
-        if grams < 5 { return max(0.5, PlanNumbers.round(grams * 2) / 2) }
+        if grams < 0.5 { return max(0.1, PlanNumbers.round(grams * 10) / 10) }
+        if grams < 5 { return PlanNumbers.round(grams * 2) / 2 }
         return grams < 20 ? PlanNumbers.round(grams) : PlanNumbers.round(grams / 5) * 5
     }
 

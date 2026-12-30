@@ -23,7 +23,7 @@ This is the reference for the iPhone app and the website. Both read the same fil
 
 | File | What |
 |---|---|
-| `shared/cookbook/foods.json` | food key to values per 100 g, unit, tags, pack, source (type `CookbookFood`) |
+| `shared/cookbook/foods.json` | food key to values per 100 g, unit, tags, caution, pack, source (type `CookbookFood`) |
 | `shared/cookbook/dishes.json` | dishes with foods in grams for one portion and their allergens (`CookbookDish`) |
 | `shared/cookbook/steps.json` | dish id to its cooking steps (`CookbookStep[]`). A dish's `needs` follows from them |
 | `shared/cookbook/kitchens.json` | thirty kitchens and Pure, their region, light and what lies next to a dish |
@@ -41,7 +41,7 @@ App languages: en, de, de-CH, es, it, ja, pt, ro, th. The website has en, ro, th
 ## Tags of a food
 
 Allergens: `gluten crustacean egg fish peanut soy milk nuts celery mustard sesame sulphite lupin mollusc`. What it is:
-`meat beef pork fish veg fruit honey alcohol rennet favism`. For the limits: `red` (beef, pork, lamb, goat, veal), `processed`
+`meat beef pork fish veg fruit honey alcohol rennet`. For the limits: `red` (beef, pork, lamb, goat, veal), `processed`
 (ham, sausage, salami, dried meat, sliced turkey), `whole` (whole grain), `oily` (oily fish), `sweet` (its sugar is added or free
 sugar), `ultra` (highly processed). `veg` and `fruit` count towards the 400 g; potatoes, pulses and juice do not.
 
@@ -54,8 +54,12 @@ page says that cheese in a vegetarian dish may be made with calf rennet; the tag
 The name of a dish is true for everyone who gets it. A dish with roast chicken never says that the chicken is bought, because
 some people get plain cooked breast in it, with the reason `plain_chicken`.
 
-`cautions` in the names files are warnings that no answer filters out, one sentence in every language. The screens show
-`broad_beans` at every dish with `broadBeans` and at every plate that holds a food tagged `favism`, also after a swap.
+`caution` on a food is a warning that no answer filters out. Its sentence stands under `cautions` in the names files.
+`broad_beans` (favism), `blood_thinners` (natto), `grapefruit` (also pomelo), `iodine` (kombu, wakame, hijiki and dashi, because
+100 g of the stock hold more iodine than a day needs; a sheet of nori does not count), `vitamin_a` (liver and what is made of it)
+and `choking` (whole nuts, popcorn, sticky rice cakes). `table.cautions(foods)` and `book.cautions(of:)` give those of the foods
+that lie on the plate now, after every swap and with everything that lies next to it, each once and always in the same order. The
+screens show them all. An English `note` never repeats one, because only English readers would see it.
 
 `pack`: grams the shop sells and the days it keeps once open, only for foods bought in a pack that is often left half full:
 tins, yoghurt, cheese, cream, coconut milk, fresh herbs, a cabbage. Not for rice, oil, spices.
@@ -149,8 +153,9 @@ The names are the same in both languages; Swift puts them into enums `PlanPlate`
 - The stop decides how the week is cooked. Almost none: everything put together cold or warm. Quick: a quick dinner,
   the rest almost none. Normal: a normal dinner, five quick lunches. I like cooking: a big dinner, six quick or
   normal lunches, three quick breakfasts.
-- Kitchens: the first one counts most. When it is thin at this stop, the second fills up (`second_kitchen`), and only
-  then dishes from the same region.
+- Kitchens: the first one counts most. When it is thin at this stop, or the limits do not hold with the chosen kitchens alone
+  (mostly the salt of the week, then protein or fibre), the second fills up, then the same region, then the rest. The dish
+  says so (`second_kitchen`). The plate uses the same line when the first kitchen has nothing this person eats at that stop.
 - Cook once, eat twice (`cook_twice`): a dish that serves two or more may return as tomorrow's lunch, never later. The
   minutes count once. Yesterday's pot only counts while the person may still eat all of it: today's answers and hidden foods
   are asked again, for the dish and for every food on that plate.
