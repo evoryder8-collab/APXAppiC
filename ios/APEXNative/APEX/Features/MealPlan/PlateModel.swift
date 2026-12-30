@@ -14,6 +14,8 @@ struct PlateRoom: Sendable {
     let table: PlanTable
     let day: String
     let meal: String
+    /// Whom the table is set for.
+    var eats = PlateEats.myself
     /// The other one, when both eat from one pot.
     var guest: PlanFacts?
     /// The dish of the plan this plate was opened on.
@@ -22,8 +24,8 @@ struct PlateRoom: Sendable {
     func dinner(at stop: Int) -> PlateDinner? {
         if let planned, let dish = table.dish(planned.dish) {
             if dish.stop == stop {
-                let serving = guest == nil ? table.serving(planned, day, meal) : table.serving(dish, day, meal, with: guest)
-                return serving.map { PlateDinner(serving: $0, reasons: planned.why ?? [], more: table.more(at: stop, not: dish.id)) }
+                guard eats == .myself else { return dinner(PlanPlate.changedDish(dish, planned, table.book)) }
+                return table.serving(planned, day, meal).map { PlateDinner(serving: $0, reasons: planned.why ?? [], more: table.more(at: stop, not: dish.id)) }
             }
             if let near = PlanDay.tonight(table.plan, day, meal, stop: stop, table.facts, table.book), let dish = table.dish(near.planned.dish) {
                 return dinner(dish)
@@ -34,7 +36,8 @@ struct PlateRoom: Sendable {
     }
 
     func dinner(_ dish: Cookbook.Dish, because: [MealPlan.Reason] = []) -> PlateDinner {
-        PlateDinner(serving: table.serving(dish, day, meal, with: guest), reasons: because, more: table.more(at: dish.stop, not: dish.id))
+        let serving = table.serving(dish, day, meal, with: guest), chicken = (serving.planned.why ?? []).filter { $0.kind == .plainChicken }
+        return PlateDinner(serving: serving, reasons: because.filter { $0.kind != .plainChicken } + chicken, more: table.more(at: dish.stop, not: dish.id))
     }
 
     /// The meal a dish of the list would be eaten as.
@@ -197,6 +200,7 @@ final class PlateModel {
 
     /// "Take this one tonight": only this one meal of the plan changes.
     func take(_ dish: MealPlan.Dish) {
+        plan.swaps += room?.table.swappedAway(day, meal, dish) ?? []
         plan.days[day, default: [:]][meal] = dish
         save(plan)
     }
@@ -230,10 +234,10 @@ final class PlateModel {
     private func lay() {
         laying?.cancel()
         let (plan, facts, book, day, meal) = (plan, eats == .guest ? theirs : facts, book, day, meal)
-        let guest = eats == .both ? theirs : nil, planned = eats == .guest ? nil : planned, first = stop, old = picked
+        let eats = eats, guest = eats == .both ? theirs : nil, planned = planned, first = stop, old = picked
         laying = Task { [weak self] in
             let room = await Task.detached(priority: .userInitiated) {
-                PlateRoom(table: PlanTable(plan, facts, book), day: day, meal: meal, guest: guest, planned: planned)
+                PlateRoom(table: PlanTable(plan, facts, book), day: day, meal: meal, eats: eats, guest: guest, planned: planned)
             }.value
             if let old {
                 let again = await Task.detached(priority: .userInitiated) { room.dinner(old.dinner.serving.dish, because: old.dinner.reasons) }.value

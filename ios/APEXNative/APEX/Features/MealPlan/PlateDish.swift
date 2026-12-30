@@ -12,7 +12,7 @@ struct PlateDish: View {
 
     /// Another dish than the plan has for this one meal. The plan only takes what was weighed for the person themselves.
     private var other: MealPlan.Dish? {
-        guard model.isSingle, model.eats == .myself, let shown = dinner?.serving.tonight, shown.dish != model.planned?.dish else { return nil }
+        guard model.isSingle, model.eats == .myself, let shown = dinner?.serving.chosen(isTonight: model.isTonight), shown.dish != model.planned?.dish else { return nil }
         return shown
     }
 

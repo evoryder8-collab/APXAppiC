@@ -11,8 +11,8 @@ struct IngredientRow: View {
     let isFixed: Bool
     /// The person set these grams, so "Fit the rest" leaves them alone.
     let isSet: Bool
-    /// The grams follow the person's usual amount.
-    var habit: MealPlan.Reason?
+    /// Why this food is here, or why it has these grams.
+    var why: MealPlan.Reason?
     let isLast: Bool
     let move: (Double) -> Void
     let miss: () -> Void
@@ -35,7 +35,7 @@ struct IngredientRow: View {
                     .background(.white.opacity(0.1), in: Capsule())
                 }
             }
-            if let habit { PlanReasonLine(reason: habit, names: say.words) }
+            if let why { PlanReasonLine(reason: why, names: say.words) }
         }
         .padding(.vertical, 10)
         .frame(minHeight: 60)

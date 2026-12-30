@@ -13,8 +13,8 @@ struct IngredientPage: View {
     var recipes: [MealPlan.Recipe] = []
     let isAdded: Bool
     let changeWay: (MealPlan.Way) -> Void
-    /// After every change, with the food that was swapped away.
-    var changed: ((PlateServing, _ gone: String?) -> Void)?
+    /// After every change.
+    var changed: ((PlateServing) -> Void)?
     let add: (PlateServing) -> Void
     /// Puts the dish into the plan for this one meal.
     var take: ((MealPlan.Dish) -> Void)?
@@ -32,7 +32,7 @@ struct IngredientPage: View {
 
     init(start: PlateServing, table: PlanTable, day: String, meal: String, eats: PlateEats, guest: PlanFacts? = nil, say: PlateSay,
          recipes: [MealPlan.Recipe] = [], isAdded: Bool, changeWay: @escaping (MealPlan.Way) -> Void,
-         changed: ((PlateServing, _ gone: String?) -> Void)? = nil, add: @escaping (PlateServing) -> Void,
+         changed: ((PlateServing) -> Void)? = nil, add: @escaping (PlateServing) -> Void,
          take: ((MealPlan.Dish) -> Void)? = nil, isTonight: Bool = true) {
         (self.start, self.table, self.day, self.meal, self.eats, self.guest) = (start, table, day, meal, eats, guest)
         (self.say, self.recipes, self.isAdded, self.changeWay, self.changed) = (say, recipes, isAdded, changeWay, changed)
@@ -42,7 +42,6 @@ struct IngredientPage: View {
 
     /// A pot for two and a plate that is in the day already show their grams and keep them.
     private var isFixed: Bool { isAdded || now.pot != nil }
-    private var sides: [String] { table.besides(start.dish) }
 
     var body: some View {
         PlatePage(title: say.dish(start.dish, recipes: recipes), kicker: say.meal(meal, for: eats)) {
@@ -87,7 +86,7 @@ struct IngredientPage: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("ingredients-verdict")
             if !now.hand.isEmpty, now.hit != .onGoal, !isFitted, !isAdded {
-                Button(language.text("Fit the rest")) { change(now.fitted(sides), isFitted: true) }
+                Button(language.text("Fit the rest")) { change(now.fitted(table), isFitted: true) }
                     .buttonStyle(PlateChip(isChosen: true))
                     .accessibilityIdentifier("ingredients-fit")
                     .transition(.opacity)
@@ -139,7 +138,7 @@ struct IngredientPage: View {
                 if let food = now.book.foods[each.food] {
                     IngredientRow(
                         name: name(each.food), about: say.about(each.food, food, each.grams), grams: each.grams, say: say, isFixed: isFixed,
-                        isSet: now.hand.contains(each.food), habit: now.learned.contains(each.food) ? .init(kind: .yourHand, food: each.food) : nil,
+                        isSet: now.hand.contains(each.food), why: now.why(each.food),
                         isLast: each.food == portions.last?.food, move: { step(each.food, $0) }, miss: { missing = Missing(food: each.food) }
                     )
                 }
@@ -157,7 +156,7 @@ struct IngredientPage: View {
         let recipe = dish.foods.reduce(0) { $0 + $1.grams }, size = now.foods.filter { !now.sides.contains($0.food) }.reduce(0) { $0 + $1.grams } / max(1, recipe)
         let steps = (table.book.steps[dish.id] ?? []).compactMap { step in
             say.step(step, size: size) { key in
-                let at = now.instead[key] ?? key
+                let at = now.planned.instead?[key] ?? key
                 return on.contains(at) ? name(at) : nil
             }
         }
@@ -203,7 +202,7 @@ struct IngredientPage: View {
                 .accessibilityIdentifier("ingredients-add")
         }
         if let take, others.isEmpty {
-            Button(language.text(isTonight ? "Take this one tonight" : "Take this one")) { take(now.tonight) }
+            Button(language.text(isTonight ? "Take this one tonight" : "Take this one")) { take(now.chosen(isTonight: isTonight)) }
                 .buttonStyle(PlateButton(isMain: false, isWide: true))
                 .accessibilityIdentifier("ingredients-take")
         }
@@ -213,9 +212,9 @@ struct IngredientPage: View {
 
     private func name(_ key: String) -> String { others[key]?.localizedName(language.language) ?? say.words.foods[key] ?? key }
 
-    private func change(_ next: PlateServing, isFitted: Bool = false, gone: String? = nil) {
+    private func change(_ next: PlateServing, isFitted: Bool = false) {
         withAnimation(.snappy(duration: 0.4)) { (now, self.isFitted) = (next, isFitted) }
-        changed?(next, gone)
+        changed?(next)
     }
 
     private func step(_ key: String, _ direction: Double) {
@@ -225,19 +224,18 @@ struct IngredientPage: View {
     private func choose(_ way: MealPlan.Way) {
         guard way != now.way else { return }
         changeWay(way)
-        guard now.pot != nil, let guest else { return change(now.fitted(sides, way: way)) }
+        guard now.pot != nil, let guest else { return change(now.fitted(table, way: way)) }
         change(table.with(way).serving(start.dish, day, meal, with: guest))
     }
 
     private func replace(_ key: String, with found: IngredientMissing.Found) {
         switch found {
-        case .nothing: change(now.without(key, sides), isFitted: true, gone: key)
-        case .food(let other):
-            change(now.taking(other, for: key, sides), isFitted: true, gone: key)
+        case .nothing: change(now.without(key, table), isFitted: true)
+        case .food(let other): change(now.taking(other, for: key, table), isFitted: true)
         case .label(let food, let label):
             let other = food.id.lowercased()
             others[other] = food
-            change(now.taking(other, label: label, for: key, sides), isFitted: true, gone: key)
+            change(now.taking(other, label: label, for: key, table), isFitted: true)
         }
     }
 }

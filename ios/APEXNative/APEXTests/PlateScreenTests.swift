@@ -70,7 +70,7 @@ final class PlateScreenTests: XCTestCase {
         let table = PlanTable(MealPlan(answers: .init(stop: 2, kitchens: ["mediterranean"]), madeFor: Self.facts.goal, seed: 1), Self.facts, book)
         var plan = table.plan
         let dish = try XCTUnwrap(table.dish(at: 2, Self.day, "dinner")).dish
-        plan.days = [Self.day: ["dinner": table.serving(dish, Self.day, "dinner").tonight], "2026-12-31": ["dinner": table.serving(dish, "2026-12-31", "dinner").tonight]]
+        plan.days = [Self.day: ["dinner": table.serving(dish, Self.day, "dinner").chosen()], "2026-12-31": ["dinner": table.serving(dish, "2026-12-31", "dinner").chosen()]]
         let model = await model(.single(day: Self.day, meal: "dinner"), plan)
         XCTAssertEqual(model.shown?.serving.dish.id, dish.id)
         model.move(to: 0)
@@ -78,7 +78,7 @@ final class PlateScreenTests: XCTestCase {
         await laid(model) { $0.shown?.serving.dish.stop == 0 && $0.shown?.serving.dish.kitchen == "thai" }
         model.rest()
         XCTAssertTrue(saved.isEmpty)
-        let easy = try XCTUnwrap(model.shown?.serving.tonight)
+        let easy = try XCTUnwrap(model.shown?.serving.chosen())
         model.take(easy)
         let kept = try XCTUnwrap(saved.last)
         XCTAssertEqual(kept.days[Self.day]?["dinner"]?.dish, easy.dish)
@@ -194,26 +194,26 @@ final class PlateScreenTests: XCTestCase {
 
     func testAChangeInTheWeekIsKeptAndTwoSwapsAreRemembered() throws {
         let table = PlanTable(MealPlan(answers: .init(kitchens: ["mediterranean"]), madeFor: Self.facts.goal, seed: 1), Self.facts, book)
-        let serving = table.serving(try XCTUnwrap(table.dish(at: 0, Self.day, "dinner")).dish, Self.day, "dinner"), key = try XCTUnwrap(serving.foods.first?.food)
+        let planned = table.serving(try XCTUnwrap(table.dish(at: 0, Self.day, "dinner")).dish, Self.day, "dinner").chosen()
+        let serving = try XCTUnwrap(table.serving(planned, Self.day, "dinner")), key = try XCTUnwrap(serving.foods.first?.food)
         var plan = table.plan
-        plan.days[Self.day] = ["dinner": serving.tonight]
-        plan.days[Self.day]?["dinner"]?.mine = true
+        plan.days[Self.day] = ["dinner": planned]
 
         let more = try XCTUnwrap(serving.moved(key, by: 1))
-        IngredientSheet.put(more, gone: nil, Self.day, "dinner", into: &plan, book)
+        IngredientSheet.put(more, Self.day, "dinner", into: &plan, Self.facts, book)
         XCTAssertEqual(plan.days[Self.day]?["dinner"]?.foods, more.foods)
         XCTAssertEqual(plan.days[Self.day]?["dinner"]?.hand, [key])
         XCTAssertEqual(plan.days[Self.day]?["dinner"]?.mine, true)
         XCTAssertTrue(plan.swaps.isEmpty)
 
-        IngredientSheet.put(serving.without(key, []), gone: key, Self.day, "dinner", into: &plan, book)
+        IngredientSheet.put(serving.without(key, table), Self.day, "dinner", into: &plan, Self.facts, book)
         XCTAssertEqual(plan.swaps.map(\.food), [key])
 
         // A scanned food is in no cookbook, and a plan with it could not be read on another phone.
-        var scanned = serving
-        scanned.foods.append(.init("4000000000000", 100))
-        let kept = plan
-        IngredientSheet.put(scanned, gone: key, Self.day, "dinner", into: &plan, book)
+        let label = PlanPlate.OtherFood(kcal: 350, protein: 12, carbs: 70, fat: 2, salt: 0, fibre: 0, source: "open_food_facts"), kept = plan
+        let scanned = serving.taking("4000000000000", label: label, for: key, table)
+        XCTAssertNotNil(scanned.grams("4000000000000"))
+        IngredientSheet.put(scanned, Self.day, "dinner", into: &plan, Self.facts, book)
         XCTAssertEqual(plan, kept)
     }
 
@@ -256,10 +256,10 @@ final class PlateScreenTests: XCTestCase {
         let table = PlanTable(MealPlan(answers: .init(kitchens: ["mediterranean"]), madeFor: Self.facts.goal, seed: 1), Self.facts, book)
         func isBean(_ food: String) -> Bool { book.foods[food]?.tags.contains("favism") == true }
         let dish = try XCTUnwrap(book.dishes.first { $0.foods.filter { isBean($0.food) }.count == 1 }), bean = try XCTUnwrap(dish.foods.first { isBean($0.food) }).food
-        let with = table.serving(dish, Self.day, "dinner"), without = with.taking("chickpeas_tin", for: bean, [])
+        let with = table.serving(dish, Self.day, "dinner"), without = with.taking("chickpeas_tin", for: bean, table)
         XCTAssertEqual(say.cautions(with), ["Not with favism."])
         XCTAssertEqual(say.cautions(without), [], "Swapped out, it takes its caution away")
-        XCTAssertEqual(say.cautions(without.taking(bean, for: "chickpeas_tin", [])), ["Not with favism."], "Swapped in, it brings it")
+        XCTAssertEqual(say.cautions(without.taking(bean, for: "chickpeas_tin", table)), ["Not with favism."], "Swapped in, it brings it")
     }
 
     /// Fails while a stand-in for `cautions(of:)` hides some of them.
@@ -278,6 +278,8 @@ final class PlateScreenTests: XCTestCase {
         let plain = table(["celery"]).serving(try XCTUnwrap(table(["celery"]).dish(bought.id)), Self.day, "dinner")
         XCTAssertNil(plain.grams("rot_breast"))
         XCTAssertFalse(plain.isAsWritten(book))
+        XCTAssertEqual(plain.why("chicken_breast_cooked")?.kind, .plainChicken)
+        XCTAssertEqual(plain.chosen().why?.map(\.kind), [.tonightOnly, .plainChicken])
     }
 }
 

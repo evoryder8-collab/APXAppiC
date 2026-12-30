@@ -101,7 +101,7 @@ final class PlateServingTests: XCTestCase {
         XCTAssertGreaterThan(now.foods[0].grams, start.foods[0].grams)
         XCTAssertEqual(Array(now.foods.dropFirst()), Array(start.foods.dropFirst()))
         XCTAssertEqual(now.hand, [key])
-        let fitted = now.fitted(table.besides(now.dish))
+        let fitted = now.fitted(table)
         XCTAssertEqual(fitted.grams(key), now.grams(key))
         XCTAssertLessThan(abs(fitted.totals.kcal - start.goal.kcal), abs(now.totals.kcal - start.goal.kcal))
     }
@@ -116,20 +116,21 @@ final class PlateServingTests: XCTestCase {
     }
 
     func testAFoodSomeoneDoesNotHaveIsLeftOutOrReplaced() throws {
-        let table = table(), start = try dinner(table), sides = table.besides(start.dish)
+        let table = table(), start = try dinner(table)
         let fish = try XCTUnwrap(start.foods.map(\.food).first { book.foods[$0]?.tags.contains("fish") == true })
-        let without = start.without(fish, sides)
+        let without = start.without(fish, table)
         XCTAssertNil(without.grams(fish))
-        XCTAssertNil(without.fitted(sides).grams(fish), "Fitting again must not bring it back")
+        XCTAssertNil(without.fitted(table).grams(fish), "Fitting again must not bring it back")
 
         let others = table.standIns(for: fish, in: start)
         XCTAssertEqual(others.count, 5)
         XCTAssertTrue(others.allSatisfy { book.foods[$0]?.kind == .protein && start.grams($0) == nil })
-        let instead = start.taking(others[0], for: fish, sides)
+        let instead = start.taking(others[0], for: fish, table)
         XCTAssertNotNil(instead.grams(others[0]))
         XCTAssertNil(instead.grams(fish))
         XCTAssertEqual(instead.totals.protein, start.totals.protein, accuracy: start.goal.protein * 0.2)
-        XCTAssertEqual(instead.taking(others[1], for: others[0], sides).instead, [fish: others[1]], "The steps name what is there in the end")
+        XCTAssertEqual(instead.taking(others[1], for: others[0], table).planned.instead, [fish: others[1]], "The steps name what is there in the end")
+        XCTAssertNil(instead.fitted(table, way: .original).grams(fish), "The other way must not bring it back either")
         let vegan = self.table(["mediterranean"], .vegan)
         XCTAssertFalse(vegan.standIns(for: fish, in: try dinner(vegan)).contains { book.foods[$0]?.animal == true })
     }
@@ -138,7 +139,7 @@ final class PlateServingTests: XCTestCase {
         let table = table(), words = try XCTUnwrap(Cookbook.words(.english)), start = try dinner(table), key = start.foods[0].food
         var row = Food(id: UUID().uuidString.lowercased(), ownerUserID: nil, name: "From the shelf", namesI18n: [:], source: "open_food_facts",
                        nutritionBasis: "per_100g", preparationState: "as_sold", kcal100: 350, protein100: 12, carbs100: 70, fat100: 2, confidence: "complete")
-        let label = try XCTUnwrap(PlanPlate.OtherFood(row)), now = start.taking(row.id, label: label, for: key, table.besides(start.dish))
+        let label = try XCTUnwrap(PlanPlate.OtherFood(row)), now = start.taking(row.id, label: label, for: key, table)
         XCTAssertNotNil(now.grams(row.id))
         let items = book.items(now.foods, words, others: [row])
         XCTAssertEqual(items.count, now.foods.count)
@@ -163,12 +164,13 @@ final class PlateServingTests: XCTestCase {
 
     func testADishForTonightComesBackWithExactlyTheGramsItWasGiven() throws {
         let table = table(), start = try dinner(table, 1), now = try XCTUnwrap(start.moved(start.foods[0].food, by: 1))
-        let back = try XCTUnwrap(table.serving(now.tonight, Self.day, "dinner"))
+        let back = try XCTUnwrap(table.serving(now.chosen(), Self.day, "dinner"))
         XCTAssertEqual(back.foods, now.foods)
         XCTAssertEqual(back.sides, now.sides)
         XCTAssertEqual(back.hand, now.hand)
         XCTAssertEqual(back.totals, now.totals)
-        XCTAssertEqual(now.tonight.mine, true)
-        XCTAssertEqual(now.tonight.why, [.init(kind: .tonightOnly)])
+        XCTAssertEqual(now.chosen().mine, true)
+        XCTAssertEqual(now.chosen().why, [.init(kind: .tonightOnly)])
+        XCTAssertNil(now.chosen(isTonight: false).why, "Thursday's lunch is not tonight")
     }
 }

@@ -23,7 +23,7 @@ struct IngredientSheet: View {
                     IngredientPage(
                         start: opened.serving, table: opened.table, day: day, meal: meal, eats: .myself, say: PlateSay(words: words), recipes: plan.recipes,
                         isAdded: isAdded, changeWay: { way in keep { $0.answers.way = way } },
-                        changed: { serving, gone in keep { Self.put(serving, gone: gone, day, meal, into: &$0, book) } },
+                        changed: { serving in keep { Self.put(serving, day, meal, into: &$0, facts, book) } },
                         add: { serving in
                             log(serving.mine, meal)
                             isAdded = true
@@ -52,13 +52,14 @@ struct IngredientSheet: View {
     }
 
     /// Writes a changed plate back. The plan holds foods of the cookbook only, so one with a searched or scanned food stays out of it.
-    /// `gone` is the food that was swapped away: twice, and it stops coming.
-    static func put(_ serving: PlateServing, gone: String?, _ day: String, _ meal: String, into plan: inout MealPlan, _ book: Cookbook) {
-        guard var dish = plan.days[day]?[meal], serving.foods.allSatisfy({ book.foods[$0.food] != nil }) else { return }
-        (dish.foods, dish.way) = (serving.foods, serving.way)
-        dish.sides = serving.sides.isEmpty ? nil : serving.sides
-        dish.hand = serving.hand.isEmpty ? nil : serving.hand
-        plan.days[day]?[meal] = dish
-        if let gone { plan.swaps.append(.init(day: day, meal: meal, dish: dish.dish, food: gone)) }
+    /// A food that was swapped away is remembered: twice, and it stops coming.
+    static func put(_ serving: PlateServing, _ day: String, _ meal: String, into plan: inout MealPlan, _ facts: PlanFacts, _ book: Cookbook) {
+        let next = serving.planned
+        guard let before = plan.days[day]?[meal], before.dish == next.dish, next.foods.allSatisfy({ book.foods[$0.food] != nil }) else { return }
+        // Setting a table takes a moment, and a step of some grams swaps nothing away.
+        if before.instead != next.instead || PlanPlate.takenOff(before) != PlanPlate.takenOff(next) {
+            plan.swaps += PlanTable(plan, facts, book).swappedAway(day, meal, next)
+        }
+        plan.days[day]?[meal] = next
     }
 }
