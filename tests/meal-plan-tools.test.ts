@@ -5,8 +5,8 @@ import { alternatives, recommend, tonight } from '../src/lib/cookbook/day.ts'
 import type { PlanFacts } from '../src/lib/cookbook/goal.ts'
 import { dishAt, moreAt } from '../src/lib/cookbook/serving.ts'
 import { setTable } from '../src/lib/cookbook/table.ts'
-import { inKitchen, lacks } from '../src/lib/cookbook/tools.ts'
-import { MOODS, type Appliance, type Cookbook, type PlanAnswers, type Stop } from '../src/lib/cookbook/types.ts'
+import { inKitchen, isOvernight, lacks, stepsFor } from '../src/lib/cookbook/tools.ts'
+import { MOODS, type Appliance, type Cookbook, type CookbookStep, type PlanAnswers, type Stop } from '../src/lib/cookbook/types.ts'
 import { fillPlan } from '../src/lib/cookbook/week.ts'
 import { dayOf, mealsOf, newPlan } from '../tools/cookbook/people.mjs'
 
@@ -89,4 +89,24 @@ test('what the app chooses by itself can always be cooked, and a dish the person
   const picked = { dish: 'IT20', foods: dish('IT20').foods, mine: true as const }
   const plan = { ...planFor({ appliances: less('oven') }), days: { [first]: { dinner: picked } } }
   assert.equal(fillPlan(plan, first, 1, facts, book).plan.days[first].dinner!.dish, 'IT20')
+})
+
+test('the steps are those of this plate: its foods, its water, and nothing soaks that need not', () => {
+  const stew = { ...book.dishes[0], id: 'stew', foods: [['chickpea_dry', 60], ['chicken_breast_raw', 140]] as [string, number][] }
+  const steps: CookbookStep[] = [['soak_overnight', ['chickpea_dry']], ['fry', ['chicken_breast_raw'], 8], ['add_water', [], 200], ['simmer', ['chickpea_dry', 'chicken_breast_raw'], 60], ['rest', [], 5]]
+  const { foods } = stew, on = (planned: Parameters<typeof stepsFor>[1]) => stepsFor(stew, planned, { foods: book.foods, steps: { stew: steps } })
+  assert.deepEqual(on({ foods }), steps)
+  assert.deepEqual(on({ foods: [['chickpea_dry', 90], ['chicken_breast_raw', 210], ['apple', 150]], sides: ['apple'] })[2], ['add_water', [], 300], 'half as much again on the plate, and the apple next to it takes no water')
+  assert.deepEqual(on({ foods: [['chickpea_dry', 1]] }).find(([action]) => action === 'add_water'), ['add_water', [], 10], 'never nothing')
+  const tin = on({ foods: [['chickpeas_tin', 150], foods[1]], instead: { chickpea_dry: 'chickpeas_tin' } })
+  assert.deepEqual(tin.map(([action, named]) => [action, named]), [['fry', ['chicken_breast_raw']], ['add_water', []], ['simmer', ['chickpeas_tin', 'chicken_breast_raw']], ['rest', []]], 'nobody soaks a tin')
+  const other = on({ foods: [['black_beans_dry', 60], foods[1]], instead: { chickpea_dry: 'black_beans_dry' } })
+  assert.deepEqual(other[0], ['soak_overnight', ['black_beans_dry']], 'other dry beans need the water too')
+  assert.deepEqual(on({ foods: [foods[1]] }).map(([action]) => action), ['fry', 'add_water', 'simmer', 'rest'], 'a step goes with its food, and one that names no food stays')
+  assert.deepEqual([on({ foods }), other, tin, on({ foods: [foods[1]] })].map(isOvernight), [true, true, false, false])
+  assert.deepEqual(on({ foods: [['tofu', 200]], instead: { chickpea_dry: 'tofu', chicken_breast_raw: 'tofu' } }).at(-2), ['simmer', ['tofu'], 60], 'one food in the place of two is named once')
+})
+
+test('a dish says that it needs the night when its steps do', () => {
+  for (const each of book.dishes) assert.equal(isOvernight(stepsFor(each, each, book)), !!each.ahead, each.id)
 })

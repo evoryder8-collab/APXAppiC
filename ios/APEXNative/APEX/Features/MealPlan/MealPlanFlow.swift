@@ -309,7 +309,7 @@ enum MealPlanFlow {
     // MARK: - The evening before
 
     struct Ahead: Equatable, Sendable {
-        enum What: Sendable { case soak, marinate, start }
+        enum What: String, Sendable { case soak, marinate, start }
         let dish: String
         let what: What
         /// Keys of the foods that go into water or into the marinade.
@@ -317,20 +317,17 @@ enum MealPlanFlow {
     }
 
     /// What tomorrow's dishes need tonight.
-    static func ahead(_ plan: MealPlan, today: String, _ facts: PlanFacts, _ book: Cookbook) -> [Ahead] {
+    static func aheadOf(_ plan: MealPlan, today: String, _ facts: PlanFacts, _ book: Cookbook) -> [Ahead] {
         let tomorrow = PlanNumbers.addDays(today, 1)
         return meals(plan, tomorrow, facts).compactMap { spot in
             guard let planned = plan.days[tomorrow]?[spot.meal], planned.from == nil,
-                  let dish = book.dishes.first(where: { $0.id == planned.dish }), dish.ahead == true else { return nil }
-            let step = (book.steps[dish.id] ?? []).first { ["soak_overnight", "marinate_overnight"].contains($0.action) }
-            guard let step, !step.foods.isEmpty else { return Ahead(dish: dish.id, what: .start, foods: []) }
-            let off = PlanPlate.takenOff(planned), isSoak = step.action == "soak_overnight"
-            let foods = step.foods.compactMap { key -> String? in
-                let now = planned.instead?[key] ?? key
-                // Beans from a tin in the place of dry ones need no water.
-                return off.contains(now) || (isSoak && now != key && book.foods[now]?.state != "dry") ? nil : now
+                  let dish = PlanTools.cooked(planned.dish, plan, book) else { return nil }
+            let steps = PlanTools.stepsFor(dish, planned, book)
+            guard PlanTools.isOvernight(steps) else { return nil }
+            guard let step = steps.first(where: { $0.action.hasSuffix("_overnight") }), !step.foods.isEmpty else {
+                return Ahead(dish: dish.id, what: .start, foods: [])
             }
-            return foods.isEmpty ? nil : Ahead(dish: dish.id, what: isSoak ? .soak : .marinate, foods: foods)
+            return Ahead(dish: dish.id, what: step.action == "soak_overnight" ? .soak : .marinate, foods: step.foods)
         }
     }
 

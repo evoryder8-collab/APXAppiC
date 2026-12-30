@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import { alternatives, bend, recommend, tonight } from '../../src/lib/cookbook/day.ts'
 import { dishFor, isPure, keeps, mayEat, sidesFor } from '../../src/lib/cookbook/eater.ts'
 import { foodFinder } from '../../src/lib/cookbook/finder.ts'
-import { knowing, lineInTheWay, withRecipe } from '../../src/lib/cookbook/flow.ts'
+import { aheadOf, knowing, lineInTheWay, withRecipe } from '../../src/lib/cookbook/flow.ts'
 import { goalOf, mealGoal, stillToCome } from '../../src/lib/cookbook/goal.ts'
 import { eatAlong } from '../../src/lib/cookbook/guest.ts'
 import { habit, learnHand, learnSwaps } from '../../src/lib/cookbook/learn.ts'
@@ -16,7 +16,7 @@ import { addDays, daysBetween, dice, inOrder, round } from '../../src/lib/cookbo
 import { measure, replaceFood, servePlate, sharePlate, totals, verdict } from '../../src/lib/cookbook/plate.ts'
 import { openPacks, shoppingList } from '../../src/lib/cookbook/shopping.ts'
 import { ownDish, putInstead, setTable, swappedAway, takeOff, weighAgain } from '../../src/lib/cookbook/table.ts'
-import { inKitchen, keepsDishes, lacks } from '../../src/lib/cookbook/tools.ts'
+import { inKitchen, isOvernight, keepsDishes, lacks, stepsFor } from '../../src/lib/cookbook/tools.ts'
 import { ALLERGENS } from '../../src/lib/cookbook/types.ts'
 import { clearPlan, dayMinutes, fillPlan } from '../../src/lib/cookbook/week.ts'
 import { mealsOf, newPlan } from './people.mjs'
@@ -68,6 +68,14 @@ export const CALLS = {
       minutes: sum(({ steps = [] }) => steps.reduce((total, [, , minutes, degrees]) => total + (minutes ?? 0) + (degrees ?? 0), 0)),
     }
   },
+  stepsFor: ({ dish, plates }, { book, find }) => plates.map((planned) => stepsFor(find(dish), planned, book)),
+  /** The steps of the whole cookbook with every plate `by` times the recipe and some foods replaced. */
+  allSteps: ({ by, instead }, { book }) => {
+    const all = book.dishes.map((dish) => stepsFor(dish, { foods: dish.foods.map(([food, grams]) => [instead[food] ?? food, grams * by]), instead }, book)), lines = all.flat(), actions = {}
+    for (const [action] of lines) actions[action] = (actions[action] ?? 0) + 1
+    return { actions, foods: lines.reduce((sum, [, foods]) => sum + foods.length, 0), water: lines.reduce((sum, [action, , ml]) => sum + (action === 'add_water' ? ml : 0), 0), nights: all.filter(isOvernight).length }
+  },
+  aheadOf: ({ plan, today, facts }, { book }) => aheadOf(plan, today, facts, book),
   keepsDishes: ({ before, after }) => after.map((each) => keepsDishes(before, each)),
   eatAlong: ({ guests }) => eatAlong(guests).map(({ name }) => name),
   sidesFor: ({ dish, answers, hidden }, { book, find }) => sidesFor(dishFor(find(dish), answers, book), answers, new Set(hidden), book),
@@ -205,6 +213,24 @@ function questions() {
   kitchen('whoever lacks the stove is not told to get a kettle', ['JP01', 'PU072', 'IT20'])
   for (const [name, ...appliances] of [['no microwave', 'blender', 'hob', 'kettle', 'oven'], ['no oven', 'air_fryer', 'blender', 'hob', 'kettle', 'microwave'],
     ['no stove', 'grill', 'kettle', 'microwave', 'rice_cooker'], ['nothing but an oven', 'oven'], ['nothing at all']]) ask(`the whole cookbook with ${name}`, 'allInKitchen', { appliances })
+  const foodsOf = (id) => shared.dishes.find((dish) => dish.id === id).foods, sized = (foods, by) => foods.map(([key, grams]) => [key, grams * by])
+  /** The plate of a dish with other foods in the place of some, or with nothing there. */
+  const other = (id, instead) => ({ foods: foodsOf(id).flatMap(([key, grams]) => instead[key] === null ? [] : [[instead[key] ?? key, grams]]), instead: Object.fromEntries(Object.entries(instead).filter(([, now]) => now)) })
+  const plates = (name, dish, ...all) => ask(name, 'stepsFor', { dish, plates: all })
+  plates('the water follows the plate, and an apple next to it takes none', 'US166', { foods: foodsOf('US166') }, { foods: sized(foodsOf('US166'), 0.45) }, { foods: [...sized(foodsOf('US166'), 2), ['apple', 150]] },
+    { foods: [...foodsOf('US166').filter(([key]) => key !== 'apple'), ['banana', 120]], sides: ['banana'] }, { foods: [['white_beans_dry', 1]] })
+  plates('no tin is soaked, other dry beans are, and none at all need no line', 'AR164', other('AR164', { chickpea_dry: 'chickpeas_tin' }), other('AR164', { chickpea_dry: 'black_beans_dry' }), other('AR164', { chickpea_dry: null }), other('AR164', { chickpea_dry: '00000000-0000-4000-8000-0000000000aa' }))
+  plates('bread soaks in the place of bread, and one food in the place of two is named once', 'FR04', other('FR04', { bread: 'roll' }), other('FR04', { milk: 'coconut_milk', egg: 'coconut_milk' }), other('FR04', { bread: null, egg: null, milk: null }))
+  plates('fresh mushrooms do not lie in water overnight', 'CN105', other('CN105', { wood_ear_c: 'mushroom' }), other('CN105', { yuba_dry: 'tofu' }), other('CN105', { yuba_dry: 'tofu', wood_ear_c: 'mushroom' }))
+  ask('the steps of the whole cookbook', 'allSteps', { by: 1, instead: {} })
+  ask('the steps of the whole cookbook for a small plate, with tins and other beans', 'allSteps', { by: 0.37, instead: { chickpea_dry: 'chickpeas_tin', white_beans_dry: 'black_beans_dry', bread: 'roll', rice_dry: 'rice_cooked', milk: 'coconut_milk' } })
+  const evening = (name, dish, planned, over) => ask(name, 'aheadOf', { plan: { ...newPlan(MAN, over), days: { [D[1]]: { lunch: plate('ME06', COUSCOUS), dinner: plate(dish, foodsOf(dish), planned) } } }, today: D[0], facts: facts(MAN) })
+  evening('beans go into water tonight', 'AR164')
+  evening('a tin does not', 'AR164', other('AR164', { chickpea_dry: 'chickpeas_tin' }))
+  evening('nor does the second half of a pot', 'AR164', { from: D[0] })
+  evening('meat goes into its marinade, whatever meat it is', 'BA148', other('BA148', { beef_ragout_raw: 'pork_shoulder_raw' }))
+  evening('six hours in the fridge start tonight', 'AR155')
+  evening('and nothing does once the chicken is off the plate', 'AR155', other('AR155', { chicken_breast_raw: null }))
   const before = newPlan(MAN, { kitchens: ['italian'], appliances: ['microwave', 'hob'] }).answers
   ask('which answers leave the week as it is', 'keepsDishes', { before, after: [
     before, { ...before, appliances: ['oven', 'hob', 'microwave'] }, { ...before, way: 'original' }, { ...before, appliances: ['hob'] }, { ...before, appliances: ['hob', 'oven', 'air_fryer'] },

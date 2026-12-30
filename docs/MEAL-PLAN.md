@@ -110,6 +110,12 @@ poured away afterwards (pasta, potatoes, dumplings) has no such step, nor has `c
 `soak_overnight` and `marinate_overnight` have no minutes, and `wait` leaves the night out. A dish with one of them, or
 with any step of five hours and more, carries `ahead: true`, so the evening before can say so.
 
+`stepsFor(dish, planned, book)` (`tools.ts`, `PlanTools.swift`) gives the steps of one plate, and every page takes them from there.
+The food that stands in `instead` is named, a step goes when all its foods are gone, and one without foods stays. Water is the recipe's
+times the grams on the plate, without what lies next to it, over the grams of the recipe: rounded to 10 ml, never 0. For two plates out of
+one pot it counts both. A food in the place of a dry one is only soaked when it is dry too, so nobody soaks a tin. Whether a meal needs the
+evening before (`isOvernight`, `aheadOf`) follows from these steps, not from `ahead`.
+
 Every raw animal food must be in a step that cooks it through. The few dishes eaten raw carry `raw: true`, and the
 app says so. Foods that only need opening have no step of their own.
 

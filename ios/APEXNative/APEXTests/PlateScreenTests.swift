@@ -216,14 +216,16 @@ final class PlateScreenTests: XCTestCase {
         XCTAssertEqual(try say(.english).time(251), "4 h 30 min")
     }
 
-    func testEverySwitchedStepStillNamesWhatIsOnThePlate() throws {
+    func testEveryStepNamesWhatIsOnThePlate() throws {
         let say = try say(.english)
         for dish in book.dishes where dish.photo != nil {
-            for step in book.steps[dish.id] ?? [] where !step.foods.isEmpty {
-                XCTAssertNil(say.step(step, size: 1) { _ in nil }, "A step without its foods is left out")
-                XCTAssertNotNil(say.step(step, size: 1) { say.words.foods[$0] }, dish.id)
+            for step in book.steps[dish.id] ?? [] {
+                let line = say.step(step) { say.words.foods[$0] ?? "?" }
+                XCTAssertFalse(line.isEmpty || line.contains("?") || line.contains("_"), "\(dish.id): \(line)")
             }
         }
+        let water = Cookbook.Step(action: "add_water", foods: [], minutes: 240)
+        XCTAssertTrue(say.step(water) { $0 }.hasSuffix("240\u{A0}ml"), "Water is an amount, not minutes")
     }
 
     func testAnotherToolHasWordsForItsStepsAndNoNoteAboutTheOven() throws {
@@ -233,9 +235,7 @@ final class PlateScreenTests: XCTestCase {
         }
         let poor = table(["air_fryer", "hob"]), rich = table(Cookbook.appliances), other = poor.offered.filter { $0.madeWith != nil }
         XCTAssertGreaterThan(other.count, 100)
-        for step in other.flatMap({ PlanTools.steps(of: $0, book) }) {
-            XCTAssertNotNil(say.step(step, size: 1) { say.words.foods[$0] }, step.action)
-        }
+        for step in other.flatMap({ $0.steps ?? [] }) { XCTAssertNotNil(say.words.actions[step.action], step.action) }
         let baked = try XCTUnwrap(other.first { $0.madeWith?["oven"] != nil && $0.note?.lowercased().contains("oven") == true })
         XCTAssertFalse(poor.serving(baked, Self.day, "dinner").isAsWritten(book))
         XCTAssertTrue(rich.serving(try XCTUnwrap(rich.dish(baked.id)), Self.day, "dinner").isAsWritten(book))

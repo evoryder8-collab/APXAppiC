@@ -10,7 +10,7 @@ import { addDays, daysBetween, inOrder, minuteOfDay } from './numbers.ts'
 import { guestFacts, otherFood } from './serving.ts'
 import { MEALS } from './shopping.ts'
 import { ownDish, setTable, swappedAway, weighAgain } from './table.ts'
-import { cookedAt, keepsDishes } from './tools.ts'
+import { cookedAt, isOvernight, keepsDishes, stepsFor } from './tools.ts'
 import { ANYTHING, type Cookbook, type CookbookWords, type MealPlan, type OwnRecipe, type PlanAnswers, type PlanMeal, type PlannedDish } from './types.ts'
 import { clearPlan, fillPlan } from './week.ts'
 
@@ -274,14 +274,12 @@ export type Ahead = { dish: string; what: 'soak' | 'marinate' | 'start'; foods: 
 export function aheadOf(plan: MealPlan, today: string, facts: PlanFacts, book: Cookbook): Ahead[] {
   const tomorrow = addDays(today, 1)
   return mealsOn(plan, tomorrow, facts).flatMap((meal): Ahead[] => {
-    const planned = plan.days[tomorrow][meal]!, dish = book.dishes.find(({ id }) => id === planned.dish)
-    if (planned.from || !dish?.ahead) return []
-    const [action, named] = (book.steps[dish.id] ?? []).find(([each]) => each === 'soak_overnight' || each === 'marinate_overnight') ?? []
-    if (!named?.length) return [{ dish: dish.id, what: 'start', foods: [] }]
-    // Beans from a tin in the place of dry ones need no water. A marinade takes whatever meat is there.
-    const isSoaked = action === 'soak_overnight', foods = named.map((key) => planned.instead?.[key] ?? key)
-      .filter((key, at) => planned.foods.some(([on]) => on === key) && (!isSoaked || key === named[at] || book.foods[key]?.state === 'dry'))
-    return foods.length ? [{ dish: dish.id, what: isSoaked ? 'soak' : 'marinate', foods }] : []
+    const planned = plan.days[tomorrow][meal]!, dish = cookedAt(planned.dish, plan, book)
+    if (planned.from || !dish) return []
+    const steps = stepsFor(dish, planned, book)
+    if (!isOvernight(steps)) return []
+    const [action, foods = []] = steps.find(([each]) => each.endsWith('_overnight')) ?? []
+    return [{ dish: dish.id, what: !foods.length ? 'start' : action === 'soak_overnight' ? 'soak' : 'marinate', foods }]
   })
 }
 

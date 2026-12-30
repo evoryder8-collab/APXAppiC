@@ -1,7 +1,7 @@
 import { useRef, useState, type CSSProperties } from 'react'
 import { displayFoodName, type FoodRecord } from '../../lib/food'
 import type { PlanFacts } from '../../lib/cookbook/goal'
-import { stepsOf } from '../../lib/cookbook/tools'
+import { isOvernight, stepsFor } from '../../lib/cookbook/tools'
 import { APPLIANCES, type Appliance, type PlanMeal, type PlannedDish, type Way } from '../../lib/cookbook/types'
 import { fitAgain, foodRow, forTonight, leaveOut, mayHold, otherFood, serve, setByHand, standIns, takeInstead, type Serving } from '../../lib/cookbook/serving'
 import type { Table } from '../../lib/cookbook/table'
@@ -96,11 +96,7 @@ export function IngredientsSheet({ kit, words, table, start, day, meal, eats, gu
   }
   const beside = now.foods.filter(([key]) => now.sides.includes(key)), own = now.foods.filter(([key]) => !now.sides.includes(key))
   const plain = own.filter(([key]) => now.book.foods[key]?.kind === 'taste'), foods = own.filter(([key]) => now.book.foods[key] && now.book.foods[key].kind !== 'taste')
-  const total = (all: [string, number][]) => all.reduce((sum, [, grams]) => sum + grams, 0), size = total(own) / Math.max(1, total(cooked.foods))
-  const cooking = stepsOf(cooked, table.book).map((each) => stepLine(each, size, (key) => {
-    const at = now.instead[key] ?? key
-    return now.foods.some(([on]) => on === at) ? nameOf(at) : null
-  }, names, words)).filter((line) => line !== null)
+  const steps = stepsFor(cooked, now, table.book), cooking = steps.map((each) => stepLine(each, nameOf, names, words))
   const host = sourceHost(dish.source), how = names.how[dish.id]
   // A note may speak of the bought chicken that this person does not get.
   const isPlain = start.why.some(({ kind }) => kind === 'plain_chicken')
@@ -162,7 +158,7 @@ export function IngredientsSheet({ kit, words, table, start, day, meal, eats, gu
       <div role="status"><Cautions keys={table.cautions(now.foods)} names={names} /></div>
       {(cooking.length > 0 || how) && <h3>{words.cooking}</h3>}
       {cooking.length > 0 ? <ol className="steps">{cooking.map((line) => <li key={line}>{line}</li>)}</ol> : how && <p className="how-text">{how}</p>}
-      {dish.ahead && <p className="note">{words.ahead}</p>}
+      {isOvernight(steps) && <p className="note">{words.ahead}</p>}
       {dish.raw && <p className="note">{words.eatenRaw}</p>}
       {language === 'en' && dish.note && !isPlain && !isElsewhere && <p className="note">{dish.note}</p>}
       {host && <a className="source" href={dish.source} target="_blank" rel="noopener noreferrer">{words.source(host)}</a>}

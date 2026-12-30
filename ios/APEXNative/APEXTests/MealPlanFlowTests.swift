@@ -319,21 +319,24 @@ final class MealPlanFlowTests: XCTestCase {
         })
         var plan = MealPlan(madeFor: known.goal, seed: 1)
         plan.days[day(1)] = ["dinner": .init(dish: soaks.id, foods: soaks.foods.map { .init($0.food, $0.grams) }, way: .original)]
-        let ahead = MealPlanFlow.ahead(plan, today: today, known, book)
+        let ahead = MealPlanFlow.aheadOf(plan, today: today, known, book)
         XCTAssertEqual(ahead.map(\.what), [.soak])
         let soaked = try XCTUnwrap(ahead.first).foods, first = try XCTUnwrap(soaked.first)
         func tonight(_ change: (inout MealPlan.Dish) -> Void) -> [String] {
             var other = plan
             change(&other.days[day(1)]!["dinner"]!)
-            return MealPlanFlow.ahead(other, today: today, known, book).flatMap(\.foods)
+            return MealPlanFlow.aheadOf(other, today: today, known, book).flatMap(\.foods)
         }
         let dry = try XCTUnwrap(["black_beans_dry", "chickpea_dry"].first { $0 != first && book.foods[$0] != nil })
-        XCTAssertEqual(tonight { $0.instead = [first: dry] }, [dry] + soaked.dropFirst())
-        XCTAssertEqual(tonight { $0.instead = [first: "chickpeas_tin"] }, Array(soaked.dropFirst()), "A tin needs no water")
+        func with(_ other: String) -> [String] {
+            tonight { $0.instead = [first: other]; $0.foods = $0.foods.map { $0.food == first ? .init(other, $0.grams) : $0 } }
+        }
+        XCTAssertEqual(with(dry), [dry] + soaked.dropFirst())
+        XCTAssertEqual(with("chickpeas_tin"), Array(soaked.dropFirst()), "A tin needs no water")
         XCTAssertEqual(tonight { $0.hand = [first]; $0.foods.removeAll { $0.food == first } }, Array(soaked.dropFirst()), "Taken off")
-        XCTAssertTrue(MealPlanFlow.ahead(plan, today: day(1), known, book).isEmpty, "On the day itself it is too late")
+        XCTAssertTrue(MealPlanFlow.aheadOf(plan, today: day(1), known, book).isEmpty, "On the day itself it is too late")
         plan.days[day(1)]?["dinner"]?.from = today
-        XCTAssertTrue(MealPlanFlow.ahead(plan, today: today, known, book).isEmpty, "The second half of a pot is ready")
+        XCTAssertTrue(MealPlanFlow.aheadOf(plan, today: today, known, book).isEmpty, "The second half of a pot is ready")
     }
 
     func testOnlyOneMealIsHalfTheDay() {

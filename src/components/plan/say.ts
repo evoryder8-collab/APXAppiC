@@ -50,13 +50,11 @@ export function verdictLine({ goal, totals, hit, hand, way }: Serving, eats: Eat
 export const bringsLine = (food: CookbookFood, words: PlateWords): string =>
   words.brings[food.protein * 4 > food.kcal * 0.25 ? 'protein' : food.fat * 9 > food.kcal * 0.6 ? 'fat' : 'carbs']
 
-/** "Couscous, dry: cover with boiling water, lid on, 5 min". Null when none of its foods is on the plate any more. */
-/** `size` is this plate against the recipe. The number of `add_water` is millilitres, not minutes. */
-export function stepLine([action, foods, minutes, degrees]: CookbookStep, size: number, nameOf: (key: string) => string | null, names: CookbookWords, words: PlateWords): string | null {
-  const here = foods.map(nameOf).filter((name) => name !== null), does = names.actions[action] ?? action
-  if (foods.length && !here.length) return null
+/** "Couscous, dry: cover with boiling water, lid on, 5 min". The number of `add_water` is millilitres, not minutes. */
+export function stepLine([action, foods, minutes, degrees]: CookbookStep, nameOf: (key: string) => string, names: CookbookWords, words: PlateWords): string {
+  const here = foods.map(nameOf), does = names.actions[action] ?? action
   return [here.length ? `${here.map((name, index) => index ? midSentence(name) : name).join(', ')}: ${midSentence(does)}` : does,
-    minutes && (action === 'add_water' ? `${Math.round(minutes * size / 10) * 10}\u00a0ml` : words.time(minutes)), degrees && words.degrees(degrees)].filter(Boolean).join(', ')
+    minutes && (action === 'add_water' ? `${minutes}\u00a0ml` : words.time(minutes)), degrees && words.degrees(degrees)].filter(Boolean).join(', ')
 }
 
 export const sourceHost = (source: string | undefined): string | null => {

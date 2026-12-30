@@ -181,11 +181,9 @@ struct PlateSay {
             : food.fat * 9 > food.kcal * 0.6 ? "Brings the healthy fat that is still missing." : "Brings the carbs that are still missing.")
     }
 
-    /// "Couscous: cover with boiling water, lid on, 5 min". Nil when none of its foods is on the plate any more. The recipe says for
-    /// one portion how much water goes in, so that amount follows the size of the dish.
-    func step(_ step: Cookbook.Step, size: Double, _ name: (String) -> String?) -> String? {
-        let here = step.foods.compactMap(name), does = words.actions[step.action] ?? step.action
-        if !step.foods.isEmpty, here.isEmpty { return nil }
+    /// "Couscous: cover with boiling water, lid on, 5 min".
+    func step(_ step: Cookbook.Step, _ name: (String) -> String) -> String {
+        let here = step.foods.map(name), does = words.actions[step.action] ?? step.action
         let isWater = step.action == "add_water"
         return listed([
             // A label says "Chickpeas, cooked". At the stove "chickpeas" is enough.
@@ -193,7 +191,7 @@ struct PlateSay {
                 let name = label.prefix { !",(、（".contains($0) }.trimmingCharacters(in: .whitespaces)
                 return index == 0 ? name : inside(name)
             }), does.prefix(1).lowercased(with: language.language.locale) + does.dropFirst()),
-            step.minutes.map { (isWater ? language.format("%d ml", Int((Double($0) * size / 10).rounded()) * 10) : time($0)).unbroken },
+            step.minutes.map { (isWater ? language.format("%d ml", $0) : time($0)).unbroken },
             step.degrees.map { "\($0) °C".unbroken },
         ], breaking: true)
     }

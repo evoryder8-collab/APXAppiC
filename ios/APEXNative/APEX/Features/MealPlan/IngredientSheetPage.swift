@@ -183,22 +183,15 @@ struct IngredientPage: View {
 
     @ViewBuilder
     private var cooking: some View {
-        let on = Set(now.foods.map(\.food))
-        let recipe = dish.foods.reduce(0) { $0 + $1.grams }, size = now.foods.filter { !now.sides.contains($0.food) }.reduce(0) { $0 + $1.grams } / max(1, recipe)
-        let steps = PlanTools.steps(of: dish, table.book).compactMap { step in
-            say.step(step, size: size) { key in
-                let at = now.planned.instead?[key] ?? key
-                return on.contains(at) ? name(at) : nil
-            }
-        }
+        let steps = PlanTools.stepsFor(dish, now.planned, table.book)
         if !steps.isEmpty {
             PlateHeading(text: "How to cook it")
-            ForEach(Array(steps.enumerated()), id: \.offset) { index, line in IngredientStep(number: index + 1, line: line) }
+            ForEach(Array(steps.enumerated()), id: \.offset) { index, step in IngredientStep(number: index + 1, line: say.step(step, name)) }
         } else if let how = say.words.how[dish.id] {
             PlateHeading(text: "How to cook it")
             note(how)
         }
-        if dish.ahead == true { note(language.text("Something soaks or rests overnight. Start the evening before.")) }
+        if PlanTools.isOvernight(steps) { note(language.text("Something soaks or rests overnight. Start the evening before.")) }
         if dish.raw == true { note(language.text("This one is eaten raw. Buy it very fresh, and made for that.")) }
         // The notes of the cookbook are English only.
         if language.language == .english, let text = dish.note, now.isAsWritten(table.book) { note(text) }

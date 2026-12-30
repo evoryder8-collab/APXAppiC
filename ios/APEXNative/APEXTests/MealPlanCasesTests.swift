@@ -102,6 +102,21 @@ final class MealPlanCasesTests: XCTestCase {
                 "actions": json(Dictionary(grouping: steps, by: \.action).mapValues(\.count)),
                 "minutes": json(steps.reduce(0) { $0 + ($1.minutes ?? 0) + ($1.degrees ?? 0) })
             ])
+        case "stepsFor":
+            let dish = try dish(given.read("dish"))
+            return try .array(given.read("plates", [OnPlate].self).map { try json(PlanTools.stepsFor(dish, $0.planned, book)) })
+        case "allSteps":
+            let by: Double = try given.read("by"), instead: [String: String] = try given.read("instead")
+            let all = book.dishes.map { dish in
+                PlanTools.stepsFor(dish, .init(dish: dish.id, foods: dish.foods.map { .init(instead[$0.food] ?? $0.food, $0.grams * by) }, way: .original, instead: instead), book)
+            }
+            let lines = all.flatMap(\.self), water = lines.filter { $0.action == "add_water" }.reduce(0) { $0 + ($1.minutes ?? 0) }
+            return try .object(["actions": json(Dictionary(grouping: lines, by: \.action).mapValues(\.count)), "foods": json(lines.reduce(0) { $0 + $1.foods.count }),
+                                "water": json(water), "nights": json(all.count(where: PlanTools.isOvernight))])
+        case "aheadOf":
+            return try .array(MealPlanFlow.aheadOf(given.read("plan"), today: given.read("today"), given.facts(), book).map {
+                try .object(["dish": json($0.dish), "what": json($0.what.rawValue), "foods": json($0.foods)])
+            })
         case "keepsDishes":
             let before: MealPlan.Answers = try given.read("before")
             return try json(given.read("after", [MealPlan.Answers].self).map { PlanTools.keepsDishes(before, $0) })
@@ -254,6 +269,12 @@ final class MealPlanCasesTests: XCTestCase {
 
     private struct Change: Decodable { let instead: [String]?, off: String?, goal: MealPlan.DayGoal?, way: MealPlan.Way? }
 
+    private struct OnPlate: Decodable {
+        let foods: [MealPlan.Portion], sides: [String]?, instead: [String: String]?
+
+        var planned: MealPlan.Dish { .init(dish: "", foods: foods, sides: sides, way: .original, instead: instead) }
+    }
+
     private struct Other: Decodable {
         struct Food: Decodable { let kcal: Double, protein: Double, carbs: Double, fat: Double, salt: Double, fibre: Double, source: String }
 
@@ -329,13 +350,16 @@ final class MealPlanCasesTests: XCTestCase {
                      "aim": .number(gave.aim), "helps": json(gave.helps.map(\.rawValue))])
     }
 
-    private static func kitchen(_ dish: Cookbook.Dish) throws -> JSONValue {
-        let steps: [JSONValue]? = try dish.steps?.map { step in
+    private static func json(_ steps: [Cookbook.Step]) throws -> JSONValue {
+        try .array(steps.map { step in
             let numbers: [JSONValue] = (step.minutes.map { [.number(Double($0))] } ?? []) + (step.degrees.map { [.number(Double($0))] } ?? [])
             return try .array([.string(step.action), json(step.foods)] + numbers)
-        }
-        return try .object(["missing": json(dish.missing), "madeWith": json(dish.madeWith), "steps": steps.map(JSONValue.array) ?? .null,
-                            "work": json(dish.work), "wait": json(dish.wait)])
+        })
+    }
+
+    private static func kitchen(_ dish: Cookbook.Dish) throws -> JSONValue {
+        try .object(["missing": json(dish.missing), "madeWith": json(dish.madeWith), "steps": dish.steps.map(json) ?? .null,
+                     "work": json(dish.work), "wait": json(dish.wait)])
     }
 
     private static func recipe(_ dish: Cookbook.Dish) throws -> JSONValue {
