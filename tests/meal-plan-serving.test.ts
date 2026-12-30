@@ -1,0 +1,157 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import test from 'node:test'
+import { dayOf, mealsOf, newPlan } from '../tools/cookbook/people.mjs'
+import { PLATE_WORDS } from '../src/components/plan/words.ts'
+import { describe, facts as factsLine, stepLine, verdictLine } from '../src/components/plan/say.ts'
+import type { FoodRecord } from '../src/lib/food.ts'
+import type { PlanFacts } from '../src/lib/cookbook/goal.ts'
+import { setTable } from '../src/lib/cookbook/table.ts'
+import type { Cookbook, CookbookWords, PlanAnswers, Stop } from '../src/lib/cookbook/types.ts'
+import { besides, dishAt, fitAgain, foodRow, forTonight, guestFacts, leaveOut, mealItems, moreAt, otherFood, serve, servePlanned, setByHand, standIns, takeInstead } from '../src/lib/cookbook/serving.ts'
+import { reasonLine } from '../src/lib/cookbook/reasons.ts'
+
+const read = (name: string) => JSON.parse(readFileSync(new URL(`../shared/cookbook/${name}.json`, import.meta.url), 'utf8'))
+const book: Cookbook = { foods: read('foods'), dishes: read('dishes'), kitchens: read('kitchens'), steps: read('steps') }
+const words: CookbookWords = read('names/en'), guide = JSON.parse(readFileSync(new URL('../shared/guide/en.json', import.meta.url), 'utf8'))
+const DAY = '2026-12-30', KITCHEN = ['kettle', 'microwave', 'hob', 'oven']
+
+const { goal, lowest } = dayOf({ sex: 'man', kg: 80, cm: 180, age: 32, level: 'moderate', goal: 'stay' })
+const facts: PlanFacts = { goal, lowest, meals: mealsOf('breakfast', 'lunch', 'dinner', 'snack') }
+const tableOf = (answers: Partial<PlanAnswers> = {}) => setTable(newPlan(goal, { kitchen: KITCHEN, kitchens: ['mediterranean'], ...answers }), facts, book)
+const table = tableOf(), dinner = (stop: Stop = 0) => dishAt(table, DAY, 'dinner', stop)!.dish, near = (is: number, aim: number, by: number) => Math.abs(is - aim) <= by
+
+test('every kitchen shows its own photographed dinner at every stop', () => {
+  for (const { id } of book.kitchens) for (const stop of [0, 1, 2, 3] as const) {
+    const shown = dishAt(tableOf({ kitchens: [id] }), DAY, 'dinner', stop)
+    assert.equal(shown?.dish.photo, `${id}-${stop}`)
+    assert.equal(shown?.from, undefined)
+  }
+})
+
+test('a diet the photos do not suit gets a dish without one, and says when it comes from another kitchen', () => {
+  let elsewhere = 0
+  for (const { id } of book.kitchens) for (const stop of [0, 1, 2, 3] as const) {
+    const shown = dishAt(tableOf({ kitchens: [id], diet: 'vegan' }), DAY, 'dinner', stop)
+    assert.ok(shown, `${id} ${stop}`)
+    assert.equal(shown.dish.diet, 'vegan')
+    if (shown.from) elsewhere++
+  }
+  assert.ok(elsewhere < 12, `${elsewhere} of 120 from another kitchen`)
+})
+
+test('the list has every other dish of the chosen kitchens at this stop, once', () => {
+  const dish = dinner(), more = moreAt(table, 0, dish.id), ids = more.map((each) => each.dish.id)
+  assert.equal(new Set(ids).size, ids.length)
+  assert.ok(ids.length > 10 && !ids.includes(dish.id))
+  assert.ok(more.every((each) => each.dish.stop === 0 && table.isOf(each.dish, 'mediterranean')))
+  const two = moreAt(tableOf({ kitchens: ['mediterranean', 'thai'] }), 0, dish.id)
+  assert.ok(two.length > more.length)
+  assert.deepEqual(two.slice(0, more.length).map((each) => each.dish.id), ids, 'the first kitchen comes first')
+})
+
+test('a gram moved by hand moves nothing else until the rest is fitted, and then it stays', () => {
+  const start = serve(table, dinner(), DAY, 'dinner'), [key] = start.foods[0]
+  let now = start
+  for (let i = 0; i < 5; i++) now = setByHand(now, key, 1)!
+  const grams = now.foods[0][1]
+  assert.ok(grams > start.foods[0][1])
+  assert.deepEqual(now.foods.slice(1), start.foods.slice(1))
+  assert.deepEqual(now.hand, [key])
+  assert.ok(now.totals.kcal > start.totals.kcal)
+  const fitted = fitAgain(now, besides(table, now.dish))
+  assert.equal(fitted.foods.find(([each]) => each === key)![1], grams)
+  assert.ok(Math.abs(fitted.totals.kcal - start.goal.kcal) < Math.abs(now.totals.kcal - start.goal.kcal))
+})
+
+test('a food can not be stepped below its first step or above its limit', () => {
+  let now = serve(table, dinner(), DAY, 'dinner'), steps = 0
+  const [key] = now.foods[0]
+  for (let next = setByHand(now, key, -1); next; next = setByHand(now, key, -1)) { now = next; assert.ok(++steps < 500) }
+  assert.ok(now.foods[0][1] > 0)
+  for (let next = setByHand(now, key, 1); next; next = setByHand(now, key, 1)) { now = next; assert.ok(++steps < 500) }
+  assert.ok(now.foods[0][1] <= book.foods[key].max)
+})
+
+test('a food someone does not have is left out or replaced, and the dish is weighed again', () => {
+  const dish = book.dishes.find((each) => each.photo === 'mediterranean-0')!, start = serve(table, dish, DAY, 'dinner'), sides = besides(table, dish)
+  const fish = dish.foods.map(([key]) => key).find((key) => book.foods[key].tags.includes('fish'))!
+  const without = leaveOut(start, fish, sides)
+  assert.ok(!without.foods.some(([key]) => key === fish))
+  assert.ok(without.hand.includes(fish), 'fitting again must not bring it back')
+  assert.ok(!fitAgain(without, sides).foods.some(([key]) => key === fish))
+
+  const others = standIns(start, fish, table)
+  assert.equal(others.length, 5)
+  assert.ok(others.every((key) => book.foods[key].kind === 'protein' && !start.foods.some(([on]) => on === key)))
+  const instead = takeInstead(start, fish, others[0], sides)
+  assert.ok(instead.foods.some(([key]) => key === others[0]) && !instead.foods.some(([key]) => key === fish))
+  assert.ok(near(instead.totals.protein, start.totals.protein, start.goal.protein * .2))
+  assert.deepEqual(standIns(serve(tableOf({ diet: 'vegan' }), dinner(), DAY, 'dinner'), fish, tableOf({ diet: 'vegan' })).filter((key) => book.foods[key].animal), [])
+})
+
+test('a scanned food takes the place of another one and is logged with its own row', () => {
+  const start = serve(table, dinner(), DAY, 'dinner'), [key] = start.foods[0]
+  const scanned = { ...foodRow('x', book.foods[key], 'From the shelf'), id: 'scanned', kcal_100: 350, protein_100: 12, carbs_100: 70, fat_100: 2 } as FoodRecord
+  const other = otherFood(scanned)!, now = takeInstead(start, key, other, besides(table, start.dish))
+  assert.equal(other.key, 'other:scanned')
+  assert.ok(now.foods.some(([each]) => each === other.key))
+  assert.equal(otherFood({ ...scanned, fat_100: null }), null)
+  assert.equal(otherFood({ ...scanned, nutrition_basis: 'per_100ml' }), null)
+  const items = mealItems(now.foods, (each) => each === other.key ? scanned : foodRow(each, book.foods[each], words.foods[each]))
+  assert.equal(items.length, now.foods.length)
+  assert.ok(items.some((item) => item.food.id === 'scanned'))
+  const sum = items.reduce((all, { food, quantity }) => all + food.kcal_100! * quantity / 100, 0)
+  assert.ok(near(sum, now.totals.kcal, 1), 'what is logged is what the screen says')
+})
+
+test('one pot for two: the shares add up to the pot, and each one gets their own goal', () => {
+  const guest = guestFacts({ id: 'g', name: '', sex: 'female', kg: 60, goal: 'maintain', level: 'light' }, facts), now = serve(table, dinner(), DAY, 'dinner', guest)
+  for (const [key, grams] of now.foods) {
+    const of = (part: typeof now.foods) => part.find(([each]) => each === key)![1]
+    assert.ok(near(of(now.pot!.mine) + of(now.pot!.theirs), grams, 1e-6))
+  }
+  assert.ok(near(now.totals.kcal, now.goal.kcal, now.goal.kcal * .12))
+  assert.ok(now.pot!.mine[0][1] > now.pot!.theirs[0][1])
+})
+
+test('a dish for tonight comes back with exactly the grams it was given', () => {
+  const [key] = serve(table, dinner(1), DAY, 'dinner').foods[0], now = setByHand(serve(table, dinner(1), DAY, 'dinner'), key, 1)!, planned = forTonight(now)
+  const back = servePlanned(table, now.dish, planned, DAY, 'dinner')
+  assert.deepEqual([back.foods, back.sides, back.hand, back.totals, back.hit], [now.foods, now.sides, now.hand, now.totals, now.hit])
+  assert.equal(planned.mine, true)
+})
+
+test('the sentences keep their numbers together and tell the truth about the goal', () => {
+  const dish = dinner(), now = serve(table, dish, DAY, 'dinner'), en = PLATE_WORDS.en
+  assert.match(factsLine(dish, now.totals, en), /^\d+\u00a0min\u00a0of\u00a0work, \d+\u00a0g\u00a0protein, \d+\u00a0kcal$/)
+  assert.equal(describe(book.foods.egg, 2 * book.foods.egg.unitGrams!, words, en).split(',')[0], '2\u00a0eggs')
+  assert.equal(verdictLine(now, 'self', false, en), en.right.self)
+  const heavy = [1, 2, 3, 4, 5, 6, 7, 8].reduce((each) => setByHand(each, now.foods[0][0], 1) ?? each, now)
+  assert.equal(verdictLine(heavy, 'self', false, en), en.tooMuch)
+  assert.equal(stepLine(['boil', ['egg'], 8, null], (key) => key === 'egg' ? 'Eggs' : null, words, en)?.startsWith('Eggs: '), true)
+  assert.equal(stepLine(['boil', ['egg'], 8, null], () => null, words, en), null)
+})
+
+test('a reason is a whole sentence with a page of the guide behind it', () => {
+  const other = reasonLine({ kind: 'second_kitchen', kitchen: 'thai' }, guide, words, 'en')!
+  assert.ok(guide.topics[other.topic])
+  assert.match(other.text, /Thai/)
+  const left = reasonLine({ kind: 'leftover', food: 'chickpeas_tin', grams: 200, day: DAY }, guide, words, 'en')!
+  assert.match(left.text, /200 g/)
+  assert.doesNotMatch(left.text + other.text, /[{}]|undefined/)
+  assert.equal(reasonLine({ kind: 'from_a_newer_app' } as never, guide, words, 'en'), null)
+})
+
+test('the plate speaks every language, plainly', () => {
+  const say = (value: unknown): string[] => typeof value === 'string' ? [value] : typeof value === 'function' ? [] : Object.values(value as object).flatMap(say)
+  for (const [language, table] of Object.entries(PLATE_WORDS)) {
+    const all = say(table)
+    assert.deepEqual(all.filter((text) => /[\u2013\u2014]|undefined|\{/.test(text)), [], language)
+    if (language === 'th') assert.ok(all.filter((text) => /[ก-๙]/.test(text)).length > all.filter(Boolean).length * .95)
+  }
+  const { en, ro, th } = PLATE_WORDS, same = say(en).filter((text, index) => text.length > 9 && text === say(ro)[index])
+  assert.deepEqual(same, [])
+  assert.equal(say(en).length, say(th).length)
+  assert.equal(ro.work('5 min', 2), '5 min pentru 2 porții')
+})

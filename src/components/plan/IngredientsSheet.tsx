@@ -1,0 +1,166 @@
+import { useState, type CSSProperties } from 'react'
+import { displayFoodName, type FoodRecord } from '../../lib/food'
+import type { PlanFacts } from '../../lib/cookbook/goal'
+import type { PlanMeal, PlannedDish, Way } from '../../lib/cookbook/types'
+import { besides, fitAgain, foodRow, forTonight, leaveOut, otherFood, serve, setByHand, standIns, takeInstead, type Serving } from '../../lib/cookbook/serving'
+import type { Table } from '../../lib/cookbook/table'
+import type { PlateKit } from './kit'
+import { MissingFood, type Finder } from './MissingFood'
+import { PlanSheet } from './PlanSheet'
+import { ReasonLine } from './ReasonLine'
+import { amount, bringsLine, describe, sourceHost, stepLine, verdictLine } from './say'
+import type { Eats, PlateWords } from './words'
+
+const GOALS = ['protein', 'carbs', 'fat', 'kcal'] as const
+export type LoggedDish = { name: string; meal: PlanMeal; foods: { row: FoodRecord; grams: number }[] }
+/** A serving with the foods a search or a scan put into it, and what each of them stands in for. */
+export type OpenedServing = Serving & { others?: Record<string, FoodRecord>; instead?: Record<string, string> }
+
+/** One dish, gram by gram. Everything in it can be changed, and "Fit the rest" moves what the person did not touch. */
+export function IngredientsSheet({ kit, words, table, start, day, meal, eats, guest, back, find, isAdded, onAdd, onTakeOut, onTonight, onWay, onReason, onClose }: {
+  kit: PlateKit; words: PlateWords; table: Table; start: OpenedServing; day: string; meal: PlanMeal; eats: Eats; guest: PlanFacts; back?: string; find: Finder
+  isAdded: boolean; onAdd: (dish: LoggedDish, serving: OpenedServing) => Promise<void>; onTakeOut: () => Promise<void>; onTonight?: (dish: PlannedDish) => void
+  onWay: (way: Way) => void; onReason?: (topic: string) => void; onClose: () => void
+}) {
+  const { names, language } = kit, { dish } = start
+  const [now, setNow] = useState<Serving>(start)
+  const [fitted, setFitted] = useState(false), [moved, setMoved] = useState<string[]>([]), [missing, setMissing] = useState<string | null>(null)
+  const [others, setOthers] = useState(start.others ?? {}), [instead, setInstead] = useState(start.instead ?? {})
+  const [busy, setBusy] = useState(false), [failed, setFailed] = useState(false)
+  const isFixed = isAdded || !!now.pot // what is in the day already shows the grams it has there
+  const sides = besides(table, dish)
+  const nameOf = (key: string) => others[key] ? displayFoodName(others[key], language) : names.foods[key] ?? key
+  const title = names.dishes[dish.id] ?? dish.own ?? dish.id
+
+  const change = (next: Serving, isFitted = false) => {
+    const before = new Map(now.foods)
+    setMoved(next.foods.filter(([key, grams]) => before.get(key) !== grams).map(([key]) => key))
+    setNow(next)
+    setFitted(isFitted)
+  }
+  const step = (key: string, by: 1 | -1) => {
+    const next = setByHand(now, key, by)
+    if (!next) return
+    navigator.vibrate?.(6)
+    change(next)
+  }
+  const pickWay = (way: Way) => {
+    if (way === now.way) return
+    onWay(way)
+    if (now.pot) return change(serve({ ...table, plan: { ...table.plan, answers: { ...table.plan.answers, way } } }, dish, day, meal, guest))
+    change(fitAgain(now, sides, way))
+  }
+  const replace = (key: string, other: string | FoodRecord) => {
+    const found = typeof other === 'string' ? other : otherFood(other)
+    if (!found) return
+    if (typeof found !== 'string') setOthers({ ...others, [found.key]: other as FoodRecord })
+    setInstead({ ...instead, [key]: typeof found === 'string' ? found : found.key })
+    change(takeInstead(now, key, found, sides), true)
+    setMissing(null)
+  }
+  const save = async (action: () => Promise<void>) => {
+    setBusy(true)
+    setFailed(false)
+    try { await action() } catch { setFailed(true) }
+    setBusy(false)
+  }
+  const add = () => save(async () => {
+    const foods = now.pot?.mine ?? now.foods
+    await onAdd({ name: title, meal, foods: foods.map(([key, grams]) => ({ row: others[key] ?? foodRow(key, now.book.foods[key], nameOf(key)), grams })) }, { ...now, others, instead })
+    navigator.vibrate?.([10, 40, 14])
+  })
+
+  const row = ([key, grams]: [string, number]) => {
+    const food = now.book.foods[key], name = nameOf(key), learned = now.learned.includes(key) && kit.reason({ kind: 'your_hand', food: key })
+    return (
+      <li key={key} className="food">
+        {isFixed ? <b>{name}</b> : <button type="button" className="food-name" aria-label={`${name}. ${words.missing}`} onClick={() => setMissing(key)}>{name}</button>}
+        <span>{describe(food, grams, names, words)}</span>
+        {isFixed ? <output>{amount(grams, language)} {words.gram}</output> : (
+          <div className="stepper" data-set={now.hand.includes(key) || undefined}>
+            <button type="button" aria-label={words.less(name)} onClick={() => step(key, -1)}>−</button>
+            <output key={moved.includes(key) ? `${key}${grams}` : key} data-moved={moved.includes(key) || undefined}>{amount(grams, language)} {words.gram}</output>
+            <button type="button" aria-label={words.plus(name)} onClick={() => step(key, 1)}>+</button>
+          </div>
+        )}
+        {learned && <ReasonLine {...learned} onOpen={onReason} />}
+      </li>
+    )
+  }
+  const beside = now.foods.filter(([key]) => now.sides.includes(key)), own = now.foods.filter(([key]) => !now.sides.includes(key))
+  const plain = own.filter(([key]) => now.book.foods[key]?.kind === 'taste'), foods = own.filter(([key]) => now.book.foods[key] && now.book.foods[key].kind !== 'taste')
+  const cooking = (table.book.steps[dish.id] ?? []).map((each) => stepLine(each, (key) => {
+    const at = instead[key] ?? key
+    return now.foods.some(([on]) => on === at) ? nameOf(at) : null
+  }, names, words)).filter((line) => line !== null)
+  const host = sourceHost(dish.source), how = names.how[dish.id]
+
+  return (
+    <PlanSheet title={title} close={words.close} back={back} onClose={onClose}
+      kicker={eats === 'guest' ? words.guests[meal] : eats === 'both' ? words.ours[meal] : isAdded ? words.inYours[meal] : words.yours[meal]}
+      footer={(
+        <>
+          {failed && <p className="failed" role="alert">{words.notSaved}</p>}
+          {eats !== 'guest' && (
+            <button type="button" className={isAdded ? 'main-button quiet' : 'main-button'} disabled={busy} onClick={() => isAdded ? void save(onTakeOut) : void add()}>
+              {isAdded ? words.takeOut[meal] : now.pot ? words.addShare(meal) : words.add(now.foods.length, meal)}
+            </button>
+          )}
+          {onTonight && Object.keys(others).length === 0 && (
+            <button type="button" className="main-button quiet" onClick={() => onTonight(forTonight(now))}>{words.tonight}</button>
+          )}
+        </>
+      )}>
+      <div className="choice" role="group" aria-label={words.waysLabel}>
+        {(['original', 'tailored'] as const).map((way) => <button key={way} type="button" aria-pressed={now.way === way} disabled={isAdded} onClick={() => pickWay(way)}>{words.ways[way]}</button>)}
+      </div>
+      <dl className="goals">
+        {GOALS.map((each) => (
+          <div key={each}>
+            <dt>{words.goals[each]}</dt>
+            <dd><b>{Math.round(now.totals[each])}{each !== 'kcal' && ` ${words.gram}`}</b><i style={{ '--share': now.totals[each] / Math.max(1, now.goal[each]) } as CSSProperties} />
+              <span>{words.goalIs(`${Math.round(now.goal[each])}${each === 'kcal' ? '' : ` ${words.gram}`}`)}</span></dd>
+          </div>
+        ))}
+      </dl>
+      <div className="verdict" role="status">
+        <p>{verdictLine(now, eats, fitted, words)}</p>
+        {now.hand.length > 0 && now.hit > 0 && !fitted && !isAdded && <button type="button" onClick={() => change(fitAgain(now, sides), true)}>{words.fit}</button>}
+      </div>
+      {now.pot && <ReasonLine topic="both_of_us" onOpen={onReason} text={words.shares(...parts(now))} />}
+      {now.pot && <h3>{words.pot}</h3>}
+      <ul className="foods">{foods.map(row)}</ul>
+      {!isFixed && <p className="hint">{words.missingHint}</p>}
+      {beside.length > 0 && (
+        <>
+          <h3>{words.beside}</h3>
+          <ReasonLine topic="next_to_it" text={bringsLine(now.book.foods[beside[0][0]], words)} onOpen={onReason} />
+          <ul className="foods">{beside.map(row)}</ul>
+        </>
+      )}
+      {plain.length > 0 && (
+        <>
+          <h3>{words.taste}</h3>
+          <p className="tastes">{plain.map(([key, grams]) => `${nameOf(key)} ${amount(grams, language)}\u00a0${words.gram}`).join(', ')}</p>
+        </>
+      )}
+      {(cooking.length > 0 || how) && <h3>{words.cooking}</h3>}
+      {cooking.length > 0 ? <ol className="steps">{cooking.map((line) => <li key={line}>{line}</li>)}</ol> : how && <p className="how-text">{how}</p>}
+      {dish.ahead && <p className="note">{words.ahead}</p>}
+      {dish.raw && <p className="note">{words.eatenRaw}</p>}
+      {language === 'en' && dish.note && <p className="note">{dish.note}</p>}
+      {host && <a className="source" href={dish.source} target="_blank" rel="noopener noreferrer">{words.source(host)}</a>}
+      {missing && (
+        <MissingFood name={nameOf(missing)} words={words} kit={kit} find={find} close={words.ingredients}
+          suggested={standIns(now, missing, table)} onTake={(other) => replace(missing, other)}
+          onLeaveOut={() => { change(leaveOut(now, missing, sides), true); setMissing(null) }} onClose={() => setMissing(null)} />
+      )}
+    </PlanSheet>
+  )
+}
+
+/** Shares of a pot in percent that add up to 100. */
+const parts = ({ pot, foods }: Serving): [mine: number, theirs: number] => {
+  const [key, all] = foods[0] ?? ['', 1], mine = Math.round(100 * (pot!.mine.find(([each]) => each === key)?.[1] ?? 0) / all)
+  return [mine, 100 - mine]
+}
