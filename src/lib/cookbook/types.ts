@@ -9,7 +9,8 @@ export type Allergen = (typeof ALLERGENS)[number]
 export const CAUTIONS = ['broad_beans', 'blood_thinners', 'grapefruit', 'iodine', 'vitamin_a', 'choking'] as const
 export type Caution = (typeof CAUTIONS)[number]
 export type Diet = 'everything' | 'no_pork' | 'pescatarian' | 'vegetarian' | 'vegan'
-export const APPLIANCES = ['kettle', 'microwave', 'hob', 'oven', 'grill', 'air_fryer', 'rice_cooker', 'blender'] as const
+/** In the order the question shows them. */
+export const APPLIANCES = ['microwave', 'hob', 'oven', 'air_fryer', 'kettle', 'blender', 'grill', 'rice_cooker'] as const
 export type Appliance = (typeof APPLIANCES)[number]
 /** What someone can feel like, for lunch and dinner and for breakfast and snacks. */
 export const MOODS = { main: ['soup', 'fresh', 'grill', 'hearty'], light: ['sweet', 'savoury'] } as const

@@ -20,6 +20,7 @@ import { PlanSettings } from './PlanSettings'
 import { ReasonLine } from './ReasonLine'
 import { Room } from './Room'
 import { SwapSheet } from './SwapSheet'
+import { ToolLine } from './Tools'
 import type { PlanDesk } from './usePlan'
 import { PLATE_WORDS } from './words'
 
@@ -135,6 +136,7 @@ function DayCard({ desk, plan, day, isOpen, open, onTurn, onPick, onReason, deta
                   <span className="kicker">{timeOf(spot, desk)}</span>
                   <b>{shown.name}</b>
                   <span>{mealFigures(shown, desk)}</span>
+                  <ToolLine dish={shown.dish} words={plate} sign />
                   {isEaten && <Tick label={words.eaten} />}
                 </button>
                 {isPicked && detail}
@@ -198,7 +200,7 @@ function MealDetail({ desk, plan, spot, wide, onReason, onStay, onFoods, onSwap 
   return (
     <div className="meal-detail">
       {(wide || meal.dish?.photo) && <MealPicture meal={meal} desk={desk} />}
-      {wide && <div className="meal-title"><p className="kicker">{[dayName(spot.day, today, language, words), timeOf(spot, desk)].join(', ')}</p><h2>{meal.name}</h2><p className="figures">{mealFigures(meal, desk)}</p></div>}
+      {wide && <div className="meal-title"><p className="kicker">{[dayName(spot.day, today, language, words), timeOf(spot, desk)].join(', ')}</p><h2>{meal.name}</h2><p className="figures">{mealFigures(meal, desk)}</p><ToolLine dish={meal.dish} words={PLATE_WORDS[language]} onOpen={onReason} /></div>}
       <MealCautions meal={meal} plan={plan} desk={desk} />
       <MealReasons meal={meal} plan={plan} desk={desk} onReason={onReason} />
       <div className="meal-ends">

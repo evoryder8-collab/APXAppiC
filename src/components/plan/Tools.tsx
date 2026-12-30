@@ -1,0 +1,72 @@
+import { photoAddress } from '../../lib/cookbook/load'
+import { lacks } from '../../lib/cookbook/tools'
+import { APPLIANCES, type Appliance, type CookbookDish } from '../../lib/cookbook/types'
+import { ReasonLine } from './ReasonLine'
+import type { PlateWords } from './words'
+
+/** The tools at home: the question, the sign on a dish that lacks one, and what the person can do about it. */
+
+type Cooked = Pick<CookbookDish, 'missing' | 'madeWith'> | undefined
+
+export function ToolTiles({ words, has, onChange }: { words: PlateWords; has: Appliance[]; onChange: (has: Appliance[]) => void }) {
+  return (
+    <div className="tools" role="group" aria-label={words.equipmentTitle}>
+      {APPLIANCES.map((tool) => (
+        <button key={tool} type="button" aria-pressed={has.includes(tool)} onClick={() => onChange(APPLIANCES.filter((each) => (each === tool) !== has.includes(each)))}>
+          <img src={photoAddress(`tool-${tool}.avif`)} alt="" draggable={false} />
+          <b>{words.appliances[tool]}</b>
+          <i aria-hidden><svg viewBox="0 0 16 16"><path d="m2.6 8.6 3.6 3.6 7.2-8" /></svg></i>
+        </button>
+      ))}
+    </div>
+  )
+}
+
+export const ToolSign = () => (
+  <svg className="tool-sign" viewBox="0 0 32 32" aria-hidden>
+    <path d="M16 3.2 29.6 27a1.6 1.6 0 0 1-1.4 2.4H3.8A1.6 1.6 0 0 1 2.4 27Z" fill="#ffd21f" stroke="#0b0d12" strokeWidth="2.4" strokeLinejoin="round" />
+    <path d="M16 11.4v8" stroke="#1a1400" strokeWidth="3" strokeLinecap="round" /><circle cx="16" cy="24.3" r="1.8" fill="#1a1400" />
+  </svg>
+)
+
+/** "Needs an oven", or which tool at home does the work instead. */
+export function toolText(dish: Cooked, words: PlateWords): string | null {
+  if (dish?.missing) return words.needs(dish.missing)
+  const instead = Object.entries(dish?.madeWith ?? {}) as [Appliance, Appliance][], tools = [...new Set(instead.map(([, tool]) => tool))]
+  return tools.map((tool) => words.madeWith(tool, instead.flatMap(([gone, by]) => by === tool ? [gone] : []))).join('. ') || null
+}
+
+/** `sign` where no photo carries it. With `onOpen` a tap opens the page of the guide. */
+export function ToolLine({ dish, words, sign, onOpen }: { dish: Cooked; words: PlateWords; sign?: boolean; onOpen?: (topic: string) => void }) {
+  const text = toolText(dish, words)
+  if (!text) return null
+  return (
+    <span className="tool-line" data-missing={dish!.missing ? '' : undefined}>
+      {sign && dish!.missing && <ToolSign />}{onOpen ? <ReasonLine topic="your_tools" text={text} onOpen={onOpen} /> : text}
+    </span>
+  )
+}
+
+/** The whole dish, small. One without a photo leaves its plate empty. */
+export const SmallPlate = ({ dish }: { dish: Pick<CookbookDish, 'photo' | 'missing'> | undefined }) => (
+  <span className="small-plate" aria-hidden>
+    <img src={photoAddress('plate.webp')} alt="" />
+    {dish?.photo && <img src={photoAddress(`${dish.photo}.avif`)} alt="" loading="lazy" decoding="async" />}
+    {dish?.missing && <ToolSign />}
+  </span>
+)
+
+/** What can be cooked comes first in every list. That is worth a sentence only when something further down cannot. */
+export const SortedHint = ({ dishes, words }: { dishes: readonly CookbookDish[]; words: PlateWords }) =>
+  dishes.some(lacks) ? <p className="hint">{words.sorted}</p> : null
+
+/** "You said you have no oven." The two ways on from there. */
+export function NoTool({ missing, words, onAnyway, onHave }: { missing: Appliance[]; words: PlateWords; onAnyway: () => void; onHave: () => void }) {
+  return (
+    <section className="no-tool">
+      <h3>{words.lacking(missing)}</h3>
+      <p>{words.lackingText}</p>
+      <div><button type="button" onClick={onAnyway}>{words.anyway}</button><button type="button" onClick={onHave}>{words.haveNow(missing.length)}</button></div>
+    </section>
+  )
+}

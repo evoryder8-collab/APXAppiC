@@ -194,6 +194,35 @@ html:has(.plan-sheet[open]) { overflow: hidden; }
 .rows b { font-size: 16px; font-weight: 600; line-height: 1.28; }
 .rows span { grid-column: 1; color: var(--soft); font-size: 13.5px; }
 .rows i { grid-area: 1 / 2 / 3; color: var(--tint); font-size: 19px; font-weight: 700; font-style: normal; font-variant-numeric: tabular-nums; }
+.rows .with-plate { position: relative; align-content: center; min-height: 78px; padding-left: 72px; }
+.rows .small-plate { position: absolute; grid-area: auto; left: 0; top: 50%; width: 60px; height: 60px; margin-top: -30px; }
+.small-plate img { position: absolute; inset: 0; width: 100%; height: 100%; }
+
+/* the tools at home: what to have, and the yellow sign of a dish that lacks one */
+.tools { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+.tools button { position: relative; height: clamp(96px, 13.4dvh, 139px); overflow: hidden; border-radius: 22px; background: #14171f; box-shadow: 0 0 0 1px rgba(255, 255, 255, .2), 0 10px 22px rgba(0, 0, 0, .45); text-align: left; }
+.tools img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 58%; opacity: .42; transition: opacity .2s; }
+.tools b { position: absolute; inset: auto 0 0; padding: 26px 13px 9px; background: linear-gradient(transparent, rgba(0, 0, 0, .82)); color: #c3cad6; font-size: 16px; font-weight: 580; line-height: 1.2; }
+.tools i { position: absolute; top: 9px; right: 9px; display: grid; place-items: center; width: 27px; height: 27px; border: 1.5px solid rgba(255, 255, 255, .55); border-radius: 50%; background: rgba(8, 9, 13, .4); }
+.tools svg { width: 15px; fill: none; stroke: #0d0f13; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; opacity: 0; }
+.tools [aria-pressed=true] { box-shadow: 0 0 0 1.5px var(--tint), 0 10px 22px rgba(0, 0, 0, .45); }
+.tools [aria-pressed=true] :is(img, svg) { opacity: 1; }
+.tools [aria-pressed=true] b { color: #fff; font-weight: 640; }
+.tools [aria-pressed=true] i { border-color: transparent; background: var(--tint); }
+.tool-sign { flex: none; width: 17px; height: 17px; }
+.plate > .tool-sign { position: absolute; top: 4%; right: 7%; width: 13%; min-width: 32px; height: auto; }
+:is(.small-plate, .plate-small i) .tool-sign { position: absolute; top: -3px; right: -5px; width: 25px; height: 25px; }
+.tool-line { display: flex; align-items: center; justify-content: center; gap: 5px; color: #8fe3b4; font-size: 13.5px; font-weight: 580; }
+.tool-line[data-missing] { color: #ffd21f; }
+.tool-line .reason { flex: 0 1 auto; width: auto; max-width: none; margin: 0 !important; color: inherit; font-size: inherit; font-weight: inherit; }
+.dish .tool-line { margin-top: 3px; font-size: 14.5px; }
+:is(.rows, .meal-row, .sheet-inside, .week-meal) .tool-line { justify-content: start; color: #8fe3b4; }
+:is(.rows, .meal-row, .sheet-inside, .week-meal) .tool-line[data-missing] { color: #ffd21f; }
+.no-tool { margin: 2px 0 12px; padding: 13px 15px; border: 1px solid rgba(255, 210, 31, .5); border-radius: 24px; background: linear-gradient(180deg, rgba(255, 255, 255, .11), rgba(255, 255, 255, .05)); }
+.no-tool h3 { margin: 0; color: #f4f6fa; font-size: 16.5px; font-weight: 660; }
+.no-tool p { margin: 2px 0 11px; color: var(--soft); font-size: 14px; }
+.no-tool div { display: flex; flex-wrap: wrap; gap: 9px; }
+.no-tool button { flex: 1 1 auto; min-height: 46px; padding: 4px 14px; border: 1px solid var(--line); border-top-color: rgba(255, 255, 255, .34); border-radius: 23px; background: rgba(255, 255, 255, .09); font-weight: 620; }
 .find { display: grid; grid-template-columns: 1fr 50px; gap: 8px; }
 .find input { min-width: 0; height: 50px; padding: 0 18px; border: 1px solid rgba(255, 255, 255, .2); border-radius: 25px; background: rgba(255, 255, 255, .08); color: #fff; font-size: 16px; }
 .find input::placeholder { color: var(--soft); }

@@ -3,12 +3,15 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { photoAddress } from '../../lib/cookbook/load'
 import { ChevronRightIcon } from '../Icons'
 import { createSwap } from './swap'
+import { ToolSign } from './Tools'
 
 export type PlateLine = { key: string; name: string; amount: string }
 
 /** The dinner. A dish without a photo says in large letters what is on it, because drawn food would be a promise nobody keeps. */
-export function PlatePhoto({ dish, photo, title, small, lines, near, stop = 0 }: {
+export function PlatePhoto({ dish, photo, title, lacks, small, lines, near, stop = 0 }: {
   dish: string; photo?: string; title: string; lines: PlateLine[]
+  /** The tool this dish needs and the person does not have, in words. It puts the yellow sign on the photo. */
+  lacks?: string | null
   /** The small plate: the line under the name, and what a tap on it does. */
   small?: { facts: string; back: string }
   /** Photos one step of the slider away. */
@@ -42,7 +45,7 @@ export function PlatePhoto({ dish, photo, title, small, lines, near, stop = 0 }:
     return () => window.clearTimeout(timer)
   }, [soon])
   return (<>
-    <div ref={plate} className="plate" data-photo={shows ? '' : undefined} role="img" aria-label={title}>
+    <div ref={plate} className="plate" data-photo={shows ? '' : undefined} role="img" aria-label={lacks ? `${title}. ${lacks}` : title}>
       <img className="plate-whole plate-empty" src={photoAddress('plate.webp')} alt="" draggable={false} />
       <div ref={place} className="plate-place" />
       <AnimatePresence>
@@ -56,6 +59,7 @@ export function PlatePhoto({ dish, photo, title, small, lines, near, stop = 0 }:
           </motion.ul>
         )}
       </AnimatePresence>
+      {lacks && <ToolSign />}
     </div>
     <AnimatePresence>
       {isGone && small && (
@@ -63,8 +67,9 @@ export function PlatePhoto({ dish, photo, title, small, lines, near, stop = 0 }:
           <i>
             <img src={photoAddress('plate.webp')} alt="" />
             {shows && <motion.img key={photo} src={photoAddress(`${photo}.avif`)} alt="" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: .3 }} />}
+            {lacks && <ToolSign />}
           </i>
-          <span><strong>{title}</strong><small>{small.facts}</small></span>
+          <span><strong>{title}</strong><small>{lacks ?? small.facts}</small></span>
           <ChevronRightIcon className="link-arrow" /><span className="sr-only">. {small.back}</span>
         </motion.button>
       )}

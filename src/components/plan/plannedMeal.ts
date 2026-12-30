@@ -2,6 +2,7 @@ import { knowing, minutesOf, type Spot } from '../../lib/cookbook/flow'
 import { loadCookbook, loadWords } from '../../lib/cookbook/load'
 import { totals } from '../../lib/cookbook/plate'
 import { foodRow, mealItems } from '../../lib/cookbook/serving'
+import { cookedAt } from '../../lib/cookbook/tools'
 import type { MealPlan, PlanMeal } from '../../lib/cookbook/types'
 import { mealTotals, type ComposerFoodItem, type FoodRecord } from '../../lib/food'
 import type { IntroLanguage } from '../../lib/introLanguage'
@@ -12,7 +13,7 @@ import type { PlateKit } from './kit'
 export function plannedMeal({ book, names }: Pick<PlateKit, 'book' | 'names'>, plan: MealPlan, day: string, meal: PlanMeal, rows: readonly FoodRecord[] = []) {
   const planned = plan.days[day]?.[meal]
   if (!planned) return undefined
-  const dish = book.dishes.find(({ id }) => id === planned.dish)
+  const dish = cookedAt(planned.dish, plan, book)
   const name = names.dishes[planned.dish] ?? plan.recipes.find(({ id }) => `own:${id}` === planned.dish)?.name ?? planned.dish
   const foods = planned.foods.filter(([key]) => book.foods[key])
   return {
