@@ -20,6 +20,8 @@ struct PlateServing: Sendable {
     var hit: PlanPlate.Hit
     /// Foods whose grams the person set. One that is missing from `foods` was taken off.
     var hand: [String] = []
+    /// Old food to new food, so the cooking steps name what is really there.
+    var instead: [String: String] = [:]
     /// Foods that follow the person's usual amount.
     var learned: [String] = []
     var pot: Pot?
@@ -78,6 +80,8 @@ struct PlateServing: Sendable {
         if !dish.foods.contains(where: { $0.food == key }), let beside = foods.first(where: { $0.food == key }) { whole.foods.append(beside) }
         var next = self
         (next.dish, next.book) = PlanPlate.replaceFood(whole, key, with: other, label: label, book: book)
+        next.instead = instead.mapValues { $0 == key ? other : $0 }
+        if !instead.values.contains(key) { next.instead[key] = other }
         next.hand.removeAll { $0 == key }
         next.foods.removeAll { $0.food == key }
         return next.fitted(sides.filter { $0 != key }, way: way)

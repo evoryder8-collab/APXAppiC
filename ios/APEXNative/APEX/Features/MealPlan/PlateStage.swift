@@ -1,11 +1,13 @@
 import SwiftUI
 
-/// The plate and the dinner on it. At rest the untouched photo lies there. Only while dinners change do its foods move: the old
-/// ones slide off, the new ones arrive one by one. The last dinner asked for wins, and nothing ever queues.
+/// The plate with the dinner on it. Every photo shows the same plate in the same place, so the photo of the next dinner comes in
+/// over the last one through one wide soft edge: the plate stands still and only the food changes.
 struct PlateStage: UIViewRepresentable {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The photo of the dish. Nil clears the plate, for a dish without one.
     let photo: String?
+    /// The stop of the slider. The edge travels the way it moved.
+    let stop: Int
     /// Photos the next move of a finger could ask for.
     let near: [String]
 
@@ -13,33 +15,34 @@ struct PlateStage: UIViewRepresentable {
 
     func updateUIView(_ view: PlateStageView, context: Context) {
         view.isCalm = reduceMotion
-        view.show(photo)
+        view.show(photo, stop: stop)
         view.warm(near)
     }
 
-    static func dismantleUIView(_ view: PlateStageView, coordinator: ()) { view.stop() }
+    static func dismantleUIView(_ view: PlateStageView, coordinator: ()) { view.stopWork() }
 }
 
-/// Core Animation moves the foods, so they keep their pace while the main actor weighs the next dish.
+/// Core Animation moves the edge, so it keeps its pace while the main actor weighs the next dish.
 final class PlateStageView: UIView {
     var isCalm = false
 
-    private let plate = CALayer()
-    private var photo: CALayer?
-    private var foods: [CALayer] = []
+    /// The photos, the newest on top, and the shadow under them. They come and go together.
+    private let table = CALayer()
+    private var photos: [CALayer] = []
     private var wanted: String?
+    private var stop = 0
     private var work: Task<Void, Never>?
     private var warming: Task<Void, Never>?
 
     override init(frame: CGRect) {
         super.init(frame: frame)
         isUserInteractionEnabled = false
-        plate.opacity = 0
-        plate.shadowColor = UIColor.black.cgColor
-        plate.shadowOpacity = 0.55
-        plate.shadowRadius = 22
-        plate.shadowOffset = CGSize(width: 8, height: 16)
-        layer.addSublayer(plate)
+        table.opacity = 0
+        table.shadowColor = UIColor.black.cgColor
+        table.shadowOpacity = 0.55
+        table.shadowRadius = 22
+        table.shadowOffset = CGSize(width: 8, height: 16)
+        layer.addSublayer(table)
     }
 
     @available(*, unavailable)
@@ -47,24 +50,24 @@ final class PlateStageView: UIView {
 
     override func layoutSubviews() {
         super.layoutSubviews()
+        guard table.frame != bounds else { return }
         still {
-            plate.frame = bounds
-            plate.shadowPath = UIBezierPath(ovalIn: bounds.insetBy(dx: bounds.width * 0.03, dy: bounds.height * 0.03)).cgPath
-            photo?.frame = bounds
-            for food in foods { place(food) }
+            table.frame = bounds
+            table.shadowPath = UIBezierPath(ovalIn: bounds.insetBy(dx: bounds.width * 0.03, dy: bounds.height * 0.03)).cgPath
+            for photo in photos { (photo.frame, photo.mask) = (bounds, nil) }
         }
     }
 
-    func show(_ name: String?) {
+    func show(_ name: String?, stop: Int) {
         guard name != wanted else { return }
-        wanted = name
+        let isBack = stop < self.stop
+        (wanted, self.stop) = (name, stop)
         work?.cancel()
-        guard let name else { return change(to: nil) }
+        guard let name else { return change(to: nil, isBack: isBack) }
         work = Task { [weak self] in
-            if self?.plate.contents == nil, let empty = await Task.detached(operation: { PlatePhotos.emptyPlate() }).value { self?.plate.contents = empty }
-            let dinner = await PlatePhotos.shared.dinner(name)
-            guard !Task.isCancelled, let self, wanted == name else { return }
-            change(to: dinner)
+            let photo = await PlatePhotos.shared.whole(name)
+            guard !Task.isCancelled, let self else { return }
+            change(to: photo, isBack: isBack)
         }
     }
 
@@ -73,114 +76,73 @@ final class PlateStageView: UIView {
         warming?.cancel()
         warming = Task(priority: .utility) {
             try? await Task.sleep(for: .milliseconds(250))
-            for name in names where !Task.isCancelled { _ = await PlatePhotos.shared.dinner(name) }
+            for name in names where !Task.isCancelled { _ = await PlatePhotos.shared.whole(name) }
         }
     }
 
-    func stop() {
+    func stopWork() {
         work?.cancel()
         warming?.cancel()
     }
 
     // MARK: - One dinner for another
 
-    private static let arrive = CAMediaTimingFunction(controlPoints: 0.16, 1, 0.3, 1)
-    private static let leave = CAMediaTimingFunction(controlPoints: 0.5, 0, 0.75, 0.2)
-
-    private func change(to dinner: PlatePhotos.Dinner?) {
-        let isFirst = photo == nil
-        clear()
-        still { plate.opacity = dinner == nil ? 0 : 1 }
-        if isFirst || dinner == nil { fade(plate, from: dinner == nil ? 1 : 0, to: dinner == nil ? 0 : 1, 0.4) }
-        guard let dinner else { return }
-
-        let whole = CALayer(), start = isFirst || isCalm ? 0 : 0.2
+    private func change(to photo: CGImage?, isBack: Bool) {
+        let isEmpty = photo == nil, soft = CAMediaTimingFunction(name: .default), seen = table.presentation()?.opacity ?? table.opacity
+        if isEmpty != (table.opacity == 0) {
+            still { table.opacity = isEmpty ? 0 : 1 }
+            run("opacity", on: table, from: seen, for: isEmpty ? 0.26 : 0.4, soft) { [weak self] in
+                if let self, table.opacity == 0 { keep([]) }
+            }
+        }
+        guard let photo else { return }
+        let next = CALayer()
         still {
-            whole.contents = dinner.photo
-            whole.frame = bounds
-            foods = isCalm ? [] : dinner.foods.map { food in
-                let part = CALayer()
-                part.contents = food.image
-                part.setValue(NSValue(cgRect: food.box), forKey: "box")
-                place(part)
-                layer.addSublayer(part)
-                return part
-            }
-            layer.addSublayer(whole)
+            (next.contents, next.frame) = (photo, table.bounds)
+            table.addSublayer(next)
         }
-        photo = whole
-        for (index, food) in foods.enumerated() {
-            let begin = start + Double(index) * 0.05, way = CABasicAnimation(keyPath: "transform")
-            way.fromValue = outside(food)
-            run([way], on: food, for: 0.68, after: begin, Self.arrive)
-            fade(food, from: 0, to: 1, 0.03, after: begin)
+        photos.append(next)
+        guard photos.count > 1 else { return }
+        // Nothing queues: a newer photo starts at once over whatever is still on its way.
+        let end: @MainActor () -> Void = { [weak self] in
+            if let self, let index = photos.firstIndex(of: next) { keep(Array(photos[index...])) }
         }
-        if foods.isEmpty { fade(whole, from: 0, to: 1, 0.26) } else {
-            fade(whole, from: 0, to: 1, 0.24, after: start + 0.52 + Double(foods.count) * 0.05, .init(name: .easeOut))
+        if isCalm { run("opacity", on: next, from: 0, for: 0.26, soft, then: end) } else {
+            let edge = edge(isBack: isBack), way = edge.frame.width
+            still { next.mask = edge }
+            // Almost even: a stronger curve spends most of its time beyond the rim, and the food flashes instead of gliding.
+            run("transform.translation.x", on: edge, from: isBack ? way : -way, for: 0.45, .init(controlPoints: 0.3, 0.3, 0.7, 1), then: end)
         }
     }
 
-    /// Takes the dinner off the plate from wherever its foods are at this moment.
-    private func clear() {
-        let old = photo, parts = foods
-        (photo, foods) = (nil, [])
-        guard let old else { return }
-        let seen = old.presentation()?.opacity ?? 1
-        old.removeAllAnimations()
-        still { old.opacity = 0 }
-        leave(old) { fade(old, from: seen, to: 0, parts.isEmpty ? 0.26 : 0.11, after: parts.isEmpty ? 0 : 0.04, .init(name: .linear)) }
-        for (index, food) in parts.enumerated() {
-            let now = food.presentation(), begin = 0.02 + Double(index) * 0.022
-            let from = seen > 0.5 ? CATransform3DIdentity : now?.transform ?? CATransform3DIdentity, shown = seen > 0.5 ? 1 : now?.opacity ?? 1
-            food.removeAllAnimations()
-            still { (food.opacity, food.transform) = (0, outside(food)) }
-            let way = CABasicAnimation(keyPath: "transform"), light = CAKeyframeAnimation(keyPath: "opacity")
-            way.fromValue = from
-            (light.values, light.keyTimes) = ([shown, shown, 0], [0, 0.83, 1])
-            leave(food) {
-                run([way], on: food, for: 0.4, after: begin, Self.leave)
-                run([light], on: food, for: 0.4, after: begin, .init(name: .linear))
-            }
+    /// Covers the whole plate, and beside it runs out over 40 % of the plate's width.
+    private func edge(isBack: Bool) -> CAGradientLayer {
+        let size = table.bounds.size, soft = size.width * 0.4, edge = CAGradientLayer()
+        edge.frame = CGRect(x: isBack ? -soft : 0, y: 0, width: size.width + soft, height: size.height)
+        (edge.startPoint, edge.endPoint) = (CGPoint(x: isBack ? 1 : 0, y: 0.5), CGPoint(x: isBack ? 0 : 1, y: 0.5))
+        // An even slope would show a line where it begins and where it ends.
+        edge.colors = [1, 0.84, 0.5, 0.16, 0].map { UIColor(white: 0, alpha: $0).cgColor }
+        edge.locations = [0, 0.25, 0.5, 0.75, 1].map { NSNumber(value: (1 + 0.4 * $0) / 1.4) }
+        return edge
+    }
+
+    private func keep(_ rest: [CALayer]) {
+        still {
+            for photo in photos where !rest.contains(photo) { photo.removeFromSuperlayer() }
+            rest.first?.mask = nil
         }
+        photos = rest
     }
 
-    private func leave(_ layer: CALayer, _ animations: () -> Void) {
-        CATransaction.begin()
-        CATransaction.setCompletionBlock { layer.removeFromSuperlayer() }
-        animations()
-        CATransaction.commit()
-    }
-
-    /// Off the plate, away from its middle.
-    private func outside(_ food: CALayer) -> CATransform3D {
-        guard let box = (food.value(forKey: "box") as? NSValue)?.cgRectValue else { return CATransform3DIdentity }
-        let x = box.midX - 0.5, y = box.midY - 0.5, far = max(0.001, hypot(x, y)), reach = bounds.width * 0.74
-        let away = CATransform3DMakeTranslation(x / far * reach, y / far * reach, 0)
-        return CATransform3DScale(CATransform3DRotate(away, x / far * 16 * .pi / 180, 0, 0, 1), 1.07, 1.07, 1)
-    }
-
-    private func place(_ food: CALayer) {
-        guard let box = (food.value(forKey: "box") as? NSValue)?.cgRectValue else { return }
-        food.bounds = CGRect(x: 0, y: 0, width: box.width * bounds.width, height: box.height * bounds.height)
-        food.position = CGPoint(x: box.midX * bounds.width, y: box.midY * bounds.height)
-    }
-
-    private func fade(
-        _ layer: CALayer, from: Float, to: Float, _ seconds: Double, after: Double = 0, _ curve: CAMediaTimingFunction = .init(name: .default)
+    private func run(
+        _ key: String, on layer: CALayer, from: Any, for seconds: Double, _ curve: CAMediaTimingFunction, then end: @escaping @MainActor () -> Void
     ) {
-        let light = CABasicAnimation(keyPath: "opacity")
-        (light.fromValue, light.toValue) = (from, to)
-        run([light], on: layer, for: seconds, after: after, curve)
-    }
-
-    private func run(_ animations: [CAPropertyAnimation], on layer: CALayer, for seconds: Double, after: Double, _ curve: CAMediaTimingFunction) {
-        for each in animations {
-            each.duration = seconds
-            each.beginTime = layer.convertTime(CACurrentMediaTime(), from: nil) + after
-            each.timingFunction = curve
-            each.fillMode = .backwards
-            layer.add(each, forKey: each.keyPath)
-        }
+        let move = CABasicAnimation(keyPath: key)
+        (move.fromValue, move.duration, move.timingFunction) = (from, seconds, curve)
+        CATransaction.begin()
+        CATransaction.setCompletionBlock { MainActor.assumeIsolated(end) }
+        layer.add(move, forKey: key)
+        CATransaction.commit()
     }
 
     private func still(_ change: () -> Void) {

@@ -20,7 +20,7 @@ struct PlateDish: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            PlateStage(photo: dinner?.serving.dish.photo, near: model.near)
+            PlateStage(photo: dinner?.serving.dish.photo, stop: model.stop, near: model.near)
                 .frame(width: size, height: size)
                 .overlay {
                     if let dinner, dinner.serving.dish.photo == nil {

@@ -105,6 +105,7 @@ final class PlateServingTests: XCTestCase {
         XCTAssertNotNil(instead.grams(others[0]))
         XCTAssertNil(instead.grams(fish))
         XCTAssertEqual(instead.totals.protein, start.totals.protein, accuracy: start.goal.protein * 0.2)
+        XCTAssertEqual(instead.taking(others[1], for: others[0], sides).instead, [fish: others[1]], "The steps name what is there in the end")
         let vegan = self.table(["mediterranean"], .vegan)
         XCTAssertFalse(vegan.standIns(for: fish, in: try dinner(vegan)).contains { book.foods[$0]?.animal == true })
     }

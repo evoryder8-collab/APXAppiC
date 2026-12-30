@@ -27,8 +27,6 @@ struct IngredientPage: View {
     @State private var missing: Missing?
     /// Foods from the search or a scan, by the key they have on this plate.
     @State private var others: [String: Food] = [:]
-    /// What stands in for a food of the recipe, so the steps name it too.
-    @State private var instead: [String: String] = [:]
 
     private struct Missing: Hashable { let food: String }
 
@@ -158,7 +156,7 @@ struct IngredientPage: View {
         let recipe = dish.foods.reduce(0) { $0 + $1.grams }, size = now.foods.filter { !now.sides.contains($0.food) }.reduce(0) { $0 + $1.grams } / max(1, recipe)
         let steps = (table.book.steps[dish.id] ?? []).compactMap { step in
             say.step(step, size: size) { key in
-                let at = instead[key] ?? key
+                let at = now.instead[key] ?? key
                 return on.contains(at) ? name(at) : nil
             }
         }
@@ -234,11 +232,10 @@ struct IngredientPage: View {
         switch found {
         case .nothing: change(now.without(key, sides), isFitted: true, gone: key)
         case .food(let other):
-            instead[key] = other
             change(now.taking(other, for: key, sides), isFitted: true, gone: key)
         case .label(let food, let label):
             let other = food.id.lowercased()
-            (others[other], instead[key]) = (food, other)
+            others[other] = food
             change(now.taking(other, label: label, for: key, sides), isFitted: true, gone: key)
         }
     }

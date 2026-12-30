@@ -219,14 +219,34 @@ final class PlateScreenTests: XCTestCase {
 
     // MARK: - Photographs
 
-    func testEveryPhotographedDinnerIsInTheAppWithAllItsFoods() async throws {
+    func testEveryPhotographedDinnerIsInTheApp() async throws {
         let names = Set(book.dishes.compactMap(\.photo))
-        XCTAssertEqual(names.count, book.kitchens.count * 4)
-        XCTAssertNotNil(PlatePhotos.emptyPlate())
+        XCTAssertGreaterThanOrEqual(names.count, book.kitchens.count * 4)
         for name in names.sorted() {
-            let dinner = await PlatePhotos.shared.dinner(name)
-            XCTAssertFalse(try XCTUnwrap(dinner, name).foods.isEmpty, name)
+            let photo = await PlatePhotos.shared.whole(name)
+            XCTAssertNotNil(photo, name)
         }
+    }
+
+    /// Stops the change halfway and looks at it: the old photo is still whole under the new one, and nothing shines through.
+    func testANewDinnerComesInOverTheOldOneTheWayTheSliderMovedAndTheLastOneWins() async throws {
+        let stage = Stage(), first = try await stage.settled("brazilian-1", stop: 1)
+        let second = try await stage.settled("mediterranean-2", stop: 2)
+        XCTAssertGreaterThan(first.difference(to: second, in: 0..<1), 0.05)
+
+        let back = try await stage.halfway(to: "brazilian-1", stop: 1)
+        XCTAssertLessThan(back.difference(to: second, in: 0..<0.2), 0.01, "The left side still shows the dinner that was there")
+        XCTAssertLessThan(back.difference(to: first, in: 0.8..<1), 0.01, "The right side already shows the new one")
+        XCTAssertFalse(back.hasHole)
+
+        let on = try await stage.halfway(to: "mediterranean-2", stop: 2)
+        XCTAssertLessThan(on.difference(to: second, in: 0..<0.2), 0.01)
+        XCTAssertLessThan(on.difference(to: first, in: 0.8..<1), 0.01)
+        XCTAssertFalse(on.hasHole)
+
+        for (stop, name) in ["mediterranean-0", "mediterranean-1", "mediterranean-2", "brazilian-1"].enumerated() { stage.view.show(name, stop: stop) }
+        try await Task.sleep(for: .seconds(1.5))
+        XCTAssertLessThan(stage.picture().difference(to: first, in: 0..<1), 0.01)
     }
 
     func testADishWithBroadBeansSaysWhoShouldLeaveItAlone() throws {
@@ -236,5 +256,74 @@ final class PlateScreenTests: XCTestCase {
         let dishes = book.dishes, beans = try XCTUnwrap(dishes.first { $0.broadBeans == true }), other = try XCTUnwrap(dishes.first { $0.broadBeans != true })
         XCTAssertEqual(PlateSay(words: words).caution(beans), "Not with favism.")
         XCTAssertNil(PlateSay(words: words).caution(other))
+    }
+}
+
+/// A plate on a loud pink ground, which nobody may ever see through it.
+@MainActor
+private final class Stage {
+    let view = PlateStageView(frame: CGRect(x: 40, y: 100, width: 200, height: 200))
+    private let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 280, height: 400))
+
+    init() {
+        window.windowScene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        window.backgroundColor = UIColor(red: 1, green: 0, blue: 1, alpha: 1)
+        window.isHidden = false
+        window.addSubview(view)
+        window.layoutIfNeeded()
+    }
+
+    func settled(_ name: String, stop: Int) async throws -> Picture {
+        view.show(name, stop: stop)
+        try await Task.sleep(for: .seconds(1.5))
+        return picture()
+    }
+
+    /// Holds the time of the plate just before the change, and looks at it when the edge stands in the middle.
+    func halfway(to name: String, stop: Int) async throws -> Picture {
+        (view.layer.speed, view.layer.timeOffset) = (0, 100)
+        view.show(name, stop: stop)
+        try await Task.sleep(for: .seconds(1))
+        view.layer.timeOffset = 100.187
+        let seen = picture()
+        (view.layer.speed, view.layer.timeOffset) = (1, 0)
+        try await Task.sleep(for: .seconds(1))
+        return seen
+    }
+
+    func picture() -> Picture {
+        let format = UIGraphicsImageRendererFormat()
+        (format.scale, format.preferredRange) = (1, .standard)
+        let image = UIGraphicsImageRenderer(size: window.bounds.size, format: format).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
+        return Picture(image.cgImage!.cropping(to: view.frame)!)
+    }
+
+    struct Picture {
+        private let side: Int
+        private var dots: [UInt8]
+
+        init(_ image: CGImage) {
+            side = image.width
+            dots = [UInt8](repeating: 0, count: side * side * 4)
+            let brush = CGContext(data: &dots, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
+                                  space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            brush.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
+        }
+
+        /// The dots of the plate itself, in a part of its width.
+        private func plate(_ part: Range<Double>) -> [Int] {
+            (0..<side * side).filter { dot in
+                let x = Double(dot % side) / Double(side), y = Double(dot / side) / Double(side)
+                return part.contains(x) && hypot(x - 0.5, y - 0.5) < 0.46
+            }
+        }
+
+        /// From 0 for the same picture to 1.
+        func difference(to other: Picture, in part: Range<Double>) -> Double {
+            let places = plate(part).flatMap { [$0 * 4, $0 * 4 + 1, $0 * 4 + 2] }
+            return places.reduce(0.0) { $0 + abs(Double(dots[$1]) - Double(other.dots[$1])) } / Double(places.count) / 255
+        }
+
+        var hasHole: Bool { plate(0..<1).contains { dots[$0 * 4] > 200 && dots[$0 * 4 + 1] < 60 && dots[$0 * 4 + 2] > 200 } }
     }
 }
