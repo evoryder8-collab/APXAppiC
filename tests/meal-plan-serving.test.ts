@@ -14,7 +14,7 @@ import { reasonLine } from '../src/lib/cookbook/reasons.ts'
 const read = (name: string) => JSON.parse(readFileSync(new URL(`../shared/cookbook/${name}.json`, import.meta.url), 'utf8'))
 const book: Cookbook = { foods: read('foods'), dishes: read('dishes'), kitchens: read('kitchens'), steps: read('steps') }
 const words: CookbookWords = read('names/en'), guide = JSON.parse(readFileSync(new URL('../shared/guide/en.json', import.meta.url), 'utf8'))
-const DAY = '2026-12-30', KITCHEN = ['kettle', 'microwave', 'hob', 'oven']
+const DAY = '2026-12-30', KITCHEN = ['kettle', 'microwave', 'hob', 'oven', 'blender']
 
 const { goal, lowest } = dayOf({ sex: 'man', kg: 80, cm: 180, age: 32, level: 'moderate', goal: 'stay' })
 const facts: PlanFacts = { goal, lowest, meals: mealsOf('breakfast', 'lunch', 'dinner', 'snack') }

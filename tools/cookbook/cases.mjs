@@ -140,6 +140,8 @@ function questions() {
   ask('several allergens left out at once', 'mayEat', { dishes: some, answers: who({ leaveOut: ['gluten', 'milk', 'soy', 'mustard'] }), hidden: [] })
   ask('a hidden food', 'mayEat', { dishes: some, answers: who(), hidden: ['tomato'] })
   ask('a dish that needs an oven', 'canCook', { dishes: ['ME06', 'TH08'], answers: { kitchen: ['kettle', 'hob'] } }, 'oven')
+  ask('a hot pan does what a grill does, a microwave does not', 'canCook', { dishes: ['PU043'], answers: { kitchen: ['kettle', 'microwave', 'hob'] } })
+  ask('nothing hot enough to grill', 'canCook', { dishes: ['PU043'], answers: { kitchen: ['kettle', 'microwave'] } })
   books.oven = { dishes: { ME06: { needs: ['kettle'] }, TH08: { needs: ['hob', 'oven'] } } }
   ask('what lies next to a dish', 'sidesFor', { dish: 'ME06', answers: who(), hidden: ['banana'] })
   ask('what lies next to a breakfast for a vegan', 'sidesFor', { dish: 'AR178', answers: who({ diet: 'vegan' }), hidden: [] })

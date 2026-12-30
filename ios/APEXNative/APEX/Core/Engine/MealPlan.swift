@@ -25,7 +25,7 @@ struct MealPlan: Codable, Equatable, Sendable {
         /// The first counts most.
         var kitchens: [String] = []
         var way: Way = .tailored
-        var kitchen: [String] = ["kettle", "microwave", "hob", "oven"]
+        var kitchen: [String] = ["kettle", "microwave", "hob", "oven", "blender"]
         var guests: [Guest] = []
     }
 

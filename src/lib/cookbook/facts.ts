@@ -89,6 +89,6 @@ export const draftPlan = (goal: Goal, language: IntroLanguage, seed: number): Me
   v: 1, madeFor: goal, seed, days: {}, swaps: [], recipes: [], bought: {},
   answers: {
     diet: 'everything', leaveOut: [], stop: 0, kitchens: [HOME[language] ?? 'mediterranean'], way: 'tailored',
-    kitchen: ['kettle', 'microwave', 'hob', 'oven'], guests: [],
+    kitchen: ['kettle', 'microwave', 'hob', 'oven', 'blender'], guests: [],
   },
 })

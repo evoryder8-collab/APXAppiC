@@ -16,7 +16,7 @@ const ME = '00000000-0000-4000-8000-000000000001', email = 'first@example.test',
 const read = (name: string) => JSON.parse(readFileSync(new URL(`../shared/cookbook/${name}.json`, import.meta.url), 'utf8'))
 const book: Cookbook = { foods: read('foods'), dishes: read('dishes'), kitchens: read('kitchens'), steps: read('steps') }
 const names = read('names/en'), words = PLATE_WORDS.en
-const photoOf = (photo: string): string => names.dishes[book.dishes.find((dish) => dish.photo === photo)!.id]
+const photoOf = (photo: string, language = 'en'): string => read(`names/${language}`).dishes[book.dishes.find((dish) => dish.photo === photo)!.id]
 
 /** A server on which this plan runs, and what the website saved there. */
 function withPlan(plan: MealPlan) {
@@ -140,10 +140,10 @@ describe('the plate of the meal plan', () => {
     await page.context().close()
   })
 
-  it('speaks Romanian and Thai while the names of the dishes are still English', async () => {
+  it('speaks Romanian and Thai, the names of the dishes included', async () => {
     for (const language of ['ro', 'th'] as const) {
       const say = PLATE_WORDS[language], page = await open(new Backend({ [email]: newAccount(ME) }), { language })
-      await title(page, photoOf(language === 'ro' ? 'romanian-0' : 'thai-0'))
+      await title(page, photoOf(language === 'ro' ? 'romanian-0' : 'thai-0', language))
       for (const text of [say.simple, say.ingredients, say.recommend, say.stops[3], say.advantage]) await page.getByText(text, { exact: true }).first().waitFor()
       assert.equal(await page.getByText(/undefined|\{\w+\}/).count(), 0)
       assert.deepEqual(page.errors, [])
