@@ -71,7 +71,8 @@ enum PlanShopping {
         if food.unit == "tin" || food.state == "dry" { return .dryTins }
         if food.kind == .taste { return food.state == "raw" ? .produce : .saucesSpices }
         if has("meat", "fish", "crustacean", "mollusc") { return .meatFish }
-        if has("milk", "egg") { return .dairyEggs }
+        // Milk or egg baked into granola, crackers or toast does not put them next to the yoghurt.
+        if has("milk", "egg"), !(food.kind == .starch && food.state == "ready") { return .dairyEggs }
         if food.family == "bread" { return .bread }
         return has("veg", "fruit") || food.state == "raw" ? .produce : .dryTins
     }

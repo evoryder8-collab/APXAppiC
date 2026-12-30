@@ -37,6 +37,7 @@ The numbers say how many of about 100 shop products name no additive at all (Ope
 - White wheat flour (86): out. In Britain the law has vitamins, iron and chalk added to it. Wholemeal has none.
 - Corn tortillas (0 of 4) and all bought bread, wraps, noodles with egg or salt: out. Mostly preservatives and long lists.
 - Coconut milk (46): out. The rest hold thickeners and emulsifiers. Fresh coconut is in.
+- Orange blossom water: out. Some bottles hold colouring, flavouring or alcohol.
 - Cream (34): out. Thickeners in most. Crème fraîche (74) and sour cream are out too, thick yoghurt does the job.
 - Raisins (79), dried apricots (24), figs, peaches and prunes (63): out. Sulphur or sorbate is common.
 - Black olives (49) and green olives: out. The black ones are often dyed.
