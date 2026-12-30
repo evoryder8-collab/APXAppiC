@@ -1,4 +1,6 @@
 import type { IntroLanguage } from '../introLanguage.ts'
+import type { CookPhotos } from './cookPhotos.ts'
+import type { Cooking } from './cookSteps.ts'
 import type { Cookbook, CookbookWords } from './types.ts'
 
 /** Reads the cookbook when a screen of the plan opens. Nothing here is part of the first download, and only the words of one
@@ -26,6 +28,12 @@ export const loadCookbook = (): Promise<Cookbook> => once('book', async () => {
     import('../../../shared/cookbook/actions.json'),
   ])
   return { foods: foods.default, dishes: dishes.default, kitchens: kitchens.default, steps: steps.default, actions: actions.default } as unknown as Cookbook
+})
+
+/** What Cook along needs beside the cookbook: how each action behaves on the stove, and the photos of the steps. */
+export const loadCooking = (): Promise<{ cooking: Cooking; photos: CookPhotos }> => once('cooking', async () => {
+  const [cooking, photos] = await Promise.all([import('../../../shared/cookbook/cooking.json'), import('../../../shared/cookbook/cook-photos.json')])
+  return { cooking: cooking.default, photos: photos.default } as unknown as { cooking: Cooking; photos: CookPhotos }
 })
 
 type Files = Record<string, () => Promise<unknown>>

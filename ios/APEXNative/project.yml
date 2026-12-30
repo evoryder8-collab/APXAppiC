@@ -67,6 +67,9 @@ targets:
       - path: ../../public/meal-photos
         type: folder
         buildPhase: resources
+      - path: ../../public/cook-photos
+        type: folder
+        buildPhase: resources
       - path: ../../shared/lifted-mass-units.json
         buildPhase: resources
       - path: ../../shared/lifted-mass-landmarks.json

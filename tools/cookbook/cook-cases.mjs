@@ -1,10 +1,11 @@
-/** Writes shared/cookbook/cook-cases.json: some pages of Cook along in full, and a fingerprint of the page of every dish in five
- * kitchens. The iPhone must give the same (CookPageTests.swift). Run it again whenever the engine, its table or a recipe changes.
+/** Writes shared/cookbook/cook-cases.json: some pages of Cook along with their photos, and a fingerprint of the page of every
+ * dish in five kitchens. The iPhone must give the same (CookPageTests.swift). Run it again whenever the engine, its table or a recipe changes.
  *
  *   node tools/cookbook/cook-cases.mjs */
 import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { cookPage } from '../../src/lib/cookbook/cook.ts'
+import { cookPhotos } from '../../src/lib/cookbook/cookPhotos.ts'
 import { inKitchen } from '../../src/lib/cookbook/tools.ts'
 import { APPLIANCES } from '../../src/lib/cookbook/types.ts'
 
@@ -12,6 +13,7 @@ const file = new URL('../../shared/cookbook/cook-cases.json', import.meta.url)
 const read = (name) => JSON.parse(readFileSync(new URL(`../../shared/cookbook/${name}.json`, import.meta.url)))
 export const book = { foods: read('foods'), dishes: read('dishes'), kitchens: read('kitchens'), steps: read('steps'), actions: read('actions') }
 export const cooking = read('cooking')
+export const photos = read('cook-photos')
 
 const all = [...APPLIANCES]
 export const KITCHENS = {
@@ -45,17 +47,19 @@ const QUESTIONS = [
 export function asked({ dish: id, appliances = all, plates = 1, instead, off = [], learned }) {
   const dish = book.dishes.find((each) => each.id === id)
   const foods = dish.foods.filter(([food]) => !off.includes(food)).map(([food, grams]) => [instead?.[food] ?? food, grams])
-  return cookPage(inKitchen({ ...dish, foods, ...(instead && { instead }) }, { appliances }, book), Array(plates).fill(foods), book, cooking, learned)
+  const mine = inKitchen({ ...dish, foods, ...(instead && { instead }), ...(off.length && { off }) }, { appliances }, book)
+  const page = cookPage(mine, Array(plates).fill(foods), book, cooking, learned)
+  return { ...page, photos: cookPhotos(page, mine, book, photos) }
 }
 
 /** Everything a page says, in one line. */
-const textOf = ({ cards, minutes, uncooked, unsure }) => [
-  ...cards.map(({ parts, start, waits, ahead, wash }) => [
+const textOf = ({ cards, minutes, uncooked, unsure }, shown) => [
+  ...cards.map(({ parts, start, waits, ahead, wash }, at) => [
     ...parts.map(({ action, foods, water, minutes: takes, degrees }) =>
       [action, ...foods.map(([food, grams]) => `${food}:${grams === undefined ? '' : Math.round(grams * 10)}`), water, takes, degrees].map((each) => each ?? '').join(' ')),
     start && [start.place, start.minutes, start.heat, start.look, start.stay && 'stay', start.bubbles && 'bubbles', start.drains && 'drains', start.more, start.key,
       ...start.calls.map((call) => `${call.after}${call.do}${call.card ?? ''}`)].map((each) => each ?? '').join(' '),
-    waits, ahead && 'ahead', wash && 'wash',
+    waits, ahead && 'ahead', wash && 'wash', shown[at].card.join(' '), shown[at].done,
   ].map((each) => each ?? '').join('|')), minutes, uncooked.join(' '), unsure ? 'unsure' : '',
 ].join('\n')
 
@@ -65,7 +69,10 @@ const print = (text) => {
   for (const byte of new TextEncoder().encode(text)) hash = Math.imul(hash ^ byte, 0x01000193) >>> 0
   return (hash & 0xffff).toString(16).padStart(4, '0')
 }
-const printsOf = (appliances) => book.dishes.map((dish) => print(textOf(cookPage(inKitchen(dish, { appliances }, book), [dish.foods], book, cooking)))).join('')
+const printsOf = (appliances) => book.dishes.map((each) => {
+  const dish = inKitchen(each, { appliances }, book), page = cookPage(dish, [dish.foods], book, cooking)
+  return print(textOf(page, cookPhotos(page, dish, book, photos)))
+}).join('')
 
 export function write() {
   const line = JSON.stringify

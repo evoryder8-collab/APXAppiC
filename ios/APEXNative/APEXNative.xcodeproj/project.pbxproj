@@ -224,6 +224,7 @@
 		AA5418AB1199F88000000001 /* lifted-mass-units.json in Resources */ = {isa = PBXBuildFile; fileRef = AA5418AB1199F88000000002 /* lifted-mass-units.json */; };
 		14407EBDAB20261108000011 /* award-objects in Resources */ = {isa = PBXBuildFile; fileRef = 14407EBDAB20261108000012 /* award-objects */; };
 		D165DC5E538D8C212482E81D /* meal-photos in Resources */ = {isa = PBXBuildFile; fileRef = 6C9A369F2B8BE762F9B32ACC /* meal-photos */; };
+		C00C0F0705000000000000A1 /* cook-photos in Resources */ = {isa = PBXBuildFile; fileRef = C00C0F0705000000000000F1 /* cook-photos */; };
 		5F60ED978EDA484B0FD96225 /* cookbook in Resources */ = {isa = PBXBuildFile; fileRef = 71261C2D7A5CE95357B2DCF4 /* cookbook */; };
 		A5007147D7AB619CE9CDBDB4 /* guide in Resources */ = {isa = PBXBuildFile; fileRef = 0AEF9ABA0656717B7BC12378 /* guide */; };
 		B12F11DE2026110800000019 /* leg-anatomy in Resources */ = {isa = PBXBuildFile; fileRef = B12F11DE2026110800000020 /* leg-anatomy */; };
@@ -657,6 +658,7 @@
 		AA5418AB1199F88000000002 /* lifted-mass-units.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "../../shared/lifted-mass-units.json"; sourceTree = SOURCE_ROOT; };
 		14407EBDAB20261108000012 /* award-objects */ = {isa = PBXFileReference; lastKnownFileType = folder; path = "../../public/award-objects"; sourceTree = SOURCE_ROOT; };
 		6C9A369F2B8BE762F9B32ACC /* meal-photos */ = {isa = PBXFileReference; lastKnownFileType = folder; path = "../../public/meal-photos"; sourceTree = SOURCE_ROOT; };
+		C00C0F0705000000000000F1 /* cook-photos */ = {isa = PBXFileReference; lastKnownFileType = folder; path = "../../public/cook-photos"; sourceTree = SOURCE_ROOT; };
 		71261C2D7A5CE95357B2DCF4 /* cookbook */ = {isa = PBXFileReference; lastKnownFileType = folder; path = "../../shared/cookbook"; sourceTree = SOURCE_ROOT; };
 		0AEF9ABA0656717B7BC12378 /* guide */ = {isa = PBXFileReference; lastKnownFileType = folder; path = "../../shared/guide"; sourceTree = SOURCE_ROOT; };
 		B12F11DE2026110800000020 /* leg-anatomy */ = {isa = PBXFileReference; lastKnownFileType = folder; path = "../../public/leg-anatomy"; sourceTree = SOURCE_ROOT; };
@@ -1433,6 +1435,7 @@
 				AA5418AB1199F88000000002 /* lifted-mass-units.json */,
 				14407EBDAB20261108000012 /* award-objects */,
 				6C9A369F2B8BE762F9B32ACC /* meal-photos */,
+				C00C0F0705000000000000F1 /* cook-photos */,
 				71261C2D7A5CE95357B2DCF4 /* cookbook */,
 				0AEF9ABA0656717B7BC12378 /* guide */,
 				B12F11DE2026110800000020 /* leg-anatomy */,
@@ -1971,6 +1974,7 @@
 				AA5418AB1199F88000000001 /* lifted-mass-units.json in Resources */,
 				14407EBDAB20261108000011 /* award-objects in Resources */,
 				D165DC5E538D8C212482E81D /* meal-photos in Resources */,
+				C00C0F0705000000000000A1 /* cook-photos in Resources */,
 				5F60ED978EDA484B0FD96225 /* cookbook in Resources */,
 				A5007147D7AB619CE9CDBDB4 /* guide in Resources */,
 				B12F11DE2026110800000019 /* leg-anatomy in Resources */,
