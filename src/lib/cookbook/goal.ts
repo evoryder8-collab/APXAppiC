@@ -7,9 +7,10 @@ const WEIGHT: Record<PlanMeal, number> = { breakfast: 0.25, lunch: 0.3, dinner: 
 const weight = (meal: PlanMeal, enabled: readonly PlanMeal[]): number =>
   meal === 'post_workout' && !enabled.includes('dinner') ? WEIGHT.dinner : WEIGHT[meal]
 
-/** One meal's part of the day. Without a dinner the evening block is the dinner. */
+/** One meal's part of the day. Without a dinner the evening block is the dinner. No plate carries more than half a day:
+ * someone who only plans dinner gets half, and the screen says that the rest of the day is theirs. */
 export const mealShare = (meal: PlanMeal, enabled: readonly PlanMeal[]): number =>
-  weight(meal, enabled) / enabled.reduce((total, each) => total + weight(each, enabled), 0)
+  Math.min(0.5, weight(meal, enabled) / enabled.reduce((total, each) => total + weight(each, enabled), 0))
 
 export const scaled = (goal: Goal, by: number): Goal =>
   ({ kcal: goal.kcal * by, protein: goal.protein * by, carbs: goal.carbs * by, fat: goal.fat * by })
