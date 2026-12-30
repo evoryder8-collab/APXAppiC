@@ -83,13 +83,16 @@ struct NutritionView: View {
                    them all costs nothing. */
                 VStack(spacing: 22) {
                     if let targets {
-                        NutritionGlanceCard(
-                            date: selectedDate,
-                            targets: targets,
-                            onEditTargets: { showTargetEditor = true },
-                            canEditTargets: session.coachClientPolicy.canRebuildFitnessPlan,
-                            onOpenCalendar: { showCalendar = true }
-                        )
+                        VStack(spacing: 0) {
+                            NutritionGlanceCard(
+                                date: selectedDate,
+                                targets: targets,
+                                onEditTargets: { showTargetEditor = true },
+                                canEditTargets: session.coachClientPolicy.canRebuildFitnessPlan,
+                                onOpenCalendar: { showCalendar = true }
+                            )
+                            MealPlanCard(place: .nutrition, date: selectedDate, gap: 22)
+                        }
                     }
                     /*
                      * Web parity: only what you act on every day stays open.

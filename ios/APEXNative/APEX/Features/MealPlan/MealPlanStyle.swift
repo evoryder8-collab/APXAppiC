@@ -1,0 +1,235 @@
+import SwiftUI
+
+/// A page of the plan that opens over another one: its title, the way out, and the light of the kitchen behind it.
+struct MealPlanPage<Content: View, Footer: View>: View {
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.plateLight) private var light
+    let title: String
+    var hint: String?
+    @ViewBuilder let content: Content
+    @ViewBuilder let footer: Footer
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                HStack(alignment: .top, spacing: 12) {
+                    MealPlanTitle(text: title, hint: hint)
+                    Spacer(minLength: 0)
+                    MealPlanClose { dismiss() }
+                }
+                content
+            }
+            .frame(maxWidth: 560, alignment: .leading)
+            .apexPageMargins()
+            .padding(.top, 22)
+            .padding(.bottom, 24)
+            .frame(maxWidth: .infinity)
+        }
+        .scrollIndicators(.hidden)
+        .scrollDismissesKeyboard(.interactively)
+        .safeAreaInset(edge: .bottom, spacing: 0) { footer }
+        .background { PlateBackdrop(light: light) }
+        .foregroundStyle(PlateColor.text)
+        .modifier(PlateRoomLight(light: light))
+        .apexTaskSheet()
+    }
+}
+
+extension MealPlanPage where Footer == EmptyView {
+    init(title: String, hint: String? = nil, @ViewBuilder content: () -> Content) {
+        self.init(title: title, hint: hint, content: content) { EmptyView() }
+    }
+}
+
+struct MealPlanTitle: View {
+    let text: String
+    var hint: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(text)
+                .font(APEXFont.display(30, weight: .heavy, cap: 38))
+                .accessibilityAddTraits(.isHeader)
+            if let hint {
+                Text(hint).font(APEXFont.body(16, cap: 32)).foregroundStyle(PlateColor.words)
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+struct MealPlanClose: View {
+    var symbol = "xmark"
+    var label = "Close"
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: symbol)
+                .font(.system(size: 15, weight: .bold))
+                .foregroundStyle(PlateColor.text)
+                .frame(width: 44, height: 44)
+                .background(.white.opacity(0.1), in: Circle())
+                .overlay { PlateEdge(shape: Circle(), top: 0.36) }
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(LanguageState.shared.text(label))
+    }
+}
+
+/// The way on, always in reach. What scrolls below fades into the dark.
+struct MealPlanFooter<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(spacing: 10) { content }
+            .frame(maxWidth: 560)
+            .apexPageMargins()
+            .padding(.top, 22)
+            .padding(.bottom, 8)
+            .frame(maxWidth: .infinity)
+            .background {
+                LinearGradient(colors: [PlateColor.night.opacity(0), PlateColor.night.opacity(0.92)], startPoint: .top,
+                               endPoint: UnitPoint(x: 0.5, y: 0.45))
+                    .ignoresSafeArea()
+                    .allowsHitTesting(false)
+            }
+    }
+}
+
+extension View {
+    func mealPlanGlass(padding: CGFloat = 18) -> some View {
+        frame(maxWidth: .infinity, alignment: .leading).padding(padding).modifier(PlateGlass())
+    }
+}
+
+/// One plain line that says what the plan just did. Where the guide has a page about it, a tap opens that page.
+struct MealPlanLine: View {
+    @Environment(\.plateLight) private var light
+    @State private var isOpen = false
+    let symbol: String
+    let text: String
+    var topic: String?
+
+    var body: some View {
+        if let topic {
+            Button { isOpen = true } label: { line }
+                .buttonStyle(.plain)
+                .accessibilityHint(LanguageState.shared.text("Shows why"))
+                .sheet(isPresented: $isOpen) { GuideView(topic: topic) }
+        } else {
+            line
+        }
+    }
+
+    private var line: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Image(systemName: symbol)
+                .font(APEXFont.body(15, weight: .semibold, cap: 26))
+                .foregroundStyle(light.tint)
+                .frame(minWidth: 22)
+                .accessibilityHidden(true)
+            Text(text)
+                .font(APEXFont.body(15, weight: .medium, cap: 32))
+                .foregroundStyle(PlateColor.words)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if topic != nil {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 12, weight: .bold))
+                    .foregroundStyle(PlateColor.soft)
+                    .accessibilityHidden(true)
+            }
+        }
+        .frame(minHeight: topic == nil ? nil : 44)
+        .contentShape(Rectangle())
+    }
+}
+
+/// What a dish says to those it could harm.
+struct MealPlanCaution: View {
+    let dish: String
+    let table: MealPlanDesk.Table
+
+    var body: some View {
+        if let dish = table.book.dishes.first(where: { $0.id == dish }), let text = PlateSay(words: table.words).caution(dish) {
+            MealPlanLine(symbol: "exclamationmark.triangle", text: text)
+        }
+    }
+}
+
+/// A row that leads to a page of its own.
+struct MealPlanRow: View {
+    @Environment(\.plateLight) private var light
+    let symbol: String
+    let title: String
+    var detail: String?
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                Image(systemName: symbol)
+                    .font(APEXFont.body(18, weight: .semibold, cap: 28))
+                    .foregroundStyle(light.glow)
+                    .frame(minWidth: 28)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(APEXFont.body(17, weight: .semibold, cap: 34)).foregroundStyle(PlateColor.text)
+                    if let detail { Text(detail).font(APEXFont.body(14, cap: 30)).foregroundStyle(PlateColor.soft) }
+                }
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundStyle(PlateColor.soft)
+                    .accessibilityHidden(true)
+            }
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// The tick of the app, readable in the dark room.
+struct MealPlanTick: View {
+    let isOn: Bool
+    let tint: Color
+
+    var body: some View {
+        DrawnTick(isOn: isOn, tint: tint)
+            .background { Circle().strokeBorder(PlateColor.text.opacity(0.5), lineWidth: 1.5).opacity(isOn ? 0 : 1) }
+    }
+}
+
+/// One answer of a list, with its explanation right under it.
+struct MealPlanAnswer: View {
+    let title: String
+    var detail: String?
+    let isOn: Bool
+    let action: () -> Void
+    @Environment(\.plateLight) private var light
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 14) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(APEXFont.body(17, weight: .semibold, cap: 34)).foregroundStyle(PlateColor.text)
+                    if let detail { Text(detail).font(APEXFont.body(14, cap: 30)).foregroundStyle(PlateColor.soft) }
+                }
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                MealPlanTick(isOn: isOn, tint: light.warm)
+            }
+            .padding(.vertical, 10)
+            .frame(minHeight: 52)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}

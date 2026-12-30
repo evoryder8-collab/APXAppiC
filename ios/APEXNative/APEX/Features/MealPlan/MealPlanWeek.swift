@@ -1,0 +1,395 @@
+import SwiftUI
+
+/// The plan day by day. Today stands open with its next meal, and everything else is one tap away.
+struct MealPlanWeek: View {
+    enum Page: Identifiable, Hashable {
+        case foods(MealPlanFlow.Spot), swap(MealPlanFlow.Spot), simpler(MealPlanFlow.Spot), shopping, settings
+        var id: Self { self }
+    }
+
+    @Environment(AppSession.self) private var session
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.plateLight) private var light
+    @State private var language = LanguageState.shared
+    /// The days the person opened or closed by hand, against what the page does by itself.
+    @State private var turned: Set<String> = []
+    @State private var openMeal: MealPlanFlow.Spot?
+    @State private var page: Page?
+    @State private var goesOnUntil: String?
+    @State private var asksForSimple = false
+    let desk: MealPlanDesk
+    let table: MealPlanDesk.Table
+    let plan: MealPlan
+    let close: () -> Void
+
+    private var today: String { session.data.accountDay() }
+    /// While the plan is closed for this account, its first day stays open to read.
+    private var isWhole: Bool { session.mealPlan?.allowed != false }
+
+    var body: some View {
+        let days = MealPlanFlow.daysAhead(plan, today: today), next = MealPlanFlow.next(plan, today: today, table.facts)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                header
+                notes
+                if isWhole { shopping }
+                ForEach(isWhole ? days : Array(days.prefix(1)), id: \.self) { day in
+                    MealPlanDayCard(
+                        table: table, plan: plan, day: day, isOpen: (day == days.first) != turned.contains(day), openMeal: openMeal ?? next,
+                        toggle: { change { if turned.remove(day) == nil { turned.insert(day) } } },
+                        pick: { spot in change { openMeal = spot } }, open: { page = $0 }
+                    )
+                    if day == days.first { MealPlanNotes(desk: desk, table: table, plan: plan) }
+                }
+                if !isWhole {
+                    MealPlanLine(symbol: "lock", text: language.text("The other days are part of the paid plan."))
+                        .mealPlanGlass(padding: 14)
+                }
+            }
+            .frame(maxWidth: 560, alignment: .leading)
+            .apexPageMargins()
+            .padding(.top, 14)
+            .padding(.bottom, 40)
+            .frame(maxWidth: .infinity)
+        }
+        .scrollIndicators(.hidden)
+        .accessibilityIdentifier("meal-plan-week-page")
+        .opacity(desk.isPlanning ? 0 : 1)
+        .accessibilityHidden(desk.isPlanning)
+        .overlay { if desk.isPlanning { MealPlanWait(text: "Making your week") } }
+        .sheet(item: $page) { page in
+            sheet(page).modifier(PlateRoomLight(light: light))
+        }
+        .onChange(of: session.dataRevision, initial: true) { look() }
+        .onChange(of: plan) { look() }
+    }
+
+    /// What this phone keeps next to the plan is no observed value, so it is read when something could have changed it.
+    private func look() {
+        goesOnUntil = session.planMark(.goesOn).flatMap { $0 == plan.days.filter { !$0.value.isEmpty }.keys.max() ? $0 : nil }
+        asksForSimple = isWhole && session.planMark(.shortNight) != today && PlanFacts.shortNight(session.data) != nil
+            && MealPlanFlow.asksForSimple(plan, today: today, table.facts, table.book)
+    }
+
+    private var header: some View {
+        HStack(alignment: .top, spacing: 10) {
+            MealPlanTitle(text: language.text("Your week"))
+            Spacer(minLength: 0)
+            MealPlanClose(symbol: "slider.horizontal.3", label: "Your plan") { page = .settings }
+                .accessibilityIdentifier("meal-plan-settings")
+            MealPlanClose(action: close)
+        }
+    }
+
+    // MARK: - What the plan did by itself
+
+    @ViewBuilder private var notes: some View {
+        let ahead = MealPlanFlow.ahead(plan, today: today, table.facts, table.book)
+        if let back = MealPlanFlow.startsAgain(plan, today: today, table.facts) {
+            VStack(alignment: .leading, spacing: 12) {
+                MealPlanLine(symbol: "pause.circle", text: language.format("Your plan takes a break. It goes on by itself: %@.", MealPlanNames.day(back, today: today)))
+                Button(language.text("Go on now")) {
+                    let (today, facts, book) = (today, table.facts, table.book)
+                    Task { await desk.plan(session) { MealPlanFlow.resumed($0, today: today, facts, book) } }
+                }
+                .buttonStyle(PlateButton())
+            }
+            .mealPlanGlass()
+        }
+        if let goesOnUntil {
+            HStack(alignment: .top, spacing: 6) {
+                MealPlanLine(symbol: "calendar.badge.plus", text: language.format("The plan went on by itself, until %@.", MealPlanNames.weekday(goesOnUntil)), topic: "whole_week")
+                Button {
+                    session.setPlanMark(.goesOn, nil)
+                    change { self.goesOnUntil = nil }
+                } label: {
+                    Image(systemName: "xmark").font(.system(size: 12, weight: .bold)).foregroundStyle(PlateColor.soft).frame(width: 44, height: 44)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(language.text("Close"))
+            }
+            .mealPlanGlass(padding: 14)
+        }
+        if asksForSimple, let night = PlanFacts.shortNight(session.data) {
+            VStack(alignment: .leading, spacing: 12) {
+                MealPlanLine(symbol: "moon.zzz", text: language.text("Short night. Would you like the simplest dinner this evening?"), topic: "short_night")
+                FlowLayout(spacing: 10) {
+                    Button(language.text("Yes, keep it simple")) { simplify(night) }.buttonStyle(PlateButton())
+                    Button(language.text("Leave it as it is")) { answered() }.buttonStyle(PlateButton(isMain: false))
+                }
+            }
+            .mealPlanGlass()
+        }
+        if !ahead.isEmpty {
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(ahead, id: \.dish) { MealPlanLine(symbol: "moon.stars", text: MealPlanNames(plan, table.words, foods: session.planFoods).tonight($0)) }
+            }
+            .mealPlanGlass(padding: 14)
+        }
+    }
+
+    private func simplify(_ night: MealPlan.Reason) {
+        let (plan, today, facts, book) = (plan, today, table.facts, table.book)
+        answered()
+        Task {
+            let offer = await Task.detached { PlanDay.tonight(plan, today, "dinner", stop: 0, facts, book, because: night) }.value
+            if let offer { await desk.change(session) { MealPlanFlow.placed($0, .init(day: today, meal: "dinner"), offer.planned) } }
+        }
+    }
+
+    private func answered() {
+        session.setPlanMark(.shortNight, today)
+        change { asksForSimple = false }
+    }
+
+    private var shopping: some View {
+        let start = MealPlanFlow.listStart(plan, today: today), open = PlanShopping.openPacks(MealPlanFlow.forTheShop(plan, table.facts, table.book), today, table.book)
+        let names = MealPlanNames(plan, table.words, foods: session.planFoods)
+        return MealPlanRow(
+            symbol: "basket", title: language.text("Shopping list"),
+            detail: open.first.map { language.format("Still open: %@", names.pack($0, table.book)) }
+                ?? (start == today ? language.text("Everything for the days you choose") : language.format("The list from %@", MealPlanNames.weekday(start)))
+        ) { page = .shopping }
+            .mealPlanGlass(padding: 16)
+            .accessibilityIdentifier("meal-plan-shopping")
+    }
+
+    // MARK: - Pages
+
+    @ViewBuilder private func sheet(_ page: Page) -> some View {
+        switch page {
+        case .foods(let spot):
+            IngredientSheet(day: spot.day, meal: spot.meal, plan: plan, facts: table.facts, book: table.book, words: table.words,
+                            save: replace, log: { log($0, $1, spot.day) })
+        case .simpler(let spot):
+            PlateView(purpose: .single(day: spot.day, meal: spot.meal), plan: plan, facts: table.facts, book: table.book, words: table.words,
+                      save: replace, log: { log($0, $1, spot.day) }, done: { self.page = nil })
+                .apexTaskSheet()
+        case .swap(let spot): MealPlanSwap(desk: desk, table: table, plan: plan, spot: spot)
+        case .shopping: MealPlanShopping(desk: desk, table: table, plan: plan)
+        case .settings: MealPlanSettings(desk: desk, table: table, plan: plan, close: close)
+        }
+    }
+
+    private func replace(_ next: MealPlan) {
+        Task { await desk.change(session) { _ in next } }
+    }
+
+    private func log(_ portions: [MealPlan.Portion], _ meal: String, _ day: String) {
+        Task { if await desk.log(session, portions, as: meal, on: day) { page = nil } }
+    }
+
+    private func change(_ edit: () -> Void) { withAnimation(reduceMotion ? nil : .snappy(duration: 0.3), edit) }
+}
+
+/// One day: closed it says what is for dinner and how long the day takes, open it shows its meals.
+struct MealPlanDayCard: View {
+    @Environment(AppSession.self) private var session
+    @Environment(\.plateLight) private var light
+    @State private var language = LanguageState.shared
+    let table: MealPlanDesk.Table
+    let plan: MealPlan
+    let day: String
+    let isOpen: Bool
+    let openMeal: MealPlanFlow.Spot?
+    let toggle: () -> Void
+    let pick: (MealPlanFlow.Spot?) -> Void
+    let open: (MealPlanWeek.Page) -> Void
+
+    var body: some View {
+        let today = session.data.accountDay(), spots = table.meals(plan, day)
+        VStack(alignment: .leading, spacing: 0) {
+            Button(action: toggle) {
+                HStack(alignment: .center, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(MealPlanNames.day(day, today: today))
+                            .font(APEXFont.display(22, weight: .bold, cap: 34))
+                            .foregroundStyle(PlateColor.text)
+                        Text(isOpen ? facts(spots, today) : dinner(spots))
+                            .font(APEXFont.body(15, cap: 30))
+                            .foregroundStyle(PlateColor.soft)
+                    }
+                    .multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    if !isOpen, let photo = spots.last(where: { hasPhoto($0) }), let dish = plan.days[day]?[photo.meal]?.dish {
+                        DishPhoto(dish: dish, book: table.book, size: 54)
+                    }
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 13, weight: .bold))
+                        .foregroundStyle(PlateColor.soft)
+                        .rotationEffect(.degrees(isOpen ? 180 : 0))
+                        .accessibilityHidden(true)
+                }
+                .frame(minHeight: 48)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityValue(language.text(isOpen ? "Expanded" : "Collapsed"))
+            .accessibilityIdentifier("meal-plan-day-\(day)")
+            if isOpen {
+                ForEach(spots) { spot in
+                    Rectangle().fill(PlateColor.line).frame(height: 1).padding(.vertical, 12)
+                    MealPlanMealRow(table: table, plan: plan, spot: spot, isOpen: openMeal == spot,
+                                    toggle: { pick(openMeal == spot ? MealPlanFlow.Spot(day: "", meal: "") : spot) }, open: open)
+                }
+            }
+        }
+        .mealPlanGlass()
+    }
+
+    private func hasPhoto(_ spot: MealPlanFlow.Spot) -> Bool {
+        let dish = plan.days[spot.day]?[spot.meal]?.dish
+        return table.book.dishes.first { $0.id == dish }?.photo != nil
+    }
+
+    private func dinner(_ spots: [MealPlanFlow.Spot]) -> String {
+        let main = spots.last { PlanLimits.isMain($0.meal, table.facts.enabled) } ?? spots.last
+        guard let main else { return "" }
+        let names = MealPlanNames(plan, table.words, foods: session.planFoods)
+        return plan.days[main.day]?[main.meal].map { names.dish($0.dish) } ?? table.usual(plan, main).map(names.usual) ?? ""
+    }
+
+    /// Minutes and calories of the day, for today of what is still to come.
+    private func facts(_ spots: [MealPlanFlow.Spot], _ today: String) -> String {
+        let left = spots.filter { day != today || PlanGoal.stillToCome(day, $0.meal, table.facts) }
+        guard !left.isEmpty else { return language.text("All done for today.") }
+        let planned = left.compactMap { plan.days[day]?[$0.meal] }
+        let minutes = planned.compactMap { MealPlanFlow.minutes($0, table.book) }.reduce(0, +)
+        let kcal = planned.reduce(0) { $0 + PlanPlate.totals($1.foods, table.book).kcal } + left.compactMap { table.usual(plan, $0)?.kcal }.reduce(0, +)
+        return language.format(day == today && left.count < spots.count ? "Still to come: %1$@ of cooking, %2$@ kcal" : "%1$@ of cooking, %2$@ kcal",
+                               PlateSay(words: table.words).time(minutes).unbroken, MealPlanNames.number(kcal))
+    }
+}
+
+/// One meal of a day. Open it says why it is there and what can be done with it.
+struct MealPlanMealRow: View {
+    @Environment(AppSession.self) private var session
+    @Environment(\.plateLight) private var light
+    @Environment(\.dynamicTypeSize) private var textSize
+    @State private var language = LanguageState.shared
+    let table: MealPlanDesk.Table
+    let plan: MealPlan
+    let spot: MealPlanFlow.Spot
+    let isOpen: Bool
+    let toggle: () -> Void
+    let open: (MealPlanWeek.Page) -> Void
+
+    var body: some View {
+        if let planned = plan.days[spot.day]?[spot.meal], let meal = session.plannedMeal(spot.meal, on: spot.day, table.book, table.words) {
+            let isPast = spot.day == session.data.accountDay() && !PlanGoal.stillToCome(spot.day, spot.meal, table.facts)
+            VStack(alignment: .leading, spacing: 12) {
+                Button(action: toggle) { head(meal, isPast: isPast) }
+                    .buttonStyle(.plain)
+                    .accessibilityElement(children: .combine)
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityValue(language.text(isOpen ? "Expanded" : "Collapsed"))
+                    .accessibilityIdentifier("meal-plan-meal-\(spot.day)-\(spot.meal)")
+                if !isPast { MealPlanCaution(dish: planned.dish, table: table) }
+                if isOpen {
+                    reasons(planned)
+                    if !isPast { actions(planned) }
+                }
+            }
+            .opacity(isPast && !isOpen ? 0.6 : 1)
+        } else if let usual = table.usual(plan, spot) {
+            quiet(names.usual(usual), figures(nil, Int(usual.kcal.rounded()), usual.protein)) {
+                PlanReasonLine(reason: .init(kind: .yourHabit), names: table.words)
+            }
+        } else if let planned = plan.days[spot.day]?[spot.meal] {
+            quiet(names.dish(planned.dish), nil) {
+                MealPlanLine(symbol: "questionmark.circle", text: language.text("This phone does not know everything in here yet. The dish stays as it is."))
+            }
+        }
+    }
+
+    private var names: MealPlanNames { MealPlanNames(plan, table.words, foods: session.planFoods) }
+
+    /// A meal the plan leaves alone, with the reason.
+    private func quiet(_ name: String, _ figures: String?, @ViewBuilder _ line: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .center, spacing: 14) {
+                words(name, figures, size: 18)
+                if isEaten { eatenTick }
+            }
+            .accessibilityElement(children: .combine)
+            line()
+        }
+    }
+
+    private func words(_ name: String, _ figures: String?, size: CGFloat) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(time).font(APEXFont.body(14, weight: .semibold, cap: 28)).foregroundStyle(light.tint)
+            Text(name).font(APEXFont.display(size, weight: .semibold, cap: 32)).foregroundStyle(PlateColor.text)
+            if let figures { Text(figures).font(APEXFont.body(14, cap: 28)).foregroundStyle(PlateColor.soft) }
+        }
+        .multilineTextAlignment(.leading)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private var eatenTick: some View {
+        DrawnTick(isOn: true, tint: PlateColor.good, size: 26).accessibilityRepresentation { Text(language.text("Eaten")) }
+    }
+
+    private func head(_ meal: PlannedMeal, isPast: Bool) -> some View {
+        let isBig = isOpen && !isPast && table.book.dishes.first { $0.id == meal.dish }?.photo != nil
+        return VStack(alignment: .leading, spacing: 10) {
+            if isBig {
+                DishPhoto(dish: meal.dish, book: table.book, size: 190)
+                    .shadow(color: .black.opacity(0.5), radius: 20, y: 14)
+                    .frame(maxWidth: .infinity)
+            }
+            HStack(alignment: .center, spacing: 14) {
+                words(meal.name, figures(meal.minutes, meal.kcal, meal.protein), size: isOpen ? 21 : 18)
+                if isEaten { eatenTick } else if !isBig, textSize < .accessibility1 {
+                    DishPhoto(dish: meal.dish, book: table.book, size: 62)
+                }
+            }
+        }
+        .contentShape(Rectangle())
+    }
+
+    private var isEaten: Bool { table.facts.eaten.contains { $0.day == spot.day && $0.meal == spot.meal } }
+
+    /// "Dinner, 18:30"
+    private var time: String {
+        [language.text(MealBlocks.label(for: spot.meal)), table.facts.meals.first { $0.meal == spot.meal }?.time].compactMap(\.self).joined(separator: ", ")
+    }
+
+    private func figures(_ minutes: Int?, _ kcal: Int, _ protein: Int) -> String {
+        [minutes.map(PlateSay(words: table.words).time), language.format("%d kcal", kcal), language.format("%d g protein", protein)]
+            .compactMap(\.?.unbroken).joined(separator: language.language == .japanese ? "、" : ", ")
+    }
+
+    @ViewBuilder private func reasons(_ planned: MealPlan.Dish) -> some View {
+        let again = MealPlanFlow.again(plan, spot)
+        if again != nil || planned.why?.isEmpty == false {
+            VStack(alignment: .leading, spacing: 0) {
+                if let again {
+                    MealPlanLine(symbol: "square.stack.3d.up", text: language.format(
+                        "One pot, two meals. The other half is for %1$@: %2$@.", MealPlanNames.weekday(again.day), language.text(MealBlocks.label(for: again.meal))
+                    ), topic: "cook_twice")
+                }
+                ForEach(planned.why ?? [], id: \.self) { why in
+                    PlanReasonLine(reason: why, names: table.words, amount: why.food.flatMap { food in why.grams.map { names.amount(food, $0, table.book) } })
+                }
+            }
+        }
+    }
+
+    private func actions(_ planned: MealPlan.Dish) -> some View {
+        FlowLayout(spacing: 10) {
+            Button(language.text("Ingredients")) { open(.foods(spot)) }
+                .buttonStyle(PlateButton())
+                .accessibilityIdentifier("meal-plan-foods")
+            Button(language.text("Swap")) { open(.swap(spot)) }
+                .buttonStyle(PlateButton(isMain: false))
+                .accessibilityIdentifier("meal-plan-swap")
+            if planned.from == nil, PlanLimits.isMain(spot.meal, table.facts.enabled) {
+                Button(language.text(spot.day == session.data.accountDay() ? "Something else today" : "Something else that day")) { open(.simpler(spot)) }
+                    .buttonStyle(PlateButton(isMain: false))
+            }
+        }
+    }
+}
