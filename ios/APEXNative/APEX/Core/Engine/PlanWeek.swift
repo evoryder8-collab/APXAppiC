@@ -78,7 +78,7 @@ enum PlanWeek {
     /// Takes out what must not stay: a dish the cookbook no longer has, one that holds something the person now leaves out, one
     /// nobody touched with a food that was hidden since, and the second half of a pot that is no longer cooked.
     private static func withoutLost(_ plan: MealPlan, _ from: String, _ facts: PlanFacts, _ book: Cookbook) -> MealPlan {
-        let table = PlanTable(plan, facts, book), gone = Set(facts.hidden + table.away)
+        let table = PlanTable(plan, facts, book)
         var next = plan
         for day in plan.days.keys.filter({ $0 >= from }).sorted(by: PlanNumbers.inOrder) {
             var kept: [String: MealPlan.Dish] = [:]
@@ -86,7 +86,7 @@ enum PlanWeek {
                 guard let planned = next.days[day]?[meal], let dish = table.dish(planned.dish),
                       PlanEater.mayEat(dish, plan.answers, hidden: [], book) else { continue }
                 if let pot = planned.from, !PlanShopping.meals.contains(where: { next.days[pot]?[$0]?.dish == planned.dish }) { continue }
-                let hidden = planned.mine == true || planned.hand != nil ? [] : gone
+                let hidden = planned.mine == true || planned.hand != nil ? [] : table.hidden
                 let fits = planned.foods.allSatisfy { each in
                     var alone = dish
                     alone.foods = [MealPlan.Portion(each.food, 1)]
@@ -141,7 +141,12 @@ enum PlanWeek {
                     if i < 0 || (today && i == 0 && !PlanGoal.stillToCome(day, meal, facts)) || PlanLearn.habit(facts.eaten, meal) != nil { continue }
                     let at = stops[meal]?[i] ?? [0]
                     wants.append(.init(slot: slots.count, same: .init(kind: table.kind(of: meal), stops: at)))
-                    if meal == "lunch", answers.stop > 0, at.first == 0 { slot.pot = dinners[yesterday] }
+                    if meal == "lunch", answers.stop > 0, at.first == 0, let pot = dinners[yesterday] {
+                        // Yesterday may have been cooked before the person left something out.
+                        var whole = slots[pot].kept?.dish
+                        whole?.foods += slots[pot].kept?.plate.foods ?? []
+                        if whole.map({ PlanEater.mayEat($0, answers, hidden: table.hidden, book) }) ?? true { slot.pot = pot }
+                    }
                 }
                 if meal == "dinner" { dinners[day] = slots.count }
                 slots.append(slot)
