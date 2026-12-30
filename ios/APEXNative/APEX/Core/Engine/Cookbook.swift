@@ -78,6 +78,8 @@ struct Cookbook: Sendable {
         /// What `dishFor` and the person changed: old food to new food, and what was taken off.
         var instead: [String: String]?
         var off: [String]?
+        /// A person's own recipe with a line nobody found a food for, so it may hold anything.
+        var unknown: Bool?
         /// Fits into one basket of an air fryer, without liquid and in pieces. Every dish with this mark was looked at.
         var airFryer: Bool?
         /// How the microwave steps of this one dish go on the stove, before what actions.json says.
@@ -153,6 +155,35 @@ struct Cookbook: Sendable {
         let units: [String: [String]]
         /// What a dish says to those it could harm, such as "broad_beans".
         var cautions: [String: String]?
+        let recipe: Recipe
+
+        /// How people write a recipe in this language, for MealPlanFoodFinder. Words stand apart by a space, groups and names by a comma.
+        struct Recipe: Decodable, Sendable {
+            /// Words between words, which nobody needs to say: a, of, the.
+            let small: String
+            /// Say nothing about which food it is either: large, chopped, to taste.
+            let plain: String
+            /// The same, unless the food is dry, drained or cooked. A name does not need them: "Fresh coriander" is coriander.
+            let fresh: String
+            let water: String
+            /// What follows is what the food lies in or comes with.
+            let with: String
+            /// What follows does not name the food: "or" another one, "for" the garnish.
+            let ends: String
+            /// The same, and a line that begins with one and gives no amount is a heading: "For the sauce".
+            let heads: String
+            let and: String
+            /// Headings over the method.
+            let stops: String
+            /// Endings that one word takes in one and many, "-" for none: "- s es, y ies".
+            let endings: String
+            /// Writes words together, so the end of one names the food too: Käse, Hüttenkäse.
+            var compounds: Bool?
+            /// Another spelling or word, then the one the names use: "yogurt yoghurt".
+            let same: String
+            /// What else a food of the cookbook is called.
+            let also: [String: String]
+        }
 
         /// These words, and those of another language where one is missing.
         fileprivate func filled(from other: Words) -> Words {
@@ -161,7 +192,7 @@ struct Cookbook: Sendable {
             }
             return Words(foods: all(\.foods), dishes: all(\.dishes), how: all(\.how), kitchens: all(\.kitchens), regions: all(\.regions),
                          tips: all(\.tips), actions: all(\.actions), units: all(\.units),
-                         cautions: (other.cautions ?? [:]).merging(cautions ?? [:]) { $1 })
+                         cautions: (other.cautions ?? [:]).merging(cautions ?? [:]) { $1 }, recipe: recipe)
         }
     }
 
@@ -174,6 +205,8 @@ struct Cookbook: Sendable {
 
     static let allergens = ["gluten", "crustacean", "egg", "fish", "peanut", "soy", "milk", "nuts", "celery", "mustard",
                             "sesame", "sulphite", "lupin", "mollusc"]
+    /// What a food nobody knows may hold: everything a person can leave out or not eat.
+    static let anything = allergens + ["meat", "pork"]
     /// Warnings that no answer filters out, in the order they are shown.
     static let cautions = ["broad_beans", "blood_thinners", "grapefruit", "iodine", "vitamin_a", "choking"]
     /// In the order the app asks for them.
