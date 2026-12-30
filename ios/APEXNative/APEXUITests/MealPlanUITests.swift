@@ -70,7 +70,14 @@ final class MealPlanUITests: XCTestCase {
         oven.tap()
         XCTAssertTrue(becomes(oven, "isSelected == false"))
         for name in ["meal-plan-next", "meal-plan-next", "meal-plan-none", "meal-plan-next"] { tap(name) }
-
+        // Normal cooking in the mixed kitchen has many dishes for an oven, and photos of them.
+        let slider = app.otherElements["plate-slider"]
+        XCTAssertTrue(slider.waitForExistence(timeout: 8))
+        let before = slider.value as? String ?? ""
+        slider.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 1)).withOffset(CGVector(dx: 0, dy: -67)).tap()
+        XCTAssertTrue(becomes(slider, "value != %@", before))
+        tap("plate-kitchen-mixed")
+        XCTAssertTrue(becomes(app.buttons["plate-kitchen-mixed"], "isSelected == true"))
         tap("plate-done")
         XCTAssertTrue(app.buttons["meal-plan-cards"].waitForExistence(timeout: 12))
         tap("meal-plan-week")
@@ -114,6 +121,8 @@ final class MealPlanUITests: XCTestCase {
         capture("kitchen-dish")
         app.buttons["tool-anyway"].tap()
         XCTAssertTrue(app.buttons["tool-line"].waitForExistence(timeout: 4))
+        tapBack(in: app)
+        XCTAssertTrue(app.buttons["plate-close"].waitForExistence(timeout: 4))
         app.buttons["plate-close"].tap()
         tap("plate-equipment")
         XCTAssertTrue(oven.waitForExistence(timeout: 6))
