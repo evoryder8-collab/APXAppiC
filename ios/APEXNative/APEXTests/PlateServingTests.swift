@@ -1,0 +1,135 @@
+import XCTest
+@testable import APEX
+
+/// What the plate does with a dish. The website holds itself to the same in tests/meal-plan-serving.test.ts.
+final class PlateServingTests: XCTestCase {
+    private static let day = "2026-12-30"
+    private static let facts = PlanFacts(
+        goal: .init(kcal: 2759, protein: 152, carbs: 344, fat: 84), lowest: 1500,
+        meals: [.init(meal: "breakfast", time: "07:00"), .init(meal: "lunch", time: "13:00"), .init(meal: "dinner", time: "19:00"), .init(meal: "snack", time: "16:00")]
+    )
+    private var book: Cookbook!
+
+    override func setUpWithError() throws { book = try XCTUnwrap(Cookbook.shared) }
+
+    private func table(
+        _ kitchens: [String] = ["mediterranean"], _ diet: MealPlan.Diet = .everything, has: [String] = MealPlan.Answers().kitchen
+    ) -> PlanTable {
+        PlanTable(MealPlan(answers: .init(diet: diet, kitchens: kitchens, kitchen: has), madeFor: Self.facts.goal, seed: 1), Self.facts, book)
+    }
+
+    private func dinner(_ table: PlanTable, _ stop: Int = 0) throws -> PlateServing {
+        table.serving(try XCTUnwrap(table.dish(at: stop, Self.day, "dinner")).dish, Self.day, "dinner")
+    }
+
+    func testEveryKitchenShowsItsOwnPhotographedDinnerAtEveryStop() {
+        for kitchen in book.kitchens {
+            let all = table([kitchen.id], has: PlateExtras.appliances), usual = table([kitchen.id])
+            for stop in 0...3 {
+                XCTAssertEqual(all.dish(at: stop, Self.day, "dinner")?.dish.photo, "\(kitchen.id)-\(stop)")
+                // A few need a grill or a blender. Without one, another dish of the same kitchen takes the place.
+                XCTAssertNil(usual.dish(at: stop, Self.day, "dinner")?.from, "\(kitchen.id) \(stop)")
+            }
+        }
+    }
+
+    func testADietThePhotosDoNotSuitGetsADishWithoutOneAndSaysWhereItIsFrom() {
+        var elsewhere = 0
+        for kitchen in book.kitchens {
+            let table = table([kitchen.id], .vegan)
+            for stop in 0...3 {
+                let shown = table.dish(at: stop, Self.day, "dinner")
+                XCTAssertEqual(shown?.dish.diet, "vegan", "\(kitchen.id) \(stop)")
+                if shown?.from != nil { elsewhere += 1 }
+            }
+        }
+        XCTAssertLessThan(elsewhere, 12)
+    }
+
+    func testTheListHasEveryOtherDishOfTheKitchensOnceAndTheFirstKitchenFirst() throws {
+        let one = table(), shown = try dinner(one).dish.id, more = one.more(at: 0, not: shown).map(\.id)
+        XCTAssertGreaterThan(more.count, 10)
+        XCTAssertEqual(Set(more).count, more.count)
+        XCTAssertFalse(more.contains(shown))
+        let two = table(["mediterranean", "thai"]).more(at: 0, not: shown).map(\.id)
+        XCTAssertGreaterThan(two.count, more.count)
+        XCTAssertEqual(Array(two.prefix(more.count)), more)
+    }
+
+    func testAGramMovedByHandMovesNothingElseUntilTheRestIsFittedAndThenItStays() throws {
+        let table = table(), start = try dinner(table), key = start.foods[0].food
+        var now = start
+        for _ in 0..<5 { now = try XCTUnwrap(now.moved(key, by: 1)) }
+        XCTAssertGreaterThan(now.foods[0].grams, start.foods[0].grams)
+        XCTAssertEqual(Array(now.foods.dropFirst()), Array(start.foods.dropFirst()))
+        XCTAssertEqual(now.hand, [key])
+        let fitted = now.fitted(table.besides(now.dish))
+        XCTAssertEqual(fitted.grams(key), now.grams(key))
+        XCTAssertLessThan(abs(fitted.totals.kcal - start.goal.kcal), abs(now.totals.kcal - start.goal.kcal))
+    }
+
+    func testAFoodStopsAtItsFirstStepAndAtItsLimit() throws {
+        var now = try dinner(table()), steps = 0
+        let key = now.foods[0].food
+        while let next = now.moved(key, by: -1) { now = next; steps += 1; if steps > 500 { return XCTFail("It never stops") } }
+        XCTAssertGreaterThan(now.foods[0].grams, 0)
+        while let next = now.moved(key, by: 1) { now = next; steps += 1; if steps > 900 { return XCTFail("It never stops") } }
+        XCTAssertLessThanOrEqual(now.foods[0].grams, try XCTUnwrap(book.foods[key]).max)
+    }
+
+    func testAFoodSomeoneDoesNotHaveIsLeftOutOrReplaced() throws {
+        let table = table(), start = try dinner(table), sides = table.besides(start.dish)
+        let fish = try XCTUnwrap(start.foods.map(\.food).first { book.foods[$0]?.tags.contains("fish") == true })
+        let without = start.without(fish, sides)
+        XCTAssertNil(without.grams(fish))
+        XCTAssertNil(without.fitted(sides).grams(fish), "Fitting again must not bring it back")
+
+        let others = table.standIns(for: fish, in: start)
+        XCTAssertEqual(others.count, 5)
+        XCTAssertTrue(others.allSatisfy { book.foods[$0]?.kind == .protein && start.grams($0) == nil })
+        let instead = start.taking(others[0], for: fish, sides)
+        XCTAssertNotNil(instead.grams(others[0]))
+        XCTAssertNil(instead.grams(fish))
+        XCTAssertEqual(instead.totals.protein, start.totals.protein, accuracy: start.goal.protein * 0.2)
+        let vegan = self.table(["mediterranean"], .vegan)
+        XCTAssertFalse(vegan.standIns(for: fish, in: try dinner(vegan)).contains { book.foods[$0]?.animal == true })
+    }
+
+    func testAScannedFoodTakesThePlaceOfAnotherAndIsLoggedWithItsOwnRow() throws {
+        let table = table(), words = try XCTUnwrap(Cookbook.words(.english)), start = try dinner(table), key = start.foods[0].food
+        var row = Food(id: UUID().uuidString.lowercased(), ownerUserID: nil, name: "From the shelf", namesI18n: [:], source: "open_food_facts",
+                       nutritionBasis: "per_100g", preparationState: "as_sold", kcal100: 350, protein100: 12, carbs100: 70, fat100: 2, confidence: "complete")
+        let label = try XCTUnwrap(PlanPlate.OtherFood(row)), now = start.taking(row.id, label: label, for: key, table.besides(start.dish))
+        XCTAssertNotNil(now.grams(row.id))
+        let items = book.items(now.foods, words, others: [row])
+        XCTAssertEqual(items.count, now.foods.count)
+        XCTAssertEqual(items.reduce(0) { $0 + $1.nutrients.kcal }, now.totals.kcal, accuracy: 1, "What is logged is what the screen says")
+        row.nutritionBasis = "per_100ml"
+        XCTAssertNil(PlanPlate.OtherFood(row))
+        row.nutritionBasis = "per_100g"
+        row.fat100 = nil
+        XCTAssertNil(PlanPlate.OtherFood(row))
+    }
+
+    func testOnePotForTwoIsSharedToTheLastGram() throws {
+        let guest = Self.facts.of(.init(id: UUID(), name: "", sex: "female", kg: 60, goal: .maintain, level: .light))
+        let table = table(), now = table.serving(try dinner(table).dish, Self.day, "dinner", with: guest), pot = try XCTUnwrap(now.pot)
+        for (index, each) in now.foods.enumerated() {
+            XCTAssertEqual(pot.mine[index].grams + pot.theirs[index].grams, each.grams, accuracy: 1e-6)
+        }
+        XCTAssertEqual(now.totals.kcal, now.goal.kcal, accuracy: now.goal.kcal * 0.12)
+        XCTAssertGreaterThan(pot.mine[0].grams, pot.theirs[0].grams)
+        XCTAssertEqual(now.mine, pot.mine)
+    }
+
+    func testADishForTonightComesBackWithExactlyTheGramsItWasGiven() throws {
+        let table = table(), start = try dinner(table, 1), now = try XCTUnwrap(start.moved(start.foods[0].food, by: 1))
+        let back = try XCTUnwrap(table.serving(now.tonight, Self.day, "dinner"))
+        XCTAssertEqual(back.foods, now.foods)
+        XCTAssertEqual(back.sides, now.sides)
+        XCTAssertEqual(back.hand, now.hand)
+        XCTAssertEqual(back.totals, now.totals)
+        XCTAssertEqual(now.tonight.mine, true)
+        XCTAssertEqual(now.tonight.why, [.init(kind: .tonightOnly)])
+    }
+}

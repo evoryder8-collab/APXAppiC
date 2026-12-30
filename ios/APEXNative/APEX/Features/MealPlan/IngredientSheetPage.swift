@@ -1,0 +1,320 @@
+import SwiftUI
+
+/// The foods of one dish with their grams. Everything can be changed, and "Fit the rest" moves what the person did not touch.
+struct IngredientPage: View {
+    let start: PlateServing
+    let table: PlanTable
+    let day: String
+    let meal: String
+    let eats: PlateEats
+    /// The other one at the table, when both eat from one pot.
+    var guest: PlanFacts?
+    let say: PlateSay
+    var recipes: [MealPlan.Recipe] = []
+    let isAdded: Bool
+    let changeWay: (MealPlan.Way) -> Void
+    /// After every change, with the food that was swapped away.
+    var changed: ((PlateServing, _ gone: String?) -> Void)?
+    let add: (PlateServing) -> Void
+    /// Puts the dish into the plan for this one meal.
+    var take: ((MealPlan.Dish) -> Void)?
+    var isTonight = true
+
+    @Environment(\.openURL) private var openURL
+    @State private var language = LanguageState.shared
+    @State private var now: PlateServing
+    @State private var isFitted = false
+    @State private var missing: Missing?
+    /// Foods from the search or a scan, by the key they have on this plate.
+    @State private var others: [String: Food] = [:]
+    /// What stands in for a food of the recipe, so the steps name it too.
+    @State private var instead: [String: String] = [:]
+
+    private struct Missing: Hashable { let food: String }
+
+    init(start: PlateServing, table: PlanTable, day: String, meal: String, eats: PlateEats, guest: PlanFacts? = nil, say: PlateSay,
+         recipes: [MealPlan.Recipe] = [], isAdded: Bool, changeWay: @escaping (MealPlan.Way) -> Void,
+         changed: ((PlateServing, _ gone: String?) -> Void)? = nil, add: @escaping (PlateServing) -> Void,
+         take: ((MealPlan.Dish) -> Void)? = nil, isTonight: Bool = true) {
+        (self.start, self.table, self.day, self.meal, self.eats, self.guest) = (start, table, day, meal, eats, guest)
+        (self.say, self.recipes, self.isAdded, self.changeWay, self.changed) = (say, recipes, isAdded, changeWay, changed)
+        (self.add, self.take, self.isTonight) = (add, take, isTonight)
+        _now = State(initialValue: start)
+    }
+
+    /// A pot for two and a plate that is in the day already show their grams and keep them.
+    private var isFixed: Bool { isAdded || now.pot != nil }
+    private var sides: [String] { table.besides(start.dish) }
+
+    var body: some View {
+        PlatePage(title: say.dish(start.dish, recipes: recipes), kicker: say.meal(meal, for: eats)) {
+            ways
+            IngredientGoals(serving: now).padding(.top, 16)
+            verdict
+            if let pot = now.pot { shares(pot) }
+            foods
+            cooking
+        } footer: { ends }
+        .navigationDestination(item: $missing) { gone in
+            IngredientMissing(name: name(gone.food), standIns: table.standIns(for: gone.food, in: now), book: table.book, say: say) { found in
+                missing = nil
+                replace(gone.food, with: found)
+            }
+        }
+    }
+
+    // MARK: - Above the foods
+
+    private var ways: some View {
+        PlateWrap(isCentred: false) {
+            ForEach([(MealPlan.Way.original, "Original recipe"), (.tailored, "Goal tailored")], id: \.0) { way, name in
+                Button(language.text(name)) { choose(way) }
+                    .buttonStyle(PlateChip(isChosen: now.way == way))
+                    .accessibilityAddTraits(now.way == way ? .isSelected : [])
+                    .accessibilityIdentifier("ingredients-\(way.rawValue)")
+            }
+        }
+        .disabled(isAdded)
+        .sensoryFeedback(.selection, trigger: now.way)
+    }
+
+    private var verdict: some View {
+        StackingRow(spacing: 12) {
+            Text(say.verdict(now, eats, isFitted: isFitted))
+                .font(APEXFont.body(16, weight: .semibold, cap: 34))
+                .foregroundStyle(PlateColor.words)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .accessibilityIdentifier("ingredients-verdict")
+            if !now.hand.isEmpty, now.hit != .onGoal, !isFitted, !isAdded {
+                Button(language.text("Fit the rest")) { change(now.fitted(sides), isFitted: true) }
+                    .buttonStyle(PlateChip(isChosen: true))
+                    .accessibilityIdentifier("ingredients-fit")
+                    .transition(.opacity)
+            }
+        }
+        .frame(minHeight: 46)
+        .padding(.top, 8)
+        .animation(APEXMotion.calm, value: now.hit)
+    }
+
+    /// Shares of the pot in percent that add up to 100.
+    @ViewBuilder
+    private func shares(_ pot: PlateServing.Pot) -> some View {
+        let whole = now.foods.first?.grams ?? 1, mine = Int((100 * (pot.mine.first?.grams ?? 0) / max(1, whole)).rounded())
+        PlateReasonLine(topic: "both_of_us", text: language.format("One pot. %1$d %% of it is yours, %2$d %% is for the other one.", mine, 100 - mine))
+        PlateHeading(text: "In the pot")
+    }
+
+    // MARK: - The foods
+
+    @ViewBuilder
+    private var foods: some View {
+        let known = now.foods.filter { now.book.foods[$0.food] != nil }, beside = known.filter { now.sides.contains($0.food) }
+        let own = known.filter { !now.sides.contains($0.food) }, taste = own.filter { now.book.foods[$0.food]?.kind == .taste }
+        rows(own.filter { now.book.foods[$0.food]?.kind != .taste }).padding(.top, 6)
+        if !isFixed {
+            Text(language.text("Tap a food you don’t have, and something else takes its place."))
+                .font(APEXFont.body(14, weight: .medium, cap: 30))
+                .foregroundStyle(PlateColor.soft)
+                .padding(.top, 10)
+        }
+        if let first = beside.first.flatMap({ now.book.foods[$0.food] }) {
+            PlateHeading(text: "Next to it")
+            PlateReasonLine(topic: "next_to_it", text: say.brings(first))
+            rows(beside)
+        }
+        if !taste.isEmpty {
+            PlateHeading(text: "For the taste")
+            Text(say.tastes(taste.map { (name($0.food), $0.grams) }))
+                .font(APEXFont.body(15, weight: .medium, cap: 32))
+                .lineSpacing(3)
+                .foregroundStyle(PlateColor.words)
+        }
+    }
+
+    private func rows(_ portions: [MealPlan.Portion]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(portions, id: \.food) { each in
+                if let food = now.book.foods[each.food] {
+                    IngredientRow(
+                        name: name(each.food), about: say.about(each.food, food, each.grams), grams: each.grams, say: say, isFixed: isFixed,
+                        isSet: now.hand.contains(each.food), habit: now.learned.contains(each.food) ? .init(kind: .yourHand, food: each.food) : nil,
+                        isLast: each.food == portions.last?.food, move: { step(each.food, $0) }, miss: { missing = Missing(food: each.food) }
+                    )
+                }
+            }
+        }
+        .padding(.horizontal, 14)
+        .modifier(PlateGlass(radius: 24))
+    }
+
+    // MARK: - Cooking
+
+    @ViewBuilder
+    private var cooking: some View {
+        let dish = start.dish, on = Set(now.foods.map(\.food))
+        let recipe = dish.foods.reduce(0) { $0 + $1.grams }, size = now.foods.filter { !now.sides.contains($0.food) }.reduce(0) { $0 + $1.grams } / max(1, recipe)
+        let steps = (table.book.steps[dish.id] ?? []).compactMap { step in
+            say.step(step, size: size) { key in
+                let at = instead[key] ?? key
+                return on.contains(at) ? name(at) : nil
+            }
+        }
+        if !steps.isEmpty {
+            PlateHeading(text: "How to cook it")
+            ForEach(Array(steps.enumerated()), id: \.offset) { index, line in IngredientStep(number: index + 1, line: line) }
+        } else if let how = say.words.how[dish.id] {
+            PlateHeading(text: "How to cook it")
+            note(how)
+        }
+        if dish.ahead == true { note(language.text("Something soaks or rests overnight. Start the evening before.")) }
+        if dish.raw == true { note(language.text("This one is eaten raw. Buy it very fresh, and made for that.")) }
+        // The notes of the cookbook are English only.
+        if language.language == .english, let text = dish.note { note(text) }
+        if let url = dish.source.flatMap(URL.init), let host = url.host() {
+            Button(language.format("Recipe from %@", host.hasPrefix("www.") ? String(host.dropFirst(4)) : host)) { openURL(url) }
+                .buttonStyle(PlateLink())
+                .padding(.leading, -10)
+                .accessibilityAddTraits(.isLink)
+        }
+    }
+
+    private func note(_ text: String) -> some View {
+        Text(text).font(APEXFont.body(15, weight: .medium, cap: 32)).lineSpacing(3).foregroundStyle(PlateColor.words).padding(.top, 10)
+    }
+
+    // MARK: - The end
+
+    @ViewBuilder
+    private var ends: some View {
+        if isAdded {
+            HStack(spacing: 9) {
+                Image(systemName: "checkmark.circle.fill").foregroundStyle(PlateColor.good).accessibilityHidden(true)
+                Text(language.text("Added. You can still change every amount in your day."))
+            }
+            .font(APEXFont.body(15, weight: .semibold, cap: 30))
+            .foregroundStyle(PlateColor.text)
+            .frame(minHeight: 52)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("ingredients-added")
+        } else if eats != .guest {
+            Button(now.pot == nil ? say.add(now.foods.count, to: meal) : say.addPart(to: meal)) { add(now) }
+                .accessibilityIdentifier("ingredients-add")
+        }
+        if let take, others.isEmpty {
+            Button(language.text(isTonight ? "Take this one tonight" : "Take this one")) { take(now.tonight) }
+                .buttonStyle(PlateButton(isMain: false, isWide: true))
+                .accessibilityIdentifier("ingredients-take")
+        }
+    }
+
+    // MARK: - Changing it
+
+    private func name(_ key: String) -> String { others[key]?.localizedName(language.language) ?? say.words.foods[key] ?? key }
+
+    private func change(_ next: PlateServing, isFitted: Bool = false, gone: String? = nil) {
+        withAnimation(.snappy(duration: 0.4)) { (now, self.isFitted) = (next, isFitted) }
+        changed?(next, gone)
+    }
+
+    private func step(_ key: String, _ direction: Double) {
+        if let next = now.moved(key, by: direction) { change(next) }
+    }
+
+    private func choose(_ way: MealPlan.Way) {
+        guard way != now.way else { return }
+        changeWay(way)
+        guard now.pot != nil, let guest else { return change(now.fitted(sides, way: way)) }
+        change(table.with(way).serving(start.dish, day, meal, with: guest))
+    }
+
+    private func replace(_ key: String, with found: IngredientMissing.Found) {
+        switch found {
+        case .nothing: change(now.without(key, sides), isFitted: true, gone: key)
+        case .food(let other):
+            instead[key] = other
+            change(now.taking(other, for: key, sides), isFitted: true, gone: key)
+        case .label(let food, let label):
+            let other = food.id.lowercased()
+            (others[other], instead[key]) = (food, other)
+            change(now.taking(other, label: label, for: key, sides), isFitted: true, gone: key)
+        }
+    }
+}
+
+/// The four numbers of this meal. The mark is the goal.
+private struct IngredientGoals: View {
+    @Environment(\.dynamicTypeSize) private var textSize
+    let serving: PlateServing
+
+    var body: some View {
+        let sum = serving.totals, goal = serving.goal
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 18), count: textSize.isAccessibilitySize ? 1 : 2), spacing: 14) {
+            IngredientGoal(name: "Protein", now: sum.protein, goal: goal.protein)
+            IngredientGoal(name: "Carbs", now: sum.carbs, goal: goal.carbs)
+            IngredientGoal(name: "Fat", now: sum.fat, goal: goal.fat)
+            IngredientGoal(name: "Calories", unit: "%d kcal", now: sum.kcal, goal: goal.kcal)
+        }
+    }
+}
+
+private struct IngredientGoal: View {
+    @Environment(\.plateLight) private var light
+    @State private var language = LanguageState.shared
+    let name: String
+    var unit = "%d g"
+    let now: Double
+    let goal: Double
+
+    /// Where the goal stands on the bar, so that more than the goal shows too.
+    private static let mark = 0.8
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(language.text(name)).font(APEXFont.body(13.5, weight: .semibold, cap: 30)).foregroundStyle(PlateColor.soft)
+                Spacer(minLength: 0)
+                Text(language.format(unit, Int(now.rounded())).unbroken)
+                    .font(APEXFont.display(18, cap: 32))
+                    .monospacedDigit()
+                    .contentTransition(.numericText(value: now))
+                    .foregroundStyle(PlateColor.text)
+            }
+            .lineLimit(1)
+            GeometryReader { bar in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(.white.opacity(0.14))
+                    Capsule().fill(LinearGradient(colors: [light.deep, light.warm], startPoint: .leading, endPoint: .trailing))
+                        .frame(width: bar.size.width * min(1, now / max(1, goal) * Self.mark))
+                    Capsule().fill(.white).frame(width: 2, height: 13).offset(x: bar.size.width * Self.mark - 1)
+                }
+                .frame(height: 7)
+                .frame(maxHeight: .infinity)
+            }
+            .frame(height: 13)
+            Text(language.format("goal %@", language.format(unit, Int(goal.rounded()))).unbroken)
+                .font(APEXFont.body(12.5, weight: .medium, cap: 28))
+                .foregroundStyle(PlateColor.soft)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+private struct IngredientStep: View {
+    @Environment(\.plateLight) private var light
+    let number: Int
+    let line: String
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 12) {
+            Text("\(number)").font(APEXFont.display(17, cap: 32)).monospacedDigit().foregroundStyle(light.tint).frame(minWidth: 18, alignment: .leading)
+            Text(line).font(APEXFont.body(16, weight: .medium, cap: 34)).foregroundStyle(PlateColor.words)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.vertical, 9)
+        .overlay(alignment: .bottom) { Rectangle().fill(PlateColor.line).frame(height: 1) }
+        .accessibilityElement(children: .combine)
+    }
+}
