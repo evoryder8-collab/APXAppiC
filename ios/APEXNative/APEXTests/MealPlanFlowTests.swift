@@ -209,6 +209,24 @@ final class MealPlanFlowTests: XCTestCase {
         XCTAssertEqual(Set(MealPlanDietQuestion.allergens.map(\.id)), Set(Cookbook.allergens))
     }
 
+    func testAFoodUntickedAndTickedAgainKeepsTheWeek() throws {
+        let known = facts(at: "09:00"), book = try book(), plan = try week(known) { $0.leaveOut = ["milk", "nuts"] }
+        var leaveOut = plan.answers.leaveOut
+        for _ in 0..<2 { leaveOut = MealPlanDietQuestion.ticked("milk", in: leaveOut) }
+        XCTAssertEqual(leaveOut, ["milk", "nuts"])
+        XCTAssertEqual(MealPlanFlow.answered(plan, answers(plan) { $0.leaveOut = leaveOut }, today: today, known, book).plan, plan)
+        XCTAssertEqual(MealPlanDietQuestion.ticked("egg", in: ["from next year", "nuts"]), ["egg", "nuts", "from next year"])
+    }
+
+    func testANewQuestionTakesNoAnswerInItsFirstHalfSecond() {
+        let start = ContinuousClock.now
+        var question = MealPlanFresh()
+        XCTAssertTrue(question.takesAnswer(at: start), "The first question was opened on purpose")
+        question.appeared(at: start)
+        for gap in [0, 120, 250, 400, 499] { XCTAssertFalse(question.takesAnswer(at: start + .milliseconds(gap)), "\(gap) ms") }
+        XCTAssertTrue(question.takesAnswer(at: start + .milliseconds(500)), "Nobody meets a dead button")
+    }
+
     // MARK: - Swap
 
     func testAfterTheSecondSwapADishStaysAwayUntilItIsBroughtBack() throws {

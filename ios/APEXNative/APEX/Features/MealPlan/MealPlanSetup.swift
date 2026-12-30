@@ -1,5 +1,15 @@
 import SwiftUI
 
+/// The button that answers a question stands where the last one had its own. A second quick tap would answer the next question before
+/// anybody has read it, so for half a second a new one takes no answer.
+struct MealPlanFresh {
+    private var since: ContinuousClock.Instant?
+
+    mutating func appeared(at now: ContinuousClock.Instant = .now) { since = now }
+
+    func takesAnswer(at now: ContinuousClock.Instant = .now) -> Bool { since.map { now - $0 >= .milliseconds(500) } ?? true }
+}
+
 /// Five questions before the first dinner. Whoever eats everything and eats alone answers each with one tap.
 struct MealPlanSetup: View {
     private enum Step: Int, CaseIterable { case tools, diet, safety, table, plate }
@@ -8,6 +18,7 @@ struct MealPlanSetup: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var language = LanguageState.shared
     @State private var step = Step.tools
+    @State private var question = MealPlanFresh()
     /// The answer of the plan before this one is ticked.
     @State private var isKnown = false
     @State private var hasTicked = false
@@ -44,7 +55,7 @@ struct MealPlanSetup: View {
                     page { MealPlanGuestQuestion(guests: $draft.answers.guests) } footer: { next() }
                 case .plate:
                     PlateView(purpose: .setUp, plan: draft, facts: table.facts, book: table.book, words: table.words, today: session.data.accountDay(),
-                              save: { draft = $0 }, log: log, done: make)
+                              save: { draft = $0 }, log: log, done: { if question.takesAnswer() { make() } })
                 }
             }
             .frame(maxHeight: .infinity)
@@ -60,7 +71,7 @@ struct MealPlanSetup: View {
 
     private var header: some View {
         HStack(spacing: 14) {
-            MealPlanClose(symbol: "chevron.left", label: "Back") { step == .tools ? close() : move(-1) }
+            MealPlanClose(symbol: "chevron.left", label: "Back") { if step != .tools { move(-1) } else if question.takesAnswer() { close() } }
             HStack(spacing: 6) {
                 ForEach(Step.allCases, id: \.self) { each in
                     Capsule().fill(PlateColor.text.opacity(each.rawValue <= step.rawValue ? 0.95 : 0.22)).frame(height: 5)
@@ -95,7 +106,8 @@ struct MealPlanSetup: View {
     }
 
     private func move(_ by: Int) {
-        guard let next = Step(rawValue: step.rawValue + by) else { return }
+        guard question.takesAnswer(), let next = Step(rawValue: step.rawValue + by) else { return }
+        question.appeared()
         withAnimation(reduceMotion ? nil : APEXMotion.calm) { step = next }
         UIAccessibility.post(notification: .screenChanged, argument: nil)
     }
@@ -131,6 +143,12 @@ struct MealPlanDietQuestion: View {
         ("lupin", "Lupin", "In some breads"),
     ]
 
+    /// Always in the same order, so whoever unticks a food and ticks it again keeps their week. One this app does not know stays.
+    static func ticked(_ id: String, in leaveOut: [String]) -> [String] {
+        let next = leaveOut.contains(id) ? leaveOut.filter { $0 != id } : leaveOut + [id]
+        return Cookbook.allergens.filter(next.contains) + next.filter { !Cookbook.allergens.contains($0) }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 26) {
             if isTitled { MealPlanTitle(text: language.text("What do you eat?")) }
@@ -155,7 +173,7 @@ struct MealPlanDietQuestion: View {
                         ForEach(Self.allergens, id: \.id) { each in
                             let isOut = answers.leaveOut.contains(each.id)
                             MealPlanAnswer(title: language.text(each.name), detail: language.text(each.hides), isOn: isOut) {
-                                if isOut { answers.leaveOut.removeAll { $0 == each.id } } else { answers.leaveOut.append(each.id) }
+                                answers.leaveOut = Self.ticked(each.id, in: answers.leaveOut)
                             }
                         }
                     }
@@ -206,6 +224,7 @@ struct MealPlanSafetyQuestion: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var language = LanguageState.shared
     @State private var answer: Int?
+    @State private var question = MealPlanFresh()
     let leave: () -> Void
     let next: () -> Void
 
@@ -234,19 +253,22 @@ struct MealPlanSafetyQuestion: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             MealPlanFooter {
                 if group == nil {
-                    Button(language.text("None of these"), action: next)
+                    Button(language.text("None of these")) { if question.takesAnswer() { next() } }
                         .buttonStyle(PlateButton(isWide: true))
                         .accessibilityIdentifier("meal-plan-none")
                 } else {
-                    Button(language.text("Back to my day"), action: leave).buttonStyle(PlateButton(isWide: true))
+                    Button(language.text("Back to my day")) { if question.takesAnswer() { leave() } }.buttonStyle(PlateButton(isWide: true))
                     Button(language.text("That does not apply to me")) { choose(nil) }.buttonStyle(PlateLink())
                 }
             }
         }
+        .onAppear { question.appeared() }
         .onDisappear { answer = nil }
     }
 
     private func choose(_ group: Int?) {
+        guard question.takesAnswer() else { return }
+        question.appeared()
         withAnimation(reduceMotion ? nil : APEXMotion.calm) { answer = group }
         UIAccessibility.post(notification: .screenChanged, argument: nil)
     }
