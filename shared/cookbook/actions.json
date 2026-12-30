@@ -43,9 +43,7 @@
 "needs": "hob",
 "cooks": true
 },
-"add_water": {
-"needs": "hob"
-},
+"add_water": {},
 "simmer": {
 "needs": "hob",
 "cooks": true

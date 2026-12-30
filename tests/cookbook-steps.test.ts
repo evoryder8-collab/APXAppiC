@@ -39,6 +39,8 @@ function touched(steps: CookbookStep[], fits: (step: CookbookStep) => boolean) {
   }
   return hit
 }
+/** The number of add_water is millilitres, every other one is minutes. */
+const minutesOf = ([action, , number]: CookbookStep) => (action === 'add_water' ? 0 : number ?? 0)
 const isCooked = (steps: CookbookStep[]) => touched(steps, ([action]) => actions[action].cooks === true)
 
 test('a dish lists every allergen that its name promises', () => {
@@ -62,12 +64,13 @@ test('every step is a known action on foods of its dish', () => {
   for (const { dish, steps } of cooked) {
     const own = new Set(dish.foods.map(([food]) => food))
     assert.ok(steps.length >= 1 && steps.length <= 8, `${dish.id} has ${steps.length} steps`)
-    assert.ok(steps[0][1].length > 0, `${dish.id} starts with nothing in the hand`)
+    assert.ok(steps[0][1].length > 0 || steps[0][0] === 'add_water', `${dish.id} starts with nothing in the hand`)
     for (const [action, list, minutes, degrees] of steps) {
       assert.ok(actions[action], `${dish.id}: ${action}`)
       assert.deepEqual(list.filter((food) => !own.has(food)), [], `${dish.id}: ${action}`)
       assert.equal(new Set(list).size, list.length, `${dish.id}: ${action} names a food twice`)
-      assert.ok(minutes == null || (Number.isInteger(minutes) && minutes > 0), `${dish.id}: ${action} ${minutes} min`)
+      if (action === 'add_water') assert.ok(minutes && minutes >= 5 && minutes <= 900 && minutes % 5 === 0, `${dish.id}: ${minutes} ml of water`)
+      else assert.ok(minutes == null || (Number.isInteger(minutes) && minutes > 0), `${dish.id}: ${action} ${minutes} min`)
       assert.equal(degrees != null, actions[action].needs === 'oven', `${dish.id}: ${action} and its degrees`)
       assert.ok(degrees == null || (degrees >= 80 && degrees <= 260), `${dish.id}: ${action} at ${degrees}`)
     }
@@ -113,6 +116,26 @@ test('dry beans boil and roots that are poisonous raw are cooked', () => {
   }
 })
 
+test('soups, doughs and whatever drinks water while it cooks get a liquid', () => {
+  const names = read('names/en').dishes as Record<string, string>
+  const wet = /milk|kefir|yog|greek|quark|drink|broth|stock|dashi|soup|gazpacho|passata|pelati|juice|coconut|wine|beer|cream|^egg|skyr|mentsuyu|mayo|^tomato$/
+  const thirsty = /_dal_dry$|lentils_dry$|pea_dry$|rice_dry$|polenta_dry|grits_dry|gruenkern|barley|farro|semolina|^oats$/
+  const dry: string[] = []
+  for (const { dish, steps } of cooked) {
+    let water = false
+    for (const [action, list] of steps) {
+      if (action === 'add_water' || action === 'pour_over' || list.some((food) => wet.test(food))) water = true
+      if (water) continue
+      const thirst = list.some((food) => thirsty.test(food)) && ['simmer', 'add_simmer', 'microwave_through'].includes(action)
+      const dough = action === 'knead' && list.some((food) => /flour|semolina|^atta$/.test(food))
+      if (thirst || dough) dry.push(`${dish.id} ${action} ${list}`)
+    }
+    const pot = steps.some(([action]) => ['simmer', 'add_simmer', 'fall_apart', 'microwave_through', 'boil'].includes(action))
+    if (pot && !water && /soup|\bstew\b|broth|porridge/i.test(names[dish.id])) dry.push(`${dish.id} ${names[dish.id]}`)
+  }
+  assert.deepEqual(dry, [])
+})
+
 test('every food that needs handling stands in a step, and tinned beans are drained', () => {
   for (const { dish, steps } of cooked) {
     const named = new Set(steps.flatMap(([, list]) => list))
@@ -127,7 +150,7 @@ test('every food that needs handling stands in a step, and tinned beans are drai
 
 test('the minutes of the steps agree with the minutes of the dish', () => {
   for (const { dish, steps } of cooked) {
-    const minutes = steps.map((step) => step[2] ?? 0)
+    const minutes = steps.map(minutesOf)
     const sum = minutes.reduce((all, one) => all + one, 0)
     assert.ok(Math.max(...minutes) <= dish.wait, `${dish.id} waits ${dish.wait} min, a step takes ${Math.max(...minutes)}`)
     if (dish.wait - dish.work >= 5) assert.ok(sum >= (dish.wait - dish.work) / 2, `${dish.id} waits ${dish.wait} min, its steps say ${sum}`)
