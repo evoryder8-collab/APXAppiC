@@ -2,13 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties }
 import { AnimatePresence, motion } from 'framer-motion'
 import { goalOf, type PlanFacts } from '../../lib/cookbook/goal'
 import { recommend, tonight } from '../../lib/cookbook/day'
+import { displayFoodName } from '../../lib/food'
 import { dishAt, forTonight, guestFacts, moreAt, serve, servePlanned, type Serving, type Shown } from '../../lib/cookbook/serving'
 import { setTable } from '../../lib/cookbook/table'
 import type { CookbookDish, Goal, Guest, MealPlan, Mood, PlanAnswers, PlanMeal, PlannedDish, PlanReason, Stop } from '../../lib/cookbook/types'
 import { ChevronRightIcon } from '../Icons'
 import { DishesSheet, type ListedDish } from './DishesSheet'
 import { EaterSheet } from './EaterSheet'
-import { IngredientsSheet, type LoggedDish } from './IngredientsSheet'
+import { IngredientsSheet, type LoggedDish, type OpenedServing } from './IngredientsSheet'
 import { Kitchens } from './Kitchens'
 import type { PlateKit } from './kit'
 import type { Finder } from './MissingFood'
@@ -51,10 +52,11 @@ export function Plate({ kit, plan, facts, wants, day, meal, find, onAnswers, onA
   const { book, names, language } = kit, words = PLATE_WORDS[language], { answers } = plan
   const [stop, setStop] = useState<Stop>(answers.stop)
   const [eats, setEats] = useState<Eats>('self'), [sheet, setSheet] = useState<Sheet>(null)
-  const [open, setOpen] = useState<{ start: Serving; meal: PlanMeal; back?: string } | null>(null)
+  const [open, setOpen] = useState<{ start: OpenedServing; meal: PlanMeal; back?: string } | null>(null)
   const [picked, setPicked] = useState<Picked | null>(null), [noneLeft, setNoneLeft] = useState(false)
   const [tipAt, setTipAt] = useState(0), [advantageAt, setAdvantageAt] = useState(0)
-  const [added, setAdded] = useState<Record<string, string>>({})
+  const [added, setAdded] = useState<Record<string, { id: string; eats: Eats; serving: OpenedServing }>>({})
+  const inDay = (dish: string) => added[dish] && isLogged(added[dish].id) ? added[dish] : undefined
 
   // The slider moves at once. The plan hears of it when the hand has rested, because every change of the plan is sent to the server.
   useEffect(() => { setStop(answers.stop) }, [answers.stop])
@@ -90,12 +92,16 @@ export function Plate({ kit, plan, facts, wants, day, meal, find, onAnswers, onA
   const usual = useMemo(() => shownAt(stop), [shownAt, stop]), dish = picked?.dish ?? usual?.dish
   const weighed = useCallback((each: CookbookDish, at: PlanMeal): Serving => planned?.dish.dish === each.id && eats === 'self'
     ? servePlanned(table, each, planned.dish, day, at) : serve(table, each, day, at, eats === 'both' ? theirs : undefined), [table, day, eats, theirs, planned?.dish]) // eslint-disable-line react-hooks/exhaustive-deps
-  const serving = useMemo(() => dish && weighed(dish, meal), [weighed, dish, meal])
+  const fresh = useMemo(() => dish && weighed(dish, meal), [weighed, dish, meal])
+  // What was logged is shown as it was logged.
+  const logged = (id: string) => { const now = inDay(id); return now?.eats === eats ? now.serving : undefined }
+  const serving: OpenedServing | undefined = dish && (logged(dish.id) ?? fresh)
   const more = useMemo(() => dish ? moreAt(table, stop, dish.id) : [], [table, stop, dish])
   const near = useMemo(() => ([stop - 1, stop + 1].filter((at) => at >= 0 && at <= 3) as Stop[]).flatMap((at) => shownAt(at)?.dish.photo ?? []), [shownAt, stop])
 
   const mealOf = (each: ListedDish): PlanMeal => each.meal === 'main' ? meal : each.meal
-  const weigh = useCallback((each: ListedDish): Goal => weighed(each.dish, each.meal === 'main' ? meal : each.meal).totals, [weighed, meal])
+  const weigh = useCallback((each: ListedDish): Goal =>
+    (logged(each.dish.id) ?? weighed(each.dish, each.meal === 'main' ? meal : each.meal)).totals, [weighed, meal, added, isLogged]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const moveTo = (to: Stop) => { setStop(to); setPicked(null); setNoneLeft(false); setTipAt((at) => at + 1) }
   const chooseKitchens = (kitchens: string[]) => { onAnswers({ kitchens, stop }); setPicked(null); setNoneLeft(false); setTipAt(0) }
@@ -114,7 +120,7 @@ export function Plate({ kit, plan, facts, wants, day, meal, find, onAnswers, onA
   const title = dish ? names.dishes[dish.id] ?? dish.own ?? dish.id : words.plate, native = dish?.latin ?? dish?.own
   const tips = names.tips[kitchen] ?? [], advantage = kit.advantage[advantageAt % Math.max(1, kit.advantage.length)]
   const lines = serving ? (serving.pot?.mine ?? serving.foods).filter(([key]) => serving.book.foods[key]?.kind !== 'taste').map(([key, grams]) =>
-    ({ key, name: names.foods[key] ?? key, amount: `${amount(grams, language)} ${words.gram}` })).slice(0, 7) : []
+    ({ key, name: serving.others?.[key] ? displayFoodName(serving.others[key], language) : names.foods[key] ?? key, amount: `${amount(grams, language)} ${words.gram}` })).slice(0, 7) : []
   const [before, who, after] = words.eats[eats]
   const reasons = [
     ...(picked?.because ?? []), ...(!picked && usual?.from ? [{ kind: 'second_kitchen', kitchen: usual.from } as const] : []),
@@ -122,7 +128,8 @@ export function Plate({ kit, plan, facts, wants, day, meal, find, onAnswers, onA
   ].flatMap((reason) => kit.reason(reason) ?? [])
   if (picked && picked.dish.stop !== stop) reasons.push({ topic: 'recommend_me', text: words.otherStop(words.stops[stop], words.stops[picked.dish.stop]) })
 
-  const isOther = planned && eats === 'self' && dish?.id !== planned.dish.dish
+  // The plan holds foods of the cookbook only, so a dish with a scanned one stays out of it.
+  const isOther = planned && eats === 'self' && dish?.id !== planned.dish.dish && !Object.keys(serving?.others ?? {}).length
   const recommendMe = (
     <button type="button" className={planned ? 'quiet-link' : 'main-button quiet'} aria-haspopup={hasMoods && !picked ? 'dialog' : undefined}
       onClick={() => picked && !noneLeft ? pick(picked.mood, picked.seen) : askMood()}>{picked && !noneLeft ? words.another : words.recommend}</button>
@@ -189,7 +196,7 @@ export function Plate({ kit, plan, facts, wants, day, meal, find, onAnswers, onA
       </section>
 
       {sheet === 'dishes' && <DishesSheet kit={kit} words={words} dishes={more} title={answers.kitchens.map((id) => names.kitchens[id] ?? id).join(', ')} kicker={words.stops[stop]}
-        weigh={weigh} onOpen={(each) => setOpen({ start: weighed(each.dish, mealOf(each)), meal: mealOf(each), back: words.allDishes })} onClose={() => setSheet(null)} />}
+        weigh={weigh} onOpen={(each) => setOpen({ start: logged(each.dish.id) ?? weighed(each.dish, mealOf(each)), meal: mealOf(each), back: words.allDishes })} onClose={() => setSheet(null)} />}
       {sheet === 'moods' && <MoodSheet words={words} findMoods={() => recommend(planNow, day, meal, undefined, [], eaterFacts, book).moods}
         onPick={(mood) => { setSheet(null); pick(mood, dish ? [dish.id] : []) }} onClose={() => setSheet(null)} />}
       {sheet === 'equipment' && <EquipmentSheet words={words} has={answers.kitchen} onChange={(has) => onAnswers({ kitchen: has, stop })} onClose={() => setSheet(null)} />}
@@ -199,9 +206,9 @@ export function Plate({ kit, plan, facts, wants, day, meal, find, onAnswers, onA
         onEats={(next) => { setEats(next); setPicked(null); if (next !== 'self' && !answers.guests.length) onAnswers({ guests: [guest], stop }) }}
         onGuest={(next) => onAnswers({ guests: [next, ...answers.guests.slice(1)], stop })} />}
       {open && <IngredientsSheet key={open.start.dish.id} kit={kit} words={words} table={table} start={open.start} day={day} meal={open.meal} eats={eats} guest={theirs}
-        back={open.back} find={find} isAdded={!!added[open.start.dish.id] && isLogged(added[open.start.dish.id])}
-        onAdd={async (each) => { const id = await onAdd(each); setAdded((now) => ({ ...now, [open.start.dish.id]: id })) }}
-        onTakeOut={() => onTakeOut(added[open.start.dish.id])} onWay={(way) => onAnswers({ way, stop })}
+        back={open.back} find={find} isAdded={!!inDay(open.start.dish.id)}
+        onAdd={async (each, serving) => { const id = await onAdd(each); setAdded((now) => ({ ...now, [open.start.dish.id]: { id, eats, serving } })) }}
+        onTakeOut={() => onTakeOut(added[open.start.dish.id].id)} onWay={(way) => onAnswers({ way, stop })}
         onTonight={planned && open.meal === meal && eats === 'self' ? takeTonight : undefined}
         onReason={onReason} onClose={() => setOpen(null)} />}
     </div>

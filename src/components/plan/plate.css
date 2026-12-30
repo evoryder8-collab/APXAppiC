@@ -131,6 +131,8 @@ html:has(.plan-sheet[open]) { overflow: hidden; }
 
 .choice { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; margin: 6px 0; }
 .choice.wrap { grid-auto-flow: row; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); }
+.choice button:disabled { cursor: default; }
+.choice button:disabled:not([aria-pressed=true]) { opacity: .5; }
 .choice button { min-height: 46px; padding: 4px 10px; border: 1px solid rgba(255, 255, 255, .13); border-radius: 23px; background: rgba(255, 255, 255, .08); font-weight: 580; line-height: 1.15; }
 .goals { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin: 14px 0 6px; }
 .goals :is(dt, span) { color: var(--soft); font-size: 12.5px; white-space: nowrap; }
