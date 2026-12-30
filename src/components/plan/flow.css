@@ -120,6 +120,9 @@ main:has(.plate-room) { overflow-x: clip; overflow-y: visible; }
 .to-buy > span { flex: none; color: #dfe4ec !important; font-size: 15px !important; font-weight: 600; font-variant-numeric: tabular-nums; }
 .ticks input:checked + .to-buy { opacity: .5; text-decoration: line-through; }
 .recipes { margin: 18px 0 0; padding: 0; list-style: none; }
+/* Nothing there yet: the button stands under the words that explain it. */
+.recipes:empty + .flow-ends { margin-top: 0; padding-top: 8px; }
+.recipes:empty + .flow-ends::before { display: none; }
 .recipes > li { padding: 12px 0 10px; border-top: 1px solid var(--line); }
 .recipes h2 { margin: 0; }
 .recipes h2 button { display: grid; grid-template-columns: 1fr 17px; align-items: center; width: 100%; min-height: 56px; font-size: 22px; font-weight: 680; line-height: 1.16; letter-spacing: -.02em; text-align: left; }

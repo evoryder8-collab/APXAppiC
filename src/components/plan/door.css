@@ -1,11 +1,11 @@
-/* a window from the light app into the dark room of the plan, with a dinner standing in its corner */
+/* a window from the light app into the dark room of the plan, with a whole dinner standing in its corner */
 .plan-door {
   position: relative; isolation: isolate; display: grid; justify-items: start; overflow: hidden; margin-bottom: 16px; padding: 20px; border: 1px solid rgba(255, 255, 255, .16); border-top-color: rgba(255, 255, 255, .5); border-radius: 28px;
   background: linear-gradient(125deg, color-mix(in oklab, var(--a) 50%, transparent), color-mix(in oklab, var(--b) 30%, transparent) 46%, color-mix(in oklab, var(--b) 7%, transparent)), #0c0e13;
   box-shadow: 0 16px 36px color-mix(in oklab, var(--b) 24%, transparent); color: #f4f6fa;
   h2 { max-width: 19em; padding-right: 34px; font-size: 22px; font-weight: 700; line-height: 1.16; letter-spacing: -.025em; text-wrap: pretty; }
-  p { max-width: 62%; margin-top: 8px; color: #d3dae4; font-size: 14.5px; line-height: 1.38; }
-  img { position: absolute; right: -36px; bottom: -40px; z-index: -1; width: 172px; height: auto; filter: drop-shadow(0 12px 16px rgba(0, 0, 0, .55)); }
+  p { max-width: calc(100% - 128px); margin-top: 8px; color: #d3dae4; font-size: 14.5px; line-height: 1.38; }
+  img { position: absolute; right: 14px; bottom: 16px; z-index: -1; width: 120px; height: auto; filter: drop-shadow(0 12px 16px rgba(0, 0, 0, .55)); }
   :is(a, button):focus-visible, &:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
 }
 .plan-door-waits { --a: #4fd0ff; --b: #4f7dff; min-height: 148px; }
@@ -14,11 +14,15 @@
 .plan-now {
   min-height: 148px; align-content: start;
   span { color: #d3dae4; font-size: 14.5px; }
-  &:has(img) b { max-width: calc(100% - 96px); }
+  &:has(img) :is(b, span) { max-width: calc(100% - 128px); }
   b { margin: 2px 0 3px; font-size: 22px; font-weight: 700; line-height: 1.16; letter-spacing: -.025em; text-wrap: balance; }
   .door-week { display: flex; align-items: center; gap: 5px; margin-top: auto; padding-top: 14px; color: color-mix(in oklab, var(--a) 72%, white); font-size: 15px; font-weight: 640; }
   .door-pause { max-width: none; font-size: 19px; }
 }
 .door-more { width: 15px; height: 15px; }
+@media (min-width: 700px) {
+  .plan-door img { right: 60px; bottom: auto; top: 50%; width: 164px; translate: 0 -50%; }
+  .plan-now:has(img) :is(b, span) { max-width: calc(100% - 230px); }
+}
 .plan-row { display: flex; align-items: center; justify-content: space-between; min-height: 56px; margin-bottom: 16px; padding: 0 18px; border: 1px solid rgba(255, 255, 255, .8); border-radius: 22px; background: rgba(255, 255, 255, .62); color: var(--color-ink); font-size: 16px; }
 .plan-row b { font-weight: 650; }
