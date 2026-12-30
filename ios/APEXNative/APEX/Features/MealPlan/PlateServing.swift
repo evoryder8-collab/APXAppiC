@@ -42,7 +42,9 @@ extension PlateServing {
     }
 
     /// Whether the note of the recipe still speaks of what is here. Many a note is about the bought chicken, and that may have been replaced.
+    /// Or about the oven, and another tool stands in for it.
     func isAsWritten(_ book: Cookbook) -> Bool {
+        if let note = dish.note?.lowercased(), dish.madeWith?.keys.contains(where: note.contains) == true { return false }
         let recipe = book.dishes.first { $0.id == dish.id }?.foods ?? []
         return recipe.allSatisfy { book.foods[$0.food]?.kind != .protein || grams($0.food) != nil }
     }

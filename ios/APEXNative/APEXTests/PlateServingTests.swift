@@ -49,7 +49,7 @@ final class PlateServingTests: XCTestCase {
                 next.photo = dish.id == main.id ? main.photo : dish.id == photo?.id ? dish.id.lowercased() : nil
                 return next
             }
-            return PlanTable(plan, facts, Cookbook(foods: whole.foods, dishes: some, kitchens: whole.kitchens, steps: whole.steps)).dish(at: 1, Self.day, meal)?.dish.id
+            return PlanTable(plan, facts, Cookbook(foods: whole.foods, dishes: some, kitchens: whole.kitchens, steps: whole.steps, actions: whole.actions)).dish(at: 1, Self.day, meal)?.dish.id
         }
         // The last of the list each time, so that nothing but the photo can have chosen it.
         let dinner = try XCTUnwrap(table.more(at: 1, not: main.id).last { dish in

@@ -154,7 +154,7 @@ struct IngredientPage: View {
     private var cooking: some View {
         let dish = start.dish, on = Set(now.foods.map(\.food))
         let recipe = dish.foods.reduce(0) { $0 + $1.grams }, size = now.foods.filter { !now.sides.contains($0.food) }.reduce(0) { $0 + $1.grams } / max(1, recipe)
-        let steps = (table.book.steps[dish.id] ?? []).compactMap { step in
+        let steps = PlanTools.steps(of: dish, table.book).compactMap { step in
             say.step(step, size: size) { key in
                 let at = now.planned.instead?[key] ?? key
                 return on.contains(at) ? name(at) : nil
