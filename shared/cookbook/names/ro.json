@@ -4252,5 +4252,8 @@
 "pouch": ["plic", "plicuri"],
 "ball": ["bilă", "bile"],
 "clove": ["cățel", "căței"]
+},
+"cautions": {
+"broad_beans": "Conține bob (fava) sau poate conține. Nu e pentru cei cu favism (deficit de G6PD)."
 }
 }

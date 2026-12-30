@@ -4252,5 +4252,8 @@
 "pouch": ["busta", "buste"],
 "ball": ["pezzo", "pezzi"],
 "clove": ["spicchio", "spicchi"]
+},
+"cautions": {
+"broad_beans": "Contiene fave o può contenerne. Non è per chi ha il favismo (carenza di G6PD)."
 }
 }

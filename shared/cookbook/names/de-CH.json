@@ -4252,5 +4252,8 @@
 "pouch": ["Beutel", "Beutel"],
 "ball": ["Kugel", "Kugeln"],
 "clove": ["Zehe", "Zehen"]
+},
+"cautions": {
+"broad_beans": "Enthält Saubohnen (Ackerbohnen) oder kann sie enthalten. Nichts für Menschen mit Favismus (G6PD-Mangel)."
 }
 }

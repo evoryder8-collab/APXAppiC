@@ -4252,5 +4252,8 @@
 "pouch": ["bolsa", "bolsas"],
 "ball": ["bola", "bolas"],
 "clove": ["diente", "dientes"]
+},
+"cautions": {
+"broad_beans": "Lleva habas o puede llevarlas. No es para personas con favismo (déficit de G6PD)."
 }
 }

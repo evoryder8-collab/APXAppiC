@@ -4252,5 +4252,8 @@
 "pouch": ["pouch", "pouches"],
 "ball": ["ball", "balls"],
 "clove": ["clove", "cloves"]
+},
+"cautions": {
+"broad_beans": "Contains or may contain broad beans (fava beans). Not for people with favism (G6PD deficiency)."
 }
 }

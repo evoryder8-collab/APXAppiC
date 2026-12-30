@@ -4252,5 +4252,8 @@
 "pouch": ["saqueta", "saquetas"],
 "ball": ["bola", "bolas"],
 "clove": ["dente", "dentes"]
+},
+"cautions": {
+"broad_beans": "Tem favas ou pode ter. Não é para quem tem favismo (deficiência de G6PD)."
 }
 }
