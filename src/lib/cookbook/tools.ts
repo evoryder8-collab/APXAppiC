@@ -60,6 +60,11 @@ export function inKitchen(dish: CookbookDish, { appliances }: Pick<PlanAnswers, 
   }
 }
 
+/** Whether every dish of the week stays with these answers: a tool more, someone else at dinner and the other way to weigh take none
+ * away. The same as `keepsDishes` in PlanTools.swift. */
+export const keepsDishes = (old: PlanAnswers, next: PlanAnswers): boolean => (Object.keys(next) as (keyof PlanAnswers)[]).every((key) =>
+  key === 'guests' || key === 'way' || (key === 'appliances' ? old.appliances.every((tool) => next.appliances.includes(tool)) : JSON.stringify(old[key]) === JSON.stringify(next[key])))
+
 export const stepsOf = (dish: CookbookDish, book: Pick<Cookbook, 'steps'>): CookbookStep[] => dish.steps ?? book.steps[dish.id] ?? []
 
 /** A dish of the plan the way this kitchen cooks it. Undefined for a recipe of the person. */

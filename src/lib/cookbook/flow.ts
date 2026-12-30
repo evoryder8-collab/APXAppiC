@@ -7,7 +7,7 @@ import { addDays, daysBetween, inOrder, minuteOfDay } from './numbers.ts'
 import { guestFacts, otherFood } from './serving.ts'
 import { MEALS } from './shopping.ts'
 import { setTable, swappedAway, weighAgain } from './table.ts'
-import { cookedAt } from './tools.ts'
+import { cookedAt, keepsDishes } from './tools.ts'
 import { ALLERGENS, type Cookbook, type CookbookWords, type MealPlan, type OwnRecipe, type PlanAnswers, type PlanMeal, type PlannedDish } from './types.ts'
 import { clearPlan, fillPlan } from './week.ts'
 
@@ -59,11 +59,9 @@ export const wentOn = (before: MealPlan, after: MealPlan, today: string): boolea
  * person chose, so a dish with something they just left out is never seen again. */
 export function answered(plan: MealPlan, change: Partial<PlanAnswers>, today: string, facts: PlanFacts, book: Cookbook): MealPlan {
   const next: MealPlan = { ...plan, answers: { ...plan.answers, ...change } }
-  const moved = (Object.keys(change) as (keyof PlanAnswers)[]).filter((key) => JSON.stringify(change[key]) !== JSON.stringify(plan.answers[key]))
-  // One tool more makes no dish of this week impossible.
-  const keeps = (key: keyof PlanAnswers) => key === 'guests' || (key === 'appliances' && plan.answers.appliances.every((tool) => next.answers.appliances.includes(tool)))
-  if (moved.every(keeps)) return next
-  if (moved.every((key) => keeps(key) || key === 'way')) { // the same dishes, only weighed the other way
+  if (keepsDishes(plan.answers, next.answers)) {
+    if (next.answers.way === plan.answers.way) return next
+    // The same dishes, weighed the other way.
     const table = setTable(next, facts, book)
     for (const day of daysAhead(plan, today)) {
       next.days = { ...next.days, [day]: { ...next.days[day] } }
