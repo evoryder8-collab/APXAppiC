@@ -155,7 +155,7 @@ export function Plate({ kit, plan, facts, wants, day, meal, find, onAnswers, onA
         </AnimatePresence>
       </div>
       <section className="plate-side">
-        <PlatePhoto dish={dish?.id ?? ''} photo={dish?.photo} title={title} lines={lines} near={near} stop={stop} />
+        <PlatePhoto dish={dish?.id ?? ''} photo={dish?.photo} title={title} small={dish && serving && { facts: factsLine(dish, serving.totals, words), back: words.toPlate }} lines={lines} near={near} stop={stop} />
         <div className="dish" aria-live="polite">
           <AnimatePresence mode="wait" initial={false}>
             <motion.div key={dish?.id ?? 'none'} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 4, transition: { duration: .15 } }} transition={{ duration: .3, ease: [.2, .8, .2, 1] }}>

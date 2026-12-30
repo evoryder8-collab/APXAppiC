@@ -41,6 +41,15 @@ describe('the plate of the meal plan', () => {
     assert.ok(Math.abs(await place() - before) < .5, 'the slider stays under the finger')
     await page.getByRole('button', { name: 'Italian', exact: true }).click()
     await title(page, photoOf('italian-2'))
+    // The kitchens lie below the plate on a phone. A small plate stays in sight and follows every tap, and brings the person back up.
+    const small = page.locator('.plate-small')
+    await page.evaluate(() => window.scrollTo(0, document.querySelector('.kitchens')!.getBoundingClientRect().top - 200))
+    await small.getByText(photoOf('italian-2')).waitFor()
+    await page.getByRole('button', { name: 'French', exact: true }).click()
+    await small.getByText(photoOf('french-2')).waitFor()
+    await page.waitForFunction(() => { const { top, bottom } = document.querySelector('.plate-small')!.getBoundingClientRect(); return top >= 64 && bottom < 170 })
+    await small.click()
+    await small.waitFor({ state: 'detached' })
 
     await page.getByRole('button', { name: `${words.eats.self.join('')}, ${words.ways.tailored.toLowerCase()}` }).click()
     const { rows } = newAccount(ME), { targets } = todaysNutrition({ ...EMPTY_DATA, profile: rows.profile[0], settings: rows.settings[0], programs: rows.programs, program_days: rows.program_days, exercises: rows.exercises } as unknown as AppData, TODAY)!

@@ -21,7 +21,7 @@ export type PlateWords = {
   protein: (grams: number) => string; kcal: (count: number) => string; gram: string
   ingredients: string; recommend: string; more: (count: number, stop: Stop) => string
   regions: string; kitchens: string; addKitchen: string; adding: string; done: string; firstCounts: (names: string[]) => string
-  nextTip: string; advantage: string; how: string; get: string; stronger: string; careful: string; another: string; close: string
+  nextTip: string; advantage: string; how: string; get: string; stronger: string; careful: string; another: string; toPlate: string; close: string
   equipment: (names: string[]) => string; equipmentTitle: string; equipmentText: string; appliances: Record<Appliance, string>
   mains: string; breakfasts: string; snacks: string; allDishes: string
   feel: string; moods: Record<Mood | 'any', string>; otherStop: (from: string, to: string) => string; noneLeft: string
@@ -68,7 +68,7 @@ const en: PlateWords = {
   more: (count, stop) => `${count} more ${['this simple', 'this quick', 'like this', 'to enjoy cooking'][stop]}`,
   regions: 'Part of the world', kitchens: 'Kitchen', addKitchen: 'Add another kitchen', adding: 'Tap all you like. The first one counts most.', done: 'Done',
   firstCounts: (names) => `Mostly ${names[0]}, then ${list(names.slice(1), ' and ')}`,
-  nextTip: 'Next tip', advantage: 'Unfair advantage', how: 'How', get: 'What you get', stronger: 'Make it stronger', careful: 'Good to know', another: 'Another one', close: 'Close',
+  nextTip: 'Next tip', advantage: 'Unfair advantage', how: 'How', get: 'What you get', stronger: 'Make it stronger', careful: 'Good to know', another: 'Another one', toPlate: 'Back to the plate', close: 'Close',
   equipment: (names) => `Your kitchen has ${list(names, ' and ').toLowerCase()}`, equipmentTitle: 'What is in your kitchen?', equipmentText: 'Dishes that need something else stay away.',
   appliances: { kettle: 'Kettle', microwave: 'Microwave', hob: 'Hob', oven: 'Oven', grill: 'Grill', air_fryer: 'Air fryer', rice_cooker: 'Rice cooker', blender: 'Blender' },
   mains: 'Lunch and dinner', breakfasts: 'Breakfast', snacks: 'Snacks', allDishes: 'All dishes',
@@ -120,7 +120,7 @@ const ro: PlateWords = {
   more: (count, stop) => `Încă ${count} ${['la fel de simple', 'la fel de rapide', 'ca acesta', 'de gătit cu plăcere'][stop]}`,
   regions: 'Partea lumii', kitchens: 'Bucătăria', addKitchen: 'Adaugă altă bucătărie', adding: 'Atinge tot ce îți place. Prima contează cel mai mult.', done: 'Gata',
   firstCounts: (names) => `Mai ales ${names[0]}, apoi ${list(names.slice(1), ' și ')}`,
-  nextTip: 'Alt sfat', advantage: 'Avantaj nedrept', how: 'Cum', get: 'Ce câștigi', stronger: 'Fă-l mai puternic', careful: 'Bine de știut', another: 'Altul', close: 'Închide',
+  nextTip: 'Alt sfat', advantage: 'Avantaj nedrept', how: 'Cum', get: 'Ce câștigi', stronger: 'Fă-l mai puternic', careful: 'Bine de știut', another: 'Altul', toPlate: 'Înapoi la farfurie', close: 'Închide',
   equipment: (names) => `Bucătăria ta are ${list(names, ' și ').toLocaleLowerCase('ro')}`, equipmentTitle: 'Ce ai în bucătărie?', equipmentText: 'Mâncărurile care cer altceva nu apar.',
   appliances: { kettle: 'Fierbător', microwave: 'Microunde', hob: 'Plită', oven: 'Cuptor', grill: 'Grătar', air_fryer: 'Friteuză cu aer', rice_cooker: 'Aparat de orez', blender: 'Blender' },
   mains: 'Prânz și cină', breakfasts: 'Mic dejun', snacks: 'Gustări', allDishes: 'Toate mâncărurile',
@@ -171,7 +171,7 @@ const th: PlateWords = {
   more: (count, stop) => `อีก ${count} จาน${['ที่ง่ายเท่านี้', 'ที่เร็วเท่านี้', 'แบบนี้', 'สำหรับคนชอบทำครัว'][stop]}`,
   regions: 'ภูมิภาค', kitchens: 'ครัว', addKitchen: 'เพิ่มครัวอื่น', adding: 'แตะทุกครัวที่ชอบ ครัวแรกสำคัญที่สุด', done: 'เสร็จ',
   firstCounts: (names) => `เน้น${names[0]} ตามด้วย${list(names.slice(1), ' และ')}`,
-  nextTip: 'เคล็ดลับถัดไป', advantage: 'แต้มต่อที่น้อยคนรู้', how: 'วิธีทำ', get: 'สิ่งที่ได้', stronger: 'ทำให้ได้ผลกว่าเดิม', careful: 'ควรรู้', another: 'ขออีกอัน', close: 'ปิด',
+  nextTip: 'เคล็ดลับถัดไป', advantage: 'แต้มต่อที่น้อยคนรู้', how: 'วิธีทำ', get: 'สิ่งที่ได้', stronger: 'ทำให้ได้ผลกว่าเดิม', careful: 'ควรรู้', another: 'ขออีกอัน', toPlate: 'กลับไปที่จาน', close: 'ปิด',
   equipment: (names) => `ครัวของคุณมี${list(names, ' และ')}`, equipmentTitle: 'ในครัวของคุณมีอะไรบ้าง', equipmentText: 'เมนูที่ต้องใช้อย่างอื่นจะไม่แสดง',
   appliances: { kettle: 'กาต้มน้ำ', microwave: 'ไมโครเวฟ', hob: 'เตา', oven: 'เตาอบ', grill: 'เตาย่าง', air_fryer: 'หม้อทอดไร้น้ำมัน', rice_cooker: 'หม้อหุงข้าว', blender: 'เครื่องปั่น' },
   mains: 'มื้อกลางวันและมื้อเย็น', breakfasts: 'มื้อเช้า', snacks: 'ของว่าง', allDishes: 'ทุกเมนู',
