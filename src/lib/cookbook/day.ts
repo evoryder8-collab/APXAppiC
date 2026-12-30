@@ -1,4 +1,5 @@
 import { dayGoal, goalOf, stillToCome, type EatenMeal, type PlanFacts } from './goal.ts'
+import { isForFew } from './eater.ts'
 import { brokenWeek, type Limit } from './limits.ts'
 import { addDays, daysBetween, inOrder } from './numbers.ts'
 import { miss, servePlate, totals, type Totals } from './plate.ts'
@@ -158,7 +159,8 @@ export function recommend(plan: MealPlan, day: string, meal: PlanMeal, mood: Moo
   for (const at of ([0, 1, 2, 3] as Stop[]).sort((a, b) => Math.abs(a - stop) - Math.abs(b - stop) || a - b)) {
     const fitting = all.filter((dish) => dish.stop === at && dish.id !== now && !seen.includes(dish.id) && (!mood || dish.mood === mood) && weigh(dish).hit < 2)
       .map((dish) => ({ dish, plate: weigh(dish), left: leftover(dish), last: last(dish) }))
-      .sort((a, b) => Number(!a.left) - Number(!b.left) || (a.last === b.last ? 0 : b.last - a.last) || a.plate.hit - b.plate.hit
+      .sort((a, b) => Number(isForFew(a.dish, book)) - Number(isForFew(b.dish, book)) || Number(!a.left) - Number(!b.left)
+        || (a.last === b.last ? 0 : b.last - a.last) || Number(!a.dish.photo) - Number(!b.dish.photo) || a.plate.hit - b.plate.hit
         || miss(a.plate.totals, goal) - miss(b.plate.totals, goal) || inOrder(a.dish.id, b.dish.id))
     const breaks = (planned: PlannedDish | undefined) =>
       brokenWeek({ ...plan, days: { ...plan.days, [day]: { ...plan.days[day], [meal]: planned } } }, addDays(day, 3), facts, book) // the seven days around this one

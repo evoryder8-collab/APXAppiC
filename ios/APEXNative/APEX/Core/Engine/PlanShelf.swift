@@ -124,6 +124,7 @@ final class PlanShelf {
         cost -= dish.photo == nil ? 0 : 0.05
         cost += recent[dish.id] ?? 0
         cost += swappedOnce ? 0.6 : 0
+        cost += PlanEater.isForFew(dish, table.book) ? 0.6 : 0
         cost += answers.stop < 2 ? 0.02 * Double(dish.work) : 0
         var home: UInt64 = 0
         for (i, kitchen) in around.chosen.enumerated() where table.isOf(dish, kitchen) { home |= 1 << i }

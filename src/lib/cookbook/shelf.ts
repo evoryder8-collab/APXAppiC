@@ -1,4 +1,5 @@
 import type { Goal, CookbookDish, PlanMeal, Stop } from './types'
+import { isForFew } from './eater.ts'
 import { countPlate, type Count } from './limits.ts'
 import { addDays, inOrder } from './numbers.ts'
 import { lessSalt, miss, servePlate, type Plate } from './plate.ts'
@@ -84,7 +85,7 @@ export function openShelf(table: Table, first: string, roll: (sides: number) => 
       home: chosen.map((kitchen) => table.isOf(dish, kitchen)),
       packs: plate.foods.flatMap(([key, grams]) => { const food = packOf(key); return food === undefined ? [] : [{ food, grams }] }),
       cost: 0.5 * Math.min(1, miss(plate.totals, goal)) + [0, 0.12, 1][plate.hit] + far + (less ? 0.12 : 0) - (dish.photo ? 0.05 : 0)
-        + (recent.get(dish.id) ?? 0) + (swappedOnce ? 0.6 : 0) + (answers.stop < 2 ? 0.02 * dish.work : 0),
+        + (recent.get(dish.id) ?? 0) + (swappedOnce ? 0.6 : 0) + (isForFew(dish, book) ? 0.6 : 0) + (answers.stop < 2 ? 0.02 * dish.work : 0),
     }
   }
 
