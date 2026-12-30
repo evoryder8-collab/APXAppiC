@@ -54,7 +54,7 @@ struct PlateView: View {
         GeometryReader { room in
             // On a short phone the plate gives way, so the slider that changes it is in sight.
             // In the setup the button is always there, and the plate leaves it room above the first kitchens.
-            let size = min(room.size.width * 0.9, room.size.height * 0.36, max(168, room.size.height - (purpose == .setUp ? 520 : 420)), 420)
+            let size = min(room.size.width * 0.9, room.size.height * 0.36, max(168, room.size.height - (purpose == .setUp ? 560 : 420)), 420)
             ScrollViewReader { page in
                 ScrollView {
                     VStack(spacing: 0) {

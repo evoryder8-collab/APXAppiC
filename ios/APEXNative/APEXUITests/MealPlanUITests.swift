@@ -14,6 +14,7 @@ final class MealPlanUITests: XCTestCase {
             let button = app.buttons[name].firstMatch
             XCTAssertTrue(button.waitForExistence(timeout: 8), name)
             XCTAssertTrue(becomes(button, "isHittable == true"), name)
+            if name == "plate-done" { capture("setup") }
             button.tap()
             taps += 1
         }

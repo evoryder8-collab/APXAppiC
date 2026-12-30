@@ -10,8 +10,13 @@ struct PlatePanel: View {
         VStack(spacing: 0) {
             PlateNumbers(score: model.shown?.serving.dish.score, stop: model.stop)
             PlateSlider(stop: model.stop, choose: move).padding(.top, 12)
-            Rectangle().fill(PlateColor.line).frame(height: 1).padding(.top, 2)
-            PlateForWhom(eats: model.eats, way: model.plan.answers.way, open: openEater)
+            // The setup asked who eats a moment ago, and every new plan is weighed for the goal.
+            if model.purpose == .setUp {
+                Color.clear.frame(height: 12)
+            } else {
+                Rectangle().fill(PlateColor.line).frame(height: 1).padding(.top, 2)
+                PlateForWhom(eats: model.eats, way: model.plan.answers.way, open: openEater)
+            }
         }
         .padding(.horizontal, 14)
         .padding(.top, 14)
