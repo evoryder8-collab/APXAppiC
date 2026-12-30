@@ -8,7 +8,7 @@ import type { FoodRecord } from '../src/lib/food.ts'
 import type { PlanFacts } from '../src/lib/cookbook/goal.ts'
 import { setTable } from '../src/lib/cookbook/table.ts'
 import type { Cookbook, CookbookDish, CookbookWords, PlanAnswers, PlanMeal, Stop } from '../src/lib/cookbook/types.ts'
-import { dishAt, fitAgain, foodRow, forTonight, guestFacts, leaveOut, mealItems, moreAt, otherFood, serve, servePlanned, setByHand, standIns, takeInstead } from '../src/lib/cookbook/serving.ts'
+import { dishAt, fitAgain, foodRow, forTonight, guestFacts, leaveOut, mayHold, mealItems, moreAt, otherFood, serve, servePlanned, setByHand, standIns, takeInstead } from '../src/lib/cookbook/serving.ts'
 import { reasonLine } from '../src/lib/cookbook/reasons.ts'
 
 const read = (name: string) => JSON.parse(readFileSync(new URL(`../shared/cookbook/${name}.json`, import.meta.url), 'utf8'))
@@ -111,6 +111,13 @@ test('a food someone does not have is left out or replaced, and the dish is weig
   }
   assert.deepEqual(forTonight(instead).instead, { [fish]: others[0] })
   assert.deepEqual(standIns(serve(tableOf({ diet: 'vegan' }), dinner(), DAY, 'dinner'), fish, tableOf({ diet: 'vegan' })).filter((key) => book.foods[key].animal), [])
+})
+
+test('nobody is offered a food the plan would take out again', () => {
+  const holds = (answers: Partial<PlanAnswers>, key: string) => mayHold(key, tableOf(answers))
+  assert.deepEqual(['turkey_breast_raw', 'chickpeas_tin', 'milk'].map((key) => [holds({}, key), holds({ diet: 'vegan' }, key), holds({ leaveOut: ['milk'] }, key)]),
+    [[true, false, true], [true, true, true], [true, false, false]])
+  assert.equal(mayHold('milk', table, new Set(['milk'])), false)
 })
 
 test('a scanned food takes the place of another one and is logged with its own row', () => {

@@ -165,6 +165,10 @@ export function takeInstead(serving: Serving, key: string, other: string | Other
 const SORTS = ['fish', 'crustacean', 'mollusc', 'beef', 'pork', 'meat', 'egg', 'milk', 'soy', 'nuts', 'fruit']
 const sortOf = (food: CookbookFood) => SORTS.find((tag) => food.tags.includes(tag))
 
+/** Whether this person eats a food. A meal with another one in it is taken out of the plan again. */
+export const mayHold = (key: string, { plan, book }: Table, hidden: ReadonlySet<string> = new Set()): boolean =>
+  mayEat({ id: 'own:', kitchen: 'own', stop: 0, score: 0, work: 0, wait: 0, serves: 1, meal: 'dinner', foods: [[key, 1]], contains: [] }, plan.answers, hidden, book)
+
 /** Foods that do the same work, the ones most dishes use first: fish for fish, rice for rice, and a ready one where nothing is cooked. */
 export function standIns({ dish, book, foods }: Pick<Serving, 'dish' | 'book' | 'foods'>, key: string, table: Table): string[] {
   const old = book.foods[key]
@@ -183,8 +187,7 @@ export function standIns({ dish, book, foods }: Pick<Serving, 'dish' | 'book' | 
     - Math.min(1.5, used.get(each)!.often / 40)
   const on = new Set(foods.map(([each]) => each)), hidden = new Set([...table.facts.hidden ?? [], ...table.away])
   return Object.entries(table.book.foods)
-    .filter(([each, food]) => each !== key && !on.has(each) && food.kind === old.kind && used.has(each)
-      && mayEat({ ...dish, id: 'own:', foods: [[each, 1]], contains: [] }, table.plan.answers, hidden, table.book))
+    .filter(([each, food]) => each !== key && !on.has(each) && food.kind === old.kind && used.has(each) && mayHold(each, table, hidden))
     .map(([each, food]) => ({ each, away: away(each, food) })).sort((a, b) => a.away - b.away || inOrder(a.each, b.each)).slice(0, 5).map(({ each }) => each)
 }
 

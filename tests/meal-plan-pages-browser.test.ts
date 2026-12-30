@@ -187,6 +187,25 @@ describe('the way into the meal plan, the week and its pages', () => {
     await page.context().close()
   })
 
+  it('offers no food on the plate that the person leaves out, and any food in an own recipe', async () => {
+    const { backend } = planBackend(plannedWeek({ leaveOut: ['milk'] })), page = await open(backend, '/meal-plan')
+    const offers = async (query: string) => {
+      await page.getByRole('searchbox').fill(query)
+      await page.locator('.rows button').first().waitFor()
+      return (await page.locator('.rows button b').allInnerTexts()).map((name) => name.trim())
+    }
+    await page.getByRole('heading', { name: words.week }).waitFor()
+    await page.press(plate.ingredients)
+    await page.getByRole('dialog').first().locator('.food-name').first().click()
+    const found = await offers('milk')
+    assert.ok(found.includes(names.foods.coconut_milk) && !found.includes(names.foods.milk), found.join())
+    await page.goto(page.url().replace(/#.*/, '#/meal-plan/recipes'))
+    await page.press(words.recipe.add)
+    assert.ok((await offers('milk')).includes(names.foods.milk))
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
   it('saves a new diet and its week in one step', async () => {
     const { backend, saved } = planBackend(plannedWeek()), page = await open(backend, '/meal-plan')
     await page.press(words.plan)

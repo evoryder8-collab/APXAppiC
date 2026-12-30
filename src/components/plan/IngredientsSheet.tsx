@@ -3,7 +3,7 @@ import { displayFoodName, type FoodRecord } from '../../lib/food'
 import type { PlanFacts } from '../../lib/cookbook/goal'
 import { stepsOf } from '../../lib/cookbook/tools'
 import { APPLIANCES, type Appliance, type PlanMeal, type PlannedDish, type Way } from '../../lib/cookbook/types'
-import { fitAgain, foodRow, forTonight, leaveOut, otherFood, serve, setByHand, standIns, takeInstead, type Serving } from '../../lib/cookbook/serving'
+import { fitAgain, foodRow, forTonight, leaveOut, mayHold, otherFood, serve, setByHand, standIns, takeInstead, type Serving } from '../../lib/cookbook/serving'
 import type { Table } from '../../lib/cookbook/table'
 import type { PlateKit } from './kit'
 import { MissingFood, type Finder } from './MissingFood'
@@ -168,7 +168,7 @@ export function IngredientsSheet({ kit, words, table, start, day, meal, eats, gu
       {host && <a className="source" href={dish.source} target="_blank" rel="noopener noreferrer">{words.source(host)}</a>}
       {missing && (
         <MissingFood name={nameOf(missing)} words={words} kit={kit} find={find} close={words.ingredients}
-          suggested={standIns(now, missing, table)} onTake={(other) => replace(missing, other)}
+          suggested={standIns(now, missing, table)} fits={(key) => mayHold(key, table)} onTake={(other) => replace(missing, other)}
           onLeaveOut={() => { change(leaveOut(now, missing, table), true); setMissing(null) }} onClose={() => setMissing(null)} />
       )}
     </PlanSheet>
