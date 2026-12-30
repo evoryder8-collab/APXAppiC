@@ -59,7 +59,7 @@ struct MealPlanWeek: View {
         .accessibilityHidden(desk.isPlanning)
         .overlay { if desk.isPlanning { MealPlanWait(text: "Making your week") } }
         .sheet(item: $page) { page in
-            sheet(page).modifier(PlateRoomLight(light: light))
+            sheet(page).modifier(PlateRoomLight(light: light)).modifier(MealPlanMessage())
         }
         .onChange(of: session.dataRevision, initial: true) { look() }
         .onChange(of: plan) { look() }

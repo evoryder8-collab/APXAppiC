@@ -37,6 +37,8 @@ final class MealPlanDesk {
     /// A week is being put together.
     private(set) var isPlanning = false
     var failure: String?
+    /// The pages that are open, the top one last.
+    var pages: [UUID] = []
     @ObservationIgnored private var turn = 0
 
     func look(_ session: AppSession) async {

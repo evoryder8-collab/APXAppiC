@@ -38,6 +38,7 @@ struct MealPlanRecipes: View {
         }
         .sheet(item: $editing) { recipe in
             MealPlanRecipeEditor(desk: desk, table: table, recipe: recipe, isNew: !plan.recipes.contains { $0.id == recipe.id })
+                .modifier(MealPlanMessage())
         }
         .confirmationDialog(language.text("Delete this recipe?"), isPresented: Binding(get: { leaving != nil }, set: { if !$0 { leaving = nil } }),
                             titleVisibility: .visible, presenting: leaving) { recipe in
@@ -117,9 +118,12 @@ struct MealPlanRecipeEditor: View {
     }
 
     private var isComplete: Bool { !name.trimmingCharacters(in: .whitespaces).isEmpty && rows.contains { $0.grams > 0 } }
+    private var isChanged: Bool {
+        name != recipe.name || serves != max(1, Int(recipe.serves)) || meal != recipe.meal || rows.map { .init($0.food, $0.grams) } != recipe.foods
+    }
 
     var body: some View {
-        MealPlanPage(title: language.text(isNew ? "Add a recipe" : "Your recipe")) {
+        MealPlanPage(title: language.text(isNew ? "Add a recipe" : "Your recipe"), isUnsaved: isChanged) {
             VStack(alignment: .leading, spacing: 16) {
                 TextField(language.text("What is it called?"), text: Binding(get: { name }, set: { name = String($0.prefix(80)) }), prompt: .mealPlanHint("What is it called?"))
                     .font(APEXFont.body(18, weight: .semibold, cap: 34))
@@ -329,8 +333,11 @@ private struct MealPlanPasteSheet: View {
     @FocusState private var isTyping: Bool
     let read: (String) -> Void
 
+    private var isEmpty: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
     var body: some View {
-        MealPlanPage(title: language.text("Paste a recipe"), hint: language.text("One food on each line, like \"200 g rice\". It is read on this phone.")) {
+        MealPlanPage(title: language.text("Paste a recipe"), hint: language.text("One food on each line, like \"200 g rice\". It is read on this phone."),
+                     isUnsaved: !isEmpty) {
             TextEditor(text: $text)
                 .font(APEXFont.body(17, cap: 34))
                 .scrollContentBackground(.hidden)
@@ -343,7 +350,7 @@ private struct MealPlanPasteSheet: View {
             MealPlanFooter {
                 Button(language.text("Read it")) { read(text) }
                     .buttonStyle(PlateButton(isWide: true))
-                    .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                    .disabled(isEmpty)
             }
         }
         .onAppear { isTyping = true }

@@ -55,6 +55,7 @@ struct MealPlanSwap: View {
             }
             .apexTransientSheet()
             .modifier(PlateRoomLight(light: light))
+            .modifier(MealPlanMessage())
         }
         .task {
             let (plan, spot, facts, book) = (plan, spot, table.facts, table.book)

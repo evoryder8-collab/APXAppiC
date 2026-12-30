@@ -110,6 +110,7 @@ struct PlateView: View {
         .sheet(item: $sheet) { sheet in
             PlateSheets(sheet: sheet, model: model, say: say, advantage: $advantage, log: log, take: take)
                 .modifier(PlateRoomLight(light: model.light))
+                .modifier(MealPlanMessage())
         }
         .task { model.open() }
         .onChange(of: plan) { _, next in model.adopt(next, save: save) }

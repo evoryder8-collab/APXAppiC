@@ -36,9 +36,8 @@ struct MealPlanHome: View {
                 draft = .draft(for: goal, in: language.language, seed: .random(in: 1...1_000_000))
             }
         }
-        .alert(language.text("Could not save your plan"), isPresented: Binding(get: { desk.failure != nil }, set: { if !$0 { desk.failure = nil } })) {
-            Button(language.text("OK"), role: .cancel) {}
-        } message: { Text(desk.failure ?? "") }
+        .modifier(MealPlanMessage())
+        .environment(desk)
     }
 
     @ViewBuilder private func content(_ stored: StoredPlan) -> some View {

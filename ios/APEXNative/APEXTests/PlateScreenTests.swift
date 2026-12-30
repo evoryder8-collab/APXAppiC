@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import APEX
 
@@ -238,6 +239,43 @@ final class PlateScreenTests: XCTestCase {
         let baked = try XCTUnwrap(other.first { $0.madeWith?["oven"] != nil && $0.note?.lowercased().contains("oven") == true })
         XCTAssertFalse(poor.serving(baked, Self.day, "dinner").isAsWritten(book))
         XCTAssertTrue(rich.serving(try XCTUnwrap(rich.dish(baked.id)), Self.day, "dinner").isAsWritten(book))
+    }
+
+    // MARK: - Messages
+
+    /// A message shown by a page underneath closes every page above it, with all that was typed there. And when each of them shows
+    /// it, none appears.
+    func testAFailureIsSaidOnTheTopPageAndClosesNothing() async throws {
+        struct Pages: View {
+            let desk: MealPlanDesk
+            var body: some View {
+                Color.clear.modifier(MealPlanMessage()).sheet(isPresented: .constant(true)) {
+                    Color.clear.modifier(MealPlanMessage()).sheet(isPresented: .constant(true)) { Color.clear.modifier(MealPlanMessage()) }
+                }
+                .environment(desk)
+            }
+        }
+        let desk = MealPlanDesk(), window = UIWindow(windowScene: try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first))
+        window.rootViewController = UIHostingController(rootView: Pages(desk: desk))
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        /// What lies on the first page, from the bottom up.
+        func pile() -> [Bool] {
+            sequence(first: window.rootViewController?.presentedViewController) { $0?.presentedViewController }.prefix { $0 != nil }.map { $0 is UIAlertController }
+        }
+        func becomes(_ wanted: [Bool]) async -> Bool {
+            for _ in 0..<500 where pile() != wanted { try? await Task.sleep(for: .milliseconds(20)) }
+            try? await Task.sleep(for: .milliseconds(600))
+            return pile() == wanted
+        }
+        let isOpen = await becomes([false, false])
+        XCTAssertTrue(isOpen && desk.pages.count == 3)
+        desk.failure = "No connection"
+        let isSaid = await becomes([false, false, true])
+        XCTAssertTrue(isSaid, "\(pile())")
+        desk.failure = nil
+        let isGone = await becomes([false, false])
+        XCTAssertTrue(isGone, "\(pile())")
     }
 
     // MARK: - The week

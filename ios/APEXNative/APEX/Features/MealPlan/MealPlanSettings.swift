@@ -32,6 +32,7 @@ struct MealPlanSettings: View {
                             detail: answers.guests.eatAlong.first.map { $0.name.isEmpty ? language.text("Someone eats with me") : $0.name } ?? language.text("Just me")) { page = .guests }
                 MealPlanRow(symbol: "book.closed", title: language.text("Your own recipes"),
                             detail: plan.recipes.isEmpty ? language.text("Fitted to you like every other dish") : names.recipes) { page = .recipes }
+                    .accessibilityIdentifier("meal-plan-recipes")
                 MealPlanRow(symbol: "questionmark.circle", title: language.text("How the plan works")) { page = .guide }
             }
             .mealPlanGlass()
@@ -63,7 +64,7 @@ struct MealPlanSettings: View {
                 .frame(maxWidth: .infinity)
         }
         .sheet(item: $page, onDismiss: apply) { page in
-            sheet(page).modifier(PlateRoomLight(light: light))
+            sheet(page).modifier(PlateRoomLight(light: light)).modifier(MealPlanMessage())
         }
         .onChange(of: page) { if page != nil { opened = plan } }
         .confirmationDialog(language.text("End this plan?"), isPresented: $asksToEnd, titleVisibility: .visible) {
