@@ -18,7 +18,7 @@ const none = new Set<string>()
 const day = { kcal: 2134, protein: 156, carbs: 245, fat: 59 }
 const all: PlanMeal[] = ['breakfast', 'lunch', 'dinner', 'snack']
 const couscous = dish('ME06') // couscous with sardines, chickpeas, tomatoes and pepper
-const sides = sidesFor('mediterranean', answers(), none, book)
+const sides = sidesFor(couscous, answers(), none, book)
 
 test('a meal gets the share the guide shows, and without a dinner the evening takes its place', () => {
   for (let mask = 1; mask < 32; mask++) {
@@ -106,8 +106,10 @@ test('nobody is offered what they do not eat', () => {
   assert.equal(mayEat(couscous, answers(), new Set(['chickpeas_tin']), book), false)
   assert.equal(mayEat(couscous, answers(), new Set([book.foods.chickpeas_tin.id]), book), false, 'hidden by its row on the server')
   assert.equal(mayEat({ ...couscous, foods: [['nobody_knows', 50]] }, answers(), none, book), false)
-  assert.ok(!sidesFor('mediterranean', answers({ leaveOut: ['milk'] }), none, book).includes('greek2'))
-  assert.ok(sidesFor('mediterranean', answers({ diet: 'vegan' }), none, book).every((key) => !book.foods[key].animal))
+  assert.ok(!sidesFor(couscous, answers({ leaveOut: ['milk'] }), none, book).includes('greek2'))
+  assert.ok(!sidesFor({ ...couscous, meal: 'breakfast' }, answers(), none, book).includes('rice_pouch'))
+  assert.ok(!sidesFor({ ...couscous, mood: 'sweet' }, answers(), none, book).includes('bread'))
+  assert.ok(sidesFor(couscous, answers({ diet: 'vegan' }), none, book).every((key) => !book.foods[key].animal))
 })
 
 test('bought roast chicken gives way to plain breast, but a sauce with the same allergen does not', () => {
@@ -133,5 +135,5 @@ test('Pure takes any dish of pure foods, cooks it in olive oil, and puts only pu
   const potato = { ...couscous, id: 'x', foods: [['potato', 200], ['oil', 5], ['olive_oil', 5]] as [string, number][] }
   assert.deepEqual(dishFor(potato, who, shelf).foods, [['potato', 200], ['olive_oil', 10]])
   assert.deepEqual(dishFor({ ...potato, foods: [['potato', 200], ['oil', 5], ['ham', 20]] }, who, shelf).foods[1], ['oil', 5])
-  assert.deepEqual(sidesFor('pure', who, none, shelf), ['banana', 'walnut'])
+  assert.deepEqual(sidesFor(dishFor(potato, who, shelf), who, none, shelf), ['banana', 'walnut'])
 })

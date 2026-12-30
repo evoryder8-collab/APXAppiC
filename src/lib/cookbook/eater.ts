@@ -16,6 +16,7 @@ const STAYS: Record<string, readonly string[]> = {
 }
 /** On a Pure plate olive oil takes the place of the refined seed oils. */
 const REFINED_OILS = ['oil', 'sunflower_oil']
+const SAVOURY_SIDES = ['edamame', 'tofu_smoked']
 
 export const isPure = (dish: CookbookDish, book: Foods): boolean =>
   !dish.raw && dish.foods.every(([key]) => book.foods[key]?.pure)
@@ -76,11 +77,16 @@ export function mayEat(dish: CookbookDish, answers: Eats, hidden: ReadonlySet<st
 export const canCook = (dish: CookbookDish, answers: Pick<PlanAnswers, 'kitchen'>): boolean =>
   (dish.needs ?? []).every((each) => answers.kitchen.includes(each))
 
-/** What may lie next to a dish of this kitchen. Next to a Pure dish everything is pure. */
-export function sidesFor(kitchen: string, answers: Eats & Pick<PlanAnswers, 'kitchens'>, hidden: ReadonlySet<string>, book: Cookbook): string[] {
-  const pure = kitchen === 'pure' || answers.kitchens[0] === 'pure'
+/** What may lie next to a dish: things of its kitchen that need no cooking, only pure ones next to a Pure dish, no rice next to
+ * a breakfast or a snack, and only fruit, nuts and yoghurt next to a sweet one. */
+export function sidesFor(dish: CookbookDish, answers: Eats & Pick<PlanAnswers, 'kitchens'>, hidden: ReadonlySet<string>, book: Cookbook): string[] {
+  const pure = answers.kitchens.includes('pure') && isPure(dish, book), light = dish.meal === 'breakfast' || dish.meal === 'snack'
+  // A person's own recipe has no kitchen: it takes what the first one they chose puts next to a dish.
+  const kitchen = pure ? 'pure' : dish.kitchen === 'own' ? answers.kitchens[0] : dish.kitchen
   return (book.kitchens.find((each) => each.id === kitchen)?.sides ?? []).filter((key) => {
     const food = book.foods[key]
-    return food && eats(food, answers) && !isHidden(key, hidden, book) && (!pure || food.pure)
+    if (!food || !eats(food, answers) || isHidden(key, hidden, book) || (pure && !food.pure)) return false
+    if (light && food.family === 'rice') return false
+    return dish.mood !== 'sweet' || (food.kind !== 'starch' && !SAVOURY_SIDES.includes(key))
   })
 }

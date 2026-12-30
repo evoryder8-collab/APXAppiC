@@ -209,6 +209,20 @@ function sizedRecipe(items: readonly Item[], goal: Goal, fixed: Fixed): number[]
   })
 }
 
+/** Half of the salty sauces: the grams the plan takes off to keep a salty dish on the table. */
+export function lessSalt(plate: Plate, goal: Goal, book: Foods): Plate | null {
+  let changed = false
+  const foods = plate.foods.map(([key, grams]): Amount => {
+    const food = book.foods[key]
+    if (food?.kind !== 'taste' || food.salt < 4 || grams * food.salt < 40) return [key, grams]
+    changed = true
+    return [key, grams < 1 ? grams / 2 : Math.max(0.5, round(grams) / 2)]
+  })
+  if (!changed) return null
+  const sum = totals(foods, book)
+  return { ...plate, foods, totals: sum, hit: verdict(sum, goal) }
+}
+
 /** "Fit the rest": weighs a planned dish again. What the person set by hand stays, the other foods move. */
 export function refitPlate(planned: Pick<PlannedDish, 'foods' | 'way' | 'hand'>, dish: Pick<CookbookDish, 'foods'>, goal: Goal,
   { sides, book }: Pick<Serving, 'sides' | 'book'>): Plate {
