@@ -82,7 +82,7 @@ export function openShelf(table: Table, first: string, roll: (sides: number) => 
 
   const weighed = new Map<string, Option['plate']>()
   const weigh = (dish: CookbookDish, goal: Goal) => {
-    const key = `${dish.id}|${goalKey(goal)}`
+    const key = `${dish.id}|${dish.instead || dish.off ? dish.foods.join() : ''}|${goalKey(goal)}` // a pot the person changed is another dish
     if (!weighed.has(key)) weighed.set(key, table.serve(dish, goal))
     return weighed.get(key)!
   }

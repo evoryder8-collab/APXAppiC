@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { aheadOf, daysAhead, listStart, mealsOn, minutesOf, nextMeal, placed, startsAgain, tookOff, type Spot } from '../../lib/cookbook/flow'
+import { aheadOf, daysAhead, listStart, mealsOn, minutesOf, nextMeal, placed, remembered, startsAgain, type Spot } from '../../lib/cookbook/flow'
 import { isMain } from '../../lib/cookbook/limits'
 import { totals } from '../../lib/cookbook/plate'
-import { guestFacts, servePlanned } from '../../lib/cookbook/serving'
+import { forTonight, guestFacts, servePlanned } from '../../lib/cookbook/serving'
 import { openPacks } from '../../lib/cookbook/shopping'
 import { setTable } from '../../lib/cookbook/table'
 import type { MealPlan } from '../../lib/cookbook/types'
@@ -227,8 +227,8 @@ function PlannedFoods({ desk, plan, spot, onReason, onClose }: { desk: PlanDesk;
   return (
     <IngredientsSheet kit={kit!} words={PLATE_WORDS[language]} table={table} start={start.current} day={spot.day} meal={spot.meal} eats="self" guest={plan.answers.guests[0] ? guestFacts(plan.answers.guests[0], facts) : facts}
       find={desk.find} isAdded={!!mine && food.meals.some(({ id }) => id === mine)} isTonight={spot.day === today && spot.meal === 'dinner'}
-      onAdd={async (each, serving) => { desk.change((now) => tookOff(now, spot, serving, serving.instead)); setMine(await desk.log(each, spot.day)) }} onTakeOut={() => food.deleteMeal(mine!)}
-      onTake={(next, instead) => { desk.change((now) => placed(now, spot, next, instead)); onClose() }}
+      onAdd={async (each, serving) => { desk.change((now) => remembered(now, spot, forTonight(serving), facts, kit!.book)); setMine(await desk.log(each, spot.day)) }} onTakeOut={() => food.deleteMeal(mine!)}
+      onTake={(next) => { desk.change((now) => placed(remembered(now, spot, next, facts, kit!.book), spot, next)); onClose() }}
       onWay={() => {}} onReason={onReason} onClose={onClose} />
   )
 }

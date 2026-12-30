@@ -6,7 +6,7 @@ import { isMain, type GaveWay } from './limits.ts'
 import { addDays, daysBetween, inOrder, minuteOfDay } from './numbers.ts'
 import { guestFacts, otherFood } from './serving.ts'
 import { MEALS } from './shopping.ts'
-import { setTable, weighAgain } from './table.ts'
+import { setTable, swappedAway, weighAgain } from './table.ts'
 import { ALLERGENS, type Cookbook, type CookbookWords, type MealPlan, type OwnRecipe, type PlanAnswers, type PlanMeal, type PlannedDish } from './types.ts'
 import { clearPlan, fillPlan } from './week.ts'
 
@@ -122,20 +122,13 @@ export const halfADay = (facts: PlanFacts): PlanMeal | undefined => {
   return on.reduce((sum, meal) => sum + mealShare(meal, on), 0) < 1 - 1e-6 ? on.find((meal) => mealShare(meal, on) === 0.5) : undefined
 }
 
-/** A food the person took off a planned dish, or replaced (`instead`, old to new), counts as swapped away, once a meal (learn.ts).
- * What "Fit the rest" let go does not. */
-export function tookOff(plan: MealPlan, { day, meal }: Spot, { foods, hand = [] }: Pick<PlannedDish, 'foods' | 'hand'>, instead: Record<string, string> = {}): MealPlan {
-  const old = plan.days[day]?.[meal], isOff = (food: string) => food in instead || hand.includes(food) && !foods.some(([key]) => key === food)
-  const gone = (old?.foods ?? []).map(([food]) => food).filter((food) => isOff(food)
-    && !plan.swaps.some((swap) => swap.day === day && swap.meal === meal && swap.food === food))
-  return gone.length ? { ...plan, swaps: [...plan.swaps, ...gone.map((food) => ({ day, meal, dish: old!.dish, food }))] } : plan
-}
+/** The foods this person replaced or took off in this meal count as swapped away, once a meal (learn.ts). */
+export const remembered = (plan: MealPlan, { day, meal }: Spot, now: PlannedDish, facts: PlanFacts, book: Cookbook): MealPlan =>
+  ({ ...plan, swaps: [...plan.swaps, ...swappedAway(setTable(plan, facts, book), day, meal, now)] })
 
 /** Puts a dish there, only this once. */
-export function placed(plan: MealPlan, spot: Spot, to: PlannedDish, instead?: Record<string, string>): MealPlan {
-  const { day, meal } = spot, next = plan.days[day]?.[meal]?.dish === to.dish ? tookOff(plan, spot, to, instead) : plan
-  return { ...next, days: { ...plan.days, [day]: { ...plan.days[day], [meal]: to } } }
-}
+export const placed = (plan: MealPlan, { day, meal }: Spot, to: PlannedDish): MealPlan =>
+  ({ ...plan, days: { ...plan.days, [day]: { ...plan.days[day], [meal]: to } } })
 
 /** Another dish, because the person does not want this one. After the second time the plan stops offering it (learn.ts). */
 export function swapped(plan: MealPlan, spot: Spot, to: PlannedDish): MealPlan {
@@ -236,9 +229,11 @@ export function aheadOf(plan: MealPlan, today: string, facts: PlanFacts, book: C
   return mealsOn(plan, tomorrow, facts).flatMap((meal): Ahead[] => {
     const planned = plan.days[tomorrow][meal]!, dish = book.dishes.find(({ id }) => id === planned.dish)
     if (planned.from || !dish?.ahead) return []
-    const [action, foods] = (book.steps[dish.id] ?? []).find(([each]) => each === 'soak_overnight' || each === 'marinate_overnight') ?? []
-    if (!foods?.length) return [{ dish: dish.id, what: 'start', foods: [] }]
-    return [{ dish: dish.id, what: action === 'soak_overnight' ? 'soak' : 'marinate', foods }]
+    const [action, named] = (book.steps[dish.id] ?? []).find(([each]) => each === 'soak_overnight' || each === 'marinate_overnight') ?? []
+    if (!named?.length) return [{ dish: dish.id, what: 'start', foods: [] }]
+    // What stands in for dry beans comes from a tin. A marinade takes whatever meat is there.
+    const isSoaked = action === 'soak_overnight', foods = named.map((key) => isSoaked ? key : planned.instead?.[key] ?? key).filter((key) => planned.foods.some(([on]) => on === key))
+    return foods.length ? [{ dish: dish.id, what: isSoaked ? 'soak' : 'marinate', foods }] : []
   })
 }
 

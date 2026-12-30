@@ -5,7 +5,8 @@ import { Plate } from '../components/plan/Plate'
 import { Waiting } from '../components/plan/Room'
 import { usePlan } from '../components/plan/usePlan'
 import { draftPlan } from '../lib/cookbook/facts'
-import { nextMain, placed, tookOff } from '../lib/cookbook/flow'
+import { nextMain, placed, remembered } from '../lib/cookbook/flow'
+import { forTonight } from '../lib/cookbook/serving'
 import type { MealPlan, PlanAnswers, PlanMeal } from '../lib/cookbook/types'
 
 /** The plate with this person's own target. `?day=2026-12-30&meal=dinner` opens it on one meal of the running plan, for that meal only. */
@@ -37,12 +38,12 @@ export function MealPlanPlate() {
   return (
     <Plate key={`${day} ${meal} ${language}`} kit={kit} plan={plan} facts={known.facts} wants={known.wants} day={day} meal={meal} find={desk.find} onAnswers={onAnswers}
       onAdd={(dish, serving) => {
-        if (planned?.dish === serving.dish.id) desk.change((now) => tookOff(now, { day, meal }, serving, serving.instead))
+        if (planned?.dish === serving.dish.id) desk.change((now) => remembered(now, { day, meal }, forTonight(serving), known.facts, kit.book))
         return desk.log(dish, day)
       }} onTakeOut={(id) => food.deleteMeal(id)} isLogged={(id) => food.meals.some((each) => each.id === id)}
-      planned={planned ? { dish: planned, isTonight: day === known.today && meal === 'dinner', onChange: (dish, instead) => {
+      planned={planned ? { dish: planned, isTonight: day === known.today && meal === 'dinner', onChange: (dish) => {
         setTonight(null)
-        desk.change((now) => placed(now, { day, meal }, dish, instead))
+        desk.change((now) => placed(remembered(now, { day, meal }, dish, known.facts, kit.book), { day, meal }, dish))
       } } : undefined}
       footer={running ? () => <div className="to-week">{!planned && <p>{words.follows}</p>}<Link to="/meal-plan" className="quiet-link">{words.toWeek}</Link></div> : undefined} />
   )

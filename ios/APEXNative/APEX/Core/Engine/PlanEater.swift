@@ -17,8 +17,12 @@ enum PlanEater {
         dish.raw != true && dish.foods.allSatisfy { book.foods[$0.food]?.pure == true }
     }
 
-    private static func swapping(_ foods: [MealPlan.Portion], _ out: [String], for other: String) -> [MealPlan.Portion] {
-        PlanPlate.joined(foods.map { out.contains($0.food) ? MealPlan.Portion(other, $0.grams) : $0 })
+    /// `other` stands wherever one of these foods stood, with the same grams, and the dish remembers it for its steps.
+    private static func swapping(_ dish: Cookbook.Dish, _ gone: [String], for other: String) -> Cookbook.Dish {
+        var next = dish
+        for each in dish.foods where gone.contains(each.food) { next.instead = (next.instead ?? [:]).merging([each.food: other]) { $1 } }
+        next.foods = PlanPlate.joined(dish.foods.map { gone.contains($0.food) ? MealPlan.Portion(other, $0.grams) : $0 })
+        return next
     }
 
     /// The dish as this person gets it: without the marinade of bought chicken, and with olive oil when Pure is one of the kitchens.
@@ -26,21 +30,28 @@ enum PlanEater {
         var mine = dish
         if answers.leaveOut.contains(where: inTheMarinade.contains), dish.foods.contains(where: { boughtChicken.contains($0.food) }),
            let breast = plainBreast.first(where: { book.foods[$0] != nil }) {
-            mine.foods = swapping(dish.foods, boughtChicken, for: breast)
+            mine = swapping(dish, boughtChicken, for: breast)
             let still = Set(mine.foods.flatMap { book.foods[$0.food]?.tags ?? [] } + (stays[dish.id.lowercased()] ?? []))
             mine.contains = dish.contains.filter { still.contains($0) || !inTheMarinade.contains($0) }
         }
         if answers.kitchens.contains("pure") {
-            var pure = mine
-            pure.foods = swapping(mine.foods, refinedOils, for: "olive_oil")
+            let pure = swapping(mine, refinedOils, for: "olive_oil")
             if isPure(pure, book) { mine = pure }
         }
         return mine
     }
 
+    /// The plain food `dishFor` put in the place of bought chicken.
+    static func plainChicken(_ dish: Cookbook.Dish?) -> String? { boughtChicken.lazy.compactMap { dish?.instead?[$0] }.first }
+
+    /// Whether something with these allergens is left out. Many people who react to peanut react to lupin too.
+    static func isLeftOut(_ leaveOut: [String], _ holds: [String]) -> Bool {
+        leaveOut.contains(where: holds.contains) || (leaveOut.contains("peanut") && holds.contains("lupin"))
+    }
+
     private static func eats(_ food: Cookbook.Ingredient, _ answers: MealPlan.Answers) -> Bool {
         func has(_ tags: String...) -> Bool { food.tags.contains(where: tags.contains) }
-        if answers.leaveOut.contains(where: food.tags.contains) { return false }
+        if isLeftOut(answers.leaveOut, food.tags) { return false }
         switch answers.diet {
         case .everything: return true
         case .noPork: return !has("pork")
@@ -57,7 +68,7 @@ enum PlanEater {
 
     /// Diet, allergens and the foods the person hid, for a dish that went through `dishFor`.
     static func mayEat(_ dish: Cookbook.Dish, _ answers: MealPlan.Answers, hidden: Set<String>, _ book: Cookbook) -> Bool {
-        if answers.leaveOut.contains(where: dish.contains.contains) { return false }
+        if isLeftOut(answers.leaveOut, dish.contains) { return false }
         // The label also covers what the usual recipe or the shop version holds. A person's own recipe has none.
         if !dish.id.hasPrefix("own:") {
             if answers.diet == .vegan, dish.diet != "vegan" { return false }
@@ -82,7 +93,8 @@ enum PlanEater {
         // A person's own recipe has no kitchen: it takes what the first one they chose puts next to a dish.
         let kitchen = pure ? "pure" : dish.kitchen == "own" ? answers.kitchens.first : dish.kitchen
         return (book.kitchens.first { $0.id == kitchen }?.sides ?? []).filter { key in
-            guard let food = book.foods[key], eats(food, answers), !isHidden(key, food, hidden), !pure || food.pure == true else { return false }
+            guard let food = book.foods[key], eats(food, answers), !isHidden(key, food, hidden), !pure || food.pure == true,
+                  dish.instead?[key] == nil, dish.off?.contains(key) != true else { return false }
             if light, food.family == "rice" { return false }
             return dish.mood != "sweet" || (food.kind != .starch && !savourySides.contains(key))
         }

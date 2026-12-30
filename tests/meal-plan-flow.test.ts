@@ -99,14 +99,15 @@ test('a swap is remembered, a food that was taken off counts by itself, and both
   const next = flow.swapped(plan, spot, { ...old, dish: 'mediterranean-0', mine: true })
   assert.deepEqual(next.swaps, [{ day: today, meal: 'dinner', dish: old.dish }])
   assert.deepEqual(flow.placed(plan, spot, { ...old, dish: 'mediterranean-0' }).swaps, [], 'only tonight is no swap')
-  const once = flow.tookOff(flow.placed(plan, spot, without), spot, without)
+  const change = (now: MealPlan, at: typeof spot, to: PlannedDish) => flow.placed(flow.remembered(now, at, to, facts, book), at, to)
+  const once = change(change(plan, spot, without), spot, without)
   assert.deepEqual(once.swaps, [{ day: today, meal: 'dinner', dish: old.dish, food }], 'the same dinner counts once')
   assert.deepEqual(learnSwaps(once).foods, [])
   const [, kept] = old.foods.map(([key]) => key)
-  assert.deepEqual(flow.tookOff(plan, spot, { ...without, hand: [kept] }).swaps, [], 'what "Fit the rest" let go was not swapped away')
-  assert.deepEqual(flow.tookOff(plan, spot, { ...without, hand: undefined }, { [food]: 'another' }).swaps.map((swap) => swap.food), [food], 'a replaced food was')
+  assert.deepEqual(change(plan, spot, { ...without, hand: [kept] }).swaps, [], 'what "Fit the rest" let go was not swapped away')
+  assert.deepEqual(change(plan, spot, { ...without, hand: undefined, instead: { [food]: 'another' } }).swaps.map((swap) => swap.food), [food], 'a replaced food was')
   const other = { day: addDays(today, 1), meal: 'dinner' as const }
-  const twice = flow.placed({ ...once, days: { ...once.days, [other.day]: { dinner: old } } }, other, without)
+  const twice = change({ ...once, days: { ...once.days, [other.day]: { dinner: old } } }, other, without)
   assert.deepEqual(learnSwaps(twice).foods, [food])
   assert.deepEqual(learnSwaps(flow.broughtBack(twice, { food })).foods, [])
   const again = { ...twice, swaps: [...twice.swaps, ...next.swaps, ...next.swaps] }
@@ -165,9 +166,11 @@ test('a pot names the meal that finishes it, and an overnight dish asks for some
   assert.equal(flow.againOn(pot, { day, meal: 'lunch' }), null)
   assert.equal(flow.minutesOf(pot.days[day].lunch!, book), 2)
   const soaks = book.dishes.find((dish) => dish.ahead && book.steps[dish.id]?.some(([action, foods]) => action === 'soak_overnight' && foods.length))!
-  const tonight = flow.aheadOf({ ...plan, days: { [day]: { dinner: { ...cooked, dish: soaks.id } } } }, today, facts, book)
+  const evening = (planned: Partial<PlannedDish>) => flow.aheadOf({ ...plan, days: { [day]: { dinner: { ...cooked, dish: soaks.id, foods: soaks.foods, ...planned } } } }, today, facts, book), tonight = evening({})
   assert.deepEqual([tonight[0].what, tonight[0].dish, tonight[0].foods.length > 0], ['soak', soaks.id, true])
-  assert.deepEqual(flow.aheadOf({ ...plan, days: { [day]: { dinner: { ...cooked, dish: soaks.id, from: today } } } }, today, facts, book), [])
+  assert.deepEqual(evening({ from: today }), [])
+  const [beans] = tonight[0].foods, tinned = soaks.foods.map(([key, grams]): [string, number] => [key === beans ? 'chickpeas_tin' : key, grams])
+  assert.deepEqual(evening({ foods: tinned, instead: { [beans]: 'chickpeas_tin' } }).flatMap(({ foods }) => foods), tonight[0].foods.slice(1), 'nobody soaks a tin')
 })
 
 test('someone who only plans dinner hears that it is half the day', () => {

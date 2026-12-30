@@ -14,7 +14,8 @@ This is the reference for the iPhone app and the website. Both read the same fil
    The plate shows the first of these the person may eat: the main dinner of the place (`photo` is `<kitchen>-<stop>`), its
    second one (`<kitchen>-<stop>v`), any other dish with a photo (`photo` is the dish id in small letters), any dish.
 4. **What the person set by hand stands.** The app moves the other foods, never that one.
-5. **An unknown allergen counts as "contains".** A food without a salt value cannot be in a plan.
+5. **An unknown allergen counts as "contains".** So a food nobody knows, a scanned one for example, stays in a planned meal
+   only while nothing is left out and the diet is everything. A food without a salt value cannot be in a plan.
 6. **No blame.** No red number, no "you went over", no praise for eating less, no streak.
 7. **The plan proposes, the log is the truth.** A plan never writes into `logged_meals` by itself.
 
@@ -27,7 +28,7 @@ This is the reference for the iPhone app and the website. Both read the same fil
 | `shared/cookbook/steps.json` | dish id to its cooking steps (`CookbookStep[]`), joined from `tools/cookbook/steps/<kitchen>.json` |
 | `shared/cookbook/kitchens.json` | thirty kitchens and Pure, their region, light and what lies next to a dish |
 | `shared/cookbook/actions.json` | cooking actions: id to the appliance they need and whether they cook food through |
-| `shared/cookbook/names/<lang>.json` | names of foods, dishes, kitchens, regions, actions, units, `how`, tips |
+| `shared/cookbook/names/<lang>.json` | names of foods, dishes, kitchens, regions, actions, units, `how`, tips, `cautions` |
 | `shared/cookbook/cases.json` | inputs and expected results, written by the TypeScript engine, checked by Swift |
 | `shared/guide/topics.json`, `shared/guide/<lang>.json` | the guide: order, chapter, reasons, then the words |
 | `public/meal-photos/` | dinners (`<kitchen>-<stop>.avif`, and `<kitchen>-<stop>v.avif` for whoever cannot eat the first), the plate |
@@ -43,6 +44,18 @@ Allergens: `gluten crustacean egg fish peanut soy milk nuts celery mustard sesam
 `meat beef pork fish veg fruit honey alcohol rennet favism`. For the limits: `red` (beef, pork, lamb, goat, veal), `processed`
 (ham, sausage, salami, dried meat, sliced turkey), `whole` (whole grain), `oily` (oily fish), `sweet` (its sugar is added or free
 sugar), `ultra` (highly processed). `veg` and `fruit` count towards the 400 g; potatoes, pulses and juice do not.
+
+A shop food carries every allergen, and pork or beef, that about one product in ten of its kind holds; for peanut and nuts
+fewer are enough. Where the safe kind is easy to buy, the name asks for that kind instead: vegetarian refried beans, wheat
+tortilla and shortcrust pastry without lard, corn tortilla, only corn. Everyday bread counts as flour, water, yeast and salt.
+Some loaves also hold milk, soy or sesame, so the guide page `allergies` names bread when it says to read the label. The same
+page says that cheese in a vegetarian dish may be made with calf rennet; the tag `rennet` takes no dish away from anyone.
+
+The name of a dish is true for everyone who gets it. A dish with roast chicken never says that the chicken is bought, because
+some people get plain cooked breast in it, with the reason `plain_chicken`.
+
+`cautions` in the names files are warnings that no answer filters out, one sentence in every language. The screens show
+`broad_beans` at every dish with `broadBeans` and at every plate that holds a food tagged `favism`, also after a swap.
 
 `pack`: grams the shop sells and the days it keeps once open, only for foods bought in a pack that is often left half full:
 tins, yoghurt, cheese, cream, coconut milk, fresh herbs, a cabbage. Not for rice, oil, spices.
@@ -107,7 +120,16 @@ The names are the same in both languages; Swift puts them into enums `PlanPlate`
 - `refitPlate(plate, ...)`: "Fit the rest" after the person set something.
 - `sharePlate(dish, goals[], ...)`: one pot for several people, and who takes how much.
 - `replaceFood(dish, food, other)`: "I don't have sardines". The other food may come from search or a scan.
+- `changedDish(dish, planned, book)`: the recipe the way the person changed it. For someone else at the table weigh this one.
 - `measure(food, grams)`: "2 eggs", "half a tin", so nobody needs a scale.
+
+**Table** (`table.ts`): `setTable(plan, facts, book)` / `PlanTable(plan, facts, book)`, made anew for every change of the plan
+- `serve(dish, goal, planned?)`: weighs a dish with the amounts the person usually takes, and with everything they changed on it.
+- `putInstead(planned, food, other, goal, table)` and `takeOff(planned, food, goal, table)`: another food in a planned meal, or
+  none in its place. Both weigh the meal again and set `mine`.
+- `weighAgain(planned, goal, reason, table)`: the same meal for another goal or way. Without a reason it is "Fit the rest".
+- `swappedAway(table, day, meal, now)`: what belongs into `plan.swaps` when the person saves a changed meal. The table is the one
+  of the plan before the change.
 
 **Goal** (`goal.ts`)
 - `mealGoal(day, meal, enabled)`: the meal's share of the day in kcal, protein, carbs, fat. Same weights as
@@ -115,7 +137,10 @@ The names are the same in both languages; Swift puts them into enums `PlanPlate`
 
 **Eater** (`eater.ts`)
 - `mayEat(dish, answers, hidden, book)`: diet, allergens (food tags and the dish's `contains`), foods the person hid.
-- Bought roast chicken becomes plain cooked breast for anyone who leaves out gluten, milk, soy, mustard or celery.
+  Whoever leaves out peanut gets no lupin either, because many react to both.
+- `dishFor(dish, answers, book)`: bought roast chicken becomes plain cooked breast for anyone who leaves out gluten, milk, soy,
+  mustard or celery (`plain_chicken`), and Pure cooks in olive oil. Both stand in `instead` of the planned meal, so the steps
+  name the food that is on the plate.
 - `sidesFor(dish, answers, hidden, book)`: what may lie next to a dish, under the same rules.
 
 **Week** (`week.ts`)

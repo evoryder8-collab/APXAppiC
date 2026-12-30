@@ -1,3 +1,4 @@
+import { isLeftOut } from './eater.ts'
 import type { Cookbook, Diet, MealPlan, OwnRecipe, PlanAnswers, PlannedDish } from './types.ts'
 
 /** Two phones changed the same plan. shared/cookbook/merge-cases.json holds the rules, for this file and for PlanMerge.swift. */
@@ -63,12 +64,12 @@ function mayStay(meal: PlannedDish, planned: PlanAnswers[], answers: PlanAnswers
   const own = meal.dish.startsWith('own:')
   if (own && !recipes.some(({ id }) => `own:${id}`.toLowerCase() === meal.dish.toLowerCase())) return false
   const foods = [...meal.foods.map(([key]) => key), ...meal.sides ?? []].map((key) => book.foods[key])
-  if (foods.some((food) => food && answers.leaveOut.some((each) => food.tags.includes(each)))) return false
+  if (foods.some((food) => food && isLeftOut(answers.leaveOut, food.tags))) return false
   const added = answers.leaveOut.filter((each) => planned.some((had) => !had.leaveOut.includes(each)))
   const stricter = planned.some((had) => STRICTER.indexOf(had.diet) < STRICTER.indexOf(answers.diet))
   if (!added.length && !stricter) return true
   const dish = book.dishes.find(({ id }) => id === meal.dish)
-  if (!own && (!dish || added.some((each) => dish.contains.includes(each))
+  if (!own && (!dish || isLeftOut(added, dish.contains)
     || stricter && (answers.diet === 'vegan' && dish.diet !== 'vegan' || answers.diet === 'vegetarian' && !dish.diet))) return false
   return foods.every((food) => food && !(stricter && forbids(answers.diet, food.tags, food.animal)))
 }
