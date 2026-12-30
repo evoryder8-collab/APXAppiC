@@ -11,6 +11,7 @@ This is the reference for the iPhone app and the website. Both read the same fil
 2. **Nothing clever happens silently.** Every automatic act carries a `PlanReason`. One plain line on the spot
    says why, and a tap on it opens the matching guide page. A test fails when a reason has no page.
 3. **Real dishes, real photographs.** No invented mixes. A dish without a photo shows none, never a drawing.
+   Where a kitchen has two photographed dinners at one stop, the plate shows the one without `v` to everyone who may eat it.
 4. **What the person set by hand stands.** The app moves the other foods, never that one.
 5. **An unknown allergen counts as "contains".** So a food nobody knows, a scanned one for example, stays in a planned meal
    only while nothing is left out and the diet is everything. A food without a salt value cannot be in a plan.
@@ -29,7 +30,7 @@ This is the reference for the iPhone app and the website. Both read the same fil
 | `shared/cookbook/names/<lang>.json` | names of foods, dishes, kitchens, regions, actions, units, `how`, tips |
 | `shared/cookbook/cases.json` | inputs and expected results, written by the TypeScript engine, checked by Swift |
 | `shared/guide/topics.json`, `shared/guide/<lang>.json` | the guide: order, chapter, reasons, then the words |
-| `public/meal-photos/` | 120 dinners (`<kitchen>-<stop>.avif`), their stencils, the plate, `layers.json` |
+| `public/meal-photos/` | dinners (`<kitchen>-<stop>.avif`, and `<kitchen>-<stop>v.avif` for whoever cannot eat the first), their stencils, the plate, `layers.json` |
 | `src/lib/cookbook/` | types and engine of the website |
 | `ios/APEXNative/APEX/Core/Engine/MealPlan.swift`, `Cookbook.swift`, `Plan*.swift` | types and engine of the iPhone |
 
