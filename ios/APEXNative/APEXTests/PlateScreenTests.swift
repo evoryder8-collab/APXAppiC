@@ -1,0 +1,381 @@
+import XCTest
+@testable import APEX
+
+/// The choices on the plate, the sentences it says, and what the week keeps of it.
+@MainActor
+final class PlateScreenTests: XCTestCase {
+    private static let day = "2026-12-30"
+    private static let facts = PlanFacts(
+        goal: .init(kcal: 2759, protein: 152, carbs: 344, fat: 84), lowest: 1500,
+        meals: [.init(meal: "breakfast", time: "07:00"), .init(meal: "lunch", time: "13:00"), .init(meal: "dinner", time: "19:00"), .init(meal: "snack", time: "16:00")]
+    )
+    private var book: Cookbook!
+    private var saved: [MealPlan] = []
+    private let language = LanguageState.shared
+    private var before = AppLanguage.english
+
+    override func setUp() async throws {
+        book = try XCTUnwrap(Cookbook.shared)
+        (saved, before, language.language) = ([], language.language, .english)
+    }
+
+    override func tearDown() async throws { language.language = before }
+
+    private func model(_ purpose: PlateView.Purpose = .setUp, _ plan: MealPlan? = nil) async -> PlateModel {
+        let start = plan ?? MealPlan(answers: .init(kitchens: ["mediterranean"]), madeFor: Self.facts.goal, seed: 1)
+        let model = PlateModel(purpose, start, Self.facts, book, today: Self.day) { self.saved.append($0) }
+        model.open()
+        await laid(model)
+        return model
+    }
+
+    /// Waits until all four stops are worked out for what is chosen now.
+    private func laid(_ model: PlateModel, _ isReady: (PlateModel) -> Bool = { $0.all.count == 4 }) async {
+        for _ in 0..<600 where !isReady(model) { try? await Task.sleep(for: .milliseconds(20)) }
+    }
+
+    // MARK: - The model
+
+    func testTheLastStopWinsAndIsKeptOnceTheHandRests() async {
+        let model = await model()
+        for stop in [1, 2, 3, 2] { model.move(to: stop) }
+        XCTAssertEqual(model.shown?.serving.dish.stop, 2)
+        XCTAssertTrue(saved.isEmpty, "Nothing is kept while the finger still moves")
+        model.rest()
+        model.rest()
+        XCTAssertEqual(saved.map(\.answers.stop), [2])
+    }
+
+    func testAnotherKitchenShowsItsDinner() async {
+        let model = await model()
+        model.choose(kitchens: ["thai"])
+        XCTAssertNotNil(model.shown, "The plate is never empty in between")
+        await laid(model) { $0.shown?.serving.dish.kitchen == "thai" }
+        XCTAssertEqual(model.shown?.serving.dish.kitchen, "thai")
+        XCTAssertEqual(saved.last?.answers.kitchens, ["thai"])
+    }
+
+    func testARecommendedDishIsWeighedAgainAndStays() async throws {
+        let model = await model()
+        await model.recommend(nil, seen: [])
+        let dish = try XCTUnwrap(model.picked).dinner.serving.dish
+        XCTAssertEqual(model.shown?.serving.way, .tailored)
+        model.choose(.original)
+        await laid(model) { $0.shown?.serving.way == .original }
+        XCTAssertEqual(model.shown?.serving.way, .original)
+        XCTAssertEqual(model.shown?.serving.dish.id, dish.id)
+        model.choose(.both)
+        await laid(model) { $0.shown?.serving.pot != nil }
+        XCTAssertEqual(model.shown?.serving.dish.id, dish.id, "Found for me, eaten by both of us")
+    }
+
+    func testTonightOnlyChangesOneMealAndNoAnswer() async throws {
+        let table = PlanTable(MealPlan(answers: .init(stop: 2, kitchens: ["mediterranean"]), madeFor: Self.facts.goal, seed: 1), Self.facts, book)
+        var plan = table.plan
+        let dish = try XCTUnwrap(table.dish(at: 2, Self.day, "dinner")).dish
+        plan.days = [Self.day: ["dinner": table.serving(dish, Self.day, "dinner").chosen()], "2026-12-31": ["dinner": table.serving(dish, "2026-12-31", "dinner").chosen()]]
+        let model = await model(.single(day: Self.day, meal: "dinner"), plan)
+        XCTAssertEqual(model.shown?.serving.dish.id, dish.id)
+        model.move(to: 0)
+        model.choose(kitchens: ["thai"])
+        await laid(model) { $0.shown?.serving.dish.stop == 0 && $0.shown?.serving.dish.kitchen == "thai" }
+        model.rest()
+        XCTAssertTrue(saved.isEmpty)
+        let easy = try XCTUnwrap(model.shown?.serving.chosen())
+        model.take(easy)
+        let kept = try XCTUnwrap(saved.last)
+        XCTAssertEqual(kept.days[Self.day]?["dinner"]?.dish, easy.dish)
+        XCTAssertEqual(kept.days["2026-12-31"], plan.days["2026-12-31"])
+    }
+
+    func testRecommendMeShowsOneDishAndNeverTheSameTwice() async throws {
+        let model = await model()
+        let moods = await model.moods()
+        XCTAssertLessThanOrEqual(moods.count, 4, "With \"Surprise me\" that is at most five answers")
+        var seen = [try XCTUnwrap(model.shown?.serving.dish.id)]
+        for _ in 0..<5 {
+            await model.recommend(nil, seen: seen)
+            let next = try XCTUnwrap(model.picked?.dinner.serving.dish.id)
+            XCTAssertFalse(seen.contains(next))
+            seen = try XCTUnwrap(model.picked?.seen)
+        }
+    }
+
+    func testOnlySomeoneElseIsAskedAndTheirPlateIsNotMine() async throws {
+        let model = await model(), mine = try XCTUnwrap(model.shown?.serving.totals.kcal)
+        XCTAssertTrue(saved.isEmpty)
+        model.choose(.guest)
+        await laid(model) { $0.shown?.serving.totals.kcal != mine }
+        XCTAssertLessThan(try XCTUnwrap(model.shown?.serving.totals.kcal), mine)
+        XCTAssertEqual(saved.last?.answers.guests.count, 1, "They are remembered")
+        model.choose(.both)
+        await laid(model) { $0.shown?.serving.pot != nil }
+        XCTAssertNotNil(model.shown?.serving.pot)
+    }
+
+    func testALoggedDishKeepsItsGrams() async throws {
+        let model = await model(), shown = try XCTUnwrap(model.shown?.serving), key = try XCTUnwrap(shown.foods.first?.food)
+        let more = try XCTUnwrap(shown.moved(key, by: 1))
+        model.added(more, as: shown.dish.id)
+        XCTAssertEqual(model.serving(shown.dish)?.foods, more.foods)
+    }
+
+    // MARK: - Kitchens
+
+    func testTheFirstKitchenCountsMostAndPureStandsAlone() {
+        XCTAssertEqual(PlateKitchens.regions(book.kitchens).first, "pure")
+        XCTAssertEqual(PlateKitchens.tapped("thai", ["greek"], isAdding: false), ["thai"])
+        XCTAssertEqual(PlateKitchens.tapped("thai", ["greek", "thai"], isAdding: false), ["thai", "greek"])
+        XCTAssertEqual(PlateKitchens.tapped("thai", ["greek"], isAdding: true), ["greek", "thai"])
+        XCTAssertEqual(PlateKitchens.tapped("greek", ["greek", "thai"], isAdding: true), ["thai"])
+        XCTAssertEqual(PlateKitchens.tapped("greek", ["greek"], isAdding: true), ["greek"], "One always stays")
+        XCTAssertEqual(PlateKitchens.tapped("pure", ["greek", "thai"], isAdding: true), ["pure"])
+        XCTAssertEqual(PlateKitchens.tapped("thai", ["pure"], isAdding: true), ["thai"])
+    }
+
+    // MARK: - Sentences
+
+    private func say(_ language: AppLanguage) throws -> PlateSay {
+        self.language.language = language
+        return PlateSay(words: try XCTUnwrap(Cookbook.words(language)))
+    }
+
+    func testEveryLanguagePutsNumberAndUnitInItsOwnOrder() throws {
+        func measure(_ language: AppLanguage, _ key: String, _ count: Double) throws -> String {
+            let food = try XCTUnwrap(book.foods[key])
+            return try XCTUnwrap(try say(language).measure(key, food, count * XCTUnwrap(food.unitGrams)), key)
+        }
+        let spoon = try XCTUnwrap(book.foods.first { $0.value.unit == "tablespoon" }?.key), pinch = try XCTUnwrap(book.foods.first { $0.value.unit == "pinch" }?.key)
+        XCTAssertEqual(try measure(.english, "egg", 2), "2 eggs")
+        XCTAssertEqual(try measure(.english, "egg", 1), "1 egg")
+        XCTAssertEqual(try measure(.german, "egg", 2), "2 Eier")
+        XCTAssertEqual(try measure(.japanese, "egg", 2), "2個")
+        XCTAssertEqual(try measure(.japanese, spoon, 2), "大さじ2")
+        XCTAssertEqual(try measure(.japanese, pinch, 1), "ひとつまみ")
+        XCTAssertEqual(try measure(.japanese, "banana", 1), "約1本")
+        XCTAssertEqual(try measure(.japanese, "carrot", 2), "約2本")
+        XCTAssertEqual(try measure(.english, "banana", 1), "about 1")
+        XCTAssertEqual(try measure(.thai, "egg", 2), "2 ฟอง")
+        XCTAssertEqual(try measure(.romanian, "egg", 3), "3 ouă")
+    }
+
+    func testRomanianSaysDeFromTwentyOn() throws {
+        let say = try say(.romanian), language = say.language
+        XCTAssertEqual(language.format("%@ eggs", "19"), "19 ouă")
+        XCTAssertEqual(language.format("%@ eggs", "20"), "20 de ouă")
+        XCTAssertEqual(language.format("%@ eggs", "101"), "101 ouă")
+        XCTAssertEqual(language.format("%@ eggs", "120"), "120 de ouă")
+        XCTAssertEqual(say.add(9, to: "dinner"), "Adaugă toate cele 9 alimente la cină")
+        XCTAssertEqual(say.add(21, to: "dinner"), "Adaugă toate cele 21 de alimente la cină")
+        XCTAssertEqual(language.format("%@ for %d portions", say.time(45), 20), "45 min pentru 20 de porții")
+        XCTAssertEqual(say.grams(120), "120\u{A0}g")
+    }
+
+    func testLongThingsAreFoodsThatAreCountedByThePiece() {
+        for key in PlateSay.long { XCTAssertEqual(book.foods[key]?.unit, "piece", key) }
+    }
+
+    func testAWaitOfDaysReadsAsAWholeSentence() throws {
+        let slow = try XCTUnwrap(book.dishes.first { $0.wait >= 1200 })
+        let line = try say(.german).facts(slow, nil)
+        XCTAssertTrue(line.contains("fertig\u{A0}in\u{A0}einem\u{A0}Tag") || line.contains("Tagen"), line)
+        XCTAssertEqual(try say(.english).time(65), "1 h 5 min")
+        XCTAssertEqual(try say(.english).time(251), "4 h 30 min")
+    }
+
+    func testEverySwitchedStepStillNamesWhatIsOnThePlate() throws {
+        let say = try say(.english)
+        for dish in book.dishes where dish.photo != nil {
+            for step in book.steps[dish.id] ?? [] where !step.foods.isEmpty {
+                XCTAssertNil(say.step(step, size: 1) { _ in nil }, "A step without its foods is left out")
+                XCTAssertNotNil(say.step(step, size: 1) { say.words.foods[$0] }, dish.id)
+            }
+        }
+    }
+
+    func testAnotherToolHasWordsForItsStepsAndNoNoteAboutTheOven() throws {
+        let say = try say(.german)
+        func table(_ tools: [String]) -> PlanTable {
+            PlanTable(MealPlan(answers: .init(kitchens: ["mediterranean"], appliances: tools), madeFor: Self.facts.goal, seed: 1), Self.facts, book)
+        }
+        let poor = table(["air_fryer", "hob"]), rich = table(Cookbook.appliances), other = poor.offered.filter { $0.madeWith != nil }
+        XCTAssertGreaterThan(other.count, 100)
+        for step in other.flatMap({ PlanTools.steps(of: $0, book) }) {
+            XCTAssertNotNil(say.step(step, size: 1) { say.words.foods[$0] }, step.action)
+        }
+        let baked = try XCTUnwrap(other.first { $0.madeWith?["oven"] != nil && $0.note?.lowercased().contains("oven") == true })
+        XCTAssertFalse(poor.serving(baked, Self.day, "dinner").isAsWritten(book))
+        XCTAssertTrue(rich.serving(try XCTUnwrap(rich.dish(baked.id)), Self.day, "dinner").isAsWritten(book))
+    }
+
+    // MARK: - The week
+
+    func testAChangeInTheWeekIsKeptAndTwoSwapsAreRemembered() throws {
+        let table = PlanTable(MealPlan(answers: .init(kitchens: ["mediterranean"]), madeFor: Self.facts.goal, seed: 1), Self.facts, book)
+        let planned = table.serving(try XCTUnwrap(table.dish(at: 0, Self.day, "dinner")).dish, Self.day, "dinner").chosen()
+        let serving = try XCTUnwrap(table.serving(planned, Self.day, "dinner")), key = try XCTUnwrap(serving.foods.first?.food)
+        var plan = table.plan
+        plan.days[Self.day] = ["dinner": planned]
+
+        let more = try XCTUnwrap(serving.moved(key, by: 1))
+        IngredientSheet.put(more, Self.day, "dinner", into: &plan, Self.facts, book)
+        XCTAssertEqual(plan.days[Self.day]?["dinner"]?.foods, more.foods)
+        XCTAssertEqual(plan.days[Self.day]?["dinner"]?.hand, [key])
+        XCTAssertEqual(plan.days[Self.day]?["dinner"]?.mine, true)
+        XCTAssertTrue(plan.swaps.isEmpty)
+
+        IngredientSheet.put(serving.without(key, table), Self.day, "dinner", into: &plan, Self.facts, book)
+        XCTAssertEqual(plan.swaps.map(\.food), [key])
+
+        // A scanned food is in no cookbook, and a plan with it could not be read on another phone.
+        let label = PlanPlate.OtherFood(kcal: 350, protein: 12, carbs: 70, fat: 2, salt: 0, fibre: 0, source: "open_food_facts"), kept = plan
+        let scanned = serving.taking("4000000000000", label: label, for: key, table)
+        XCTAssertNotNil(scanned.grams("4000000000000"))
+        IngredientSheet.put(scanned, Self.day, "dinner", into: &plan, Self.facts, book)
+        XCTAssertEqual(plan, kept)
+    }
+
+    // MARK: - Photographs
+
+    func testEveryPhotoOfADishIsInTheApp() async throws {
+        let names = Set(book.dishes.compactMap(\.photo)), ids = Set(book.dishes.map { $0.id.lowercased() }), dinners = names.subtracting(ids)
+        XCTAssertGreaterThanOrEqual(dinners.count, book.kitchens.count * 4)
+        for name in names { XCTAssertNotNil(Bundle.main.url(forResource: name, withExtension: "avif", subdirectory: "meal-photos"), name) }
+        for name in dinners.sorted() {
+            let photo = await PlatePhotos.shared.photo(name, pixels: 60)
+            XCTAssertEqual(photo?.width, 60, name)
+        }
+    }
+
+    /// Stops the change halfway and looks at it: the old photo is still whole under the new one, and nothing shines through.
+    func testANewDinnerComesInOverTheOldOneTheWayTheSliderMovedAndTheLastOneWins() async throws {
+        let stage = Stage(), first = try await stage.settled("brazilian-1", stop: 1)
+        let second = try await stage.settled("mediterranean-2", stop: 2)
+        XCTAssertGreaterThan(first.difference(to: second, in: 0..<1), 0.05)
+
+        let back = try await stage.halfway(to: "brazilian-1", stop: 1)
+        XCTAssertLessThan(back.difference(to: second, in: 0..<0.2), 0.01, "The left side still shows the dinner that was there")
+        XCTAssertLessThan(back.difference(to: first, in: 0.8..<1), 0.01, "The right side already shows the new one")
+        XCTAssertFalse(back.hasHole)
+
+        let on = try await stage.halfway(to: "mediterranean-2", stop: 2)
+        XCTAssertLessThan(on.difference(to: second, in: 0..<0.2), 0.01)
+        XCTAssertLessThan(on.difference(to: first, in: 0.8..<1), 0.01)
+        XCTAssertFalse(on.hasHole)
+
+        for (stop, name) in ["mediterranean-0", "mediterranean-1", "mediterranean-2", "brazilian-1"].enumerated() { stage.view.show(name, stop: stop) }
+        try await Task.sleep(for: .seconds(1.5))
+        XCTAssertLessThan(stage.picture().difference(to: first, in: 0..<1), 0.01)
+    }
+
+    func testOnlyThePhotoOnThePlateAndItsNeighboursStayInMemoryNoLargerThanShown() async throws {
+        let stage = Stage()
+        stage.view.pixels = 300
+        for kitchen in ["brazilian", "mediterranean", "thai"] {
+            for stop in 0...3 {
+                let four = (0...3).map { "\(kitchen)-\($0)" }
+                stage.view.show(four[stop], stop: stop)
+                stage.view.warm(four.filter { $0 != four[stop] })
+                for _ in 0..<60 where stage.view.ready.count < 4 { try await Task.sleep(for: .milliseconds(50)) }
+                XCTAssertEqual(stage.view.ready.keys.sorted(), four)
+                XCTAssertTrue(stage.view.ready.values.allSatisfy { $0.width == 300 })
+            }
+        }
+    }
+
+    func testACautionFollowsTheFoodsOnThePlateAndNotTheRecipe() throws {
+        let words = try JSONDecoder().decode(Cookbook.Words.self, from: Data("""
+        {"foods":{},"dishes":{},"how":{},"kitchens":{},"regions":{},"tips":{},"actions":{},"units":{},"cautions":{"broad_beans":"Not with favism."}}
+        """.utf8)), say = PlateSay(words: words)
+        let table = PlanTable(MealPlan(answers: .init(kitchens: ["mediterranean"]), madeFor: Self.facts.goal, seed: 1), Self.facts, book)
+        func isBean(_ food: String) -> Bool { book.foods[food]?.caution == "broad_beans" }
+        let dish = try XCTUnwrap(book.dishes.first { $0.foods.filter { isBean($0.food) }.count == 1 }), bean = try XCTUnwrap(dish.foods.first { isBean($0.food) }).food
+        let with = table.serving(dish, Self.day, "dinner"), without = with.taking("chickpeas_tin", for: bean, table)
+        XCTAssertEqual(say.cautions(with), ["Not with favism."])
+        XCTAssertEqual(say.cautions(without), [], "Swapped out, it takes its caution away")
+        XCTAssertEqual(say.cautions(without.taking(bean, for: "chickpeas_tin", table)), ["Not with favism."], "Swapped in, it brings it")
+    }
+
+    func testANoteAboutBoughtChickenGoesWithTheChicken() throws {
+        func table(_ leaveOut: [String]) -> PlanTable {
+            PlanTable(MealPlan(answers: .init(leaveOut: leaveOut, kitchens: ["mediterranean"]), madeFor: Self.facts.goal, seed: 1), Self.facts, book)
+        }
+        let bought = try XCTUnwrap(book.dishes.first { $0.note != nil && $0.foods.contains { $0.food == "rot_breast" } && $0.contains.contains("celery") })
+        let written = table([]).serving(try XCTUnwrap(table([]).dish(bought.id)), Self.day, "dinner")
+        XCTAssertTrue(written.isAsWritten(book))
+        let plain = table(["celery"]).serving(try XCTUnwrap(table(["celery"]).dish(bought.id)), Self.day, "dinner")
+        XCTAssertNil(plain.grams("rot_breast"))
+        XCTAssertFalse(plain.isAsWritten(book))
+        XCTAssertEqual(plain.why("chicken_breast_cooked")?.kind, .plainChicken)
+        XCTAssertEqual(plain.chosen().why?.map(\.kind), [.tonightOnly, .plainChicken])
+    }
+}
+
+/// A plate on a loud pink ground, which nobody may ever see through it.
+@MainActor
+private final class Stage {
+    let view = PlateStageView(frame: CGRect(x: 40, y: 100, width: 200, height: 200))
+    private let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 280, height: 400))
+
+    init() {
+        window.windowScene = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first
+        window.backgroundColor = UIColor(red: 1, green: 0, blue: 1, alpha: 1)
+        window.isHidden = false
+        window.addSubview(view)
+        window.layoutIfNeeded()
+    }
+
+    func settled(_ name: String, stop: Int) async throws -> Picture {
+        view.show(name, stop: stop)
+        try await Task.sleep(for: .seconds(1.5))
+        return picture()
+    }
+
+    /// Holds the time of the plate just before the change, and looks at it when the edge stands in the middle.
+    func halfway(to name: String, stop: Int) async throws -> Picture {
+        (view.layer.speed, view.layer.timeOffset) = (0, 100)
+        view.show(name, stop: stop)
+        try await Task.sleep(for: .seconds(1))
+        view.layer.timeOffset = 100.187
+        let seen = picture()
+        (view.layer.speed, view.layer.timeOffset) = (1, 0)
+        try await Task.sleep(for: .seconds(1))
+        return seen
+    }
+
+    func picture() -> Picture {
+        let format = UIGraphicsImageRendererFormat()
+        (format.scale, format.preferredRange) = (1, .standard)
+        let image = UIGraphicsImageRenderer(size: window.bounds.size, format: format).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
+        return Picture(image.cgImage!.cropping(to: view.frame)!)
+    }
+
+    struct Picture {
+        private let side: Int
+        private var dots: [UInt8]
+
+        init(_ image: CGImage) {
+            side = image.width
+            dots = [UInt8](repeating: 0, count: side * side * 4)
+            let brush = CGContext(data: &dots, width: side, height: side, bitsPerComponent: 8, bytesPerRow: side * 4,
+                                  space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            brush.draw(image, in: CGRect(x: 0, y: 0, width: side, height: side))
+        }
+
+        /// The dots of the plate itself, in a part of its width.
+        private func plate(_ part: Range<Double>) -> [Int] {
+            (0..<side * side).filter { dot in
+                let x = Double(dot % side) / Double(side), y = Double(dot / side) / Double(side)
+                return part.contains(x) && hypot(x - 0.5, y - 0.5) < 0.46
+            }
+        }
+
+        /// From 0 for the same picture to 1.
+        func difference(to other: Picture, in part: Range<Double>) -> Double {
+            let places = plate(part).flatMap { [$0 * 4, $0 * 4 + 1, $0 * 4 + 2] }
+            return places.reduce(0.0) { $0 + abs(Double(dots[$1]) - Double(other.dots[$1])) } / Double(places.count) / 255
+        }
+
+        var hasHole: Bool { plate(0..<1).contains { dots[$0 * 4] > 200 && dots[$0 * 4 + 1] < 60 && dots[$0 * 4 + 2] > 200 } }
+    }
+}
