@@ -237,6 +237,8 @@ newest row that has not ended is the plan. Clients read their own rows; writing 
 `save_meal_plan(p_id, p_revision, p_plan)`, which refuses an old revision and returns the current row. The client then
 merges three ways (`mergePlan(base, mine, theirs, book)`): each day and meal by itself, and whatever anyone left out stays left
 out. So an old phone that was offline can never bring an allergy back onto the plate.
+Where both changed the same meal, a dish or grams a person chose come first, then a meal they took away, then the week their new
+answers brought. What a device only weighed or filled by itself never takes any of these away. Between equals the later save counts.
 
 `batches` holds the boxes of meal prep (`docs/MEAL-PREP.md`). No screen fills it yet, but every app keeps it: filling, clearing and
 other answers leave it alone, and a batch goes 30 days after its last box. A field an app does not know, at the top of the

@@ -93,12 +93,29 @@ function mayStay(meal: PlannedDish, planned: PlanAnswers[], answers: PlanAnswers
   return foods.every((food) => food && !(stricter && forbids(answers.diet, food.tags, food.animal)))
 }
 
+/** What a person set in a meal: the dish they chose, how it is cooked, what they replaced or took off, and the grams they set. */
+function byHand(meal?: PlannedDish): unknown {
+  if (!meal) return null
+  const { dish, way, instead = {}, hand = [], mine } = meal, set = meal.foods.filter(([food]) => hand.includes(food))
+  return mine || set.length ? [dish, way, instead, hand, set] : null
+}
+
+/** How much a person had to do with what one side did to a meal: 3 they chose it, 2 they took it away, 1 their new answers brought it,
+ * 0 the plan weighed or filled it by itself, which every device does after a big lunch or on a new day. */
+function said(before: PlannedDish | undefined, now: PlannedDish | undefined, isAnswered: boolean): number {
+  const chosen = byHand(now)
+  return chosen && !sameJSON(chosen, byHand(before)) ? 3 : before && !now ? 2 : isAnswered ? 1 : 0
+}
+
 /** `base` is the plan both sides started from. Fields this app does not know go through like every other. */
 export function mergePlan(base: MealPlan | null, mine: MealPlan, theirs: MealPlan, book: Book): MealPlan {
   const answers = mergeAnswers(base?.answers, mine.answers, theirs.answers) as PlanAnswers
   const recipes = byId(base?.recipes, mine.recipes, theirs.recipes) as OwnRecipe[]
+  const isAnswered = (side: MealPlan) => !sameJSON(side.answers, base?.answers)
+  const [iAnswered, theyAnswered] = [isAnswered(mine), isAnswered(theirs)]
   const meal: Rule = (before, m, t) => {
-    const chosen = pick(before, m, t)
+    const [was, own, other] = [before, m, t] as (PlannedDish | undefined)[]
+    const chosen = !sameJSON(t, before) && said(was, other, theyAnswered) > said(was, own, iAnswered) ? t : pick(before, m, t)
     if (chosen === undefined) return undefined
     const held = [[before, base?.answers], [m, mine.answers], [t, theirs.answers]] as [PlannedDish | undefined, PlanAnswers][]
     const fits = (each: unknown) => each !== undefined
@@ -108,6 +125,8 @@ export function mergePlan(base: MealPlan | null, mine: MealPlan, theirs: MealPla
   const days = eachField(() => eachField(() => meal))(base?.days, mine.days, theirs.days) as MealPlan['days']
   const rules: Record<string, Rule> = {
     answers: () => answers,
+    // The meals may come from both sides. With the other side's target, a device that has a new one weighs them all.
+    madeFor: (_base, m, t) => t ?? m,
     recipes: () => recipes,
     swaps: unite(),
     bought: eachField(() => unite()),
