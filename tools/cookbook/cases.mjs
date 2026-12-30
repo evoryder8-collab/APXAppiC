@@ -141,6 +141,8 @@ function questions() {
   ask('the original recipe only changes its size', 'servePlate', { dish: 'ME06', goal: DINNER, way: 'original', sides })
   ask('a stir-fry with rice', 'servePlate', { dish: 'TH08', goal: DINNER, ...tailored })
   ask('rice gives way to the nuts next to it, down to the recipe', 'servePlate', { dish: 'TH12', goal: { kcal: 596, protein: 43.5, carbs: 68.4, fat: 16.5 }, ...tailored })
+  ask('a pinch of saffron is a tenth of a gram', 'servePlate', { dish: 'FR163', goal: SMALL, ...tailored })
+  ask('and in the original recipe too', 'servePlate', { dish: 'FR163', goal: SMALL, way: 'original', sides: [] })
   ask('whole eggs', 'servePlate', { dish: 'AR122', goal: DINNER, ...tailored })
   ask('150 g of chickpeas set by hand', 'servePlate', { dish: 'ME06', goal: DINNER, ...tailored, fixed: { chickpeas_tin: 150 } })
   ask('one pot for two', 'sharePlate', { dish: 'ME06', goals: [DINNER, SMALL], ...tailored })

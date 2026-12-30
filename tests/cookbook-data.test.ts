@@ -164,9 +164,9 @@ test('the food search leaves the cookbook rows out and is otherwise the one befo
   assert.equal(now.replace(condition, ''), body('20261108181100_spicy_pork_leg_soup.sql'))
 })
 
-test('every photo belongs to one dinner of its place, and the second of a place holds no meat', () => {
+test('every photo belongs to one dish: a dinner of its place, the meat-free second one, or the dish it is named after', () => {
   const shown = dishes.filter(dish => dish.photo), files = shown.map(dish => `${dish.photo}.avif`)
-  assert.deepEqual(wrongDishes(({ photo, kitchen, stop, diet }) => !!photo && photo !== `${kitchen}-${stop}` && !(photo === `${kitchen}-${stop}v` && diet)), [])
+  assert.deepEqual(wrongDishes(({ id, photo, kitchen, stop, diet }) => !!photo && photo !== `${kitchen}-${stop}` && !(photo === `${kitchen}-${stop}v` && diet) && photo !== id.toLowerCase()), [])
   assert.equal(new Set(files).size, files.length)
   const there = readdirSync(new URL('../public/meal-photos/', import.meta.url))
   assert.deepEqual(there.filter(name => name.endsWith('.avif')).sort(), files.sort())
