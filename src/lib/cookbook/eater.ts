@@ -47,9 +47,13 @@ export function dishFor(dish: CookbookDish, answers: Eats & Pick<PlanAnswers, 'k
   return mine
 }
 
+/** Whether something with these allergens is left out. Many people who react to peanut react to lupin too. */
+export const isLeftOut = (leaveOut: readonly Allergen[], holds: readonly string[]): boolean =>
+  leaveOut.some((each) => holds.includes(each)) || (leaveOut.includes('peanut') && holds.includes('lupin'))
+
 function eats(food: CookbookFood, { diet, leaveOut }: Eats): boolean {
   const has = (...tags: string[]) => tags.some((tag) => food.tags.includes(tag))
-  if (leaveOut.some((each) => has(each))) return false
+  if (isLeftOut(leaveOut, food.tags)) return false
   if (diet === 'no_pork') return !has('pork')
   if (diet === 'everything') return true
   if (has('meat', 'beef', 'pork')) return false
@@ -63,7 +67,7 @@ const isHidden = (key: string, hidden: ReadonlySet<string>, book: Foods): boolea
 
 /** Diet, allergens and the foods the person hid, for a dish that went through `dishFor`. */
 export function mayEat(dish: CookbookDish, answers: Eats, hidden: ReadonlySet<string>, book: Foods): boolean {
-  if (answers.leaveOut.some((each) => dish.contains.includes(each))) return false
+  if (isLeftOut(answers.leaveOut, dish.contains)) return false
   // The label also covers what the usual recipe or the shop version holds. A person's own recipe has none.
   const own = dish.id.startsWith('own:')
   if (!own && answers.diet === 'vegan' && dish.diet !== 'vegan') return false

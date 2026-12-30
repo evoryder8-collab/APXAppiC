@@ -6,7 +6,8 @@
   "oven": {"dishes":{"ME06":{"needs":["kettle"]},"TH08":{"needs":["hob","oven"]}}},
   "three": {"only":["FR18"]},
   "pot": {"only":["ME116","ME145","ME05","ME28","PU033"]},
-  "wok": {"foods":{"chicken_breast_cooked":{"pure":true},"rice_cooked":{"pure":true},"cucumber":{"pure":true},"spring_onion":{"pure":true},"bean_paste":{"pure":true},"soy_sauce_low":{"pure":true},"garlic":{"pure":true},"ginger":{"pure":true},"salt":{"pure":true},"olive_oil":{"pure":true}}}
+  "wok": {"foods":{"chicken_breast_cooked":{"pure":true},"rice_cooked":{"pure":true},"cucumber":{"pure":true},"spring_onion":{"pure":true},"bean_paste":{"pure":true},"soy_sauce_low":{"pure":true},"garlic":{"pure":true},"ginger":{"pure":true},"salt":{"pure":true},"olive_oil":{"pure":true}}},
+  "lupin": {"kitchens":[{"id":"mediterranean","region":"european","light":["#4fd0ff","#4f7dff"],"sides":["lupin","apple"]}]}
 },
 "cases": [
 { "name": "the number maker", "call": "dice",
@@ -114,6 +115,9 @@
 { "name": "several allergens left out at once", "call": "mayEat",
   "in": {"dishes":["ME06","TH08","RO103","VB05","IT107","DE135","CN107","AR122"],"answers":{"diet":"everything","leaveOut":["gluten","milk","soy","mustard"],"kitchens":["mediterranean"]},"hidden":[]},
   "out": [false,false,true,false,false,false,false,false] },
+{ "name": "no lupin for someone who leaves out peanut", "call": "mayEat",
+  "in": {"dishes":["PE186","PE105","LB20","ME06"],"answers":{"diet":"everything","leaveOut":["peanut"],"kitchens":["mediterranean"]},"hidden":[]},
+  "out": [false,false,false,true] },
 { "name": "a hidden food", "call": "mayEat",
   "in": {"dishes":["ME06","TH08","RO103","VB05","IT107","DE135","CN107","AR122"],"answers":{"diet":"everything","leaveOut":[],"kitchens":["mediterranean"]},"hidden":["tomato"]},
   "out": [false,true,false,false,false,true,true,false] },
@@ -243,6 +247,9 @@
 { "name": "olive oil in a Pure kitchen", "call": "dishFor", "book": "wok",
   "in": {"dish":"TH08","answers":{"diet":"everything","leaveOut":[],"kitchens":["pure"]}},
   "out": {"foods":[["chicken_breast_cooked",110],["rice_cooked",180],["olive_oil",10],["cucumber",90],["spring_onion",10],["bean_paste",8],["soy_sauce_low",3],["garlic",4],["ginger",5],["salt",0.8]],"contains":["gluten","soy"]} },
+{ "name": "no lupin next to a dish either", "call": "sidesFor", "book": "lupin",
+  "in": {"dish":"ME06","answers":{"diet":"everything","leaveOut":["peanut"],"kitchens":["mediterranean"]},"hidden":[]},
+  "out": ["apple"] },
 { "name": "next to a Pure dish", "call": "sidesFor", "book": "pure",
   "in": {"dish":"FR18","answers":{"diet":"everything","leaveOut":[],"kitchens":["pure"]},"hidden":[]},
   "out": ["potato","rice_cooked","banana","apple","orange","greek2","walnut","almond","edamame"] },

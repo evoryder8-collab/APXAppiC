@@ -38,9 +38,14 @@ enum PlanEater {
         return mine
     }
 
+    /// Whether something with these allergens is left out. Many people who react to peanut react to lupin too.
+    static func isLeftOut(_ leaveOut: [String], _ holds: [String]) -> Bool {
+        leaveOut.contains(where: holds.contains) || (leaveOut.contains("peanut") && holds.contains("lupin"))
+    }
+
     private static func eats(_ food: Cookbook.Ingredient, _ answers: MealPlan.Answers) -> Bool {
         func has(_ tags: String...) -> Bool { food.tags.contains(where: tags.contains) }
-        if answers.leaveOut.contains(where: food.tags.contains) { return false }
+        if isLeftOut(answers.leaveOut, food.tags) { return false }
         switch answers.diet {
         case .everything: return true
         case .noPork: return !has("pork")
@@ -57,7 +62,7 @@ enum PlanEater {
 
     /// Diet, allergens and the foods the person hid, for a dish that went through `dishFor`.
     static func mayEat(_ dish: Cookbook.Dish, _ answers: MealPlan.Answers, hidden: Set<String>, _ book: Cookbook) -> Bool {
-        if answers.leaveOut.contains(where: dish.contains.contains) { return false }
+        if isLeftOut(answers.leaveOut, dish.contains) { return false }
         // The label also covers what the usual recipe or the shop version holds. A person's own recipe has none.
         if !dish.id.hasPrefix("own:") {
             if answers.diet == .vegan, dish.diet != "vegan" { return false }

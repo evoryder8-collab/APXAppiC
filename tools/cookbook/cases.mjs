@@ -138,6 +138,7 @@ function questions() {
   const some = ['ME06', 'TH08', 'RO103', 'VB05', 'IT107', 'DE135', 'CN107', 'AR122']
   for (const diet of ['everything', 'no_pork', 'pescatarian', 'vegetarian', 'vegan']) ask(`who eats what: ${diet}`, 'mayEat', { dishes: some, answers: who({ diet }), hidden: [] })
   ask('several allergens left out at once', 'mayEat', { dishes: some, answers: who({ leaveOut: ['gluten', 'milk', 'soy', 'mustard'] }), hidden: [] })
+  ask('no lupin for someone who leaves out peanut', 'mayEat', { dishes: ['PE186', 'PE105', 'LB20', 'ME06'], answers: who({ leaveOut: ['peanut'] }), hidden: [] })
   ask('a hidden food', 'mayEat', { dishes: some, answers: who(), hidden: ['tomato'] })
   ask('a dish that needs an oven', 'canCook', { dishes: ['ME06', 'TH08'], answers: { appliances: ['kettle', 'hob'] } }, 'oven')
   ask('a hot pan does what a grill does, a microwave does not', 'canCook', { dishes: ['PU043'], answers: { appliances: ['kettle', 'microwave', 'hob'] } })
@@ -207,6 +208,8 @@ function questions() {
   ask('dishes that are pure', 'isPure', { dishes: ['FR18', 'VB05', 'DE135'] }, 'pure')
   ask('olive oil in a Pure kitchen', 'dishFor', { dish: 'TH08', answers: who({ kitchens: ['pure'] }) }, 'wok')
   books.wok = { foods: Object.fromEntries(shared.dishes.find(({ id }) => id === 'TH08').foods.map(([key]) => key).filter((key) => key !== 'oil').concat('olive_oil').map((key) => [key, { pure: true }])) }
+  books.lupin = { kitchens: [{ ...shared.kitchens.find(({ id }) => id === 'mediterranean'), sides: ['lupin', 'apple'] }] }
+  ask('no lupin next to a dish either', 'sidesFor', { dish: 'ME06', answers: who({ leaveOut: ['peanut'] }), hidden: [] }, 'lupin')
   ask('next to a Pure dish', 'sidesFor', { dish: 'FR18', answers: who({ kitchens: ['pure'] }), hidden: [] }, 'pure')
   ask('Recommend me: surprise me', 'recommend', { plan: pure, day, meal: 'dinner', seen: [], facts: now }, 'pure')
   ask('Recommend me: grill, and nothing after it', 'recommend', { plan: pure, day, meal: 'dinner', mood: 'grill', seen: ['BA121'], facts: now }, 'pure')

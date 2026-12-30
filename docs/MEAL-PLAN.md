@@ -115,6 +115,7 @@ The names are the same in both languages; Swift puts them into enums `PlanPlate`
 
 **Eater** (`eater.ts`)
 - `mayEat(dish, answers, hidden, book)`: diet, allergens (food tags and the dish's `contains`), foods the person hid.
+  Whoever leaves out peanut gets no lupin either, because many react to both.
 - Bought roast chicken becomes plain cooked breast for anyone who leaves out gluten, milk, soy, mustard or celery.
 - `sidesFor(dish, answers, hidden, book)`: what may lie next to a dish, under the same rules.
 
