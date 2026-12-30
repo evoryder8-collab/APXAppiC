@@ -26,7 +26,12 @@ const rows: Array<[string, string, string]> = [
   ["Daily estimates based on what you log. The line shows your overall index over time. Missing logs can affect the estimate.", "Estimări zilnice bazate pe ceea ce înregistrezi. Linia arată evoluția indicelui tău general. Înregistrările lipsă pot influența estimarea.", "ค่าประมาณรายวันจากข้อมูลที่คุณบันทึก เส้นกราฟแสดงแนวโน้มดัชนีโดยรวมของคุณ ข้อมูลที่ไม่ได้บันทึกอาจมีผลต่อค่าประมาณ"],
   ['Morning circles, strength and Focus T25, with planned deload weeks.', 'Circuite matinale, forță și Focus T25, cu săptămâni de descărcare planificate.', 'วงจรฝึกตอนเช้า เวทเทรนนิง และ Focus T25 พร้อมสัปดาห์ลดภาระการฝึกที่วางแผนไว้'],
   ['Same as yesterday', 'La fel ca ieri', 'เหมือนเมื่อวาน'],
+  ['The foods of the meal plan', 'Alimentele din planul de mese', 'อาหารในแผนมื้ออาหาร'],
+  ['The values come from these tables. FITR MAX rounded them and took the fibre out of the carbohydrate where a table counts it in. None of these institutions endorses FITR MAX.', 'Valorile vin din aceste tabele. FITR MAX le-a rotunjit și a scos fibrele din carbohidrați acolo unde un tabel le include. Niciuna dintre aceste instituții nu susține FITR MAX.', 'ค่าต่าง ๆ มาจากตารางเหล่านี้ FITR MAX ปัดเศษและหักใยอาหารออกจากคาร์โบไฮเดรตเมื่อตารางนั้นนับรวมไว้ สถาบันเหล่านี้ไม่ได้รับรอง FITR MAX'],
   ['Your usual', 'Ca de obicei', 'มื้อประจำของคุณ'],
+  ['From your plan', 'Din planul tău', 'จากแผนของคุณ'],
+  ['From your plan: {dish}, {kcal} kcal', 'Din planul tău: {dish}, {kcal} kcal', 'จากแผนของคุณ: {dish}, {kcal} kcal'],
+  ['Add all', 'Adaugă tot', 'เพิ่มทั้งหมด'],
   ['Last time, {day}', 'Ultima dată, {day}', 'ครั้งล่าสุด {day}'],
   // Global navigation, actions and states
   ['Portal', 'Portal', 'หน้าหลัก'],

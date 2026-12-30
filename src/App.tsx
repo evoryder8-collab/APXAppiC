@@ -15,6 +15,7 @@ import { OrbitStoreProvider } from './orbit/store/OrbitStore'
 import { Toasts } from './components/ui'
 import { ACCENTS } from './lib/theme'
 import { startReminderLoop } from './lib/notify'
+import type { MealBlockKind } from './lib/mealBlocks'
 import { LanguageProvider, translateInterfaceText, useLanguage } from './lib/i18n'
 import { uiModeFromSettings } from './lib/simpleMode'
 import {
@@ -42,6 +43,7 @@ const Portal = lazy(() => import('./pages/Portal').then((module) => ({ default: 
 const SimpleHome = lazy(() => import('./pages/SimpleHome').then((module) => ({ default: module.SimpleHome })))
 const Nutrition = lazy(() => import('./pages/Nutrition').then((module) => ({ default: module.Nutrition })))
 const MealPlan = lazy(() => import('./pages/MealPlan').then((module) => ({ default: module.MealPlan })))
+const Guide = lazy(() => import('./pages/Guide').then((module) => ({ default: module.Guide })))
 const MealPlanRecipes = lazy(() => import('./pages/MealPlanRecipes').then((module) => ({ default: module.MealPlanRecipes })))
 const MealPlanShopping = lazy(() => import('./pages/MealPlanShopping').then((module) => ({ default: module.MealPlanShopping })))
 const MealPlanPlate = lazy(() => import('./pages/MealPlanPlate').then((module) => ({ default: module.MealPlanPlate })))
@@ -113,6 +115,7 @@ function AnimatedRoutes() {
       <Route path="/meal-plan" element={<AccountFeature capability="can_use_nutrition"><Page><FinishedSetup><MealPlan /></FinishedSetup></Page></AccountFeature>} />
       <Route path="/meal-plan/plate" element={<AccountFeature capability="can_use_nutrition"><Page><FinishedSetup><MealPlanPlate /></FinishedSetup></Page></AccountFeature>} />
       <Route path="/meal-plan/shopping" element={<AccountFeature capability="can_use_nutrition"><Page><FinishedSetup><MealPlanShopping /></FinishedSetup></Page></AccountFeature>} />
+      <Route path="/guide" element={<Page><FinishedSetup><Guide /></FinishedSetup></Page>} />
       <Route path="/meal-plan/recipes" element={<AccountFeature capability="can_use_nutrition"><Page><FinishedSetup><MealPlanRecipes /></FinishedSetup></Page></AccountFeature>} />
       <Route
         path="/transition"
@@ -162,9 +165,14 @@ function AnimatedRoutes() {
 
 /* Meal + supplement reminders run whenever the app is open and signed in */
 function Reminders() {
-  const { data } = useStore()
-  const food = useFoodStore()
+  const { data, mealPlan: { plan } } = useStore()
+  const store = useFoodStore()
   const { language } = useLanguage()
+  const food = {
+    ...store,
+    fromPlan: (day: string, meal: MealBlockKind) => plan?.days[day]?.[meal]
+      ? import('./components/plan/plannedMeal').then(({ mealFromPlan }) => mealFromPlan(plan, { day, meal }, language, store.foods)) : null,
+  }
   const latest = useRef({ data, food, language })
   latest.current = { data, food, language }
   useEffect(() => startReminderLoop(() => ({ ...latest.current, t: (text) => translateInterfaceText(text, latest.current.language) })), [])
@@ -294,7 +302,7 @@ function Shell() {
         </Suspense>
       </ErrorBoundary>
       {/* In the plan it would lie on the slider and on the buttons at the bottom. */}
-      {!workoutPlayerOpen && !location.pathname.startsWith('/meal-plan') && (
+      {!workoutPlayerOpen && !/^\/(meal-plan|guide)/.test(location.pathname) && (
         <ProfileSwitcher
           activePersona={selectedPersona}
           busy={switchingPersona}

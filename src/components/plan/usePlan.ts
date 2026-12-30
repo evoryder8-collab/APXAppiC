@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { accountAccessHasSponsoredAccess, clientPolicyForAccount } from '../../lib/coachAccess'
 import { planFacts, type KnownFacts } from '../../lib/cookbook/facts'
-import { daysAhead, knowing, minutesOf, wentOn } from '../../lib/cookbook/flow'
+import { daysAhead, knowing, wentOn } from '../../lib/cookbook/flow'
 import { habit } from '../../lib/cookbook/learn'
 import type { GaveWay } from '../../lib/cookbook/limits'
 import { sameJSON } from '../../lib/cookbook/mergePlan'
-import { totals } from '../../lib/cookbook/plate'
-import { foodRow, mealItems } from '../../lib/cookbook/serving'
+import { mealItems } from '../../lib/cookbook/serving'
 import type { Cookbook, MealPlan, PlanMeal } from '../../lib/cookbook/types'
 import { displayFoodName, foodNeedsPrivateMaterialization, isPlannedPrescriptionFood, rankFoods, type ComposerFoodItem, type FoodRecord } from '../../lib/food'
 import { useLanguage } from '../../lib/i18n'
@@ -117,17 +116,3 @@ export function usePlan() {
   return { owner, birthdate: data.profile?.birthdate, language, kit, known, failed, again: () => setTries(tries + 1), stored: mealPlan, running, usual, gaveWay, begin: changeMealPlan, change, takeBreak, find, rowOf, log, logItems, food }
 }
 export type PlanDesk = ReturnType<typeof usePlan>
-
-/** A meal of the plan as something to show and to log. Undefined when nothing is planned there. */
-export function plannedMeal(kit: PlateKit, plan: MealPlan, day: string, meal: PlanMeal, rows: readonly FoodRecord[] = []) {
-  const planned = plan.days[day]?.[meal]
-  if (!planned) return undefined
-  const { book, names } = kit, dish = book.dishes.find(({ id }) => id === planned.dish)
-  const name = names.dishes[planned.dish] ?? plan.recipes.find(({ id }) => `own:${id}` === planned.dish)?.name ?? planned.dish
-  const foods = planned.foods.filter(([key]) => book.foods[key])
-  return {
-    day, meal, planned, dish, name, totals: totals(foods, book), minutes: minutesOf(planned, book),
-    logged: { name, meal, foods: foods.map(([key, grams]) => ({ row: rows.find(({ id }) => id.toLowerCase() === key) ?? foodRow(key, book.foods[key], names.foods[key] ?? key), grams })) } satisfies LoggedDish,
-  }
-}
-export type ShownMeal = NonNullable<ReturnType<typeof plannedMeal>>

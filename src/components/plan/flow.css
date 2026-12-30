@@ -158,6 +158,16 @@ main:has(.plate-room) { overflow-x: clip; overflow-y: visible; }
 .guide-example :is(h3, h4) { margin: 0; color: var(--tint); font-size: 14px; font-weight: 640; letter-spacing: 0; }
 .guide-example p { margin-top: 3px; font-size: 16px; line-height: 1.45; }
 
+.guide-tips { margin: 26px 0 0; font-size: 21px; font-weight: 680; letter-spacing: -.02em; }
+.guide .guide-text { margin-top: 16px !important; font-size: 18px; text-wrap: pretty; }
+.guide-back { display: inline-flex; align-items: center; gap: 6px; align-self: start; min-height: 44px; color: var(--soft); font-size: 15px; font-weight: 580; }
+.guide-search { width: 100%; height: 54px; margin-top: 18px; padding: 0 20px; border: 1px solid rgba(255, 255, 255, .2); border-top-color: rgba(255, 255, 255, .36); border-radius: 27px; background: rgba(255, 255, 255, .08); color: #fff; font-size: 17px; }
+.guide-search::placeholder { color: var(--soft); }
+.guide section h2 { margin: 34px 0 2px; font-size: 24px; font-weight: 700; letter-spacing: -.025em; scroll-margin-top: 96px; }
+.guide-rows b { font-size: 17px; }
+.guide-rows a > span { display: -webkit-box; overflow: hidden; margin-top: 2px; font-size: 14.5px; line-height: 1.38; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.rows .guide-new { display: inline-block; width: 8px; height: 8px; margin-left: 9px; border-radius: 50%; background: var(--tint); vertical-align: 2px; }
+
 .rows a { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 14px; padding: 11px 0; border-bottom: 1px solid var(--line); }
 .rows :is(a, button) { min-height: 56px; }
 .away ul { margin: 0; padding: 0; list-style: none; }
@@ -179,6 +189,9 @@ main:has(.plate-room) { overflow-x: clip; overflow-y: visible; }
   .plate-room.shopping { width: min(100%, 880px); }
   .shopping .reach { max-width: 560px; }
   .aisles { columns: 2; column-gap: 64px; }
+  .plate-room.guide:not(.guide-one) { width: min(100%, 980px); }
+  .guide:not(.guide-one) > :is(.lead, .guide-search) { max-width: 560px; }
+  .guide-rows { display: grid; grid-template-columns: 1fr 1fr; column-gap: 48px; }
   .plate-room > .to-week, .plate-room > .flow-ends { grid-column: 1 / -1; }
   .plate-room:not(.flow-room) > .flow-ends { justify-items: center; }
   .plate-room:not(.flow-room) > .flow-ends .main-button { min-width: 320px; }

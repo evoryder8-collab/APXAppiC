@@ -1,5 +1,5 @@
 import { yesterdayMealItems } from '../../lib/mealYesterday.ts'
-import { sameFoods, usualMeals, usualReason } from '../../lib/usualMeal.ts'
+import { aroundThePlan, sameFoods, usualReason, type UsualMeal } from '../../lib/usualMeal.ts'
 import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { ACCENTS } from '../../lib/theme'
@@ -31,6 +31,7 @@ import { completeOwnFood, correctOwnFood, newOwnFood, type OwnFoodDraft } from '
 import { useFoodStore } from '../../store/FoodStore'
 import { OwnFoodSheet } from './OwnFoodSheet'
 import { DecimalInput } from '../DecimalInput'
+import { useMealFromPlan } from '../plan/useMealFromPlan'
 import { ErrorBoundary } from '../Recovery'
 import { DialogPanel, GlassCard } from '../ui'
 import { BarcodeIcon } from '../Icons'
@@ -243,13 +244,13 @@ function NutrientDetailDialog({
   )
 }
 
-function UsualMealRow({ items, reason, onPick }: { items: ComposerFoodItem[]; reason: string; onPick: () => void }) {
+function UsualMealRow({ items, reason, dish, onPick }: { items: ComposerFoodItem[]; reason: string; dish?: string; onPick: () => void }) {
   const { language } = useLanguage()
   const kcal = translateInterfaceText('kcal', language)
   return (
     <button type="button" onClick={onPick} className="flex w-full items-center gap-3 rounded-2xl border border-white/90 bg-white/76 p-3.5 text-left shadow-sm active:scale-[.99]">
       <span className="min-w-0 flex-1">
-        <span className="block break-words text-[15px] leading-snug font-bold text-ink">{items.map((item) => displayFoodName(item.food, language)).join(', ')}</span>
+        <span className="block break-words text-[15px] leading-snug font-bold text-ink">{dish ?? items.map((item) => displayFoodName(item.food, language)).join(', ')}</span>
         <span className="mt-1 block text-xs font-medium text-ink-soft">{reason} · {mealTotals(items).kcal}{'\u00a0'}{kcal}</span>
       </span>
       <span aria-hidden="true" className="grid h-12 w-12 shrink-0 place-items-center rounded-full bg-amber-500/10 text-2xl font-bold text-amber-700">+</span>
@@ -313,7 +314,7 @@ export function MealComposer({
   onLogged,
 }: MealComposerProps) {
   const store = useFoodStore()
-  const { data, setSettings } = useStore()
+  const { data, setSettings, mealPlan: { plan } } = useStore()
   const { language } = useLanguage()
   const t = (value: string): string => translateInterfaceText(value, language)
   const slotLabel = translateInterfaceText(`${slot[0].toUpperCase()}${slot.slice(1)}`, language)
@@ -335,15 +336,16 @@ export function MealComposer({
     version: replacedMeal.client_idempotency_key,
     entryIds: initialItems.map(item => item.id),
   } : undefined)
+  const fromPlan = useMealFromPlan(mealDate, mealKind)
   const usualChoices = useMemo(() => {
     const foods = new Map(store.foods.map((food) => [food.id, food]))
-    const usual = usualMeals({
+    const { before, after } = aroundThePlan(Object.keys(plan?.days ?? {}).sort()[0] ?? '9999', {
       kind: mealKind, date: mealDate, owner: activeOwnerId, meals: store.meals, entries: store.entries, foods,
       preferences: store.preferences, weekly: data.settings?.addons.meal_memory_mode === 'weekly',
     })
     const yesterday = yesterdayMealItems(mealDate, mealKind, activeOwnerId, store.meals, store.entries, foods)
-    return { usual, yesterday: usual.some((meal) => sameFoods(meal.items, yesterday)) ? [] : yesterday }
-  }, [mealDate, mealKind, activeOwnerId, store.meals, store.entries, store.foods, store.preferences, data.settings?.addons.meal_memory_mode])
+    return { before, after, yesterday: [...before, ...after].some((meal) => sameFoods(meal.items, yesterday)) ? [] : yesterday }
+  }, [plan, mealDate, mealKind, activeOwnerId, store.meals, store.entries, store.foods, store.preferences, data.settings?.addons.meal_memory_mode])
   const [name, setName] = useState(title ?? slotLabel)
   const [finishedTime, setFinishedTime] = useState(openedTime)
   const [query, setQuery] = useState('')
@@ -982,6 +984,31 @@ export function MealComposer({
     }
   }
 
+  const usualRow = (meal: UsualMeal) => (
+    <UsualMealRow key={meal.mealId} items={meal.items} reason={usualReason(meal, mealDate, language, t)} onPick={() => startWith(meal.items, meal.name)} />
+  )
+  /** The plan's foods in the Predefined List. A programme written for this person comes first. */
+  const planSection = fromPlan && (
+    <section className={`space-y-2 ${founderMeal ? 'mt-4' : 'mb-4'}`} data-plan-list>
+      <div className="flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-xs font-bold text-amber-800">{t('From your plan')}</p>
+          <p className="mt-0.5 text-[15px] leading-snug font-bold text-ink">{fromPlan.name}</p>
+        </div>
+        <button type="button" onClick={() => { for (const item of fromPlan.items) void addAtOnce(item) }} disabled={fromPlan.items.every(({ food }) => items.some((item) => item.food.id === food.id))} className="min-h-11 shrink-0 rounded-full border border-amber-400/45 bg-white px-4 text-sm font-bold text-amber-800 disabled:opacity-50">{t('Add all')}</button>
+      </div>
+      {fromPlan.items.map((item) => {
+        const line = `${item.quantity} g ${displayFoodName(item.food, language)}`
+        return (
+          <div key={item.food.id} className="flex items-center gap-2 rounded-2xl border border-white/90 bg-white/66 py-1 pr-1 pl-3.5">
+            <p className="min-w-0 flex-1 text-sm leading-snug font-bold text-ink">{line}</p>
+            <button type="button" onClick={() => void addAtOnce(item)} className="grid h-11 w-11 shrink-0 place-items-center rounded-full border border-amber-400/45 bg-white text-xl font-black text-amber-700 active:scale-90" aria-label={`${t('Add')} ${line}`}>+</button>
+          </div>
+        )
+      })}
+    </section>
+  )
+
   return (
     <div className="fixed inset-0 z-[80] overflow-y-auto bg-canvas/92 backdrop-blur-xl" role="dialog" aria-modal="true" aria-label="Meal composer">
       <div className="mx-auto min-h-dvh w-full max-w-3xl px-4 pt-[calc(1rem+env(safe-area-inset-top))] pb-[calc(2rem+env(safe-area-inset-bottom))]">
@@ -996,10 +1023,9 @@ export function MealComposer({
         <div className="mt-4 space-y-4">
           {!replaceMealId && items.length === 0 && (
             <>
-              {usualChoices.usual.map((meal) => (
-                <UsualMealRow key={meal.mealId} items={meal.items} reason={usualReason(meal, mealDate, language, t)}
-                  onPick={() => startWith(meal.items, meal.name)} />
-              ))}
+              {usualChoices.before.map(usualRow)}
+              {fromPlan && <UsualMealRow items={fromPlan.items} dish={fromPlan.name} reason={t('From your plan')} onPick={() => startWith(fromPlan.items, fromPlan.name)} />}
+              {usualChoices.after.map(usualRow)}
               {usualChoices.yesterday.length > 0 && (
                 <UsualMealRow items={usualChoices.yesterday} reason={t('Same as yesterday')} onPick={() => startWith(usualChoices.yesterday)} />
               )}
@@ -1029,7 +1055,7 @@ export function MealComposer({
                 <p className="font-mono text-xl font-black text-ink">{totals.kcal} <span className="text-[10px] text-ink-faint">kcal</span></p>
                 <p className="text-[9px] font-bold text-ink-faint uppercase">{t('This meal')}</p>
               </div>
-              {protocolLines.length > 0 && (
+              {(protocolLines.length > 0 || fromPlan) && (
                 <button
                   type="button"
                   onClick={() => setProtocolOpen((value) => !value)}
@@ -1091,9 +1117,10 @@ export function MealComposer({
           </GlassCard>
 
           <AnimatePresence initial={false}>
-            {protocolOpen && protocolLines.length > 0 && (
+            {protocolOpen && (protocolLines.length > 0 || fromPlan) && (
               <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} className="overflow-hidden">
                 <GlassCard accent={amber} className="p-4">
+                  {!founderMeal && planSection}
                   <div className="flex items-center justify-between gap-3">
                     <div>
                       <p className="font-mono text-[9px] font-black tracking-[.15em] text-amber-700 uppercase">{t('Your meal guide')}</p>
@@ -1148,6 +1175,7 @@ export function MealComposer({
                       <button type="button" onClick={saveProtocolGuide} className="flex-1 rounded-xl px-3 py-2 text-xs font-black text-white" style={{ background: amber.gradient }}>{t('Save configuration')}</button>
                     </div>
                   )}
+                  {founderMeal && planSection}
                 </GlassCard>
               </motion.div>
             )}

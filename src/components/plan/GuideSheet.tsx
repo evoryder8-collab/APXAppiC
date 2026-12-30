@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
-import { ADVANTAGE, filled, guideTopics, ownNumbers } from '../../lib/cookbook/guide'
+import { ADVANTAGE, filled, guideTopics, ownNumbers, type GuideTopic } from '../../lib/cookbook/guide'
 import { loadAdvantage, loadGuide, type AdvantageTip, type GuideWords } from '../../lib/cookbook/load'
 import { useLanguage } from '../../lib/i18n'
+import type { IntroLanguage } from '../../lib/introLanguage'
 import { GUIDE_FRAME } from './guideWords'
 import { PlanSheet } from './PlanSheet'
 import { AdvantageSheet } from './SmallSheets'
@@ -25,26 +26,39 @@ export function useGuide() {
   return { language, frame: GUIDE_FRAME[language], ready: read, topics, values, failed, again: () => setTries(tries + 1) }
 }
 
+type OpenGuide = ReturnType<typeof useGuide>
+
+/** What a page says, its example set apart, and on the page about the advantage the fifteen tips. */
+export function GuidePage({ page, guide: { language, frame, ready, values } }: { page: GuideTopic; guide: OpenGuide }) {
+  const example = filled(page.example, values)
+  return (
+    <>
+      <p className="guide-text">{filled(page.text, values)}</p>
+      {example && <div className="guide-example"><h3>{frame.example}</h3><p>{example}</p></div>}
+      {page.id === ADVANTAGE && <><h3 className="guide-tips">{frame.tips}</h3><TipRows tips={ready!.tips} language={language} /></>}
+    </>
+  )
+}
+
+/** The tips by name. Each opens, and from there the next one. */
+export function TipRows({ tips, language }: { tips: readonly AdvantageTip[]; language: IntroLanguage }) {
+  const [tip, setTip] = useState<number | null>(null)
+  return (
+    <>
+      <ul className="rows">{tips.map((each, index) => <li key={each.name}><button type="button" aria-haspopup="dialog" onClick={() => setTip(index)}><b>{each.name}</b><span>{each.hook}</span></button></li>)}</ul>
+      {tip !== null && <AdvantageSheet words={PLATE_WORDS[language]} tip={tips[tip]} onNext={tips.length > 1 ? () => setTip((tip + 1) % tips.length) : undefined} onClose={() => setTip(null)} />}
+    </>
+  )
+}
+
 /** One page of the guide on top of the screen that asked for it. */
 export function GuideSheet({ topic, onClose }: { topic: string; onClose: () => void }) {
-  const { language, frame, ready, topics, values, failed, again } = useGuide(), [tip, setTip] = useState<number | null>(null)
-  const page = topics.find(({ id }) => id === topic), example = page && filled(page.example, values), words = PLATE_WORDS[language]
+  const guide = useGuide(), { language, frame, ready, topics, failed, again } = guide, page = topics.find(({ id }) => id === topic)
   if (ready && !page) return null // a page from a newer app
   return (
     <PlanSheet title={page?.title ?? frame.title} close={frame.close} onClose={onClose}>
-      {!page ? <div className="verdict" role="status"><p>{failed ? frame.failed : ''}</p>{failed && <button type="button" onClick={again}>{words.again}</button>}</div> : (
-        <>
-          <p className="guide-text">{filled(page.text, values)}</p>
-          {example && <div className="guide-example"><h3>{frame.example}</h3><p>{example}</p></div>}
-          {topic === ADVANTAGE && (
-            <>
-              <h3>{frame.tips}</h3>
-              <ul className="rows">{ready!.tips.map((each, index) => <li key={each.name}><button type="button" aria-haspopup="dialog" onClick={() => setTip(index)}><b>{each.name}</b><span>{each.hook}</span></button></li>)}</ul>
-            </>
-          )}
-        </>
-      )}
-      {tip !== null && <AdvantageSheet words={words} tip={ready!.tips[tip]} onNext={() => setTip((tip + 1) % ready!.tips.length)} onClose={() => setTip(null)} />}
+      {page ? <GuidePage page={page} guide={guide} />
+        : <div className="verdict" role="status"><p>{failed ? frame.failed : ''}</p>{failed && <button type="button" onClick={again}>{PLATE_WORDS[language].again}</button>}</div>}
     </PlanSheet>
   )
 }

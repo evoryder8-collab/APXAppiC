@@ -11,7 +11,8 @@ import { GuideSheet } from './GuideSheet'
 import { PlatePhoto } from './PlatePhoto'
 import { ReasonLine } from './ReasonLine'
 import { amount } from './say'
-import { plannedMeal, type PlanDesk, type ShownMeal } from './usePlan'
+import { plannedMeal, type ShownMeal } from './plannedMeal'
+import type { PlanDesk } from './usePlan'
 import { PLATE_WORDS } from './words'
 
 /** What the ready screen, the week and the cards show of one meal of the plan. */

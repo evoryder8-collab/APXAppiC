@@ -61,7 +61,7 @@ export function startReminderLoop(
     for (const { key, minute, title, body } of openReminders(data, food, date, language, t)) {
       if (now < minute || now >= minute + 2 || firedOn(date, key)) continue
       markFired(date, key)
-      new Notification(title, { body: body(), tag: key })
+      void Promise.resolve(body()).then((text) => new Notification(title, { body: text, tag: key }))
     }
   }
   const id = window.setInterval(check, 30_000)
