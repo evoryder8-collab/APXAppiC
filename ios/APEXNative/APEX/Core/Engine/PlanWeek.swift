@@ -15,7 +15,7 @@ enum PlanWeek {
     /// Hands-on minutes of a day. A pot that is eaten twice counts once.
     static func dayMinutes(_ plan: MealPlan, _ day: String, _ book: Cookbook) -> Int {
         (plan.days[day] ?? [:]).filter { PlanShopping.meals.contains($0.key) }.values.reduce(0) { sum, planned in
-            sum + (planned.from != nil ? warmUp : book.dishes.first { $0.id == planned.dish }?.work ?? 0)
+            sum + (planned.from != nil ? warmUp : PlanTools.cooked(planned.dish, plan, book)?.work ?? 0)
         }
     }
 

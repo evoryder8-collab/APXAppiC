@@ -15,8 +15,10 @@ struct PlanTable {
     let away: [String]
     /// Those and the foods the person hid.
     let hidden: Set<String>
-    /// The dishes this person may be offered, as they get them.
+    /// The dishes this person may eat and can cook with the tools at home, as they get them. The app chooses from these.
     let offered: [Cookbook.Dish]
+    /// Those and the dishes that lack a tool, for a list the person looks through.
+    let listed: [Cookbook.Dish]
     private let mine: [Cookbook.Dish]
     private let place: [String: Int]
     private let pure: Set<String>
@@ -24,7 +26,7 @@ struct PlanTable {
 
     init(_ plan: MealPlan, _ facts: PlanFacts, _ book: Cookbook) {
         let answers = plan.answers, swaps = PlanLearn.learnSwaps(plan), hidden = Set(facts.hidden + swaps.foods)
-        var mine = book.dishes.map { PlanEater.dishFor($0, answers, book) }
+        var mine = book.dishes.map { PlanTools.inKitchen(PlanEater.dishFor($0, answers, book), answers.appliances, book) }
         var place = Dictionary(mine.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
         for dish in plan.recipes.map(Self.ownDish) {
             if let known = place[dish.id] { mine[known] = dish } else {
@@ -36,9 +38,8 @@ struct PlanTable {
         (self.mine, self.place, self.hidden) = (mine, place, hidden)
         hands = PlanLearn.learnHand(facts.eaten, plan)
         pure = answers.kitchens.contains("pure") ? Set(mine.filter { PlanEater.isPure($0, book) }.map(\.id)) : []
-        offered = mine.filter {
-            !swaps.dishes.contains($0.id) && PlanEater.canCook($0, answers) && PlanEater.mayEat($0, answers, hidden: hidden, book)
-        }
+        listed = mine.filter { !swaps.dishes.contains($0.id) && PlanEater.mayEat($0, answers, hidden: hidden, book) }
+        offered = listed.filter { $0.lacks == 0 }
     }
 
     static func ownDish(_ recipe: MealPlan.Recipe) -> Cookbook.Dish {

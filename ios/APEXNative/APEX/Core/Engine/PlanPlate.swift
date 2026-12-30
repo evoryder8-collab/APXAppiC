@@ -337,7 +337,7 @@ enum PlanPlate {
             foods[key]?.max *= people
         }
         pot.foods = dish.foods.map { Amount($0.food, $0.grams * people) }
-        let plate = servePlate(pot, all, way: way, sides: sides, book: Cookbook(foods: foods, dishes: [], kitchens: [], steps: [:]))
+        let plate = servePlate(pot, all, way: way, sides: sides, book: Cookbook(foods: foods, dishes: [], kitchens: [], steps: [:], actions: [:]))
         return (plate, goals.map { goal in
             let part = goal.kcal / all.kcal, own = plate.foods.map { Amount($0.food, $0.grams * part) }, sum = totals(own, book)
             return Share(part: part, foods: own, totals: sum, hit: verdict(sum, goal))
