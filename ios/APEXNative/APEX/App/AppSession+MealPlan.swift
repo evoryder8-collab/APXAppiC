@@ -41,7 +41,15 @@ extension AppSession {
         guard let owner = data.profile?.userID else { return mealPlanMemory = nil }
         mealPlanMemory = MealPlanMemory(owner: owner, record: nil)
         guard let operation = accountOperationLease(), operation.ownerID == owner else { return }
-        Task { try? await updateMealPlan(operation) { $0 } }
+        // Without a server there is nobody to ask.
+        let isAlone = isDeveloperSandbox || APEXRuntimeEnvironment.usesLocalUITestFixture()
+        Task {
+            try? await updateMealPlan(operation) { found in
+                var record = found
+                if isAlone { record.isKnown = true }
+                return record
+            }
+        }
     }
 
     func planRecord(for owner: UUID) async throws -> PlanRecord {

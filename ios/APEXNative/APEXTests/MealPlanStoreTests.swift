@@ -261,6 +261,8 @@ final class MealPlanStoreTests: XCTestCase {
         XCTAssertTrue(sent)
         XCTAssertEqual(plans.row.flatMap { PlanRecord.read($0.plan) }, wanted)
         XCTAssertEqual(plans.row?.revision, 1)
+        let known = await eventually { app.mealPlan?.isKnown == true }
+        XCTAssertTrue(known, "Without a connection nobody knew whether there was a plan.")
 
         try await app.changeMealPlan { var plan = $0!; plan.bought["2026-12-30"] = ["onion"]; return plan }
         let again = await eventually { self.plans.row?.revision == 2 && app.mealPlan?.waiting == false }
@@ -310,7 +312,7 @@ final class MealPlanStoreTests: XCTestCase {
         let phone = try await StubPhone(signInAge: 600)
         try connect(phone)
         let app = try await start(phone)
-        let arrived = await eventually { app.mealPlan == StoredPlan(plan: theirs, allowed: false) }
+        let arrived = await eventually { app.mealPlan == StoredPlan(plan: theirs, allowed: false, isKnown: true) }
         XCTAssertTrue(arrived, "Shown: \(String(describing: app.mealPlan))")
 
         try await app.changeMealPlan { var plan = $0!; plan.seed = 99; return plan }
@@ -332,6 +334,41 @@ final class MealPlanStoreTests: XCTestCase {
         await app.refresh()
         XCTAssertTrue(phone.server.seen.contains { $0.hasPrefix("GET /rest/v1/meal_plans") })
         XCTAssertEqual(app.mealPlan, StoredPlan(plan: kept))
+        await app.signOut()
+    }
+
+    /// Two people, one phone. The second one gets neither the plan nor the "there is none" of the first.
+    func testTheNextAccountOnThisPhoneStartsWithoutAnAnswer() async throws {
+        let first = plan("AR136"), next = UUID(), phone = try await StubPhone(signInAge: 600)
+        let row = PlanRow(id: UUID(), revision: 1, plan: try XCTUnwrap(PlanRecord.json(first)))
+        plans.state.withLock { $0.row = row }
+        try connect(phone)
+        let app = try await start(phone)
+        let arrived = await eventually { app.mealPlan == StoredPlan(plan: first, isKnown: true) }
+        XCTAssertTrue(arrived)
+        await app.signOut()
+        XCTAssertNil(app.mealPlan)
+
+        let access = AccountAccessEnvelope(userID: next, state: .granted, expiresAt: nil, updatedAt: nil, serverNow: Date().ISO8601Format(),
+                                           sponsoredSeatActive: false, minimumBuild: 0, updateRequired: false, webBetaCodesEnabled: false)
+        let signedIn = StubServer.Reply.json(200, #"{"access_token":"next","token_type":"bearer","expires_in":3600,"expires_at":4102444800,"refresh_token":"r","user":{"id":"\#(next.uuidString.lowercased())","app_metadata":{},"user_metadata":{},"aud":"authenticated","created_at":"2026-12-01T00:00:00Z","updated_at":"2026-12-01T00:00:00Z"}}"#)
+        let silent = StubServer.Reply.json(404, #"{"code":"PGRST205","message":"Could not find the table in the schema cache"}"#)
+        try phone.serverAnswers(APEXDebugFixture.dashboard(userID: next), access: access, token: signedIn) { path, _ in
+            path.contains("meal_plan") ? silent : nil
+        }
+        await app.signIn(email: "next@example.com", password: "test")
+        XCTAssertEqual(app.data.profile?.userID, next)
+        let read = await eventually { app.mealPlan != nil }
+        XCTAssertTrue(read)
+        XCTAssertEqual(app.mealPlan, StoredPlan(), "No plan of the first account, and no answer yet for this one.")
+
+        plans.state.withLock { $0.row = nil }
+        try phone.serverAnswers(APEXDebugFixture.dashboard(userID: next), access: access, token: signedIn) { [plans, server = phone.server] path, _ in
+            plans.reply(path, on: server)
+        }
+        await app.refresh()
+        let known = await eventually { app.mealPlan == StoredPlan(isKnown: true) }
+        XCTAssertTrue(known, "Shown: \(String(describing: app.mealPlan))")
         await app.signOut()
     }
 

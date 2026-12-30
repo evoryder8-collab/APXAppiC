@@ -28,6 +28,8 @@ struct StoredPlan: Equatable, Sendable {
     var needsNewerApp = false
     var waiting = false
     var allowed = true
+    /// False until the server has answered once on this phone. Until then, no plan here does not mean that there is none.
+    var isKnown = false
 }
 
 /// Keeps a person's meal plan on this phone and in step with the server. The website does the same in src/lib/cookbook/planStore.ts.
@@ -46,6 +48,8 @@ struct PlanRecord: Codable, Equatable, Sendable {
     /// A plan from a newer app that `unsent` cannot be merged with.
     var ahead: PlanRow?
     var allowed = true
+    /// The server has answered once.
+    var isKnown = false
 
     private static let daysKept = 56
 
@@ -54,7 +58,7 @@ struct PlanRecord: Codable, Equatable, Sendable {
         let plan = now.flatMap(Self.read)
         let needsNewerApp = now != nil && plan == nil || ahead.map { Self.read($0.plan) == nil } == true
         return StoredPlan(plan: needsNewerApp ? nil : plan, needsNewerApp: needsNewerApp,
-                          waiting: unsent != nil || !ending.isEmpty, allowed: allowed)
+                          waiting: unsent != nil || !ending.isEmpty, allowed: allowed, isKnown: isKnown)
     }
 
     /// `edit` gets the plan as it stands now, or nil when none is running. `today` is a day key.
@@ -98,7 +102,7 @@ struct PlanRecord: Codable, Equatable, Sendable {
     /// Takes over what a read found, unless this phone moved on since the read began (`before`).
     func adopting(_ found: FoundMealPlan, before: PlanRow?) -> PlanRecord {
         var record = self
-        record.allowed = found.allowed
+        (record.allowed, record.isKnown) = (found.allowed, true)
         guard row == before, unsent == nil, found.row.map({ ending.contains($0.id) }) != true else { return record }
         record.row = found.row
         return record
