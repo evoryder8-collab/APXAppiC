@@ -51,6 +51,7 @@ struct IngredientPage: View {
             ways
             IngredientGoals(serving: now).padding(.top, 16)
             verdict
+            if let caution = say.caution(start.dish) { PlateCaution(text: caution).padding(.bottom, 8) }
             if let pot = now.pot { shares(pot) }
             foods
             cooking
@@ -245,25 +246,31 @@ struct IngredientPage: View {
 
 /// The four numbers of this meal. The mark is the goal.
 private struct IngredientGoals: View {
-    @Environment(\.dynamicTypeSize) private var textSize
     let serving: PlateServing
 
     var body: some View {
-        let sum = serving.totals, goal = serving.goal
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 18), count: textSize.isAccessibilitySize ? 1 : 2), spacing: 14) {
-            IngredientGoal(name: "Protein", now: sum.protein, goal: goal.protein)
-            IngredientGoal(name: "Carbs", now: sum.carbs, goal: goal.carbs)
-            IngredientGoal(name: "Fat", now: sum.fat, goal: goal.fat)
-            IngredientGoal(name: "Calories", unit: "%d kcal", now: sum.kcal, goal: goal.kcal)
+        // Beside each other where they fit, so that the foods begin on the first screen.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 14) { protein; carbs; fat; calories }
+            VStack(spacing: 14) {
+                HStack(spacing: 18) { protein; carbs }
+                HStack(spacing: 18) { fat; calories }
+            }
+            VStack(spacing: 14) { protein; carbs; fat; calories }
         }
     }
+
+    private var protein: some View { IngredientGoal(name: "Protein", unit: "%d g", now: serving.totals.protein, goal: serving.goal.protein) }
+    private var carbs: some View { IngredientGoal(name: "Carbs", unit: "%d g", now: serving.totals.carbs, goal: serving.goal.carbs) }
+    private var fat: some View { IngredientGoal(name: "Fat", unit: "%d g", now: serving.totals.fat, goal: serving.goal.fat) }
+    private var calories: some View { IngredientGoal(name: "Calories", unit: "%d", now: serving.totals.kcal, goal: serving.goal.kcal) }
 }
 
 private struct IngredientGoal: View {
     @Environment(\.plateLight) private var light
     @State private var language = LanguageState.shared
     let name: String
-    var unit = "%d g"
+    let unit: String
     let now: Double
     let goal: Double
 
@@ -271,17 +278,14 @@ private struct IngredientGoal: View {
     private static let mark = 0.8
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(alignment: .firstTextBaseline, spacing: 6) {
-                Text(language.text(name)).font(APEXFont.body(13.5, weight: .semibold, cap: 30)).foregroundStyle(PlateColor.soft)
-                Spacer(minLength: 0)
-                Text(language.format(unit, Int(now.rounded())).unbroken)
-                    .font(APEXFont.display(18, cap: 32))
-                    .monospacedDigit()
-                    .contentTransition(.numericText(value: now))
-                    .foregroundStyle(PlateColor.text)
-            }
-            .lineLimit(1)
+        VStack(alignment: .leading, spacing: 3) {
+            Text(language.text(name)).font(APEXFont.body(13, weight: .medium, cap: 30)).foregroundStyle(PlateColor.soft).fixedSize()
+            Text(language.format(unit, Int(now.rounded())).unbroken)
+                .font(APEXFont.display(20, cap: 34))
+                .monospacedDigit()
+                .contentTransition(.numericText(value: now))
+                .foregroundStyle(PlateColor.text)
+                .fixedSize()
             GeometryReader { bar in
                 ZStack(alignment: .leading) {
                     Capsule().fill(.white.opacity(0.14))
@@ -293,10 +297,13 @@ private struct IngredientGoal: View {
                 .frame(maxHeight: .infinity)
             }
             .frame(height: 13)
+            .padding(.vertical, 2)
             Text(language.format("goal %@", language.format(unit, Int(goal.rounded()))).unbroken)
                 .font(APEXFont.body(12.5, weight: .medium, cap: 28))
                 .foregroundStyle(PlateColor.soft)
+                .fixedSize()
         }
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
 }

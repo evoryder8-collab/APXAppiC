@@ -35,6 +35,7 @@ struct PlateView: View {
     @State private var advantage = 0
     /// Nothing may lie over the slider, so the way on shows itself once the page has moved a little.
     @State private var isSliderClear = false
+    @State private var isPlateGone = false
     @State private var language = LanguageState.shared
 
     init(purpose: Purpose, plan: MealPlan, facts: PlanFacts, book: Cookbook, words: Cookbook.Words, save: @escaping (MealPlan) -> Void,
@@ -46,28 +47,48 @@ struct PlateView: View {
     }
 
     private var say: PlateSay { PlateSay(words: words) }
+    /// Below the grip where the plate is a sheet of its own.
+    private var top: CGFloat { purpose == .setUp ? 4 : 24 }
 
     var body: some View {
         GeometryReader { room in
-            ScrollView {
-                VStack(spacing: 0) {
-                    PlateDish(model: model, say: say, size: min(room.size.width * 0.9, room.size.height * 0.36, 420), open: { sheet = $0 }, take: take)
-                    PlatePanel(model: model, openEater: { sheet = .eater }) { move(to: $0) }
-                        .padding(.top, 4)
-                        .onGeometryChange(for: Bool.self) { [height = room.size.height] in
-                            $0.frame(in: .scrollView).maxY < height - PlateFooter.height
-                        } action: { isSliderClear = $0 }
-                    PlateKitchens(kitchens: book.kitchens, words: words, chosen: model.plan.answers.kitchens) { choose($0) }
-                        .padding(.top, 14)
-                    PlateExtras(model: model, say: say, tip: $tip, advantage: advantage, open: { sheet = $0 })
-                        .padding(.top, 14)
+            let size = min(room.size.width * 0.9, room.size.height * 0.36, 420)
+            ScrollViewReader { page in
+                ScrollView {
+                    VStack(spacing: 0) {
+                        PlateDish(model: model, say: say, size: size, open: { sheet = $0 }, take: take)
+                            .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).minY < -size } action: { isPlateGone = $0 }
+                        PlatePanel(model: model, openEater: { sheet = .eater }) { move(to: $0) }
+                            .padding(.top, 4)
+                            .onGeometryChange(for: Bool.self) { [height = room.size.height] in
+                                $0.frame(in: .scrollView).maxY < height - PlateFooter.height
+                            } action: { isSliderClear = $0 }
+                        PlateKitchens(kitchens: book.kitchens, words: words, chosen: model.plan.answers.kitchens) { choose($0) }
+                            .padding(.top, 14)
+                        PlateExtras(model: model, say: say, tip: $tip, advantage: advantage, open: { sheet = $0 })
+                            .padding(.top, 14)
+                    }
+                    .frame(maxWidth: 560)
+                    .apexPageMargins()
+                    .padding(.top, top)
+                    .padding(.bottom, PlateFooter.height + 12)
+                    .frame(maxWidth: .infinity)
+                    .id("page")
                 }
-                .frame(maxWidth: 560)
-                .apexPageMargins()
-                .padding(.bottom, PlateFooter.height + 12)
-                .frame(maxWidth: .infinity)
+                .scrollIndicators(.hidden)
+                .overlay(alignment: .top) {
+                    if isPlateGone, let dinner = model.shown {
+                        PlateSmall(dinner: dinner, book: book, say: say, recipes: model.plan.recipes) {
+                            withAnimation(reduceMotion ? nil : .snappy(duration: 0.45)) { page.scrollTo("page", anchor: .top) }
+                        }
+                        .frame(maxWidth: 560)
+                        .apexPageMargins()
+                        .padding(.top, top)
+                        .transition(reduceMotion ? .opacity : .move(edge: .top).combined(with: .opacity))
+                    }
+                }
+                .animation(reduceMotion ? APEXMotion.calm : .snappy(duration: 0.34), value: isPlateGone)
             }
-            .scrollIndicators(.hidden)
         }
         .overlay(alignment: .bottom) {
             if isSliderClear {

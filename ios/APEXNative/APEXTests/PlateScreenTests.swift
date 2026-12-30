@@ -55,6 +55,17 @@ final class PlateScreenTests: XCTestCase {
         XCTAssertEqual(saved.last?.answers.kitchens, ["thai"])
     }
 
+    func testARecommendedDishIsWeighedAgainForTheOriginalRecipe() async throws {
+        let model = await model()
+        await model.recommend(nil, seen: [])
+        let dish = try XCTUnwrap(model.picked).dinner.serving.dish
+        XCTAssertEqual(model.shown?.serving.way, .tailored)
+        model.choose(.original)
+        await laid(model) { $0.shown?.serving.way == .original }
+        XCTAssertEqual(model.shown?.serving.way, .original)
+        XCTAssertEqual(model.shown?.serving.dish.id, dish.id)
+    }
+
     func testTonightOnlyChangesOneMealAndNoAnswer() async throws {
         let table = PlanTable(MealPlan(answers: .init(stop: 2, kitchens: ["mediterranean"]), madeFor: Self.facts.goal, seed: 1), Self.facts, book)
         var plan = table.plan
@@ -216,5 +227,14 @@ final class PlateScreenTests: XCTestCase {
             let dinner = await PlatePhotos.shared.dinner(name)
             XCTAssertFalse(try XCTUnwrap(dinner, name).foods.isEmpty, name)
         }
+    }
+
+    func testADishWithBroadBeansSaysWhoShouldLeaveItAlone() throws {
+        let words = try JSONDecoder().decode(Cookbook.Words.self, from: Data("""
+        {"foods":{},"dishes":{},"how":{},"kitchens":{},"regions":{},"tips":{},"actions":{},"units":{},"cautions":{"broad_beans":"Not with favism."}}
+        """.utf8))
+        let dishes = book.dishes, beans = try XCTUnwrap(dishes.first { $0.broadBeans == true }), other = try XCTUnwrap(dishes.first { $0.broadBeans != true })
+        XCTAssertEqual(PlateSay(words: words).caution(beans), "Not with favism.")
+        XCTAssertNil(PlateSay(words: words).caution(other))
     }
 }

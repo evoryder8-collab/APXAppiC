@@ -36,6 +36,7 @@ struct PlateDishes: View {
             .padding(.bottom, 24)
             .frame(maxWidth: .infinity)
         }
+        .modifier(PlateUnderBar())
         .navigationBarTitleDisplayMode(.inline)
         .background { PlatePageGround() }
         .navigationDestination(isPresented: Binding { opened != nil } set: { if !$0 { opened = nil } }) {
@@ -71,9 +72,9 @@ private struct PlateDishRow: View {
                 Text(say.facts(dish, totals)).font(APEXFont.body(14, weight: .medium, cap: 30)).foregroundStyle(PlateColor.soft)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            VStack(alignment: .trailing, spacing: 0) {
-                Text("\(dish.score)").font(APEXFont.display(22, cap: 32)).monospacedDigit().foregroundStyle(light.glow)
-            }
+            (Text("\(dish.score)").font(APEXFont.display(22, cap: 32)) + Text("/100").font(APEXFont.display(13, cap: 20)))
+                .monospacedDigit()
+                .foregroundStyle(light.glow)
             .accessibilityLabel(language.format("%d/100", dish.score) + ", " + language.text("time saving score"))
         }
         .multilineTextAlignment(.leading)

@@ -123,10 +123,20 @@ private struct PlateTitle: View {
             if let native = say.native(dish) {
                 Text(native).font(APEXFont.body(14, weight: .medium, cap: 28)).foregroundStyle(PlateColor.soft)
             }
-            Text(say.facts(dish, dinner.serving.totals))
-                .font(APEXFont.body(14.5, weight: .medium, cap: 30))
-                .foregroundStyle(PlateColor.words)
-            ForEach(dinner.reasons, id: \.self) { PlanReasonLine(reason: $0, names: say.words) }
+            ViewThatFits(in: .horizontal) {
+                Text(say.facts(dish, dinner.serving.totals)).lineLimit(1)
+                VStack(spacing: 2) { ForEach(say.factLines(dish, dinner.serving.totals), id: \.self) { Text($0) } }
+            }
+            .font(APEXFont.body(14.5, weight: .medium, cap: 30))
+            .foregroundStyle(PlateColor.words)
+            if let caution = say.caution(dish) { PlateCaution(text: caution).padding(.top, 4) }
+            ForEach(dinner.reasons, id: \.self) { reason in
+                // The line fills its row. Under a centred name it only gets the row it needs.
+                ViewThatFits(in: .horizontal) {
+                    PlanReasonLine(reason: reason, names: say.words).fixedSize()
+                    PlanReasonLine(reason: reason, names: say.words)
+                }
+            }
             if let askedFor {
                 PlateReasonLine(topic: "recommend_me", text: language.format(
                     "Nothing else fits at “%1$@”, so this one is from “%2$@”.", language.text(PlateSlider.names[askedFor]), language.text(PlateSlider.names[dish.stop])
@@ -181,6 +191,22 @@ private struct PlateFoods: View {
         }
         .padding(.horizontal, 6)
         .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// A line for those a dish could harm.
+struct PlateCaution: View {
+    let text: String
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(PlateColor.careful).accessibilityHidden(true)
+            Text(text).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+        }
+        .font(APEXFont.body(14.5, weight: .semibold, cap: 32))
+        .foregroundStyle(PlateColor.text)
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("plate-caution")
     }
 }
 

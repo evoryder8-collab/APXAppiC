@@ -230,11 +230,16 @@ final class PlateModel {
     private func lay() {
         laying?.cancel()
         let (plan, facts, book, day, meal) = (plan, eats == .guest ? theirs : facts, book, day, meal)
-        let guest = eats == .both ? theirs : nil, planned = eats == .guest ? nil : planned, first = stop
+        let guest = eats == .both ? theirs : nil, planned = eats == .guest ? nil : planned, first = stop, old = picked
         laying = Task { [weak self] in
             let room = await Task.detached(priority: .userInitiated) {
                 PlateRoom(table: PlanTable(plan, facts, book), day: day, meal: meal, guest: guest, planned: planned)
             }.value
+            if let old {
+                let again = await Task.detached(priority: .userInitiated) { room.dinner(old.dinner.serving.dish, because: old.dinner.reasons) }.value
+                guard !Task.isCancelled, let self else { return }
+                if picked?.seen == old.seen { picked = Picked(dinner: again, mood: old.mood, seen: old.seen) }
+            }
             var found: [Int: PlateDinner?] = [:]
             for stop in (0...3).sorted(by: { abs($0 - first) < abs($1 - first) }) {
                 let dinner = await Task.detached(priority: .userInitiated) { room.dinner(at: stop) }.value

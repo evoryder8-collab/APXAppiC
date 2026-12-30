@@ -21,8 +21,11 @@ struct PlateSay {
     func native(_ dish: Cookbook.Dish) -> String? {
         guard let name = dish.latin ?? dish.own, let shown = words.dishes[dish.id],
               name.compare(shown, options: [.caseInsensitive, .diacriticInsensitive]) != .orderedSame else { return nil }
-        return name
+        return name.prefix(1).uppercased(with: language.language.locale) + name.dropFirst()
     }
+
+    /// Who should leave this dish alone. Nothing asks for that beforehand, so the dish says it.
+    func caution(_ dish: Cookbook.Dish) -> String? { dish.broadBeans == true ? words.cautions?["broad_beans"] : nil }
 
     /// Only German writes the names of things with a capital inside a sentence.
     private func inside(_ name: String) -> String {
@@ -66,13 +69,25 @@ struct PlateSay {
     }
 
     /// "8 min of work, ready in 35 min, 42 g protein, 585 kcal"
-    func facts(_ dish: Cookbook.Dish, _ totals: PlanPlate.Totals?) -> String {
-        listed([
-            // A recipe of the person's own does not say how long it takes.
-            dish.work == 0 ? nil : dish.serves > 1 ? language.format("%@ for %d portions", time(dish.work), dish.serves) : language.format("%@ of work", time(dish.work)),
+    func facts(_ dish: Cookbook.Dish, _ totals: PlanPlate.Totals?) -> String { listed(effort(dish) + worth(totals)) }
+
+    /// The same where it does not fit in one line: what it asks for, and what it brings.
+    func factLines(_ dish: Cookbook.Dish, _ totals: PlanPlate.Totals?) -> [String] {
+        [listed(effort(dish)), listed(worth(totals))].filter { !$0.isEmpty }
+    }
+
+    private func effort(_ dish: Cookbook.Dish) -> [String?] {
+        // A recipe of the person's own does not say how long it takes.
+        guard dish.work > 0 else { return [] }
+        return [
+            dish.serves > 1 ? language.format("%@ for %d portions", time(dish.work), dish.serves) : language.format("%@ of work", time(dish.work)),
             dish.wait > dish.work + 10 ? ready(dish.wait) : nil,
-            totals.map { language.format("%d g protein", Int($0.protein.rounded())) }, totals.map { language.format("%d kcal", Int($0.kcal.rounded())) },
-        ])
+        ]
+    }
+
+    private func worth(_ totals: PlanPlate.Totals?) -> [String?] {
+        guard let totals else { return [] }
+        return [language.format("%d g protein", Int(totals.protein.rounded())), language.format("%d kcal", Int(totals.kcal.rounded()))]
     }
 
     /// A sentence for every unit, because each language puts number and unit in its own order: Japanese says its spoons first and

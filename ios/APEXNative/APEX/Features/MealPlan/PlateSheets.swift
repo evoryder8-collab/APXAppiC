@@ -16,8 +16,8 @@ struct PlateSheets: View {
                 PlateSheet { PlateIngredients(dish: dish, model: model, say: say, log: log, take: take) }.apexTaskSheet()
             }
         case .dishes: PlateSheet { PlateDishes(model: model, say: say, log: log, take: take) }.apexTaskSheet()
-        case .moods: PlateSheet { PlateMoods(model: model) }.apexTransientSheet()
-        case .eater: PlateSheet { PlateEater(model: model, say: say) }.apexTransientSheet()
+        case .moods: PlateSheet { PlateMoods(model: model) }.apexTransientSheet(.fraction(0.76))
+        case .eater: PlateSheet { PlateEater(model: model, say: say) }.apexTransientSheet(.fraction(0.76))
         case .equipment: PlateSheet { PlateEquipment(model: model) }.apexTransientSheet()
         case .advantage: PlateSheet { PlateAdvantage(index: $advantage) }.apexTaskSheet()
         }
@@ -64,9 +64,25 @@ struct PlatePage<Content: View, Footer: View>: View {
             .frame(maxWidth: .infinity)
         }
         .scrollBounceBehavior(.basedOnSize)
+        .modifier(PlateUnderBar())
         .safeAreaInset(edge: .bottom, spacing: 0) { PlateSheetEnd { footer } }
         .navigationBarTitleDisplayMode(.inline)
         .background { PlatePageGround() }
+    }
+}
+
+/// What scrolls fades out before it reaches the buttons at the top, so nothing stands behind "Close".
+struct PlateUnderBar: ViewModifier {
+    func body(content: Content) -> some View {
+        content.mask {
+            GeometryReader { room in
+                VStack(spacing: 0) {
+                    LinearGradient(colors: [.clear, .black], startPoint: UnitPoint(x: 0.5, y: 0.8), endPoint: .bottom).frame(height: room.safeAreaInsets.top + 8)
+                    Color.black
+                }
+                .ignoresSafeArea()
+            }
+        }
     }
 }
 
@@ -105,7 +121,7 @@ struct PlateSheetEnd<Content: View>: View {
             .padding(.bottom, 8)
             .frame(maxWidth: .infinity)
             .background {
-                LinearGradient(colors: [PlateColor.night.opacity(0), PlateColor.night.opacity(0.94)], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.4))
+                LinearGradient(colors: [PlateColor.night.opacity(0), PlateColor.night], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.45))
                     .ignoresSafeArea()
                     .allowsHitTesting(false)
             }

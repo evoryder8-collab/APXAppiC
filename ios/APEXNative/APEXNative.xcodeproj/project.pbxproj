@@ -428,6 +428,7 @@
 		484C036344CB416500F83DD1 /* PlateExtras.swift in Sources */ = {isa = PBXBuildFile; fileRef = DBF40A480B8AB6F6A6BDFD43 /* PlateExtras.swift */; };
 		4826BB2D6A5B683706BEF854 /* PlateKitchens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FC38565F823EC0EA3E714E4 /* PlateKitchens.swift */; };
 		E87180723046C22CB16F5415 /* PlatePanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1A3D71A1DF7CF23A495BB27 /* PlatePanel.swift */; };
+		89EA54C658FF5AAEF08A987A /* PlateSmall.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57D518A4632945CE8C1055D1 /* PlateSmall.swift */; };
 		C458EEA3D628D3A2B7DF0025 /* PlateDish.swift in Sources */ = {isa = PBXBuildFile; fileRef = B950256608C48C797775542F /* PlateDish.swift */; };
 		7CC159374A24100CFD095A01 /* PlateView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 67BC873424ADE2EA08DA0A43 /* PlateView.swift */; };
 		BA89719B688D92719132F69E /* PlateModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8ECDD06CB9F12F14C1AB8D1A /* PlateModel.swift */; };
@@ -1003,6 +1004,7 @@
 		DBF40A480B8AB6F6A6BDFD43 /* PlateExtras.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlateExtras.swift; sourceTree = "<group>"; };
 		6FC38565F823EC0EA3E714E4 /* PlateKitchens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlateKitchens.swift; sourceTree = "<group>"; };
 		C1A3D71A1DF7CF23A495BB27 /* PlatePanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlatePanel.swift; sourceTree = "<group>"; };
+		57D518A4632945CE8C1055D1 /* PlateSmall.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlateSmall.swift; sourceTree = "<group>"; };
 		B950256608C48C797775542F /* PlateDish.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlateDish.swift; sourceTree = "<group>"; };
 		67BC873424ADE2EA08DA0A43 /* PlateView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlateView.swift; sourceTree = "<group>"; };
 		8ECDD06CB9F12F14C1AB8D1A /* PlateModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlateModel.swift; sourceTree = "<group>"; };
@@ -1533,6 +1535,7 @@
 				DBF40A480B8AB6F6A6BDFD43 /* PlateExtras.swift */,
 				6FC38565F823EC0EA3E714E4 /* PlateKitchens.swift */,
 				C1A3D71A1DF7CF23A495BB27 /* PlatePanel.swift */,
+				57D518A4632945CE8C1055D1 /* PlateSmall.swift */,
 				B950256608C48C797775542F /* PlateDish.swift */,
 				67BC873424ADE2EA08DA0A43 /* PlateView.swift */,
 				8ECDD06CB9F12F14C1AB8D1A /* PlateModel.swift */,
@@ -2378,6 +2381,7 @@
 				484C036344CB416500F83DD1 /* PlateExtras.swift in Sources */,
 				4826BB2D6A5B683706BEF854 /* PlateKitchens.swift in Sources */,
 				E87180723046C22CB16F5415 /* PlatePanel.swift in Sources */,
+				89EA54C658FF5AAEF08A987A /* PlateSmall.swift in Sources */,
 				C458EEA3D628D3A2B7DF0025 /* PlateDish.swift in Sources */,
 				7CC159374A24100CFD095A01 /* PlateView.swift in Sources */,
 				BA89719B688D92719132F69E /* PlateModel.swift in Sources */,

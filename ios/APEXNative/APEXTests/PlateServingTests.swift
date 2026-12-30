@@ -12,10 +12,8 @@ final class PlateServingTests: XCTestCase {
 
     override func setUpWithError() throws { book = try XCTUnwrap(Cookbook.shared) }
 
-    private func table(
-        _ kitchens: [String] = ["mediterranean"], _ diet: MealPlan.Diet = .everything, has: [String] = MealPlan.Answers().kitchen
-    ) -> PlanTable {
-        PlanTable(MealPlan(answers: .init(diet: diet, kitchens: kitchens, kitchen: has), madeFor: Self.facts.goal, seed: 1), Self.facts, book)
+    private func table(_ kitchens: [String] = ["mediterranean"], _ diet: MealPlan.Diet = .everything) -> PlanTable {
+        PlanTable(MealPlan(answers: .init(diet: diet, kitchens: kitchens), madeFor: Self.facts.goal, seed: 1), Self.facts, book)
     }
 
     private func dinner(_ table: PlanTable, _ stop: Int = 0) throws -> PlateServing {
@@ -24,11 +22,11 @@ final class PlateServingTests: XCTestCase {
 
     func testEveryKitchenShowsItsOwnPhotographedDinnerAtEveryStop() {
         for kitchen in book.kitchens {
-            let all = table([kitchen.id], has: PlateExtras.appliances), usual = table([kitchen.id])
+            let table = table([kitchen.id])
             for stop in 0...3 {
-                XCTAssertEqual(all.dish(at: stop, Self.day, "dinner")?.dish.photo, "\(kitchen.id)-\(stop)")
-                // A few need a grill or a blender. Without one, another dish of the same kitchen takes the place.
-                XCTAssertNil(usual.dish(at: stop, Self.day, "dinner")?.from, "\(kitchen.id) \(stop)")
+                let shown = table.dish(at: stop, Self.day, "dinner")
+                XCTAssertEqual(shown?.dish.photo, "\(kitchen.id)-\(stop)")
+                XCTAssertNil(shown?.from)
             }
         }
     }
