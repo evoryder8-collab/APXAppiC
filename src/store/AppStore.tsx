@@ -21,12 +21,16 @@ import { createSessionBoundSupabase, isLocalMode, supabase } from '../lib/supaba
 import {
   clearAllLocal,
   loadCache,
+  loadPlanRecord,
   loadQueue,
   saveCache,
   saveCacheAndQueueAtomically,
+  savePlanRecord,
   saveQueue,
   type SyncOp,
 } from '../lib/local'
+import { changePlan, endPlan, NO_PLAN, planServer, storedPlan, syncPlan, type PlanRecord, type StoredPlan } from '../lib/cookbook/planStore'
+import type { Cookbook, MealPlan } from '../lib/cookbook/types'
 import type {
   AccountAccessResolution,
   AppData,
@@ -212,6 +216,10 @@ interface StoreValue {
   setSettings: (patch: Partial<Settings>, options?: SyncWriteOptions) => void
   setHydrationPreferences: (patch: Partial<HydrationPreferences>) => void
   recordFitnessEvidence: (evidence: NormalizedFitnessEvidence) => void
+  mealPlan: StoredPlan
+  /** `edit` gets the plan as it stands now, or null when none is running. */
+  changeMealPlan: (edit: (plan: MealPlan | null) => MealPlan) => void
+  endMealPlan: () => void
   refresh: () => Promise<void>
   refreshAppAccess: (options?: RefreshAppAccessOptions) => Promise<void>
   refreshCoachContext: () => Promise<void>
@@ -419,6 +427,12 @@ function recordsEqual(a: object, b: object): boolean {
   })
 }
 
+/** Only a merge needs the whole cookbook, so it is not part of the first download. */
+async function loadCookbook(): Promise<Pick<Cookbook, 'foods' | 'dishes'>> {
+  const [foods, dishes] = await Promise.all([import('../../shared/cookbook/foods.json'), import('../../shared/cookbook/dishes.json')])
+  return { foods: foods.default, dishes: dishes.default } as unknown as Pick<Cookbook, 'foods' | 'dishes'>
+}
+
 async function fetchAllOwnedRows(
   client: SupabaseClient,
   table: ListTable,
@@ -492,6 +506,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const [queueLen, setQueueLen] = useState(() =>
     isLocalMode ? loadQueue(LOCAL_USER).length : 0,
   )
+  const [planRecord, setPlanRecord] = useState(() => isLocalMode ? loadPlanRecord(LOCAL_USER) : NO_PLAN)
+  const planSync = useRef({ running: false, again: false })
   const [online, setOnline] = useState(navigator.onLine)
   const [hydrationRetry, setHydrationRetry] = useState(0)
   const [toasts, setToasts] = useState<Array<{ id: number; message: string; kind: 'error' | 'ok' }>>([])
@@ -551,6 +567,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     setScoringRuns(null)
     dataRef.current = EMPTY_DATA
     setData(EMPTY_DATA)
+    setPlanRecord(NO_PLAN)
     setQueueLen(0)
   }, [flushPendingCache])
 
@@ -560,6 +577,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     hydratedPrivateOwnerRef.current = activeSession.user.id
     dataRef.current = privateState.data
     setData(privateState.data)
+    setPlanRecord(loadPlanRecord(activeSession.user.id))
     setQueueLen(privateState.queueLength)
   }, [])
 
@@ -1127,6 +1145,46 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     })
   }, [enqueue, persist])
 
+  /* ---------- meal plan ---------- */
+  const storePlanRecord = useCallback((record: PlanRecord, scope: string) => {
+    savePlanRecord(record, scope)
+    if (scopeRef.current === scope) setPlanRecord(record)
+  }, [])
+
+  const syncMealPlan = useCallback(async (): Promise<void> => {
+    const scope = scopeRef.current
+    const active = () => scopeRef.current === scope && accountAccessHasAppAccess(appAccessRef.current)
+    const client = sessionRef.current?.user.id === scope ? createSessionBoundSupabase(sessionRef.current.access_token) : null
+    if (!client || !navigator.onLine || !active()) return
+    if (planSync.current.running) {
+      planSync.current.again = true
+      return
+    }
+    planSync.current = { running: true, again: false }
+    try {
+      await syncPlan({ load: () => loadPlanRecord(scope), store: (record) => storePlanRecord(record, scope), active },
+        planServer(client), loadCookbook)
+    } catch {
+      /* What waits stays on this device and goes out with the next sync. */
+    } finally {
+      const { again } = planSync.current
+      planSync.current = { running: false, again: false }
+      if (again) void syncMealPlan()
+    }
+  }, [storePlanRecord])
+
+  const changeMealPlan = useCallback<StoreValue['changeMealPlan']>((edit) => {
+    const scope = scopeRef.current
+    storePlanRecord(changePlan(loadPlanRecord(scope), edit, new Date().toISOString().slice(0, 10)), scope)
+    void syncMealPlan()
+  }, [storePlanRecord, syncMealPlan])
+
+  const endMealPlan = useCallback(() => {
+    const scope = scopeRef.current
+    storePlanRecord(endPlan(loadPlanRecord(scope)), scope)
+    void syncMealPlan()
+  }, [storePlanRecord, syncMealPlan])
+
   /* ---------- auth + initial fetch ---------- */
   const adoptSession = useCallback((nextSession: Session | null) => {
     /* Finish the previous account's cache write before changing the scope. */
@@ -1283,6 +1341,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     const sessionUserId = session.user.id
     const sb = createSessionBoundSupabase(session.access_token)
     if (!sb || scopeRef.current !== sessionUserId) return
+    void syncMealPlan()
     const accountPersona = personaFromUserMetadata(session.user.user_metadata)
     const generation = ++fetchGeneration.current
     activeRead.current = generation
@@ -1460,7 +1519,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     } finally {
       if (activeRead.current === generation) activeRead.current = null
     }
-  }, [session, persist, enqueue, toast])
+  }, [session, persist, enqueue, syncMealPlan, toast])
 
   const refreshCoachContext = useCallback(async () => {
     if (!session || scopeRef.current !== session.user.id) return
@@ -1721,6 +1780,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         setHydrationRetry((value) => value + 1)
       }
       void flush()
+      void syncMealPlan()
       void refreshAppAccess()
       void refreshCoachContext()
     }
@@ -1730,6 +1790,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     const vis = (): void => {
       if (document.visibilityState === 'visible') {
         void flush()
+        void syncMealPlan()
         void refreshAppAccess()
         void refreshCoachContext()
       }
@@ -1740,7 +1801,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       window.removeEventListener('offline', off)
       document.removeEventListener('visibilitychange', vis)
     }
-  }, [flush, refreshAppAccess, refreshCoachContext])
+  }, [flush, refreshAppAccess, refreshCoachContext, syncMealPlan])
 
   /* ---------- RPG engine: recompute on load + when history changes ---------- */
   const scoreClock = zonedClock(new Date(), timeZoneFromSettings(data.settings))
@@ -1885,7 +1946,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     }
   }, [adoptSession])
 
-  const syncStatus: SyncStatus = isLocalMode ? 'local' : queueLen > 0 || !online ? 'queued' : 'synced'
+  const mealPlan = useMemo(() => storedPlan(planRecord), [planRecord])
+  const syncStatus: SyncStatus = isLocalMode ? 'local'
+    : queueLen > 0 || mealPlan.waiting && mealPlan.allowed || !online ? 'queued' : 'synced'
 
   const value = useMemo<StoreValue>(() => ({
     data,
@@ -1916,6 +1979,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     setSettings,
     setHydrationPreferences,
     recordFitnessEvidence,
+    mealPlan,
+    changeMealPlan,
+    endMealPlan,
     refresh: fetchAll,
     refreshAppAccess,
     refreshCoachContext,
@@ -1935,6 +2001,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     dailyLogsReady,
     remove,
     recordFitnessEvidence,
+    mealPlan,
+    changeMealPlan,
+    endMealPlan,
     fetchAll,
     refreshAppAccess,
     refreshCoachContext,

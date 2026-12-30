@@ -58,7 +58,7 @@ test('tags are known and do not contradict each other', () => {
 test('energy adds up, or the reason is known', () => {
   const known = {
     alcohol: ['wine_red', 'wine_white', 'beer', 'cider', 'sake', 'mirin', 'fondue_mix'],
-    acids: ['vinegar', 'rice_vinegar', 'wine_vinegar', 'lemon_juice', 'lime_juice'],
+    acids: ['vinegar', 'cider_vinegar', 'rice_vinegar', 'wine_vinegar', 'lemon_juice', 'lime_juice'],
     ownFactors: ['mung_cooked', 'black_beans_tin', 'pinto_tin', 'papad', 'moringa', 'pepper_black', 'nettle_blanched', 'yellowtail_raw'],
     noFibreInTable: ['lemongrass', 'methi_leaves'],
     roundedLabel: ['roasted_pepper_jar', 'curry_paste_vegan', 'bean_paste'],

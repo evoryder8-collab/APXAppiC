@@ -2314,6 +2314,8 @@ struct DashboardData: Codable, Sendable {
     var hydrationEvents: [HydrationEvent]? = []
     var hydrationPresets: [HydrationPreset]? = []
     var hydrationPreferences: HydrationAccountPreferences? = nil
+    /// The plan as this load found it. What waits to be sent is in `PlanRecord`; screens read `AppSession.mealPlan`.
+    var mealPlan: FoundMealPlan? = nil
     var events: [EventRecord] = []
     var foods: [Food] = []
     var foodPreferences: [FoodPreference] = []

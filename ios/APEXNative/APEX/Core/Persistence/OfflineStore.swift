@@ -1210,6 +1210,23 @@ actor OfflineStore {
         )
     }
 
+    func loadMealPlan(for userID: UUID) throws -> PlanRecord {
+        let url = mealPlanURL(for: userID)
+        guard !memoryOnly, fileManager.fileExists(atPath: url.path) else { return PlanRecord() }
+        // A file that cannot be opened yet must not look like an empty one. A broken one can only be replaced.
+        let data = try Data(contentsOf: url)
+        return (try? JSONDecoder().decode(PlanRecord.self, from: data)) ?? PlanRecord()
+    }
+
+    func saveMealPlan(_ record: PlanRecord, for userID: UUID) throws {
+        if memoryOnly { return }
+        try prepareDirectory(for: userID)
+        try JSONEncoder().encode(record).write(
+            to: mealPlanURL(for: userID),
+            options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]
+        )
+    }
+
     func eraseAccount(_ owner: UUID) throws {
         let url = userDirectory(for: owner)
         if fileManager.fileExists(atPath: url.path) { try fileManager.removeItem(at: url) }
@@ -1234,6 +1251,10 @@ actor OfflineStore {
 
     private func accountAccessURL(for userID: UUID) -> URL {
         userDirectory(for: userID).appendingPathComponent("access.json")
+    }
+
+    private func mealPlanURL(for userID: UUID) -> URL {
+        userDirectory(for: userID).appendingPathComponent("meal-plan.json")
     }
 
     private func outboxURL(for userID: UUID) -> URL {

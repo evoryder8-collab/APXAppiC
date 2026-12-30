@@ -1,0 +1,97 @@
+import type { Cookbook, Diet, MealPlan, OwnRecipe, PlanAnswers, PlannedDish } from './types.ts'
+
+/** Two phones changed the same plan. shared/cookbook/merge-cases.json holds the rules, for this file and for PlanMerge.swift. */
+
+type Book = Pick<Cookbook, 'foods' | 'dishes'>
+type Rule = (base: unknown, mine: unknown, theirs: unknown) => unknown
+type Fields = Record<string, unknown>
+
+const STRICTER: Diet[] = ['everything', 'no_pork', 'pescatarian', 'vegetarian', 'vegan']
+
+/** The same JSON, in whatever order its keys stand. */
+export function sameJSON(a: unknown, b: unknown): boolean {
+  if (a === b) return true
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false
+  const keys = Object.keys(a)
+  return keys.length === Object.keys(b).length
+    && keys.every((key) => key in b && sameJSON((a as Fields)[key], (b as Fields)[key]))
+}
+
+/** What only one side changed is taken from that side. When both did, mine is the later save. */
+const pick: Rule = (base, mine, theirs) => sameJSON(mine, base) ? theirs : mine
+
+const eachField = (rule: (key: string) => Rule): Rule => (base, mine, theirs) => {
+  const b = (base ?? {}) as Fields, m = (mine ?? {}) as Fields, t = (theirs ?? {}) as Fields
+  const all = Object.keys({ ...t, ...m }).map((key) => [key, rule(key)(b[key], m[key], t[key])] as const)
+  return Object.fromEntries(all.filter(([, value]) => value !== undefined))
+}
+
+/** A list both sides changed keeps the entries of both. */
+const unite = (key: (entry: unknown) => unknown = (entry) => entry): Rule => (base, mine, theirs) => {
+  if (sameJSON(mine, base)) return theirs
+  if (sameJSON(theirs, base)) return mine
+  const m = (mine ?? []) as unknown[], t = (theirs ?? []) as unknown[]
+  const twin = (list: unknown[], entry: unknown) => list.find((other) => sameJSON(key(other), key(entry)))
+  return [
+    ...t.map((entry) => {
+      const own = twin(m, entry)
+      return own === undefined ? entry : pick(twin((base ?? []) as unknown[], entry), own, entry)
+    }),
+    ...m.filter((entry) => twin(t, entry) === undefined),
+  ]
+}
+// The iPhone writes ids in capitals.
+const byId = unite((entry) => (entry as { id: string }).id.toLowerCase())
+
+const strictest: Rule = (base, mine, theirs) =>
+  sameJSON(mine, base) ? theirs : sameJSON(theirs, base) ? mine
+    : STRICTER[Math.max(STRICTER.indexOf(mine as Diet), STRICTER.indexOf(theirs as Diet))]
+
+const ANSWERS: Record<string, Rule> = { leaveOut: unite(), diet: strictest, guests: byId }
+
+function forbids(diet: Diet, tags: string[], animal?: boolean): boolean {
+  const has = (...some: string[]) => some.some((tag) => tags.includes(tag))
+  if (diet === 'everything') return false
+  if (diet === 'no_pork') return has('pork')
+  return has('meat', 'beef', 'pork') || diet !== 'pescatarian' && has('fish', 'crustacean', 'mollusc')
+    || diet === 'vegan' && (!!animal || has('milk', 'egg', 'honey'))
+}
+
+/** `planned` are the answers everyone who holds this meal had. What the merge adds to them, the meal must prove to fit:
+ * unknown counts as "contains it". For the rest the plan may have replaced a food, so there only known foods can speak against it. */
+function mayStay(meal: PlannedDish, planned: PlanAnswers[], answers: PlanAnswers, recipes: OwnRecipe[], book: Book): boolean {
+  const own = meal.dish.startsWith('own:')
+  if (own && !recipes.some(({ id }) => `own:${id}`.toLowerCase() === meal.dish.toLowerCase())) return false
+  const foods = [...meal.foods.map(([key]) => key), ...meal.sides ?? []].map((key) => book.foods[key])
+  if (foods.some((food) => food && answers.leaveOut.some((each) => food.tags.includes(each)))) return false
+  const added = answers.leaveOut.filter((each) => planned.some((had) => !had.leaveOut.includes(each)))
+  const stricter = planned.some((had) => STRICTER.indexOf(had.diet) < STRICTER.indexOf(answers.diet))
+  if (!added.length && !stricter) return true
+  const dish = book.dishes.find(({ id }) => id === meal.dish)
+  if (!own && (!dish || added.some((each) => dish.contains.includes(each))
+    || stricter && (answers.diet === 'vegan' && dish.diet !== 'vegan' || answers.diet === 'vegetarian' && !dish.diet))) return false
+  return foods.every((food) => food && !(stricter && forbids(answers.diet, food.tags, food.animal)))
+}
+
+/** `base` is the plan both sides started from. Fields this app does not know go through like every other. */
+export function mergePlan(base: MealPlan | null, mine: MealPlan, theirs: MealPlan, book: Book): MealPlan {
+  const answers = eachField((key) => ANSWERS[key] ?? pick)(base?.answers, mine.answers, theirs.answers) as PlanAnswers
+  const recipes = byId(base?.recipes, mine.recipes, theirs.recipes) as OwnRecipe[]
+  const meal: Rule = (before, m, t) => {
+    const chosen = pick(before, m, t)
+    if (chosen === undefined) return undefined
+    const held = [[before, base?.answers], [m, mine.answers], [t, theirs.answers]] as [PlannedDish | undefined, PlanAnswers][]
+    const fits = (each: unknown) => each !== undefined
+      && mayStay(each as PlannedDish, held.filter(([other]) => sameJSON(other, each)).map(([, had]) => had), answers, recipes, book)
+    return [chosen, m, t].find(fits)
+  }
+  const days = eachField(() => eachField(() => meal))(base?.days, mine.days, theirs.days) as MealPlan['days']
+  const rules: Record<string, Rule> = {
+    answers: () => answers,
+    recipes: () => recipes,
+    swaps: unite(),
+    bought: eachField(() => unite()),
+    days: () => Object.fromEntries(Object.entries(days).filter(([, meals]) => Object.keys(meals).length)),
+  }
+  return eachField((key) => rules[key] ?? pick)(base, mine, theirs) as MealPlan
+}

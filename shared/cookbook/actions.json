@@ -26,6 +26,7 @@
 "fill": {},
 "layer": {},
 "marinate": {},
+"marinate_overnight": {},
 "soak": {},
 "soak_overnight": {},
 "pour_over": {
@@ -43,9 +44,7 @@
 "needs": "hob",
 "cooks": true
 },
-"add_water": {
-"needs": "hob"
-},
+"add_water": {},
 "simmer": {
 "needs": "hob",
 "cooks": true

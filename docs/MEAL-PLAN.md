@@ -75,9 +75,18 @@ was not eaten for the longest time. When nothing is left at this stop, the next 
 
 ## Cooking steps
 
-`[action, foods, minutes?, degrees?][]` for every dish, in cooking order, at most seven. An action is one of
+`[action, foods, minutes?, degrees?][]` for every dish, in cooking order, at most eight. An action is one of
 `actions.json`; its words are translated once, so the steps work in every language. Shown as "Couscous, dry: cover
-with boiling water, lid on, 5 min". A dish's `needs` follows from its actions.
+with boiling water, lid on, 5 min". A dish's `needs` follows from its actions. A step without foods means everything
+so far.
+
+`add_water` is the one action whose number is millilitres, not minutes: `["add_water", [], 600]` is "Pour in water,
+600 ml" into the pot, `["add_water", ["flour"], 40]` is "Wheat flour: pour in water, 40 ml". It belongs to the grams of the
+dish as it stands here, so it grows and shrinks with them, and it is left out of every sum of minutes. Water that is
+poured away afterwards (pasta, potatoes, dumplings) has no such step, nor has `cook_rice`, which says how much itself.
+
+`soak_overnight` and `marinate_overnight` have no minutes, and `wait` leaves the night out. A dish with one of them, or
+with any step of five hours and more, carries `ahead: true`, so the evening before can say so.
 
 Every raw animal food must be in a step that cooks it through. The few dishes eaten raw carry `raw: true`, and the
 app says so. Foods that only need opening have no step of their own.
@@ -104,7 +113,7 @@ The names are the same in both languages; Swift puts them into enums `PlanPlate`
 **Eater** (`eater.ts`)
 - `mayEat(dish, answers, hidden, book)`: diet, allergens (food tags and the dish's `contains`), foods the person hid.
 - Bought roast chicken becomes plain cooked breast for anyone who leaves out gluten, milk, soy, mustard or celery.
-- `sidesFor(kitchen, answers, book)`: what may lie next to a dish, under the same rules.
+- `sidesFor(dish, answers, hidden, book)`: what may lie next to a dish, under the same rules.
 
 **Week** (`week.ts`)
 - `fillPlan(plan, from, days, facts, book)`: fills the days that are empty, keeps everything the person touched. The same
@@ -150,7 +159,7 @@ of 18.5 there is no deficit. The screen says why when one of them was used.
 Table `meal_plans`: `id`, `user_id`, `revision`, `plan` (at most 256 KB), `created_at`, `updated_at`, `ended_at`. The
 newest row that has not ended is the plan. Clients read their own rows; writing goes through
 `save_meal_plan(p_id, p_revision, p_plan)`, which refuses an old revision and returns the current row. The client then
-merges three ways (`mergePlan(base, mine, theirs)`): each day and meal by itself, and whatever anyone left out stays left
+merges three ways (`mergePlan(base, mine, theirs, book)`): each day and meal by itself, and whatever anyone left out stays left
 out. So an old phone that was offline can never bring an allergy back onto the plate.
 
 `feature_access_policy` gets `meal_plan`, open during the beta. When it is closed, an account without paid access sees
