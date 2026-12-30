@@ -29,7 +29,7 @@ This is the reference for the iPhone app and the website. Both read the same fil
 | `shared/cookbook/names/<lang>.json` | names of foods, dishes, kitchens, regions, actions, units, `how`, tips |
 | `shared/cookbook/cases.json` | inputs and expected results, written by the TypeScript engine, checked by Swift |
 | `shared/guide/topics.json`, `shared/guide/<lang>.json` | the guide: order, chapter, reasons, then the words |
-| `public/meal-photos/` | dinners (`<kitchen>-<stop>.avif`, and `<kitchen>-<stop>v.avif` for whoever cannot eat the first), their stencils, the plate, `layers.json` |
+| `public/meal-photos/` | dinners (`<kitchen>-<stop>.avif`, and `<kitchen>-<stop>v.avif` for whoever cannot eat the first), the plate |
 | `src/lib/cookbook/` | types and engine of the website |
 | `ios/APEXNative/APEX/Core/Engine/MealPlan.swift`, `Cookbook.swift`, `Plan*.swift` | types and engine of the iPhone |
 
@@ -206,8 +206,12 @@ with one tap. At the top of the Predefined List stands "From your plan". A habit
 before the plan.
 
 Look: dark frosted glass, luminous gradient in the light of the chosen kitchen, thin crisp edges, never flat, never
-jelly. No halo rings. The light behind the plate gets warmer the more is cooked. The foods of the photo leave and
-arrive one by one. Each stop gives one small tap in the hand. Reduce Motion: a calm fade.
+jelly. No halo rings. The light behind the plate gets warmer the more is cooked. Each stop gives one small tap in the hand.
+
+A photo is only ever seen whole, never a cut piece of one, not even in motion. When the dinner changes, the new photo comes in
+over the old one through one soft edge, 40 % of the plate wide, in 450 ms. It travels the way the slider moved, and to the right for another
+kitchen or "Another one". Both photos show the same plate in the same place, so the plate stands still. Reduce Motion: a fade of 260 ms.
+The last dinner asked for wins, nothing queues. A dish without a photo shows its foods in large words.
 
 ## Guide
 

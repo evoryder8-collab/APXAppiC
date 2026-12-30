@@ -28,7 +28,7 @@ export function MealPicture({ meal, desk: { kit, language } }: { meal: ShownMeal
     const row = meal.logged.foods.find((each) => each.row.id.toLowerCase() === key || each.row.provider_product_id === `fitr-kitchen:${key}`)?.row
     return !book.foods[key] || book.foods[key].kind === 'taste' ? [] : [{ key, name: kit!.names.foods[key] ?? (row ? displayFoodName(row, language) : key), amount: `${amount(grams, language)} ${PLATE_WORDS[language].gram}` }]
   }).slice(0, 7)
-  return <PlatePhoto dish={meal.planned.dish} photo={meal.dish?.photo} title={meal.name} lines={lines} layers={kit!.layers} near={[]} />
+  return <PlatePhoto dish={meal.planned.dish} photo={meal.dish?.photo} title={meal.name} lines={lines} near={[]} />
 }
 
 export const mealFigures = (meal: ShownMeal, { language }: PlanDesk): string => figures(meal.minutes, meal.totals, PLATE_WORDS[language])

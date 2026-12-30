@@ -26,10 +26,16 @@ body:has(.plate-room) header .glass { background: rgba(22, 27, 36, .95); border-
 /* the dinner */
 .plate { position: relative; width: min(94%, 35dvh); min-width: 240px; aspect-ratio: 1; margin: 0 auto; }
 .plate-place { position: absolute; inset: 0; }
-/* foods that left wait outside of the plate, and must not make the page wider */
-main:has(.plate-room) { overflow-x: clip; }
 .plate-whole { position: absolute; inset: 0; width: 100%; height: 100%; max-width: none; user-select: none; }
-.plate-food { position: absolute; display: block; max-width: none; will-change: transform, opacity; }
+/* One dinner gives way to the next through one edge as wide as 40 % of the plate. The two masks always add up to one and the same plate, so
+   nothing of it dims on the way. The edge is the middle sixth of a mask 2.4 times as wide as the photo, and swap.ts moves it. */
+.plate-change {
+  --edge: #000 41.67%, rgba(0, 0, 0, .844) 45.83%, rgba(0, 0, 0, .5) 50%, rgba(0, 0, 0, .156) 54.17%, transparent 58.33%;
+  position: absolute; inset: 0; isolation: isolate;
+  > * { mix-blend-mode: plus-lighter; }
+  > [data-side] { -webkit-mask: linear-gradient(to right, var(--edge)) 0 0 / 240% 100% no-repeat; mask: linear-gradient(to right, var(--edge)) 0 0 / 240% 100% no-repeat; }
+  > [data-side=right] { -webkit-mask-image: linear-gradient(to left, var(--edge)); mask-image: linear-gradient(to left, var(--edge)); }
+}
 .plate-empty { opacity: 0; transition: opacity .4s; }
 .plate[data-photo] .plate-empty { opacity: 1; }
 .plate::before { content: ''; position: absolute; inset: 5%; border-radius: 50%; box-shadow: 12px 20px 38px 6px rgba(0, 0, 0, .55); opacity: 0; transition: opacity .4s; }

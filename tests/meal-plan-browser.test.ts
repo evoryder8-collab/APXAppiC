@@ -52,6 +52,34 @@ describe('the plate of the meal plan', () => {
     await page.context().close()
   })
 
+  it('only ever shows whole photos, and the last dinner asked for stays', async () => {
+    const page = await open(new Backend({ [email]: newAccount(ME) }))
+    // The test website serves no files of public/.
+    await page.route('**/meal-photos/*', (route) => route.fulfill({ path: `public${new URL(route.request().url()).pathname}` }))
+    await page.reload()
+    await title(page, photoOf('mediterranean-0'))
+    const onPlate = () => page.evaluate(() => [...document.querySelectorAll<HTMLImageElement>('.plate-place :not(div)')].map((each) => {
+      const { width, height } = each.getBoundingClientRect(), plate = document.querySelector('.plate')!.getBoundingClientRect()
+      return `${each.src?.split('/').pop()} ${width === plate.width && height === plate.height ? 'whole' : 'cut'}`
+    }))
+    const rests = (photo: string) => page.waitForFunction((file) => {
+      const all = document.querySelectorAll<HTMLImageElement>('.plate-place img')
+      return all.length === 1 && all[0].src.endsWith(file) && all[0].getAnimations().every(({ playState }) => playState === 'finished')
+    }, `/${photo}.avif`)
+    await rests('mediterranean-0')
+    await page.getByRole('slider', { name: words.simple }).focus()
+    const seen: string[] = []
+    for (const key of ['ArrowRight', 'ArrowRight', 'ArrowRight', 'ArrowLeft', 'ArrowLeft']) {
+      await page.keyboard.press(key)
+      await page.waitForTimeout(90)
+      seen.push(...await onPlate())
+    }
+    await rests('mediterranean-1')
+    assert.deepEqual([...seen, ...await onPlate()].filter((each) => !/^mediterranean-\d\.avif whole$/.test(each)), [])
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
   it('a dish changed by hand is logged with the grams on the screen, and can be taken out again', async () => {
     const backend = new Backend({ [email]: newAccount(ME) }), page = await open(backend)
     await page.getByRole('button', { name: words.ingredients, exact: true }).click()
@@ -143,7 +171,7 @@ describe('the plate of the meal plan', () => {
     await page.reload()
     await page.getByRole('link', { name: 'Settings' }).waitFor()
     await page.waitForTimeout(1500)
-    assert.deepEqual(asked.filter((url) => /assets\/(dishes|foods|kitchens|steps|MealPlanPlate|en-|layers|meal-photos)/.test(url)), [])
+    assert.deepEqual(asked.filter((url) => /assets\/(dishes|foods|kitchens|steps|MealPlanPlate|en-|meal-photos)/.test(url)), [])
     await page.evaluate(() => { location.hash = '/meal-plan/plate' })
     await title(page, photoOf('mediterranean-0'))
     assert.ok(asked.some((url) => /assets\/dishes/.test(url)))
