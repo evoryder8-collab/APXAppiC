@@ -156,11 +156,15 @@ enum MealBlocks {
     /// lands on the day's target whichever blocks are switched on. Without
     /// dinner, the evening meal is the dinner and weighs as much.
     static func guideShare(for slot: String, enabled blocks: [Block]) -> Double {
-        let hasDinner = blocks.contains { $0.kind == "dinner" }
+        guideShare(for: slot, among: blocks.map(\.kind))
+    }
+
+    static func guideShare(for slot: String, among kinds: [String]) -> Double {
+        let hasDinner = kinds.contains("dinner")
         func weight(_ kind: String) -> Double {
             guideWeight(!hasDinner && ["post_workout", "post-workout"].contains(kind) ? "dinner" : kind)
         }
-        let total = blocks.reduce(0) { $0 + weight($1.kind) }
+        let total = kinds.reduce(0) { $0 + weight($1) }
         return total > 0 ? weight(slot) / total : weight(slot)
     }
 

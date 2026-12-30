@@ -1350,6 +1350,7 @@ private struct WaterQuickAddSheet: View {
                     TipRow(
                         text: language.format("You often drink %@. Save it as a button and it takes one tap.", amount),
                         action: (title: language.format("Save %@", amount), perform: { saveButton(hintML) }),
+                        topic: Tip.waterButton.topic,
                         close: closeHint
                     )
                     .padding(.top, 3)

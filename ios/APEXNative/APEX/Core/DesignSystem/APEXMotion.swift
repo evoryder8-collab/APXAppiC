@@ -63,9 +63,12 @@ struct DrawnTick: View {
 struct TipRow: View {
     @Environment(\.dynamicTypeSize) private var textSize
     @State private var language = LanguageState.shared
+    @State private var isReading = false
     /// Both already in the person's language.
     let text: String
     var action: (title: String, perform: () -> Void)?
+    /// The page of the guide with the whole story.
+    var topic: String?
     let close: () -> Void
 
     var body: some View {
@@ -94,10 +97,22 @@ struct TipRow: View {
                         .contentShape(.rect)
                         .accessibilityIdentifier("tip-action")
                 }
+                if let page = topic.flatMap(Guide.of(language.language).topic) {
+                    Button { isReading = true } label: { Text("\(page.title) \(Image(systemName: "chevron.right"))") }
+                        .font(APEXFont.body(13, weight: .semibold))
+                        .foregroundStyle(APEXColor.secondaryInk)
+                        .multilineTextAlignment(.leading)
+                        .frame(minHeight: 44)
+                        .contentShape(.rect)
+                        .accessibilityLabel(page.title)
+                        .accessibilityHint(language.text("Shows why"))
+                        .accessibilityIdentifier("tip-topic")
+                        .sheet(isPresented: $isReading) { GuideView(topic: page.id) }
+                }
             }
             .padding(.vertical, isLarge ? 0 : 13)
-            // The action's 44 points already hold the air under it.
-            .padding(.bottom, action == nil || isLarge ? 0 : -10)
+            // The 44 points of a button already hold the air under it.
+            .padding(.bottom, (action == nil && topic == nil) || isLarge ? 0 : -10)
             .frame(maxWidth: .infinity, alignment: .leading)
             if !isLarge { closeButton }
         }
