@@ -223,8 +223,8 @@ final class PlateScreenTests: XCTestCase {
         let names = Set(book.dishes.compactMap(\.photo))
         XCTAssertGreaterThanOrEqual(names.count, book.kitchens.count * 4)
         for name in names.sorted() {
-            let photo = await PlatePhotos.shared.whole(name)
-            XCTAssertNotNil(photo, name)
+            let photo = await PlatePhotos.shared.photo(name, pixels: 60)
+            XCTAssertEqual(photo?.width, 60, name)
         }
     }
 
@@ -249,13 +249,35 @@ final class PlateScreenTests: XCTestCase {
         XCTAssertLessThan(stage.picture().difference(to: first, in: 0..<1), 0.01)
     }
 
-    func testADishWithBroadBeansSaysWhoShouldLeaveItAlone() throws {
+    func testACautionFollowsTheFoodsOnThePlateAndNotTheRecipe() throws {
         let words = try JSONDecoder().decode(Cookbook.Words.self, from: Data("""
         {"foods":{},"dishes":{},"how":{},"kitchens":{},"regions":{},"tips":{},"actions":{},"units":{},"cautions":{"broad_beans":"Not with favism."}}
-        """.utf8))
-        let dishes = book.dishes, beans = try XCTUnwrap(dishes.first { $0.broadBeans == true }), other = try XCTUnwrap(dishes.first { $0.broadBeans != true })
-        XCTAssertEqual(PlateSay(words: words).caution(beans), "Not with favism.")
-        XCTAssertNil(PlateSay(words: words).caution(other))
+        """.utf8)), say = PlateSay(words: words)
+        let table = PlanTable(MealPlan(answers: .init(kitchens: ["mediterranean"]), madeFor: Self.facts.goal, seed: 1), Self.facts, book)
+        func isBean(_ food: String) -> Bool { book.foods[food]?.tags.contains("favism") == true }
+        let dish = try XCTUnwrap(book.dishes.first { $0.foods.filter { isBean($0.food) }.count == 1 }), bean = try XCTUnwrap(dish.foods.first { isBean($0.food) }).food
+        let with = table.serving(dish, Self.day, "dinner"), without = with.taking("chickpeas_tin", for: bean, [])
+        XCTAssertEqual(say.cautions(with), ["Not with favism."])
+        XCTAssertEqual(say.cautions(without), [], "Swapped out, it takes its caution away")
+        XCTAssertEqual(say.cautions(without.taking(bean, for: "chickpeas_tin", [])), ["Not with favism."], "Swapped in, it brings it")
+    }
+
+    /// Fails while a stand-in for `cautions(of:)` hides some of them.
+    func testEveryCautionWithWordsIsSaidForSomeFood() throws {
+        let words = try XCTUnwrap(Cookbook.words(.english)), said = Set(book.foods.keys.flatMap { book.cautions(of: [$0]) })
+        XCTAssertEqual(Set((words.cautions ?? [:]).keys).subtracting(said), [])
+    }
+
+    func testANoteAboutBoughtChickenGoesWithTheChicken() throws {
+        func table(_ leaveOut: [String]) -> PlanTable {
+            PlanTable(MealPlan(answers: .init(leaveOut: leaveOut, kitchens: ["mediterranean"]), madeFor: Self.facts.goal, seed: 1), Self.facts, book)
+        }
+        let bought = try XCTUnwrap(book.dishes.first { $0.note != nil && $0.foods.contains { $0.food == "rot_breast" } && $0.contains.contains("celery") })
+        let written = table([]).serving(try XCTUnwrap(table([]).dish(bought.id)), Self.day, "dinner")
+        XCTAssertTrue(written.isAsWritten(book))
+        let plain = table(["celery"]).serving(try XCTUnwrap(table(["celery"]).dish(bought.id)), Self.day, "dinner")
+        XCTAssertNil(plain.grams("rot_breast"))
+        XCTAssertFalse(plain.isAsWritten(book))
     }
 }
 

@@ -24,8 +24,10 @@ struct PlateSay {
         return name.prefix(1).uppercased(with: language.language.locale) + name.dropFirst()
     }
 
-    /// Who should leave this dish alone. Nothing asks for that beforehand, so the dish says it.
-    func caution(_ dish: Cookbook.Dish) -> String? { dish.broadBeans == true ? words.cautions?["broad_beans"] : nil }
+    /// Who should be careful with what is on the plate now, after every swap. Nothing asks for that beforehand, so the plate says it.
+    func cautions(_ serving: PlateServing) -> [String] {
+        serving.book.cautions(of: serving.foods.map(\.food)).compactMap { words.cautions?[$0] }
+    }
 
     /// Only German writes the names of things with a capital inside a sentence.
     private func inside(_ name: String) -> String {

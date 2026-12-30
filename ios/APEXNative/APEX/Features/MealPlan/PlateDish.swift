@@ -20,7 +20,7 @@ struct PlateDish: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            PlateStage(photo: dinner?.serving.dish.photo, stop: model.stop, near: model.near)
+            PlateStage(photo: dinner?.serving.dish.photo, stop: model.stop, size: size, near: model.near)
                 .frame(width: size, height: size)
                 .overlay {
                     if let dinner, dinner.serving.dish.photo == nil {
@@ -115,7 +115,7 @@ private struct PlateTitle: View {
     var askedFor: Int?
 
     var body: some View {
-        let dish = dinner.serving.dish, name = say.dish(dish, recipes: recipes)
+        let dish = dinner.serving.dish, name = say.dish(dish, recipes: recipes), cautions = say.cautions(dinner.serving)
         VStack(spacing: 5) {
             GuideTitle(text: name, size: name.count > 58 ? 21 : name.count > 30 ? 25 : 30)
                 .accessibilityAddTraits(.isHeader)
@@ -129,7 +129,7 @@ private struct PlateTitle: View {
             }
             .font(APEXFont.body(14.5, weight: .medium, cap: 30))
             .foregroundStyle(PlateColor.words)
-            if let caution = say.caution(dish) { PlateCaution(text: caution).padding(.top, 4) }
+            if !cautions.isEmpty { PlateCautions(texts: cautions).padding(.top, 4) }
             ForEach(dinner.reasons, id: \.self) { reason in
                 // The line fills its row. Under a centred name it only gets the row it needs.
                 ViewThatFits(in: .horizontal) {
@@ -194,19 +194,24 @@ private struct PlateFoods: View {
     }
 }
 
-/// A line for those a dish could harm.
-struct PlateCaution: View {
-    let text: String
+/// One line for each group of people a food on the plate could harm. Always in sight, never behind a tap.
+struct PlateCautions: View {
+    let texts: [String]
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(PlateColor.careful).accessibilityHidden(true)
-            Text(text).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(texts, id: \.self) { text in
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(PlateColor.careful).accessibilityHidden(true)
+                    Text(text).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("plate-caution")
+                .transition(.opacity)
+            }
         }
-        .font(APEXFont.body(14.5, weight: .semibold, cap: 32))
-        .foregroundStyle(PlateColor.text)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("plate-caution")
+        .font(APEXFont.body(14, weight: .medium, cap: 32))
+        .foregroundStyle(PlateColor.words)
     }
 }
 

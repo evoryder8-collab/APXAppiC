@@ -49,9 +49,10 @@ struct IngredientPage: View {
             ways
             IngredientGoals(serving: now).padding(.top, 16)
             verdict
-            if let caution = say.caution(start.dish) { PlateCaution(text: caution).padding(.bottom, 8) }
             if let pot = now.pot { shares(pot) }
             foods
+            let cautions = say.cautions(now)
+            if !cautions.isEmpty { PlateCautions(texts: cautions).padding(.top, 14) }
             cooking
         } footer: { ends }
         .navigationDestination(item: $missing) { gone in
@@ -170,7 +171,7 @@ struct IngredientPage: View {
         if dish.ahead == true { note(language.text("Something soaks or rests overnight. Start the evening before.")) }
         if dish.raw == true { note(language.text("This one is eaten raw. Buy it very fresh, and made for that.")) }
         // The notes of the cookbook are English only.
-        if language.language == .english, let text = dish.note { note(text) }
+        if language.language == .english, let text = dish.note, now.isAsWritten(table.book) { note(text) }
         if let url = dish.source.flatMap(URL.init), let host = url.host() {
             Button(language.format("Recipe from %@", host.hasPrefix("www.") ? String(host.dropFirst(4)) : host)) { openURL(url) }
                 .buttonStyle(PlateLink())

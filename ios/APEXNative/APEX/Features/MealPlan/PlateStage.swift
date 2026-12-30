@@ -8,13 +8,14 @@ struct PlateStage: UIViewRepresentable {
     let photo: String?
     /// The stop of the slider. The edge travels the way it moved.
     let stop: Int
+    let size: CGFloat
     /// Photos the next move of a finger could ask for.
     let near: [String]
 
     func makeUIView(context: Context) -> PlateStageView { PlateStageView() }
 
     func updateUIView(_ view: PlateStageView, context: Context) {
-        view.isCalm = reduceMotion
+        (view.isCalm, view.pixels) = (reduceMotion, Int(size * context.environment.displayScale))
         view.show(photo, stop: stop)
         view.warm(near)
     }
@@ -25,7 +26,10 @@ struct PlateStage: UIViewRepresentable {
 /// Core Animation moves the edge, so it keeps its pace while the main actor weighs the next dish.
 final class PlateStageView: UIView {
     var isCalm = false
+    var pixels = 1000
 
+    /// The photo on the plate and those next to it. No other photo stays in memory.
+    private var ready: [String: CGImage] = [:]
     /// The photos, the newest on top, and the shadow under them. They come and go together.
     private let table = CALayer()
     private var photos: [CALayer] = []
@@ -64,19 +68,25 @@ final class PlateStageView: UIView {
         (wanted, self.stop) = (name, stop)
         work?.cancel()
         guard let name else { return change(to: nil, isBack: isBack) }
-        work = Task { [weak self] in
-            let photo = await PlatePhotos.shared.whole(name)
+        if let photo = ready[name] { return change(to: photo, isBack: isBack) }
+        work = Task { [weak self, pixels] in
+            let photo = await PlatePhotos.shared.photo(name, pixels: pixels)
             guard !Task.isCancelled, let self else { return }
+            ready[name] = photo
             change(to: photo, isBack: isBack)
         }
     }
 
-    /// Reads the photos next to this one once the hand has come to rest.
+    /// Reads the photos next to this one once the hand has come to rest, and lets go of all others.
     func warm(_ names: [String]) {
         warming?.cancel()
-        warming = Task(priority: .utility) {
+        ready = ready.filter { $0.key == wanted || names.contains($0.key) }
+        warming = Task(priority: .utility) { [weak self, pixels] in
             try? await Task.sleep(for: .milliseconds(250))
-            for name in names where !Task.isCancelled { _ = await PlatePhotos.shared.whole(name) }
+            for name in names where !Task.isCancelled && self?.ready[name] == nil {
+                let photo = await PlatePhotos.shared.photo(name, pixels: pixels)
+                if !Task.isCancelled { self?.ready[name] = photo }
+            }
         }
     }
 

@@ -31,6 +31,12 @@ struct PlateServing: Sendable {
 
     func grams(_ key: String) -> Double? { foods.first { $0.food == key }?.grams }
 
+    /// Whether the note of the recipe still speaks of what is here. Many a note is about the bought chicken, and that may have been replaced.
+    func isAsWritten(_ book: Cookbook) -> Bool {
+        let recipe = book.dishes.first { $0.id == dish.id }?.foods ?? []
+        return recipe.allSatisfy { book.foods[$0.food]?.kind != .protein || grams($0.food) != nil }
+    }
+
     /// For this one meal of the plan.
     var tonight: MealPlan.Dish {
         .init(dish: dish.id, foods: foods, sides: sides.isEmpty ? nil : sides, way: way, hand: hand.isEmpty ? nil : hand, mine: true,
@@ -95,26 +101,21 @@ extension PlanTable {
         var from: String?
     }
 
-    /// The dish of this stop: the one with a photo first, then any other of this kitchen, then the next kitchens.
+    /// The dish of this stop, from the first kitchen that has one. Its main dinner comes first, then its second one for those who cannot
+    /// eat that, then any other dish with a photo, then the rest.
     func dish(at stop: Int, _ day: String, _ meal: String) -> Shown? {
         let goal = PlanGoal.goalOf(day, meal, facts), kind = kind(of: meal), around = Self.kitchensAround(plan.answers, book)
         let here = offered.filter { $0.stop == stop && Self.suits($0, kind) }
         for kitchens in around.chosen.map({ [$0] }) + [around.region, around.others] {
-            let found = here.filter { dish in kitchens.contains { isOf(dish, $0) } }
-            // Pure takes dishes from every kitchen, and its own four stand for it.
-            let own = Self.rather(found.filter { $0.photo != nil }) { kitchens.contains($0.kitchen) }
-            // A second photo of a stop ends in "v" and is for those who cannot eat the first.
-            let photos = Self.rather(own) { $0.photo?.hasSuffix("v") == false }, first = photos.isEmpty ? found : photos
-            guard let dish = first.count == 1 ? first[0] : best(of: first, goal) else { continue }
+            let ranks = Dictionary(grouping: here.filter { dish in kitchens.contains { isOf(dish, $0) } }) { dish in
+                // Pure takes dishes from every kitchen, but only its own dinners stand for it.
+                let main = kitchens.contains(dish.kitchen) ? "\(dish.kitchen)-\(stop)" : ""
+                return dish.photo.map { $0 == main ? 0 : $0 == main + "v" ? 1 : 2 } ?? 3
+            }
+            guard let first = ranks.min(by: { $0.key < $1.key })?.value, let dish = first.count == 1 ? first[0] : best(of: first, goal) else { continue }
             return Shown(dish: dish, from: kitchens.first == around.chosen.first ? nil : dish.kitchen)
         }
         return nil
-    }
-
-    /// Those that are better, or all while none is.
-    private static func rather(_ dishes: [Cookbook.Dish], _ isBetter: (Cookbook.Dish) -> Bool) -> [Cookbook.Dish] {
-        let better = dishes.filter(isBetter)
-        return better.isEmpty ? dishes : better
     }
 
     /// The best fit of a few likely ones. Weighing takes some milliseconds a dish, so the plain recipe sorts them first.
@@ -205,6 +206,14 @@ extension PlanTable {
             away -= min(1.5, often / 40)
             return (each, away)
         }.sorted { $0.away == $1.away ? PlanNumbers.inOrder($0.key, $1.key) : $0.away < $1.away }.prefix(5).map(\.key)
+    }
+}
+
+// shortcut: stands in for the function of this name that comes with the words of the cautions, and only knows broad beans.
+// It goes at that merge.
+extension Cookbook {
+    func cautions(of foods: [String]) -> [String] {
+        foods.contains { self.foods[$0]?.tags.contains("favism") == true } ? ["broad_beans"] : []
     }
 }
 
