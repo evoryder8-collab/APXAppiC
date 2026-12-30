@@ -101,6 +101,7 @@ const TEXTS = new Map(Object.entries({
   'Kartoffelchips, nur gesalzen': 'Pommes Chips, nur gesalzen',
   'Weiße Rübe': 'Räbe',
   'Weiße Rübe, gekocht': 'Räbe, gekocht',
+  'Weiße Rüben, eingelegt': 'Räben, eingelegt',
   'Schweizer Birnbrot': 'Birnbrot',
   'Coquillettes: kleine Nudeln mit Schinken, Erbsen und Käse': 'Coquillettes: kleine Hörnli mit Schinken, Erbsen und Käse',
   'Raclette mit Kartoffeln und eingelegten Gurken': 'Raclette mit Gschwellti und Essiggurken',
