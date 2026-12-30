@@ -7,8 +7,8 @@ enum PlanEater {
     private static let inTheMarinade = ["gluten", "milk", "soy", "mustard", "celery"]
     /// Cooked breast without a marinade, the first one the cookbook has.
     private static let plainBreast = ["chicken_breast_cooked", "turkey_roast"]
-    /// Here the usual recipe holds these itself, so they stay when the bought chicken goes.
-    private static let stays = ["peruvian-0": ["gluten", "soy", "celery", "mustard"], "WA132": ["celery"]]
+    /// Here the usual recipe holds these itself, so they stay when the bought chicken goes. By dish id in small letters.
+    private static let stays = ["peruvian-0": ["gluten", "soy", "celery", "mustard"], "wa132": ["celery"]]
     /// On a Pure plate olive oil takes the place of the refined seed oils.
     private static let refinedOils = ["oil", "sunflower_oil"]
     private static let savourySides = ["edamame", "tofu_smoked"]
@@ -27,7 +27,7 @@ enum PlanEater {
         if answers.leaveOut.contains(where: inTheMarinade.contains), dish.foods.contains(where: { boughtChicken.contains($0.food) }),
            let breast = plainBreast.first(where: { book.foods[$0] != nil }) {
             mine.foods = swapping(dish.foods, boughtChicken, for: breast)
-            let still = Set(mine.foods.flatMap { book.foods[$0.food]?.tags ?? [] } + (stays[dish.id] ?? []))
+            let still = Set(mine.foods.flatMap { book.foods[$0.food]?.tags ?? [] } + (stays[dish.id.lowercased()] ?? []))
             mine.contains = dish.contains.filter { still.contains($0) || !inTheMarinade.contains($0) }
         }
         if answers.kitchens.contains("pure") {

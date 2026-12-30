@@ -108,6 +108,15 @@ struct Cookbook: Sendable {
         let actions: [String: String]
         /// Singular, then plural.
         let units: [String: [String]]
+
+        /// These words, and those of another language where one is missing.
+        fileprivate func filled(from other: Words) -> Words {
+            func all<Value>(_ part: KeyPath<Words, [String: Value]>) -> [String: Value] {
+                other[keyPath: part].merging(self[keyPath: part]) { $1 }
+            }
+            return Words(foods: all(\.foods), dishes: all(\.dishes), how: all(\.how), kitchens: all(\.kitchens), regions: all(\.regions),
+                         tips: all(\.tips), actions: all(\.actions), units: all(\.units))
+        }
     }
 
     var foods: [String: Ingredient]
@@ -116,11 +125,30 @@ struct Cookbook: Sendable {
     /// By dish id, in cooking order.
     let steps: [String: [Step]]
 
-    /// Read once, on first use. Warm it off the main actor before a screen needs it.
+    /// Read once, on first use. That takes a moment, so a screen asks `open` first.
     static let shared = load()
 
+    /// The cookbook and its words in one language, read away from the main actor and kept. Call it early, so that both are
+    /// there when a screen needs them.
+    static func open(in language: AppLanguage) async -> (book: Cookbook, words: Words)? { await Reader.shared.open(language) }
+
+    private actor Reader {
+        static let shared = Reader()
+        private var kept: (language: AppLanguage, words: Words)?
+
+        func open(_ language: AppLanguage) -> (book: Cookbook, words: Words)? {
+            guard let book = Cookbook.shared else { return nil }
+            if let kept, kept.language == language { return (book, kept.words) }
+            guard let words = Cookbook.words(language) else { return nil }
+            kept = (language, words)
+            return (book, words)
+        }
+    }
+
+    /// English stands in for a name a language does not have yet, and German for Swiss German.
     static func words(_ language: AppLanguage) -> Words? {
-        read("names/\(language.rawValue)") ?? read("names/en")
+        let files = language == .swissGerman ? ["de-CH", "de", "en"] : language == .english ? ["en"] : [language.rawValue, "en"]
+        return files.compactMap { read("names/\($0)") }.reduce(nil) { (words: Words?, next: Words) in words?.filled(from: next) ?? next }
     }
 
     private static func load() -> Cookbook? {
