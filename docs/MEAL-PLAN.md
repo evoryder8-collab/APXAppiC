@@ -27,11 +27,11 @@ This is the reference for the iPhone app and the website. Both read the same fil
 | `shared/cookbook/dishes.json` | dishes with foods in grams for one portion and their allergens (`CookbookDish`) |
 | `shared/cookbook/steps.json` | dish id to its cooking steps (`CookbookStep[]`). A dish's `needs` follows from them |
 | `shared/cookbook/kitchens.json` | thirty kitchens and Pure, their region, light and what lies next to a dish |
-| `shared/cookbook/actions.json` | cooking actions: id to the appliance they need and whether they cook food through |
+| `shared/cookbook/actions.json` | cooking actions: id to the appliance they need, whether they cook food through, and which other appliance can do the same (`instead`) |
 | `shared/cookbook/names/<lang>.json` | names of foods, dishes, kitchens, regions, actions, units, `how`, tips, `cautions` |
 | `shared/cookbook/cases.json` | inputs and expected results, written by the TypeScript engine, checked by Swift |
 | `shared/guide/topics.json`, `shared/guide/<lang>.json` | the guide: order, chapter, reasons, then the words |
-| `public/meal-photos/` | dinners (`<kitchen>-<stop>.avif`, and `<kitchen>-<stop>v.avif` for whoever cannot eat the first), the plate |
+| `public/meal-photos/` | dinners (`<kitchen>-<stop>.avif`, and `<kitchen>-<stop>v.avif` for whoever cannot eat the first), the plate, the appliances (`tool-<appliance>.avif`) |
 | `src/lib/cookbook/` | types and engine of the website |
 | `ios/APEXNative/APEX/Core/Engine/MealPlan.swift`, `Cookbook.swift`, `Plan*.swift` | types and engine of the iPhone |
 
@@ -111,10 +111,25 @@ with any step of five hours and more, carries `ahead: true`, so the evening befo
 Every raw animal food must be in a step that cooks it through. The few dishes eaten raw carry `raw: true`, and the
 app says so. Foods that only need opening have no step of their own.
 
+## The tools at home
+
+Asked once, first thing in the setup (`answers.appliances`), and changed later under the plate. `inKitchen(dish, answers, book)` in
+`tools.ts` and `PlanTools.swift` turns every dish into the way this kitchen cooks it:
+- Another appliance does the work where `instead` names one: the step gets another action, minutes and degrees, and `madeWith`
+  says which stands in for which. The minutes on a card, `work` and `wait`, are always those of this way.
+- What no rule can know stands at the dish: `airFryer` for the oven dishes that fit into one basket, `stove` for a dish of the
+  microwave that needs other minutes in a pot.
+- A tool nothing stands in for lands in `missing`. Blenders have no stand-in. Meat, fish and egg are cooked through either way.
+
+A list the person looks through (`table.listed`) shows what can be cooked first, then what lacks one tool, then two; inside a group the
+order stays, and nothing is hidden. What the app chooses by itself (`table.offered`: the week, "Recommend me", cooking twice) never
+lacks a tool. A dish the person picked stands. On the screen a dish with `missing` has a yellow triangle on its photo and "Needs an oven" in words, and
+opens with "You said you have no oven". English says "Stove", the id is `hob`.
+
 ## Engine
 
 The names are the same in both languages; Swift puts them into enums `PlanPlate`, `PlanEater`, `PlanWeek`, `PlanDay`,
-`PlanShopping`. All functions are pure: they get the cookbook, the plan and facts as arguments and read no clock.
+`PlanShopping`, `PlanTools`. All functions are pure: they get the cookbook, the plan and facts as arguments and read no clock.
 
 **Plate** (`plate.ts`)
 - `totals(foods, book)`: kcal, protein, carbs, fat, salt, fibre, saturated, sugar.
@@ -177,10 +192,11 @@ The names are the same in both languages; Swift puts them into enums `PlanPlate`
 - `habit(history, meal)`: the same foods in this meal five days running, and the plan leaves that meal alone. The meal is
   empty in the plan; the screens show the person's usual there, with the line of `your_habit`.
 - `tonight(plan, day, meal, stop, ...)`: the nearest dish at another stop: same kitchen, same main protein if possible.
-- `alternatives(plan, day, meal, ...)`: dishes to swap to, the best fit first.
+- `alternatives(plan, day, meal, ...)`: dishes to swap to, the best fit first, and those that lack a tool at the end.
 
 **What a person changes.** The same on both platforms, whatever the screen looks like:
-- Slider, kitchens, diet, leave-outs, appliances, guests: `clearPlan`, then `fillPlan`. `fillPlan` alone only fills empty meals.
+- Slider, kitchens, diet, leave-outs, one appliance less: `clearPlan`, then `fillPlan`. `fillPlan` alone only fills empty meals.
+- One appliance more, or someone else at dinner: the week stays as it is.
 - Only the way, tailored or original: the same dishes, weighed again. No new week.
 - Another food in a dish ("I don't have sardines"): the meal remembers it in `instead`, old food to new food. From then on the
   new food is part of the dish. A bigger lunch, a new target or the other way weigh it like any other; the old one never returns.
@@ -227,14 +243,15 @@ Answers to the safety question (pregnant or breastfeeding, insulin, kidney disea
 
 1. **Door.** A card on the Simple page and on the Advanced nutrition page. "Your day is 2,150 kcal with 150 g protein.
    Let's make it easy to eat." Under it: "Part of the paid plan. Free during the beta."
-2. **What you eat.** Diet and what to leave out.
-3. **Safety.** "Does any of this apply to you?" None is one tap.
-4. **Who else eats?** "Just me" is chosen.
-5. **The plate.** Slider with four stops, kitchens, one plate that changes, "Recommend me". Two lines: the score with the minutes, which
+2. **Your kitchen.** Eight appliances with a photo, the five usual ones ticked, or those of the plan before. One button: "That's my kitchen".
+3. **What you eat.** Diet and what to leave out.
+4. **Safety.** "Does any of this apply to you?" None is one tap.
+5. **Who else eats?** "Just me" is chosen.
+6. **The plate.** Slider with four stops, kitchens, one plate that changes, "Recommend me". Two lines: the score with the minutes, which
    moves; "For you, goal tailored", which does not. Ingredients, more dishes, tips, own kitchen equipment.
-6. **Ready.** The next meal first, then the cards: each meal with its numbers, where to find it, the whole week, swap
+7. **Ready.** The next meal first, then the cards: each meal with its numbers, where to find it, the whole week, swap
    anything, and what the plan does by itself.
-7. **The week.** All days, swap, shopping list, guide.
+8. **The week.** All days, swap, shopping list, guide.
 
 From then on the plan is a third basis of the usual meal: Next card, meal page, reminder, widget, Watch and Siri log it
 with one tap. At the top of the Predefined List stands "From your plan". A habit formed after the plan began comes

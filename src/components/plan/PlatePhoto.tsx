@@ -59,7 +59,7 @@ export function PlatePhoto({ dish, photo, title, lacks, small, lines, near, stop
           </motion.ul>
         )}
       </AnimatePresence>
-      {lacks && <ToolSign />}
+      {lacks && shows && <ToolSign />}
     </div>
     <AnimatePresence>
       {isGone && small && (

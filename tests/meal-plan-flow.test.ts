@@ -64,6 +64,8 @@ test('new answers fill the days again, but not what was chosen or is over, and o
   assert.equal(quick.days[day].dinner!.dish, mine.days[day].dinner!.dish)
   const guest = { id: 'g', name: '', sex: 'female' as const, kg: 60, goal: 'maintain' as const, level: 'light' }
   assert.deepEqual(flow.answered(mine, { guests: [guest] }, today, facts, book).days, mine.days)
+  const more = flow.answered(mine, { appliances: [...mine.answers.appliances, 'grill'] }, today, facts, book)
+  assert.deepEqual([more.days, more.answers.appliances.at(-1)], [mine.days, 'grill'], 'one tool more takes nothing away')
   const original = flow.answered(mine, { way: 'original' }, today, facts, book)
   for (const later of flow.daysAhead(mine, day)) assert.deepEqual(Object.values(original.days[later]).map(({ dish, way }) => [dish, way]), Object.values(mine.days[later]).map(({ dish }) => [dish, 'original']))
 })

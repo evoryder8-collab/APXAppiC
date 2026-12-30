@@ -1,3 +1,4 @@
+import type { SyntheticEvent } from 'react'
 import { photoAddress } from '../../lib/cookbook/load'
 import { lacks } from '../../lib/cookbook/tools'
 import { APPLIANCES, type Appliance, type CookbookDish } from '../../lib/cookbook/types'
@@ -8,12 +9,15 @@ import type { PlateWords } from './words'
 
 type Cooked = Pick<CookbookDish, 'missing' | 'madeWith'> | undefined
 
+/** Without a connection the empty plate or the dark tile stays, never the frame of a broken picture. */
+const stayAway = (event: SyntheticEvent<HTMLImageElement>) => { event.currentTarget.hidden = true }
+
 export function ToolTiles({ words, has, onChange }: { words: PlateWords; has: Appliance[]; onChange: (has: Appliance[]) => void }) {
   return (
     <div className="tools" role="group" aria-label={words.equipmentTitle}>
       {APPLIANCES.map((tool) => (
         <button key={tool} type="button" aria-pressed={has.includes(tool)} onClick={() => onChange(APPLIANCES.filter((each) => (each === tool) !== has.includes(each)))}>
-          <img src={photoAddress(`tool-${tool}.avif`)} alt="" draggable={false} />
+          <img src={photoAddress(`tool-${tool}.avif`)} alt="" draggable={false} onError={stayAway} />
           <b>{words.appliances[tool]}</b>
           <i aria-hidden><svg viewBox="0 0 16 16"><path d="m2.6 8.6 3.6 3.6 7.2-8" /></svg></i>
         </button>
@@ -50,8 +54,8 @@ export function ToolLine({ dish, words, sign, onOpen }: { dish: Cooked; words: P
 /** The whole dish, small. One without a photo leaves its plate empty. */
 export const SmallPlate = ({ dish }: { dish: Pick<CookbookDish, 'photo' | 'missing'> | undefined }) => (
   <span className="small-plate" aria-hidden>
-    <img src={photoAddress('plate.webp')} alt="" />
-    {dish?.photo && <img src={photoAddress(`${dish.photo}.avif`)} alt="" loading="lazy" decoding="async" />}
+    <img src={photoAddress('plate.webp')} alt="" onError={stayAway} />
+    {dish?.photo && <img key={dish.photo} src={photoAddress(`${dish.photo}.avif`)} alt="" loading="lazy" decoding="async" onError={stayAway} />}
     {dish?.missing && <ToolSign />}
   </span>
 )

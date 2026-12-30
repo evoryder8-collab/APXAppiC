@@ -42,6 +42,12 @@ test('the minutes a card shows are those of the way it is cooked', () => {
   assert.equal(basket.wait, chicken.wait - 8)
 })
 
+test('the example in the guide is true', () => {
+  const bass = inKitchen(dish('TR131'), { appliances: ['hob', 'microwave', 'air_fryer'] }, book)
+  assert.deepEqual([bass.steps!.find(([action]) => action === 'air_fry')!.slice(2), book.steps.TR131.find(([action]) => action === 'bake')!.slice(2)], [[13, 180], [16, 200]])
+  assert.match(read('../guide/en').topics.your_tools.example, /Sea bass then takes 13 minutes at 180 degrees, not 16 at 200/)
+})
+
 test('a list shows first what can be cooked, then what lacks one tool, then two, and hides nothing', () => {
   for (const stop of [0, 1, 2, 3] as Stop[]) for (const kitchen of ['italian', 'british', 'indian']) {
     const all = moreAt(setTable(planFor({ kitchens: [kitchen] }), facts, book), stop, ''), some = moreAt(setTable(planFor({ kitchens: [kitchen], appliances: ['hob', 'kettle'] }), facts, book), stop, '')
