@@ -118,9 +118,15 @@ export function Plate({ kit, plan, facts, wants, day, meal, find, onAnswers, onA
   const [before, who, after] = words.eats[eats]
   const reasons = [
     ...(picked?.because ?? []), ...(!picked && usual?.from ? [{ kind: 'second_kitchen', kitchen: usual.from } as const] : []),
-    ...(planned && dish?.id !== planned.dish.dish ? [{ kind: 'tonight_only' } as const] : planned?.dish.why ?? []),
+    ...(planned && dish?.id === planned.dish.dish ? planned.dish.why ?? [] : []),
   ].flatMap((reason) => kit.reason(reason) ?? [])
+  if (picked && picked.dish.stop !== stop) reasons.push({ topic: 'recommend_me', text: words.otherStop(words.stops[stop], words.stops[picked.dish.stop]) })
 
+  const isOther = planned && eats === 'self' && dish?.id !== planned.dish.dish
+  const recommendMe = (
+    <button type="button" className={planned ? 'quiet-link' : 'main-button quiet'} aria-haspopup={hasMoods && !picked ? 'dialog' : undefined}
+      onClick={() => picked && !noneLeft ? pick(picked.mood, picked.seen) : askMood()}>{picked && !noneLeft ? words.another : words.recommend}</button>
+  )
   const takeTonight = (next: PlannedDish) => {
     navigator.vibrate?.([10, 40, 14])
     planned?.onChange(next)
@@ -143,20 +149,20 @@ export function Plate({ kit, plan, facts, wants, day, meal, find, onAnswers, onA
               <h1 data-size={title.length > 58 ? 'long' : title.length > 30 ? 'middle' : 'short'}>{title}</h1>
               {native && native.toLocaleLowerCase() !== title.toLocaleLowerCase() && <p className="native">{native}</p>}
               {dish && serving && <p className="dish-facts">{factsLine(dish, serving.totals, words)}</p>}
+              {reasons.map((reason) => <ReasonLine key={reason.topic} {...reason} onOpen={onReason} />)}
             </motion.div>
           </AnimatePresence>
+          {noneLeft && <p className="reason">{words.noneLeft}</p>}
         </div>
-        {reasons.map((reason) => <ReasonLine key={reason.topic} {...reason} onOpen={onReason} />)}
-        {picked && picked.dish.stop !== stop && <ReasonLine topic="recommend_me" text={words.otherStop(words.stops[stop], words.stops[picked.dish.stop])} onOpen={onReason} />}
-        {noneLeft && <p className="reason" role="status">{words.noneLeft}</p>}
         <div className="dish-ends">
-          <button type="button" className="main-button" aria-haspopup="dialog" disabled={!dish} onClick={() => serving && setOpen({ start: serving, meal })}>{words.ingredients}</button>
-          {picked && !noneLeft
-            ? <button type="button" className="main-button quiet" onClick={() => pick(picked.mood, picked.seen)}>{words.another}</button>
-            : <button type="button" className="main-button quiet" aria-haspopup={hasMoods ? 'dialog' : undefined} onClick={askMood}>{words.recommend}</button>}
+          {isOther && serving && <button type="button" className="main-button" onClick={() => takeTonight(forTonight(serving))}>{words.tonight}</button>}
+          <button type="button" className={isOther ? 'main-button quiet' : 'main-button'} aria-haspopup="dialog" disabled={!dish} onClick={() => serving && setOpen({ start: serving, meal })}>{words.ingredients}</button>
+          {!planned && recommendMe}
         </div>
-        {planned && serving && eats === 'self' && dish?.id !== planned.dish.dish && <button type="button" className="main-button" onClick={() => takeTonight(forTonight(serving))}>{words.tonight}</button>}
-        {more.length > 0 && <button type="button" className="quiet-link more" aria-haspopup="dialog" onClick={() => setSheet('dishes')}>{words.more(more.length, stop)}<ChevronRightIcon className="link-arrow" /></button>}
+        <div className="dish-links">
+          {planned && recommendMe}
+          {more.length > 0 && <button type="button" className="quiet-link" aria-haspopup="dialog" onClick={() => setSheet('dishes')}>{words.more(more.length, stop)}<ChevronRightIcon className="link-arrow" /></button>}
+        </div>
       </section>
       <section className="plate-side">
         <div className="glassy">

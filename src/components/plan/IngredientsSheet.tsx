@@ -99,7 +99,7 @@ export function IngredientsSheet({ kit, words, table, start, day, meal, eats, gu
         <>
           {failed && <p className="failed" role="alert">{words.notSaved}</p>}
           {eats !== 'guest' && (
-            <button type="button" className="main-button" disabled={busy} onClick={() => isAdded ? void save(onTakeOut) : void add()}>
+            <button type="button" className={isAdded ? 'main-button quiet' : 'main-button'} disabled={busy} onClick={() => isAdded ? void save(onTakeOut) : void add()}>
               {isAdded ? words.takeOut[meal] : now.pot ? words.addShare(meal) : words.add(now.foods.length, meal)}
             </button>
           )}

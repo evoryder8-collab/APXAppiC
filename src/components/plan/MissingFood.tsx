@@ -52,7 +52,7 @@ export function MissingFood({ name, suggested, words, kit, find, close, onTake, 
       <p className="hint" role="status">{unknown ? words.unknownCode : searching ? words.searching : found && !found.length ? words.nothing : ''}</p>
       {found?.length ? (
         <ul className="rows">
-          {found.map((row) => <li key={row.id}><button type="button" onClick={() => onTake(row)}><b>{displayFoodName(row, kit.language)}{row.brand ? `, ${row.brand}` : ''}</b>{per(row.kcal_100!, row.protein_100!)}</button></li>)}
+          {found.map((row) => <li key={row.id}><button type="button" onClick={() => onTake(row)}><b>{[displayFoodName(row, kit.language), row.brand].filter((each, index, [title]) => each && !(index && title!.includes(each))).join(', ')}</b>{per(row.kcal_100!, row.protein_100!)}</button></li>)}
         </ul>
       ) : suggested.length > 0 && asked.length < 2 && (
         <>

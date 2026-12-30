@@ -9,6 +9,7 @@ export function PlanSheet({ title, kicker, close, back, onClose, children, foote
   useLayoutEffect(() => {
     const dialog = sheet.current!
     dialog.showModal()
+    dialog.querySelector('h2')!.focus() // a screen reader starts with what this is, not with the way out
     // Closed before it leaves the page, the browser gives the focus back to the button that opened it.
     return () => dialog.close()
   }, [])
@@ -25,7 +26,7 @@ export function PlanSheet({ title, kicker, close, back, onClose, children, foote
           {!back && kicker && <p className="kicker">{kicker}</p>}
         </div>
         {back && kicker && <p className="kicker">{kicker}</p>}
-        <h2 id={id} tabIndex={-1} autoFocus>{title}</h2>
+        <h2 id={id} tabIndex={-1}>{title}</h2>
         {children}
       </div>
       {footer && <div className="sheet-ends">{footer}</div>}

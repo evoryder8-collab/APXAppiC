@@ -3,7 +3,7 @@
 .plate-room {
   --soft: #b4bcc9; --line: rgba(255, 255, 255, .14); --tint: color-mix(in oklab, var(--a) 72%, white); --go: linear-gradient(120deg, var(--a), var(--b));
   position: relative; z-index: 1; width: min(100%, 440px); margin: -18px auto 0; color: #f4f6fa; font-size: 15px; line-height: 1.36;
-  -webkit-tap-highlight-color: transparent;
+  color-scheme: dark; -webkit-tap-highlight-color: transparent;
 
   button { cursor: pointer; transition: color .2s, scale .15s; }
   button:active { scale: .97; }
@@ -14,7 +14,7 @@
 
 .plate-night { position: fixed; inset: 0; z-index: -1; background: #0a0c11; }
 .plate-light {
-  position: absolute; inset: 0; transition: opacity .8s;
+  position: absolute; inset: 0;
   background: linear-gradient(152deg, color-mix(in oklab, var(--a) 62%, transparent) 0%, color-mix(in oklab, var(--b) 36%, transparent) 34%, transparent 68%);
 }
 .plate-night { &::after { content: ''; position: absolute; inset: 0; background: #0a0c11; opacity: calc(1 - var(--warm)); transition: opacity .8s; } }
@@ -39,7 +39,7 @@ main:has(.plate-room) { overflow-x: clip; }
 .plate-lines li:last-child { border: 0; }
 .plate-lines b { flex: none; background: var(--go); background-clip: text; color: transparent; font-weight: 720; font-variant-numeric: tabular-nums; }
 
-.dish { position: relative; z-index: 1; min-height: 121px; margin-top: 8px; text-align: center; }
+.dish { position: relative; z-index: 1; min-height: 126px; margin-top: 8px; text-align: center; }
 .dish h1 { font-weight: 700; letter-spacing: -.022em; text-wrap: balance; font-size: 25px; line-height: 29px; }
 .dish h1[data-size=middle] { font-size: 22px; line-height: 26px; }
 .dish h1[data-size=long] { font-size: 17.5px; line-height: 21px; }
@@ -51,12 +51,11 @@ main:has(.plate-room) { overflow-x: clip; }
 .main-button { min-height: 44px; padding: 0 20px; border: 1px solid rgba(255, 255, 255, .55); border-radius: 22px; background: var(--go); box-shadow: 0 8px 26px color-mix(in oklab, var(--b) 36%, transparent); color: #0d0f13; font-size: 15.5px; font-weight: 660; }
 .main-button.quiet { background: rgba(255, 255, 255, .1); border-color: rgba(255, 255, 255, .2); border-top-color: rgba(255, 255, 255, .42); box-shadow: none; color: #f4f6fa; }
 .main-button:disabled { opacity: .55; }
-.plate-side > .main-button { display: block; margin: 10px auto 0; }
-.quiet-link { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 44px; padding: 0 10px; color: var(--tint); font-size: 14px; font-weight: 620; }
-.quiet-link.more { margin: -3px auto -6px; }
+.quiet-link { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 44px; padding: 0 10px; color: var(--tint); font-size: 14px; font-weight: 620; text-wrap: balance; }
+.dish-links { display: flex; justify-content: center; gap: 0 8px; margin: -3px 0 -6px; }
 .link-arrow { flex: none; width: 15px; height: 15px; }
-.reason { display: block; position: relative; z-index: 1; max-width: 42ch; margin: 6px auto 0 !important; color: #dfe4ec; font-size: 13.5px; text-align: center; text-wrap: balance; }
-button.reason { min-height: 44px; }
+.reason { display: block; position: relative; z-index: 1; max-width: 42ch; margin: 4px auto 0 !important; color: #dfe4ec; font-size: 13.5px; text-align: center; text-wrap: balance; }
+button.reason::after { content: ''; position: absolute; inset: -13px 0; }
 .reason-more { display: inline; width: 13px; height: 13px; margin-left: 2px; vertical-align: -2px; }
 
 /* the slider */
@@ -143,9 +142,10 @@ html:has(.plan-sheet[open]) { overflow: hidden; }
 .plan-sheet .reason { margin-left: 0 !important; text-align: left; text-wrap: pretty; }
 
 .foods, .rows, .steps { margin: 0; padding: 0; list-style: none; }
-.food { display: grid; grid-template-columns: 1fr auto; column-gap: 10px; align-items: center; min-height: 58px; padding: 7px 0; border-bottom: 1px solid var(--line); }
+.food { position: relative; display: grid; grid-template-columns: 1fr auto; column-gap: 10px; align-items: center; min-height: 58px; padding: 7px 0; border-bottom: 1px solid var(--line); }
 .food > :is(b, .food-name) { font-size: 16px; font-weight: 600; line-height: 1.25; text-align: left; }
 .food > .food-name { align-self: end; }
+.food-name::after { content: ''; position: absolute; inset: 0 158px 0 0; }
 .food > span { grid-column: 1; align-self: start; color: var(--soft); font-size: 13.5px; }
 .food > :is(output, .stepper) { grid-area: 1 / 2 / 3; }
 .food > .reason { grid-column: 1 / -1; }

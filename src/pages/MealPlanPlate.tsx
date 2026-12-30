@@ -104,7 +104,7 @@ export function MealPlanPlate() {
 function Waiting({ title, text, children }: { title: string; text?: string; children?: React.ReactNode }) {
   return (
     <div className="plate-room plate-waiting" data-no-translate role="status">
-      <div className="plate-night" aria-hidden />
+      <div className="plate-night" aria-hidden><div className="plate-light" /></div>
       <h1>{title}</h1>
       {text && <p>{text}</p>}
       {children}

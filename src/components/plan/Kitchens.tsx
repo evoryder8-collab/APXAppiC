@@ -14,10 +14,10 @@ export function Kitchens({ kitchens, chosen, onChoose, names, words }: {
   const here = kitchens.filter((each) => each.region === region)
   const open = (next: string) => {
     setRegion(next)
-    if (!adding && !chosen.some((id) => regionOf(id) === next)) onChoose([kitchens.find((each) => each.region === next)!.id])
+    if ((!adding || next === PURE) && !chosen.some((id) => regionOf(id) === next)) onChoose([kitchens.find((each) => each.region === next)!.id])
   }
   const tap = (id: string) => {
-    if (id === PURE || chosen[0] === PURE) return onChoose([id]) // Pure stands alone
+    if (chosen[0] === PURE) return onChoose([id]) // Pure stands alone
     if (adding) return onChoose(chosen.includes(id) ? chosen.length > 1 ? chosen.filter((each) => each !== id) : chosen : [...chosen, id])
     onChoose([id, ...(chosen.includes(id) ? chosen : chosen.slice(1)).filter((each) => each !== id)])
   }
@@ -26,13 +26,15 @@ export function Kitchens({ kitchens, chosen, onChoose, names, words }: {
       <div className="regions" role="group" aria-label={words.regions}>
         {regions.map((each) => <button key={each} type="button" aria-pressed={each === region} onClick={() => open(each)}>{names.regions[each] ?? each}</button>)}
       </div>
-      <div className="chips" role="group" aria-label={words.kitchens}>
-        {here.map(({ id }) => (
-          <button key={id} type="button" aria-pressed={chosen.includes(id)} onClick={() => tap(id)}>
-            {chosen.length > 1 && chosen.includes(id) && <i>{chosen.indexOf(id) + 1}</i>}{names.kitchens[id] ?? id}
-          </button>
-        ))}
-      </div>
+      {region !== PURE && (
+        <div className="chips" role="group" aria-label={words.kitchens}>
+          {here.map(({ id }) => (
+            <button key={id} type="button" aria-pressed={chosen.includes(id)} onClick={() => tap(id)}>
+              {chosen.length > 1 && chosen.includes(id) && <i>{chosen.indexOf(id) + 1}</i>}{names.kitchens[id] ?? id}
+            </button>
+          ))}
+        </div>
+      )}
       {chosen[0] !== PURE && (
         <p className="kitchens-more">
           <span>{adding ? words.adding : chosen.length > 1 ? words.firstCounts(chosen.map((id) => names.kitchens[id] ?? id)) : null}</span>

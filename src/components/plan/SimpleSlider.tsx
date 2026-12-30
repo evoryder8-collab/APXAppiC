@@ -56,7 +56,7 @@ export function SimpleSlider({ stop, onStop, words }: { stop: Stop; onStop: (sto
     <>
       <label htmlFor={id} className="ask">{words.simple}</label>
       <div ref={rail} className="rail">
-        <input ref={input} id={id} type="range" min={0} max={3} step={0.01} aria-valuetext={words.stops[stop]}
+        <input ref={input} id={id} type="range" min={0} max={3} step={0.01} aria-valuetext={`${words.stops[stop]}, ${words.than[stop]}`}
           onPointerDown={() => { held.current = true }}
           onInput={(event) => {
             const at = Number(event.currentTarget.value)
