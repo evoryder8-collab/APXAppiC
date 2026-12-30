@@ -57,8 +57,6 @@ export type CookbookDish = {
   rennet?: boolean
   broadBeans?: boolean
   alcohol?: boolean
-  /** In cooking order. The words of an action stand in names/<lang>.json. */
-  steps?: [action: string, foods: string[], minutes?: number, degrees?: number][]
   needs?: Appliance[]
   /** Meant to be eaten raw: ceviche, sashimi, tartare. */
   raw?: boolean
@@ -82,10 +80,15 @@ export type CookbookWords = {
   units: Record<string, [one: string, many: string]>
 }
 
+/** The words of an action stand in names/<lang>.json. */
+export type CookbookStep = [action: string, foods: string[], minutes?: number | null, degrees?: number]
+
 export type Cookbook = {
   foods: Record<string, CookbookFood>
   dishes: CookbookDish[]
   kitchens: CookbookKitchen[]
+  /** By dish id, in cooking order. */
+  steps: Record<string, CookbookStep[]>
 }
 
 export type CookbookKitchen = { id: string; region: string; light: [string, string]; sides: string[] }

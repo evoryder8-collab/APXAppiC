@@ -57,8 +57,6 @@ struct Cookbook: Sendable {
         let rennet: Bool?
         let broadBeans: Bool?
         let alcohol: Bool?
-        /// In cooking order. The words of an action stand in names/<lang>.json.
-        let steps: [Step]?
         let needs: [String]?
         /// Meant to be eaten raw: ceviche, sashimi, tartare.
         let raw: Bool?
@@ -70,7 +68,7 @@ struct Cookbook: Sendable {
         let note: String?
     }
 
-    /// `[action, foods, minutes?, degrees?]` in the file.
+    /// `[action, foods, minutes?, degrees?]` in the file. The words of an action stand in names/<lang>.json.
     struct Step: Decodable, Sendable {
         let action: String
         let foods: [String]
@@ -109,6 +107,8 @@ struct Cookbook: Sendable {
     let foods: [String: Ingredient]
     let dishes: [Dish]
     let kitchens: [Kitchen]
+    /// By dish id, in cooking order.
+    let steps: [String: [Step]]
 
     /// Read once, on first use. Warm it off the main actor before a screen needs it.
     static let shared = load()
@@ -119,8 +119,8 @@ struct Cookbook: Sendable {
 
     private static func load() -> Cookbook? {
         guard let foods: [String: Ingredient] = read("foods"), let dishes: [Dish] = read("dishes"),
-              let kitchens: [Kitchen] = read("kitchens") else { return nil }
-        return Cookbook(foods: foods, dishes: dishes, kitchens: kitchens)
+              let kitchens: [Kitchen] = read("kitchens"), let steps: [String: [Step]] = read("steps") else { return nil }
+        return Cookbook(foods: foods, dishes: dishes, kitchens: kitchens, steps: steps)
     }
 
     private static func read<Value: Decodable>(_ name: String) -> Value? {

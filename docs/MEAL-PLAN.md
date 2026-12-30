@@ -21,7 +21,8 @@ This is the reference for the iPhone app and the website. Both read the same fil
 | File | What |
 |---|---|
 | `shared/cookbook/foods.json` | food key to values per 100 g, unit, tags, pack, source (type `CookbookFood`) |
-| `shared/cookbook/dishes.json` | dishes with foods in grams for one portion, allergens, steps (`CookbookDish`) |
+| `shared/cookbook/dishes.json` | dishes with foods in grams for one portion and their allergens (`CookbookDish`) |
+| `shared/cookbook/steps.json` | dish id to its cooking steps (`CookbookStep[]`), joined from `tools/cookbook/steps/<kitchen>.json` |
 | `shared/cookbook/kitchens.json` | thirty kitchens, their region, light and what lies next to a dish |
 | `shared/cookbook/actions.json` | cooking actions: id to the appliance they need and whether they cook food through |
 | `shared/cookbook/names/<lang>.json` | names of foods, dishes, kitchens, regions, actions, units, `how`, tips |
@@ -34,9 +35,19 @@ This is the reference for the iPhone app and the website. Both read the same fil
 App languages: en, de, de-CH, es, it, ja, pt, ro, th. The website has en, ro, th. `de-CH` is `de` with "ss" for
 "ß" and Swiss words where they differ. Portuguese is European.
 
+## Tags of a food
+
+Allergens: `gluten crustacean egg fish peanut soy milk nuts celery mustard sesame sulphite lupin mollusc`. What it is:
+`meat beef pork fish veg fruit honey alcohol rennet favism`. For the limits: `red` (beef, pork, lamb, goat, veal), `processed`
+(ham, sausage, salami, dried meat, sliced turkey), `whole` (whole grain), `oily` (oily fish), `sweet` (its sugar is added or free
+sugar), `ultra` (highly processed). `veg` and `fruit` count towards the 400 g; potatoes, pulses and juice do not.
+
+`pack`: grams the shop sells and the days it keeps once open, only for foods bought in a pack that is often left half full:
+tins, yoghurt, cheese, cream, coconut milk, fresh herbs, a cabbage. Not for rice, oil, spices.
+
 ## Cooking steps
 
-`steps: [action, foods, minutes?, degrees?][]` on every dish, in cooking order, at most seven. An action is one of
+`[action, foods, minutes?, degrees?][]` for every dish, in cooking order, at most seven. An action is one of
 `actions.json`; its words are translated once, so the steps work in every language. Shown as "Couscous, dry: cover
 with boiling water, lid on, 5 min". A dish's `needs` follows from its actions.
 
