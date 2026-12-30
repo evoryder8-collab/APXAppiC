@@ -20,11 +20,12 @@ function once<T>(key: string, read: () => Promise<T>): Promise<T> {
 }
 
 export const loadCookbook = (): Promise<Cookbook> => once('book', async () => {
-  const [foods, dishes, kitchens, steps] = await Promise.all([
+  const [foods, dishes, kitchens, steps, actions] = await Promise.all([
     import('../../../shared/cookbook/foods.json'), import('../../../shared/cookbook/dishes.json'),
     import('../../../shared/cookbook/kitchens.json'), import('../../../shared/cookbook/steps.json'),
+    import('../../../shared/cookbook/actions.json'),
   ])
-  return { foods: foods.default, dishes: dishes.default, kitchens: kitchens.default, steps: steps.default } as unknown as Cookbook
+  return { foods: foods.default, dishes: dishes.default, kitchens: kitchens.default, steps: steps.default, actions: actions.default } as unknown as Cookbook
 })
 
 type Files = Record<string, () => Promise<unknown>>

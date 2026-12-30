@@ -5,7 +5,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { alternatives, bend, recommend, tonight } from '../../src/lib/cookbook/day.ts'
-import { canCook, dishFor, isPure, keeps, mayEat, sidesFor } from '../../src/lib/cookbook/eater.ts'
+import { dishFor, isPure, keeps, mayEat, sidesFor } from '../../src/lib/cookbook/eater.ts'
 import { goalOf, mealGoal, stillToCome } from '../../src/lib/cookbook/goal.ts'
 import { habit, learnHand, learnSwaps } from '../../src/lib/cookbook/learn.ts'
 import { brokenWeek, countPlate, helpsFor } from '../../src/lib/cookbook/limits.ts'
@@ -13,19 +13,20 @@ import { addDays, daysBetween, dice, inOrder, round } from '../../src/lib/cookbo
 import { measure, replaceFood, servePlate, sharePlate, totals, verdict } from '../../src/lib/cookbook/plate.ts'
 import { openPacks, shoppingList } from '../../src/lib/cookbook/shopping.ts'
 import { putInstead, setTable, swappedAway, takeOff, weighAgain } from '../../src/lib/cookbook/table.ts'
+import { inKitchen, lacks } from '../../src/lib/cookbook/tools.ts'
 import { clearPlan, dayMinutes, fillPlan } from '../../src/lib/cookbook/week.ts'
 import { mealsOf, newPlan } from './people.mjs'
 
 const file = new URL('../../shared/cookbook/cases.json', import.meta.url)
 const read = (name) => JSON.parse(readFileSync(new URL(`../../shared/cookbook/${name}.json`, import.meta.url)))
-const shared = { foods: read('foods'), dishes: read('dishes'), kitchens: read('kitchens'), steps: {} }
+const shared = { foods: read('foods'), dishes: read('dishes'), kitchens: read('kitchens'), steps: read('steps'), actions: read('actions') }
 
 /** A book of a case is the shared cookbook with a few things set. `only` keeps nothing but these dishes. */
 export function bookOf({ foods = {}, dishes = {}, kitchens = [], only } = {}) {
   return {
     foods: { ...shared.foods, ...Object.fromEntries(Object.entries(foods).map(([key, set]) => [key, { ...shared.foods[key], ...set }])) },
     dishes: shared.dishes.filter(({ id }) => !only || only.includes(id)).map((dish) => ({ ...dish, ...dishes[dish.id] })),
-    kitchens: [...kitchens, ...shared.kitchens.filter(({ id }) => !kitchens.some((each) => each.id === id))], steps: {},
+    kitchens: [...kitchens, ...shared.kitchens.filter(({ id }) => !kitchens.some((each) => each.id === id))], steps: shared.steps, actions: shared.actions,
   }
 }
 
@@ -47,7 +48,19 @@ export const CALLS = {
   dishFor: ({ dish, answers }, { book, find }) => { const { foods, contains, instead } = dishFor(find(dish), answers, book); return { foods, contains, instead } },
   isPure: ({ dishes }, { book, find }) => dishes.map((id) => isPure(find(id), book)),
   mayEat: ({ dishes, answers, hidden }, { book, find }) => dishes.map((id) => mayEat(dishFor(find(id), answers, book), answers, new Set(hidden), book)),
-  canCook: ({ dishes, answers }, { find }) => dishes.map((id) => canCook(find(id), answers)),
+  inKitchen: ({ dishes, answers }, { book, find }) => dishes.map((id) => {
+    const { missing, madeWith, steps, work, wait } = inKitchen(find(id), answers, book)
+    return { missing, madeWith, steps, work, wait }
+  }),
+  /** The whole cookbook in one kitchen, so that no dish can differ on the iPhone. */
+  allInKitchen: ({ appliances }, { book }) => {
+    const all = book.dishes.map((dish) => inKitchen(dish, { appliances }, book)), sum = (of) => all.reduce((total, dish) => total + of(dish), 0), actions = {}
+    for (const [action] of all.flatMap(({ steps = [] }) => steps)) actions[action] = (actions[action] ?? 0) + 1
+    return {
+      canCook: all.filter((dish) => !lacks(dish)).length, missing: sum(lacks), work: sum((dish) => dish.work), wait: sum((dish) => dish.wait), actions,
+      minutes: sum(({ steps = [] }) => steps.reduce((total, [, , minutes, degrees]) => total + (minutes ?? 0) + (degrees ?? 0), 0)),
+    }
+  },
   sidesFor: ({ dish, answers, hidden }, { book, find }) => sidesFor(dishFor(find(dish), answers, book), answers, new Set(hidden), book),
   /** The warnings of a dish, and again after every swap. */
   cautions: ({ dish, swaps }, { book, find }) => {
@@ -160,10 +173,19 @@ function questions() {
   ask('several allergens left out at once', 'mayEat', { dishes: some, answers: who({ leaveOut: ['gluten', 'milk', 'soy', 'mustard'] }), hidden: [] })
   ask('no lupin for someone who leaves out peanut', 'mayEat', { dishes: ['PE186', 'PE105', 'LB20', 'ME06'], answers: who({ leaveOut: ['peanut'] }), hidden: [] })
   ask('a hidden food', 'mayEat', { dishes: some, answers: who(), hidden: ['tomato'] })
-  ask('a dish that needs an oven', 'canCook', { dishes: ['ME06', 'TH08'], answers: { appliances: ['kettle', 'hob'] } }, 'oven')
-  ask('a hot pan does what a grill does, a microwave does not', 'canCook', { dishes: ['PU043'], answers: { appliances: ['kettle', 'microwave', 'hob'] } })
-  ask('nothing hot enough to grill', 'canCook', { dishes: ['PU043'], answers: { appliances: ['kettle', 'microwave'] } })
-  books.oven = { dishes: { ME06: { needs: ['kettle'] }, TH08: { needs: ['hob', 'oven'] } } }
+  const kitchen = (name, dishes, ...appliances) => ask(name, 'inKitchen', { dishes, answers: { appliances } })
+  kitchen('every tool at home changes nothing', ['US136', 'PU072'], 'blender', 'grill', 'hob', 'microwave', 'oven')
+  kitchen('no microwave: the stove, peas in a pot of their own', ['US136', 'FR16', 'KR182', 'PH306', 'GB120', 'RO28', 'PH104', 'US101'], 'hob', 'kettle')
+  kitchen('no oven: the air fryer for pieces, not for a casserole', ['US205', 'IN145', 'PU149', 'IT20', 'MA156'], 'air_fryer', 'blender', 'hob', 'kettle', 'microwave')
+  kitchen('no kettle: a pot, or the microwave', ['VB05', 'PU043'], 'grill', 'microwave')
+  kitchen('no kettle: the pot comes first', ['VB05'], 'hob', 'microwave')
+  kitchen('a hot pan does what a grill does, then the oven', ['PU043'], 'hob', 'kettle', 'microwave', 'oven')
+  kitchen('the oven does it too, a microwave does not', ['PU043', 'PU042'], 'kettle', 'microwave', 'oven')
+  kitchen('nothing hot enough to grill', ['PU043'], 'kettle', 'microwave')
+  kitchen('no stove: rice from the rice cooker', ['PU038', 'KR151', 'TH01'], 'kettle', 'microwave', 'rice_cooker')
+  kitchen('whoever lacks the stove is not told to get a kettle', ['JP01', 'PU072', 'IT20'])
+  for (const [name, ...appliances] of [['no microwave', 'blender', 'hob', 'kettle', 'oven'], ['no oven', 'air_fryer', 'blender', 'hob', 'kettle', 'microwave'],
+    ['no stove', 'grill', 'kettle', 'microwave', 'rice_cooker'], ['nothing but an oven', 'oven'], ['nothing at all']]) ask(`the whole cookbook with ${name}`, 'allInKitchen', { appliances })
   ask('what lies next to a dish', 'sidesFor', { dish: 'ME06', answers: who(), hidden: ['banana'] })
   ask('what lies next to a breakfast for a vegan', 'sidesFor', { dish: 'AR178', answers: who({ diet: 'vegan' }), hidden: [] })
 
@@ -247,6 +269,7 @@ function questions() {
   ask('almost no cooking tonight', 'tonight', { plan: small, day, meal: 'dinner', stop: 0, facts: now })
   ask('a short night', 'tonight', { plan: small, day, meal: 'dinner', stop: 0, facts: now, because: { kind: 'short_night', minutes: 40 } })
   ask('the best three to swap to', 'alternatives', { plan: small, day, meal: 'dinner', facts: now, first: 3 })
+  ask('what lacks a tool comes after everything that can be cooked', 'alternatives', { plan: { ...small, answers: { ...small.answers, appliances: ['hob'] } }, day, meal: 'dinner', facts: now, first: 60 })
 
   const pure = newPlan(MAN, { stop: 1, kitchens: ['pure'] })
   ask('dishes that are pure', 'isPure', { dishes: ['FR18', 'VB05', 'DE135'] }, 'pure')

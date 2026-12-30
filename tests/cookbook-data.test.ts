@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import test from 'node:test'
-import { ALLERGENS, CAUTIONS, type CookbookDish, type CookbookFood } from '../src/lib/cookbook/types.ts'
+import { ALLERGENS, APPLIANCES, CAUTIONS, type CookbookDish, type CookbookFood } from '../src/lib/cookbook/types.ts'
 import { cookbookFoodsSQL, foodsSQL, target } from '../tools/cookbook/foods-sql.mjs'
 
 const read = <T,>(name: string): T => JSON.parse(readFileSync(new URL(`../shared/cookbook/${name}.json`, import.meta.url), 'utf8'))
@@ -165,10 +165,10 @@ test('the food search leaves the cookbook rows out and is otherwise the one befo
 })
 
 test('every photo belongs to one dish: a dinner of its place, the meat-free second one, or the dish it is named after', () => {
-  const shown = dishes.filter(dish => dish.photo), files = shown.map(dish => `${dish.photo}.avif`)
+  const shown = dishes.filter(dish => dish.photo), files = shown.map(dish => `${dish.photo}.avif`), tools = APPLIANCES.map(tool => `tool-${tool}.avif`)
   assert.deepEqual(wrongDishes(({ id, photo, kitchen, stop, diet }) => !!photo && photo !== `${kitchen}-${stop}` && !(photo === `${kitchen}-${stop}v` && diet) && photo !== id.toLowerCase()), [])
   assert.equal(new Set(files).size, files.length)
   const there = readdirSync(new URL('../public/meal-photos/', import.meta.url))
-  assert.deepEqual(there.filter(name => name.endsWith('.avif')).sort(), files.sort())
+  assert.deepEqual(there.filter(name => name.endsWith('.avif')).sort(), [...files, ...tools].sort())
   assert.deepEqual(there.filter(name => /-\d+\.webp$|^layers/.test(name)), [], 'no cut piece of a photo is ever shown')
 })

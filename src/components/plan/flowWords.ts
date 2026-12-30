@@ -14,6 +14,7 @@ type OfADay = Exclude<Limit, 'no_dish' | 'variety' | 'same_dish' | 'salt_week' |
 export type FlowWords = {
   back: string; next: string; step: (now: number, all: number) => string; close: string; today: string; tomorrow: string; toMyDay: string
   meal: Record<PlanMeal, string>; join: string; and: string; saved: string; wait: string
+  usualTools: string; toolsBefore: string; myKitchen: string; askedOnce: string
   eat: string; diets: Record<Diet, string>; leave: string; nothing: string; choose: string; hides: Record<Allergen, [name: string, where: string]>; label: string; everything: string
   safety: string; notSaved: string; groups: Record<Safety, [name: string, answer: string]>; none: string; notHere: string; notMe: string
   who: string; justMe: string; someone: string; someoneHint: string; adults: string
@@ -44,6 +45,7 @@ export type FlowWords = {
 const en: FlowWords = {
   back: 'Back', next: 'Continue', step: (now, all) => `Step ${now} of ${all}`, close: 'Close', today: 'Today', tomorrow: 'Tomorrow', toMyDay: 'Back to my day',
   meal: { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snack', post_workout: 'After training' }, join: ', ', and: ' and ', saved: 'Logged', wait: 'One moment',
+  usualTools: 'The usual things are ticked. Tap to change.', toolsBefore: 'This is what you told us last time. Tap to change.', myKitchen: "That's my kitchen", askedOnce: 'Asked once. You can change it under the plate.',
   eat: 'What do you eat?', diets: { everything: 'Everything', no_pork: 'No pork', pescatarian: 'Fish, but no meat', vegetarian: 'Vegetarian', vegan: 'Vegan' },
   leave: 'Is there anything you leave out?', nothing: 'Nothing', choose: 'Let me choose',
   hides: {
@@ -114,6 +116,7 @@ export const roCount = (count: number, one: string, many: string): string => cou
 const ro: FlowWords = {
   back: 'Înapoi', next: 'Continuă', step: (now, all) => `Pasul ${now} din ${all}`, close: 'Închide', today: 'Azi', tomorrow: 'Mâine', toMyDay: 'Înapoi la ziua mea',
   meal: { breakfast: 'Mic dejun', lunch: 'Prânz', dinner: 'Cină', snack: 'Gustare', post_workout: 'După antrenament' }, join: ', ', and: ' și ', saved: 'Notat', wait: 'O clipă',
+  usualTools: 'Cele obișnuite sunt bifate. Atinge ca să schimbi.', toolsBefore: 'Asta ne-ai spus data trecută. Atinge ca să schimbi.', myKitchen: 'Asta e bucătăria mea', askedOnce: 'Te întrebăm o dată. Poți schimba sub farfurie.',
   eat: 'Ce mănânci?', diets: { everything: 'Orice', no_pork: 'Fără porc', pescatarian: 'Pește, dar fără carne', vegetarian: 'Vegetarian', vegan: 'Vegan' },
   leave: 'Lași ceva deoparte?', nothing: 'Nimic', choose: 'Vreau să aleg',
   hides: {
@@ -181,6 +184,7 @@ const ro: FlowWords = {
 const th: FlowWords = {
   back: 'ย้อนกลับ', next: 'ต่อไป', step: (now, all) => `ขั้นที่ ${now} จาก ${all}`, close: 'ปิด', today: 'วันนี้', tomorrow: 'พรุ่งนี้', toMyDay: 'กลับไปที่วันของฉัน',
   meal: { breakfast: 'มื้อเช้า', lunch: 'มื้อกลางวัน', dinner: 'มื้อเย็น', snack: 'ของว่าง', post_workout: 'มื้อหลังฝึก' }, join: ', ', and: ' และ', saved: 'บันทึกแล้ว', wait: 'สักครู่',
+  usualTools: 'เลือกของที่มักมีกันไว้ให้แล้ว แตะเพื่อเปลี่ยน', toolsBefore: 'นี่คือสิ่งที่คุณบอกเราครั้งก่อน แตะเพื่อเปลี่ยน', myKitchen: 'นี่คือครัวของฉัน', askedOnce: 'ถามครั้งเดียว เปลี่ยนได้ที่ใต้จาน',
   eat: 'คุณกินอะไรบ้าง', diets: { everything: 'กินได้ทุกอย่าง', no_pork: 'ไม่กินหมู', pescatarian: 'กินปลา ไม่กินเนื้อ', vegetarian: 'มังสวิรัติ', vegan: 'วีแกน' },
   leave: 'มีอะไรที่คุณไม่กินไหม', nothing: 'ไม่มี', choose: 'ขอเลือกเอง',
   hides: {

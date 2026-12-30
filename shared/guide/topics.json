@@ -27,6 +27,7 @@
 {"id": "second_kitchen", "chapter": "clever", "symbol": "map", "reasons": ["second_kitchen"]},
 {"id": "no_scale", "chapter": "kitchen", "symbol": "ruler"},
 {"id": "weigh_dry", "chapter": "kitchen", "symbol": "drop.degreesign"},
+{"id": "your_tools", "chapter": "kitchen", "symbol": "frying.pan"},
 {"id": "missing_food", "chapter": "kitchen", "symbol": "cart.badge.minus"},
 {"id": "own_recipe", "chapter": "kitchen", "symbol": "book.closed"},
 {"id": "friend_tips", "chapter": "kitchen", "symbol": "text.bubble"},

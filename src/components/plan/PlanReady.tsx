@@ -6,7 +6,9 @@ import { FLOW_WORDS } from './flowWords'
 import { GuideCards } from './GuideCards'
 import { MealCautions, mealFigures, MealPicture, PlanNotes, shownMeal, useReason } from './Meal'
 import { Room } from './Room'
+import { ToolLine } from './Tools'
 import type { PlanDesk } from './usePlan'
+import { PLATE_WORDS } from './words'
 
 /** "Your plan is ready", with the next meal first: at five in the afternoon that is dinner. */
 export function PlanReady({ desk, plan, onWeek }: { desk: PlanDesk; plan: MealPlan; onWeek: () => void }) {
@@ -27,6 +29,7 @@ export function PlanReady({ desk, plan, onWeek }: { desk: PlanDesk; plan: MealPl
           <MealPicture meal={meal} desk={desk} />
           <h2>{meal.name}</h2>
           <p className="figures">{mealFigures(meal, desk)}</p>
+          <ToolLine dish={meal.dish} words={PLATE_WORDS[language]} onOpen={onReason} />
           <MealCautions meal={meal} plan={plan} desk={desk} />
         </section>
       )}

@@ -7,7 +7,7 @@ import { Backend, newAccount, TODAY } from './website.ts'
 
 export const ME = '00000000-0000-4000-8000-000000000001', email = 'first@example.test'
 export const read = (name: string) => JSON.parse(readFileSync(new URL(`../../shared/cookbook/${name}.json`, import.meta.url), 'utf8'))
-export const book: Cookbook = { foods: read('foods'), dishes: read('dishes'), kitchens: read('kitchens'), steps: read('steps') }
+export const book: Cookbook = { foods: read('foods'), dishes: read('dishes'), kitchens: read('kitchens'), steps: read('steps'), actions: read('actions') }
 
 /** A server that knows the plans' table, with this plan running or none, and what the website saved there. */
 export function planBackend(plan: MealPlan | null, account?: Parameters<typeof newAccount>[1]) {

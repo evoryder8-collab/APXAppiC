@@ -4,7 +4,8 @@ import { addDays, daysBetween, inOrder } from './numbers.ts'
 import { miss, servePlate, totals, type Totals } from './plate.ts'
 import { MEALS, openPacks } from './shopping.ts'
 import { intoPlan, kindOf, kitchensAround, setTable, suits, weighAgain, type Table } from './table.ts'
-import { MOODS, type Cookbook, type CookbookDish, type CookbookFood, type Goal, type Hit, type MealPlan, type Mood, type PlanMeal, type PlannedDish, type PlanReason, type Stop } from './types.ts'
+import { lacks } from './tools.ts'
+import { MOODS, type Appliance, type Cookbook, type CookbookDish, type CookbookFood, type Goal, type Hit, type MealPlan, type Mood, type PlanMeal, type PlannedDish, type PlanReason, type Stop } from './types.ts'
 
 /** What a plan does on the day itself. */
 
@@ -58,27 +59,29 @@ function lighterOnStarch(goal: Goal, kcal: number, wanted: number): Goal {
 }
 
 /** A dish that could be served instead, weighed and ready for the plan. */
-export type Offer = { planned: PlannedDish; stop: Stop; totals: Totals; hit: Hit }
+export type Offer = { planned: PlannedDish; stop: Stop; totals: Totals; hit: Hit; /** Tools this kitchen lacks for it. */ missing?: Appliance[] }
 
 function offer(dish: CookbookDish, goal: Goal, why: PlanReason[], table: Table): Offer {
   const plate = table.serve(dish, goal), all = [...why, ...plate.learned.map((food): PlanReason => ({ kind: 'your_hand', food }))]
   return {
     planned: { ...intoPlan(dish, plate, table.plan.answers.way, all, table), mine: true }, stop: dish.stop, totals: plate.totals, hit: plate.hit,
+    ...(dish.missing && { missing: dish.missing }),
   }
 }
 
-/** Dishes to swap to, the best fit first: the person's own recipes and kitchens at this stop, and more kitchens when they are few. */
+/** Dishes to swap to, the best fit first: the person's own recipes and kitchens at this stop, and more kitchens when they are few.
+ * Those that lack a tool follow, the fewest missing first. */
 export function alternatives(plan: MealPlan, day: string, meal: PlanMeal, facts: PlanFacts, book: Cookbook, at?: Stop): Offer[] {
   const table = setTable(plan, facts, book), goal = goalOf(day, meal, facts), kind = kindOf(meal, facts.meals.map((each) => each.meal))
   const now = plan.days[day]?.[meal]?.dish, stop = at ?? (now && table.dish(now)?.stop) ?? (kind === 'main' ? plan.answers.stop : 0)
   const found: CookbookDish[] = table.offered.filter((dish) => dish.kitchen === 'own' && suits(dish, kind) && dish.id !== now)
   for (const kitchens of kitchensAround(plan.answers, book)) {
-    if (found.length >= 5) break
-    found.push(...table.offered.filter((dish) =>
+    if (found.filter((dish) => !lacks(dish)).length >= 5) break
+    found.push(...table.listed.filter((dish) =>
       suits(dish, kind) && dish.stop === stop && dish.id !== now && !found.includes(dish) && kitchens.some((kitchen) => table.isOf(dish, kitchen))))
   }
   return found.map((dish) => ({ each: offer(dish, goal, [], table), dish }))
-    .sort((a, b) => a.each.hit - b.each.hit || miss(a.each.totals, goal) - miss(b.each.totals, goal) || inOrder(a.dish.id, b.dish.id))
+    .sort((a, b) => lacks(a.dish) - lacks(b.dish) || a.each.hit - b.each.hit || miss(a.each.totals, goal) - miss(b.each.totals, goal) || inOrder(a.dish.id, b.dish.id))
     .map(({ each }) => each)
 }
 

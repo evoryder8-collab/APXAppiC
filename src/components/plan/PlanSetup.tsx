@@ -2,24 +2,34 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { draftPlan } from '../../lib/cookbook/facts'
 import { nextMain } from '../../lib/cookbook/flow'
+import { lastTools } from '../../lib/cookbook/planStore'
 import type { Allergen, Diet, Guest, MealPlan, PlanAnswers, Stop } from '../../lib/cookbook/types'
+import { supabase } from '../../lib/supabase'
 import { ChevronLeftIcon } from '../Icons'
 import { GuestForm } from './EaterSheet'
 import { FLOW_WORDS, SAFETY, type FlowWords } from './flowWords'
 import { Plate, SOMEONE } from './Plate'
 import { Room } from './Room'
+import { ToolTiles } from './Tools'
 import type { PlanDesk } from './usePlan'
 import { PLATE_WORDS, type PlateWords } from './words'
 
-const STEPS = ['eat', 'safety', 'who', 'plate'] as const
+const STEPS = ['tools', 'eat', 'safety', 'who', 'plate'] as const
 
-/** Four questions before the first dinner. Whoever eats everything and eats alone answers each with one tap. Nothing is saved
+/** Five questions before the first dinner. Whoever eats everything and eats alone answers each with one tap. Nothing is saved
  * before "Make my week", and the browser's own way back works between the questions. */
 export function PlanSetup({ desk, onMake }: { desk: PlanDesk; onMake: (plan: MealPlan, steps: number) => void }) {
   const { language, kit, known, food } = desk, words = FLOW_WORDS[language]
   const [draft, setDraft] = useState<MealPlan>(() => draftPlan(known!.facts.goal, language, Math.floor(Math.random() * 2 ** 30)))
   const change = (answers: Partial<PlanAnswers>) => setDraft((now) => ({ ...now, answers: { ...now.answers, ...answers } }))
   const [meal] = useState(() => nextMain(known!.today, known!.facts))
+  // Whoever had a plan before finds their old tools ticked, unless they were quicker.
+  const [knew, setKnew] = useState(false), touched = useRef(false)
+  useEffect(() => {
+    let active = true
+    if (supabase) void lastTools(supabase).then((appliances) => { if (active && appliances && !touched.current) { change({ appliances }); setKnew(true) } }, () => {})
+    return () => { active = false }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Which question belongs to which entry of the browser's history. Only here, so no answer ever leaves this page.
   const { key, pathname } = useLocation(), navigate = useNavigate(), steps = useRef(new Map([[key, 0]])), wanted = useRef(0)
@@ -39,6 +49,13 @@ export function PlanSetup({ desk, onMake }: { desk: PlanDesk; onMake: (plan: Mea
         <button type="button" className="round" aria-label={words.back} onClick={() => void navigate(-1)}><ChevronLeftIcon className="sheet-arrow" /></button>
         <div className="flow-steps" role="img" aria-label={words.step(at + 1, STEPS.length)}>{STEPS.map((each, index) => <i key={each} data-done={index <= at || undefined} />)}</div>
       </div>
+      {step === 'tools' && (
+        <Room desk={desk} kitchen={draft.answers.kitchens[0]} footer={<><button type="button" className="main-button" onClick={next}>{words.myKitchen}</button>{!knew && <p className="small">{words.askedOnce}</p>}</>}>
+          <h1 tabIndex={-1}>{PLATE_WORDS[language].equipmentTitle}</h1>
+          <p className="lead">{knew ? words.toolsBefore : words.usualTools}</p>
+          <ToolTiles words={PLATE_WORDS[language]} has={draft.answers.appliances} onChange={(appliances) => { touched.current = true; change({ appliances }) }} />
+        </Room>
+      )}
       {step === 'eat' && (
         <Room desk={desk} kitchen={draft.answers.kitchens[0]} footer={<button type="button" className="main-button" onClick={next}>{draft.answers.diet === 'everything' && !draft.answers.leaveOut.length ? words.everything : words.next}</button>}>
           <h1 tabIndex={-1}>{words.eat}</h1>

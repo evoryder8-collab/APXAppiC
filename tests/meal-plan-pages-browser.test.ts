@@ -4,8 +4,8 @@ import { FLOW_WORDS, SAFETY } from '../src/components/plan/flowWords.ts'
 import { DOOR } from '../src/components/plan/doorWords.ts'
 import { PLATE_WORDS } from '../src/components/plan/words.ts'
 import { addDays } from '../src/lib/cookbook/numbers.ts'
-import type { MealPlan } from '../src/lib/cookbook/types.ts'
-import { book, email, planBackend, plannedWeek, read } from './fixtures/mealPlan.ts'
+import type { MealPlan, PlanMeal } from '../src/lib/cookbook/types.ts'
+import { book, email, ME, planBackend, plannedWeek, read } from './fixtures/mealPlan.ts'
 import { Backend, startWebsite, TODAY, type Website } from './fixtures/website.ts'
 
 const words = FLOW_WORDS.en, plate = PLATE_WORDS.en, names = read('names/en'), LUNCH = plannedWeek().days[TODAY].lunch!
@@ -28,10 +28,10 @@ describe('the way into the meal plan, the week and its pages', () => {
     assert.ok(done())
   }
 
-  it('makes a week in five taps for someone who eats everything alone', async () => {
+  it('makes a week in six taps for someone who eats everything alone', async () => {
     const { backend, saved } = planBackend(null), page = await open(backend, '/')
     await page.getByRole('link', { name: DOOR.en.go }).click()
-    for (const name of [words.everything, words.none, words.next, words.make]) await page.press(name)
+    for (const name of [words.myKitchen, words.everything, words.none, words.next, words.make]) await page.press(name)
     await page.getByRole('heading', { name: words.ready }).waitFor()
     await until(() => saved.length > 0)
     assert.equal(saved.length, 1)
@@ -51,7 +51,7 @@ describe('the way into the meal plan, the week and its pages', () => {
     assert.equal(await page.locator('.plan-door').count(), 0)
     await page.evaluate(() => { location.hash = '/meal-plan' })
     await page.getByRole('heading', { name: words.notYet }).waitFor()
-    assert.equal(await page.getByRole('button', { name: words.everything }).count(), 0)
+    assert.equal(await page.getByRole('button', { name: words.myKitchen }).count(), 0)
     isDown = false
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
     await page.getByRole('heading', { name: words.week }).waitFor()
@@ -62,6 +62,7 @@ describe('the way into the meal plan, the week and its pages', () => {
   it('makes no plan for the five groups, and keeps the answer nowhere', async () => {
     const { backend, saved } = planBackend(null), page = await open(backend, '/meal-plan'), sent: string[] = []
     page.on('request', (request) => sent.push(`${request.url()} ${request.postData() ?? ''}`))
+    await page.press(words.myKitchen)
     await page.press(words.everything)
     for (const group of SAFETY) {
       const [name, answer] = words.groups[group]
@@ -76,7 +77,7 @@ describe('the way into the meal plan, the week and its pages', () => {
     const { [SAFETY[0]]: [first] } = words.groups
     await page.press(first)
     await page.reload()
-    await page.getByRole('heading', { name: words.eat }).waitFor()
+    await page.getByRole('heading', { name: plate.equipmentTitle }).waitFor()
     assert.deepEqual(sent.filter((each) => /pregnan|insulin|kidney|eating.disorder|medical/i.test(each)), [])
     assert.equal(saved.length, 0)
     assert.deepEqual(page.errors, [])
@@ -89,6 +90,53 @@ describe('the way into the meal plan, the week and its pages', () => {
     await page.evaluate(() => { location.hash = '/' })
     await page.getByRole('link', { name: 'Settings' }).waitFor()
     assert.equal(await page.locator('.plan-door').count(), 0)
+    await page.context().close()
+  })
+
+  it('asks for the tools once, and finds the answer of an ended plan', async () => {
+    const { backend } = planBackend(null), page = await open(backend, '/meal-plan')
+    const ticked = () => page.locator('.tools button[aria-pressed=true]').allInnerTexts(), usual = [plate.appliances.microwave, plate.appliances.hob, plate.appliances.oven, plate.appliances.kettle, plate.appliances.blender]
+    await page.getByRole('heading', { name: plate.equipmentTitle }).waitFor()
+    assert.deepEqual(await ticked(), usual)
+    await page.context().close()
+
+    backend.rows('meal_plans').push({ id: 'old', user_id: ME, revision: 3, plan: plannedWeek({ appliances: ['microwave', 'air_fryer'] }), created_at: '2026-10-01', ended_at: '2026-11-01' })
+    const again = await open(backend, '/meal-plan')
+    await again.getByText(words.toolsBefore).waitFor()
+    assert.deepEqual(await again.locator('.tools button[aria-pressed=true]').allInnerTexts(), [plate.appliances.microwave, plate.appliances.air_fryer])
+    assert.deepEqual([...page.errors, ...again.errors], [])
+    await again.context().close()
+  })
+
+  it('shows a dish that lacks a tool last, says why, and takes a new oven without touching the week', async () => {
+    const plan = plannedWeek({ appliances: ['microwave', 'hob', 'kettle', 'blender'], kitchens: ['italian'], stop: 3 })
+    const { backend, saved } = planBackend(plan), page = await open(backend, '/meal-plan/plate'), needs = plate.needs(['oven'])
+    await page.locator('.dish-links').getByRole('button').last().click()
+    const rows = page.getByRole('dialog').locator('section').first().locator('.with-plate')
+    await rows.first().waitFor()
+    const laid = await rows.evaluateAll((all) => all.map((row) => {
+      const plate = row.querySelector('.small-plate')!.getBoundingClientRect(), photos = [...row.querySelectorAll('img')]
+      return { clear: [...row.querySelectorAll('strong, small, .tool-line')].every((text) => text.getBoundingClientRect().left >= plate.right), broken: photos.some((photo) => photo.complete && !photo.naturalWidth && photo.checkVisibility()) }
+    }))
+    assert.deepEqual(laid.filter(({ clear, broken }) => !clear || broken), [], 'no text on a plate, and no broken frame where a photo cannot be read')
+    const lacking = await rows.evaluateAll((all, text) => all.map((each) => each.textContent!.includes(text)), needs)
+    assert.ok(lacking.includes(true) && !lacking[0], 'nothing is hidden, and it does not come first')
+    assert.deepEqual(lacking, [...lacking].sort((a, b) => Number(a) - Number(b)))
+    await rows.filter({ hasText: needs }).first().click()
+    const sheet = page.getByRole('dialog').last()
+    await sheet.getByRole('heading', { name: plate.lacking(['oven']) }).waitFor()
+    await sheet.getByRole('button', { name: plate.anyway, exact: true }).click()
+    await sheet.getByText(needs, { exact: true }).waitFor()
+    assert.match(await page.evaluate(() => document.activeElement!.textContent!), /^Add /, 'the way on has the focus')
+    await page.keyboard.press('Escape')
+    await page.locator('dialog').nth(1).waitFor({ state: 'detached' })
+    await rows.filter({ hasText: needs }).first().click()
+    await page.getByRole('dialog').last().getByRole('button', { name: plate.haveNow(1), exact: true }).click()
+    await until(() => saved.some(({ answers }) => answers.appliances.includes('oven')))
+    for (const [day, meals] of Object.entries(plan.days)) for (const [meal, { dish }] of Object.entries(meals)) assert.equal(saved.at(-1)!.days[day][meal as PlanMeal]!.dish, dish, `${day} ${meal}`)
+    await page.keyboard.press('Escape')
+    await rows.filter({ hasText: needs }).first().waitFor({ state: 'detached' })
+    assert.deepEqual(page.errors, [])
     await page.context().close()
   })
 

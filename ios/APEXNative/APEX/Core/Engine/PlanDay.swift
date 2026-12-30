@@ -67,23 +67,26 @@ enum PlanDay {
         let stop: Int
         let totals: PlanPlate.Totals
         let hit: PlanPlate.Hit
+        /// Tools this kitchen lacks for it.
+        var missing: [String]?
     }
 
     private static func offer(_ dish: Cookbook.Dish, _ goal: Goal, _ why: [MealPlan.Reason], _ table: PlanTable) -> Offer {
         let plate = table.serve(dish, goal), all = why + plate.learned.map { .init(kind: .yourHand, food: $0) }
         var planned = table.intoPlan(dish, plate, table.plan.answers.way, all)
         planned.mine = true
-        return Offer(planned: planned, stop: dish.stop, totals: plate.totals, hit: plate.hit)
+        return Offer(planned: planned, stop: dish.stop, totals: plate.totals, hit: plate.hit, missing: dish.missing)
     }
 
     /// Dishes to swap to, the best fit first: the person's own recipes and kitchens at this stop, and more kitchens when they are few.
+    /// Those that lack a tool follow, the fewest missing first.
     static func alternatives(_ plan: MealPlan, _ day: String, _ meal: String, _ facts: PlanFacts, _ book: Cookbook, at: Int? = nil) -> [Offer] {
         let table = PlanTable(plan, facts, book), goal = PlanGoal.goalOf(day, meal, facts), kind = table.kind(of: meal)
         let now = plan.days[day]?[meal]?.dish, stop = at ?? now.flatMap(table.dish)?.stop ?? (kind == .main ? plan.answers.stop : 0)
-        let fitting = table.offered.filter { PlanTable.suits($0, kind) && $0.id != now }
+        let fitting = table.listed.filter { PlanTable.suits($0, kind) && $0.id != now }
         var found = fitting.filter { $0.kitchen == "own" }
         let around = PlanTable.kitchensAround(plan.answers, book)
-        for kitchens in [around.chosen, around.region, around.others] where found.count < 5 {
+        for kitchens in [around.chosen, around.region, around.others] where found.count(where: { $0.lacks == 0 }) < 5 {
             let known = Set(found.map(\.id))
             found += fitting.filter { dish in dish.stop == stop && !known.contains(dish.id) && kitchens.contains { table.isOf(dish, $0) } }
         }
@@ -91,6 +94,8 @@ enum PlanDay {
             let each = offer(dish, goal, [], table)
             return (each, PlanPlate.miss(each.totals, goal))
         }.sorted { a, b in
+            let lacks = (a.offer.missing?.count ?? 0, b.offer.missing?.count ?? 0)
+            if lacks.0 != lacks.1 { return lacks.0 < lacks.1 }
             if a.offer.hit != b.offer.hit { return a.offer.hit.rawValue < b.offer.hit.rawValue }
             return a.miss == b.miss ? PlanNumbers.inOrder(a.offer.planned.dish, b.offer.planned.dish) : a.miss < b.miss
         }.map(\.offer)

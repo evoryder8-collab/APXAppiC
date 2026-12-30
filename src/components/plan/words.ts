@@ -23,6 +23,9 @@ export type PlateWords = {
   regions: string; kitchens: string; addKitchen: string; adding: string; done: string; firstCounts: (names: string[]) => string
   nextTip: string; advantage: string; how: string; get: string; stronger: string; careful: string; another: string; toPlate: string; close: string
   equipment: (names: string[]) => string; equipmentTitle: string; equipmentText: string; appliances: Record<Appliance, string>
+  /** A dish that lacks a tool, and one that another tool cooks. */
+  needs: (tools: Appliance[]) => string; madeWith: (tool: Appliance, gone: Appliance[]) => string; sorted: string
+  lacking: (tools: Appliance[]) => string; lackingText: string; anyway: string; haveNow: (count: number) => string
   mains: string; breakfasts: string; snacks: string; allDishes: string
   feel: string; moods: Record<Mood | 'any', string>; otherStop: (from: string, to: string) => string; noneLeft: string
   meals: PerMeal; yours: PerMeal; inYours: PerMeal; guests: PerMeal; ours: PerMeal
@@ -69,8 +72,13 @@ const en: PlateWords = {
   regions: 'Part of the world', kitchens: 'Kitchen', addKitchen: 'Add another kitchen', adding: 'Tap all you like. The first one counts most.', done: 'Done',
   firstCounts: (names) => `Mostly ${names[0]}, then ${list(names.slice(1), ' and ')}`,
   nextTip: 'Next tip', advantage: 'Unfair advantage', how: 'How', get: 'What you get', stronger: 'Make it stronger', careful: 'Good to know', another: 'Another one', toPlate: 'Back to the plate', close: 'Close',
-  equipment: (names) => `Your kitchen has ${list(names, ' and ').toLowerCase()}`, equipmentTitle: 'What is in your kitchen?', equipmentText: 'Dishes that need something else stay away.',
-  appliances: { kettle: 'Kettle', microwave: 'Microwave', hob: 'Hob', oven: 'Oven', grill: 'Grill', air_fryer: 'Air fryer', rice_cooker: 'Rice cooker', blender: 'Blender' },
+  equipment: (names) => `Your kitchen has ${list(names, ' and ').toLowerCase()}`, equipmentTitle: "What's in your kitchen?", equipmentText: 'Dishes you can cook with these come first. The others stay further down, with a small yellow sign.',
+  appliances: { kettle: 'Kettle', microwave: 'Microwave', hob: 'Stove', oven: 'Oven', grill: 'Grill', air_fryer: 'Air fryer', rice_cooker: 'Rice cooker', blender: 'Blender' },
+  needs: (tools) => `Needs ${list(tools.map((tool) => `${/^[ao]/.test(tool) ? 'an' : 'a'} ${en.appliances[tool].toLowerCase()}`), ' and ')}`,
+  madeWith: (tool, gone) => `${tool === 'hob' || tool === 'grill' ? 'On' : 'In'} your ${en.appliances[tool].toLowerCase()}, no ${list(gone.map((each) => en.appliances[each].toLowerCase()), ' or ')} needed`,
+  sorted: 'What you can cook with your tools comes first.',
+  lacking: (tools) => `You said you have no ${list(tools.map((tool) => en.appliances[tool].toLowerCase()), ' or ')}`,
+  lackingText: 'So this dish never lands in your week by itself. You can still pick it.', anyway: 'Pick it anyway', haveNow: (count) => count > 1 ? 'I have them now' : 'I have one now',
   mains: 'Lunch and dinner', breakfasts: 'Breakfast', snacks: 'Snacks', allDishes: 'All dishes',
   feel: 'What do you feel like?', moods: { any: 'Surprise me', soup: 'Soup', fresh: 'Something fresh', grill: 'From the grill', hearty: 'Something hearty', sweet: 'Something sweet', savoury: 'Something savoury' },
   otherStop: (from, to) => `Nothing else fits at "${from}", so this one is from "${to}".`, noneLeft: 'That was the last one that fits. Another kitchen has more.',
@@ -104,6 +112,9 @@ const en: PlateWords = {
 }
 
 const roCount = (count: number, one: string, many: string) => `${count}${count === 1 ? ` ${one}` : `${romanianJoint(count)} ${many}`}`
+const roWith: Record<Appliance, string> = {
+  microwave: 'La microunde', hob: 'Pe plită', oven: 'La cuptor', air_fryer: 'La friteuza cu aer', kettle: 'Cu fierbătorul', blender: 'La blender', grill: 'Pe grătar', rice_cooker: 'La aparatul de orez',
+}
 const ro: PlateWords = {
   setting: 'Punem masa', failed: 'Bucătăria nu s-a deschis. Verifică conexiunea și încearcă din nou.', again: 'Încearcă din nou',
   noGoal: 'Farfuria are nevoie mai întâi de obiectivul tău zilnic', noGoalText: 'Fiecare gram de aici se calculează din el.', openSettings: 'Deschide Setările',
@@ -121,8 +132,13 @@ const ro: PlateWords = {
   regions: 'Partea lumii', kitchens: 'Bucătăria', addKitchen: 'Adaugă altă bucătărie', adding: 'Atinge tot ce îți place. Prima contează cel mai mult.', done: 'Gata',
   firstCounts: (names) => `Mai ales ${names[0]}, apoi ${list(names.slice(1), ' și ')}`,
   nextTip: 'Alt sfat', advantage: 'Avantaj nedrept', how: 'Cum', get: 'Ce câștigi', stronger: 'Fă-l mai puternic', careful: 'Bine de știut', another: 'Altul', toPlate: 'Înapoi la farfurie', close: 'Închide',
-  equipment: (names) => `Bucătăria ta are ${list(names, ' și ').toLocaleLowerCase('ro')}`, equipmentTitle: 'Ce ai în bucătărie?', equipmentText: 'Mâncărurile care cer altceva nu apar.',
+  equipment: (names) => `Bucătăria ta are ${list(names, ' și ').toLocaleLowerCase('ro')}`, equipmentTitle: 'Ce ai în bucătărie?', equipmentText: 'Mâncărurile pe care le poți găti cu ele vin primele. Celelalte rămân mai jos, cu un mic semn galben.',
   appliances: { kettle: 'Fierbător', microwave: 'Microunde', hob: 'Plită', oven: 'Cuptor', grill: 'Grătar', air_fryer: 'Friteuză cu aer', rice_cooker: 'Aparat de orez', blender: 'Blender' },
+  needs: (tools) => `Are nevoie de ${list(tools.map((tool) => ro.appliances[tool].toLocaleLowerCase('ro')), ' și ')}`,
+  madeWith: (tool, gone) => `${roWith[tool]}, nu ai nevoie de ${list(gone.map((each) => ro.appliances[each].toLocaleLowerCase('ro')), ' sau ')}`,
+  sorted: 'Ce poți găti cu ce ai vine primul.',
+  lacking: (tools) => `Ai spus că nu ai ${list(tools.map((tool) => ro.appliances[tool].toLocaleLowerCase('ro')), ' sau ')}`,
+  lackingText: 'De aceea mâncarea asta nu ajunge singură în săptămâna ta. O poți alege oricum.', anyway: 'O aleg oricum', haveNow: () => 'Acum am',
   mains: 'Prânz și cină', breakfasts: 'Mic dejun', snacks: 'Gustări', allDishes: 'Toate mâncărurile',
   feel: 'De ce ai poftă?', moods: { any: 'Surprinde-mă', soup: 'Supă', fresh: 'Ceva proaspăt', grill: 'De la grătar', hearty: 'Ceva sățios', sweet: 'Ceva dulce', savoury: 'Ceva sărat' },
   otherStop: (from, to) => `La „${from}” nu mai este nimic potrivit, așa că acesta este de la „${to}”.`, noneLeft: 'Acesta a fost ultimul potrivit. Altă bucătărie are mai multe.',
@@ -172,8 +188,13 @@ const th: PlateWords = {
   regions: 'ภูมิภาค', kitchens: 'ครัว', addKitchen: 'เพิ่มครัวอื่น', adding: 'แตะทุกครัวที่ชอบ ครัวแรกสำคัญที่สุด', done: 'เสร็จ',
   firstCounts: (names) => `เน้น${names[0]} ตามด้วย${list(names.slice(1), ' และ')}`,
   nextTip: 'เคล็ดลับถัดไป', advantage: 'แต้มต่อที่น้อยคนรู้', how: 'วิธีทำ', get: 'สิ่งที่ได้', stronger: 'ทำให้ได้ผลกว่าเดิม', careful: 'ควรรู้', another: 'ขออีกอัน', toPlate: 'กลับไปที่จาน', close: 'ปิด',
-  equipment: (names) => `ครัวของคุณมี${list(names, ' และ')}`, equipmentTitle: 'ในครัวของคุณมีอะไรบ้าง', equipmentText: 'เมนูที่ต้องใช้อย่างอื่นจะไม่แสดง',
+  equipment: (names) => `ครัวของคุณมี${list(names, ' และ')}`, equipmentTitle: 'ในครัวของคุณมีอะไรบ้าง', equipmentText: 'เมนูที่ทำได้ด้วยของเหล่านี้จะขึ้นก่อน เมนูอื่นอยู่ถัดลงไป พร้อมเครื่องหมายเล็ก ๆ สีเหลือง',
   appliances: { kettle: 'กาต้มน้ำ', microwave: 'ไมโครเวฟ', hob: 'เตา', oven: 'เตาอบ', grill: 'เตาย่าง', air_fryer: 'หม้อทอดไร้น้ำมัน', rice_cooker: 'หม้อหุงข้าว', blender: 'เครื่องปั่น' },
+  needs: (tools) => `ต้องใช้${list(tools.map((tool) => th.appliances[tool]), 'และ')}`,
+  madeWith: (tool, gone) => `ใช้${th.appliances[tool]}แทนได้ ไม่ต้องมี${list(gone.map((each) => th.appliances[each]), 'หรือ')}`,
+  sorted: 'เมนูที่ทำได้ด้วยของที่คุณมีจะขึ้นก่อน',
+  lacking: (tools) => `คุณบอกว่าไม่มี${list(tools.map((tool) => th.appliances[tool]), 'หรือ')}`,
+  lackingText: 'จานนี้จึงไม่เข้ามาในสัปดาห์ของคุณเอง แต่คุณยังเลือกได้', anyway: 'เลือกจานนี้อยู่ดี', haveNow: () => 'ตอนนี้มีแล้ว',
   mains: 'มื้อกลางวันและมื้อเย็น', breakfasts: 'มื้อเช้า', snacks: 'ของว่าง', allDishes: 'ทุกเมนู',
   feel: 'วันนี้อยากกินอะไร', moods: { any: 'เลือกให้เลย', soup: 'ซุป', fresh: 'อะไรสดชื่น', grill: 'ของย่าง', hearty: 'อะไรอิ่ม ๆ', sweet: 'ของหวาน', savoury: 'ของคาว' },
   otherStop: (from, to) => `แบบ “${from}” ไม่มีจานที่เหมาะเหลือแล้ว จานนี้จึงมาจาก “${to}”`, noneLeft: 'จานนี้เป็นจานสุดท้ายที่เหมาะ ครัวอื่นยังมีอีก',

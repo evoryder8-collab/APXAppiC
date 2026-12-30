@@ -7,6 +7,7 @@ import { addDays, daysBetween, inOrder, minuteOfDay } from './numbers.ts'
 import { guestFacts, otherFood } from './serving.ts'
 import { MEALS } from './shopping.ts'
 import { setTable, swappedAway, weighAgain } from './table.ts'
+import { cookedAt } from './tools.ts'
 import { ALLERGENS, type Cookbook, type CookbookWords, type MealPlan, type OwnRecipe, type PlanAnswers, type PlanMeal, type PlannedDish } from './types.ts'
 import { clearPlan, fillPlan } from './week.ts'
 
@@ -59,8 +60,10 @@ export const wentOn = (before: MealPlan, after: MealPlan, today: string): boolea
 export function answered(plan: MealPlan, change: Partial<PlanAnswers>, today: string, facts: PlanFacts, book: Cookbook): MealPlan {
   const next: MealPlan = { ...plan, answers: { ...plan.answers, ...change } }
   const moved = (Object.keys(change) as (keyof PlanAnswers)[]).filter((key) => JSON.stringify(change[key]) !== JSON.stringify(plan.answers[key]))
-  if (moved.every((key) => key === 'guests')) return next
-  if (moved.every((key) => key === 'guests' || key === 'way')) { // the same dishes, only weighed the other way
+  // One tool more makes no dish of this week impossible.
+  const keeps = (key: keyof PlanAnswers) => key === 'guests' || (key === 'appliances' && plan.answers.appliances.every((tool) => next.answers.appliances.includes(tool)))
+  if (moved.every(keeps)) return next
+  if (moved.every((key) => keeps(key) || key === 'way')) { // the same dishes, only weighed the other way
     const table = setTable(next, facts, book)
     for (const day of daysAhead(plan, today)) {
       next.days = { ...next.days, [day]: { ...next.days[day] } }
@@ -101,9 +104,9 @@ export function nextMain(today: string, facts: PlanFacts): PlanMeal {
   return mains.find((meal) => stillToCome(today, meal, facts)) ?? mains.at(-1) ?? 'dinner'
 }
 
-/** Hands-on minutes of one meal. Nothing for a recipe of the person, whose minutes nobody knows. */
-export const minutesOf = (planned: PlannedDish, book: Cookbook): number | undefined =>
-  planned.from ? 2 : book.dishes.find(({ id }) => id === planned.dish)?.work
+/** Hands-on minutes of one meal with the tools at home. Nothing for a recipe of the person, whose minutes nobody knows. */
+export const minutesOf = (planned: PlannedDish, plan: Pick<MealPlan, 'answers'>, book: Cookbook): number | undefined =>
+  planned.from ? 2 : cookedAt(planned.dish, plan, book)?.work
 
 /** The meal that finishes the pot of this one, a day or two later. */
 export function againOn(plan: MealPlan, { day, meal }: Spot): Spot | null {

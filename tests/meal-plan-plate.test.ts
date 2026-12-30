@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { canCook, dishFor, mayEat, sidesFor } from '../src/lib/cookbook/eater.ts'
+import { dishFor, mayEat, sidesFor } from '../src/lib/cookbook/eater.ts'
 import { mealGoal } from '../src/lib/cookbook/goal.ts'
 import { measure, replaceFood, servePlate, sharePlate, totals } from '../src/lib/cookbook/plate.ts'
 import { setTable, takeOff, weighAgain } from '../src/lib/cookbook/table.ts'
@@ -10,7 +10,7 @@ import { DEFAULT_MEAL_BLOCKS, guideShare } from '../src/lib/mealBlocks.ts'
 import { mealsOf, newPlan } from '../tools/cookbook/people.mjs'
 
 const read = (name: string) => JSON.parse(readFileSync(new URL(`../shared/cookbook/${name}.json`, import.meta.url), 'utf8'))
-const book: Cookbook = { foods: read('foods'), dishes: read('dishes'), kitchens: read('kitchens'), steps: {} }
+const book: Cookbook = { foods: read('foods'), dishes: read('dishes'), kitchens: read('kitchens'), steps: read('steps'), actions: read('actions') }
 const dish = (id: string) => book.dishes.find((each) => each.id === id) as CookbookDish
 const grams = (foods: readonly [string, number][], key: string) => foods.find(([each]) => each === key)?.[1]
 const answers = (over: Partial<PlanAnswers> = {}): PlanAnswers =>
@@ -138,12 +138,6 @@ test('bought roast chicken gives way to plain breast, but a sauce with the same 
   assert.equal(mayEat(plain, who, none, book), true)
   assert.equal(dishFor(dish('JP11'), answers(), book), dish('JP11'), 'everyone else keeps the dish as it is')
   for (const id of ['peruvian-0', 'WA132']) assert.equal(mayEat(dishFor(dish(id), who, book), who, none, book), false, id)
-})
-
-test('a dish needs only what the person has', () => {
-  assert.equal(canCook({ ...couscous, needs: ['oven'] }, answers()), false)
-  assert.equal(canCook({ ...couscous, needs: ['kettle'] }, answers()), true)
-  assert.equal(canCook({ ...couscous, needs: undefined }, answers({ appliances: [] })), true, 'nothing noted, nothing needed')
 })
 
 test('Pure takes any dish of pure foods, cooks it in olive oil, and puts only pure things next to it', () => {

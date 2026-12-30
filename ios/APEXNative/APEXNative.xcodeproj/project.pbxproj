@@ -119,6 +119,7 @@
 		17017F6B3ADC5299907CBCB8 /* PlanSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6826C1D44F079CEF2DEDE0D1 /* PlanSearch.swift */; };
 		3F5399386D9B3A127BC9E09E /* PlanShelf.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA4B76BFA130D009EB969DF1 /* PlanShelf.swift */; };
 		4BB585A9FC79B415D2FF3E02 /* PlanTable.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A6D4881486A6E153AD2458A /* PlanTable.swift */; };
+		30980543A9276116D7291F24 /* PlanTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = 668287D56B433C3CC2EB7164 /* PlanTools.swift */; };
 		40012251D23C816F515E5669 /* PlanLimits.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76C74787771867677FAD7ED0 /* PlanLimits.swift */; };
 		51F93ADAD3FECE819B5674C2 /* PlanLearn.swift in Sources */ = {isa = PBXBuildFile; fileRef = 451FDBA802E73856239C6175 /* PlanLearn.swift */; };
 		432E1CC0A257A3AF335F5E3F /* PlanShopping.swift in Sources */ = {isa = PBXBuildFile; fileRef = B11C026ADFB0A52A2F229E24 /* PlanShopping.swift */; };
@@ -788,6 +789,7 @@
 		6826C1D44F079CEF2DEDE0D1 /* PlanSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanSearch.swift; sourceTree = "<group>"; };
 		CA4B76BFA130D009EB969DF1 /* PlanShelf.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanShelf.swift; sourceTree = "<group>"; };
 		9A6D4881486A6E153AD2458A /* PlanTable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanTable.swift; sourceTree = "<group>"; };
+		668287D56B433C3CC2EB7164 /* PlanTools.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanTools.swift; sourceTree = "<group>"; };
 		76C74787771867677FAD7ED0 /* PlanLimits.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanLimits.swift; sourceTree = "<group>"; };
 		451FDBA802E73856239C6175 /* PlanLearn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanLearn.swift; sourceTree = "<group>"; };
 		B11C026ADFB0A52A2F229E24 /* PlanShopping.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanShopping.swift; sourceTree = "<group>"; };
@@ -1710,6 +1712,7 @@
 				6826C1D44F079CEF2DEDE0D1 /* PlanSearch.swift */,
 				CA4B76BFA130D009EB969DF1 /* PlanShelf.swift */,
 				9A6D4881486A6E153AD2458A /* PlanTable.swift */,
+				668287D56B433C3CC2EB7164 /* PlanTools.swift */,
 				76C74787771867677FAD7ED0 /* PlanLimits.swift */,
 				451FDBA802E73856239C6175 /* PlanLearn.swift */,
 				B11C026ADFB0A52A2F229E24 /* PlanShopping.swift */,
@@ -2289,6 +2292,7 @@
 				17017F6B3ADC5299907CBCB8 /* PlanSearch.swift in Sources */,
 				3F5399386D9B3A127BC9E09E /* PlanShelf.swift in Sources */,
 				4BB585A9FC79B415D2FF3E02 /* PlanTable.swift in Sources */,
+				30980543A9276116D7291F24 /* PlanTools.swift in Sources */,
 				40012251D23C816F515E5669 /* PlanLimits.swift in Sources */,
 				51F93ADAD3FECE819B5674C2 /* PlanLearn.swift in Sources */,
 				432E1CC0A257A3AF335F5E3F /* PlanShopping.swift in Sources */,

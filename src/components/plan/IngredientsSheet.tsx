@@ -1,7 +1,8 @@
-import { useState, type CSSProperties } from 'react'
+import { useRef, useState, type CSSProperties } from 'react'
 import { displayFoodName, type FoodRecord } from '../../lib/food'
 import type { PlanFacts } from '../../lib/cookbook/goal'
-import type { PlanMeal, PlannedDish, Way } from '../../lib/cookbook/types'
+import { stepsOf } from '../../lib/cookbook/tools'
+import { APPLIANCES, type Appliance, type PlanMeal, type PlannedDish, type Way } from '../../lib/cookbook/types'
 import { fitAgain, foodRow, forTonight, leaveOut, otherFood, serve, setByHand, standIns, takeInstead, type Serving } from '../../lib/cookbook/serving'
 import type { Table } from '../../lib/cookbook/table'
 import type { PlateKit } from './kit'
@@ -9,6 +10,7 @@ import { MissingFood, type Finder } from './MissingFood'
 import { PlanSheet } from './PlanSheet'
 import { Cautions, ReasonLine } from './ReasonLine'
 import { amount, bringsLine, describe, sourceHost, stepLine, verdictLine } from './say'
+import { NoTool, ToolLine } from './Tools'
 import type { Eats, PlateWords } from './words'
 
 const GOALS = ['protein', 'carbs', 'fat', 'kcal'] as const
@@ -17,13 +19,17 @@ export type LoggedDish = { name: string; meal: PlanMeal; foods: { row: FoodRecor
 export type OpenedServing = Serving & { others?: Record<string, FoodRecord> }
 
 /** One dish, gram by gram. Everything in it can be changed, and "Fit the rest" moves what the person did not touch. */
-export function IngredientsSheet({ kit, words, table, start, day, meal, eats, guest, back, find, isAdded, onAdd, onTakeOut, isTonight, onTake, onWay, onReason, onClose }: {
+export function IngredientsSheet({ kit, words, table, start, day, meal, eats, guest, back, find, isAdded, onAdd, onTakeOut, isTonight, onTake, onTools, onWay, onReason, onClose }: {
   kit: PlateKit; words: PlateWords; table: Table; start: OpenedServing; day: string; meal: PlanMeal; eats: Eats; guest: PlanFacts; back?: string; find: Finder
   isAdded: boolean; onAdd: (dish: LoggedDish, serving: OpenedServing) => Promise<void>; onTakeOut: () => Promise<void>; isTonight?: boolean; onTake?: (dish: PlannedDish) => void
+  /** More tools at home than the person said. Only for a dish that is not in the plan yet. */
+  onTools?: (has: Appliance[]) => void
   onWay: (way: Way) => void; onReason?: (topic: string) => void; onClose: () => void
 }) {
   const { names, language } = kit, { dish } = start
-  const [now, setNow] = useState<Serving>(start)
+  // With "I have one now" the same dish is cooked another way.
+  const cooked = table.dish(dish.id) ?? dish, { appliances } = table.plan.answers
+  const [now, setNow] = useState<Serving>(start), [isFine, setFine] = useState(false), adds = useRef<HTMLButtonElement>(null)
   const [fitted, setFitted] = useState(false), [moved, setMoved] = useState<string[]>([]), [missing, setMissing] = useState<string | null>(null)
   const [others, setOthers] = useState(start.others ?? {})
   const [busy, setBusy] = useState(false), [failed, setFailed] = useState(false)
@@ -87,13 +93,15 @@ export function IngredientsSheet({ kit, words, table, start, day, meal, eats, gu
   }
   const beside = now.foods.filter(([key]) => now.sides.includes(key)), own = now.foods.filter(([key]) => !now.sides.includes(key))
   const plain = own.filter(([key]) => now.book.foods[key]?.kind === 'taste'), foods = own.filter(([key]) => now.book.foods[key] && now.book.foods[key].kind !== 'taste')
-  const cooking = (table.book.steps[dish.id] ?? []).map((each) => stepLine(each, (key) => {
+  const cooking = stepsOf(cooked, table.book).map((each) => stepLine(each, (key) => {
     const at = now.instead[key] ?? key
     return now.foods.some(([on]) => on === at) ? nameOf(at) : null
   }, names, words)).filter((line) => line !== null)
   const host = sourceHost(dish.source), how = names.how[dish.id]
   // A note may speak of the bought chicken that this person does not get.
   const isPlain = start.why.some(({ kind }) => kind === 'plain_chicken')
+  // Or of the oven that another tool stands in for.
+  const isElsewhere = Object.keys(cooked.madeWith ?? {}).some((tool) => dish.note?.toLowerCase().includes(tool))
 
   return (
     <PlanSheet title={title} close={words.close} back={back} onClose={onClose}
@@ -102,7 +110,7 @@ export function IngredientsSheet({ kit, words, table, start, day, meal, eats, gu
         <>
           {failed && <p className="failed" role="alert">{words.notSaved}</p>}
           {eats !== 'guest' && (
-            <button type="button" className={isAdded ? 'main-button quiet' : 'main-button'} disabled={busy} onClick={() => isAdded ? void save(onTakeOut) : void add()}>
+            <button ref={adds} type="button" className={isAdded ? 'main-button quiet' : 'main-button'} disabled={busy} onClick={() => isAdded ? void save(onTakeOut) : void add()}>
               {isAdded ? words.takeOut[meal] : now.pot ? words.addShare(meal) : words.add(now.foods.length, meal)}
             </button>
           )}
@@ -111,6 +119,10 @@ export function IngredientsSheet({ kit, words, table, start, day, meal, eats, gu
           )}
         </>
       )}>
+      {cooked.missing && onTools && !isFine && !isAdded ? (
+        <NoTool missing={cooked.missing} words={words} onHave={() => onTools(APPLIANCES.filter((each) => appliances.includes(each) || cooked.missing!.includes(each)))}
+          onAnyway={() => onTake && !Object.keys(others).length ? onTake(forTonight(now, isTonight)) : (setFine(true), adds.current?.focus())} />
+      ) : <ToolLine dish={cooked} words={words} sign onOpen={onReason} />}
       <div className="choice" role="group" aria-label={words.waysLabel}>
         {(['original', 'tailored'] as const).map((way) => <button key={way} type="button" aria-pressed={now.way === way} disabled={isAdded} onClick={() => pickWay(way)}>{words.ways[way]}</button>)}
       </div>
@@ -149,7 +161,7 @@ export function IngredientsSheet({ kit, words, table, start, day, meal, eats, gu
       {cooking.length > 0 ? <ol className="steps">{cooking.map((line) => <li key={line}>{line}</li>)}</ol> : how && <p className="how-text">{how}</p>}
       {dish.ahead && <p className="note">{words.ahead}</p>}
       {dish.raw && <p className="note">{words.eatenRaw}</p>}
-      {language === 'en' && dish.note && !isPlain && <p className="note">{dish.note}</p>}
+      {language === 'en' && dish.note && !isPlain && !isElsewhere && <p className="note">{dish.note}</p>}
       {host && <a className="source" href={dish.source} target="_blank" rel="noopener noreferrer">{words.source(host)}</a>}
       {missing && (
         <MissingFood name={nameOf(missing)} words={words} kit={kit} find={find} close={words.ingredients}

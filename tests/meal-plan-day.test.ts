@@ -11,7 +11,7 @@ import { fillPlan } from '../src/lib/cookbook/week.ts'
 import { dayOf, mealsOf, newPlan } from '../tools/cookbook/people.mjs'
 
 const read = (name: string) => JSON.parse(readFileSync(new URL(`../shared/cookbook/${name}.json`, import.meta.url), 'utf8'))
-const book: Cookbook = { foods: read('foods'), dishes: read('dishes'), kitchens: read('kitchens'), steps: {} }
+const book: Cookbook = { foods: read('foods'), dishes: read('dishes'), kitchens: read('kitchens'), steps: read('steps'), actions: read('actions') }
 const first = '2027-01-04', day = '2027-01-06'
 const { goal, lowest } = dayOf({ sex: 'man', kg: 80, cm: 179, age: 32, level: 'light', goal: 'lose' })
 const facts: PlanFacts = { goal, lowest, meals: mealsOf(), now: '14:00' }

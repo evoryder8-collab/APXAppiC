@@ -90,9 +90,18 @@ final class MealPlanCasesTests: XCTestCase {
         case "mayEat":
             let answers = try given.answers(), hidden = try Set(given.read("hidden", [String].self))
             return try json(dishes().map { PlanEater.mayEat(PlanEater.dishFor($0, answers, book), answers, hidden: hidden, book) })
-        case "canCook":
-            let answers = try given.answers()
-            return try json(dishes().map { PlanEater.canCook($0, answers) })
+        case "inKitchen":
+            let appliances = try given.answers().appliances
+            return try .array(dishes().map { try kitchen(PlanTools.inKitchen($0, appliances, book)) })
+        case "allInKitchen":
+            let appliances: [String] = try given.read("appliances"), all = book.dishes.map { PlanTools.inKitchen($0, appliances, book) }
+            let steps = all.flatMap { $0.steps ?? [] }
+            return try .object([
+                "canCook": json(all.count { $0.lacks == 0 }), "missing": json(all.reduce(0) { $0 + $1.lacks }),
+                "work": json(all.reduce(0) { $0 + $1.work }), "wait": json(all.reduce(0) { $0 + $1.wait }),
+                "actions": json(Dictionary(grouping: steps, by: \.action).mapValues(\.count)),
+                "minutes": json(steps.reduce(0) { $0 + ($1.minutes ?? 0) + ($1.degrees ?? 0) })
+            ])
         case "sidesFor":
             let answers = try given.answers(), mine = try PlanEater.dishFor(dish(given.read("dish")), answers, book)
             return try json(PlanEater.sidesFor(mine, answers, hidden: Set(given.read("hidden", [String].self)), book))
@@ -228,13 +237,15 @@ final class MealPlanCasesTests: XCTestCase {
     /// The cookbook that ships with the app, and the same with a few things set, the way `bookOf` in cases.mjs does it.
     private struct SharedBook {
         typealias Fields = [String: Any]
-        let foods: [String: Fields], dishes: [Fields], kitchens: [Fields]
+        let foods: [String: Fields], dishes: [Fields], kitchens: [Fields], steps: [String: [Cookbook.Step]], actions: [String: Cookbook.Action]
 
         init() throws {
             func read<Value>(_ name: String, _ type: Value.Type) throws -> Value {
                 try XCTUnwrap(JSONSerialization.jsonObject(with: data(name)) as? Value)
             }
             (foods, dishes, kitchens) = try (read("foods", [String: Fields].self), read("dishes", [Fields].self), read("kitchens", [Fields].self))
+            steps = try JSONDecoder().decode([String: [Cookbook.Step]].self, from: data("steps"))
+            actions = try JSONDecoder().decode([String: Cookbook.Action].self, from: data("actions"))
         }
 
         func book(with set: JSONValue?) throws -> Cookbook {
@@ -250,7 +261,7 @@ final class MealPlanCasesTests: XCTestCase {
             func decoded<Value: Decodable>(_ value: Any) throws -> Value {
                 try JSONDecoder().decode(Value.self, from: JSONSerialization.data(withJSONObject: value))
             }
-            return try Cookbook(foods: decoded(foods), dishes: decoded(mine), kitchens: decoded(first + rest), steps: [:])
+            return try Cookbook(foods: decoded(foods), dishes: decoded(mine), kitchens: decoded(first + rest), steps: steps, actions: actions)
         }
     }
 
@@ -278,12 +289,22 @@ final class MealPlanCasesTests: XCTestCase {
 
     private static func json(_ offer: PlanDay.Offer?) throws -> JSONValue {
         guard let offer else { return .null }
-        return try .object(["planned": json(offer.planned), "stop": json(offer.stop), "totals": json(offer.totals), "hit": json(offer.hit.rawValue)])
+        return try .object(["planned": json(offer.planned), "stop": json(offer.stop), "totals": json(offer.totals), "hit": json(offer.hit.rawValue),
+                            "missing": json(offer.missing)])
     }
 
     private static func json(_ gave: PlanLimits.GaveWay) throws -> JSONValue {
         try .object(["limit": .string(gave.limit.rawValue), "day": json(gave.day), "meal": json(gave.meal), "is": .number(gave.amount),
                      "aim": .number(gave.aim), "helps": json(gave.helps.map(\.rawValue))])
+    }
+
+    private static func kitchen(_ dish: Cookbook.Dish) throws -> JSONValue {
+        let steps: [JSONValue]? = try dish.steps?.map { step in
+            let numbers: [JSONValue] = (step.minutes.map { [.number(Double($0))] } ?? []) + (step.degrees.map { [.number(Double($0))] } ?? [])
+            return try .array([.string(step.action), json(step.foods)] + numbers)
+        }
+        return try .object(["missing": json(dish.missing), "madeWith": json(dish.madeWith), "steps": steps.map(JSONValue.array) ?? .null,
+                            "work": json(dish.work), "wait": json(dish.wait)])
     }
 
     private static func recipe(_ dish: Cookbook.Dish) throws -> JSONValue {

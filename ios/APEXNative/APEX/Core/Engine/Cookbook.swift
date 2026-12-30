@@ -50,8 +50,8 @@ struct Cookbook: Sendable {
         let stop: Int
         let score: Int
         /// Minutes with hands on, and until it is ready.
-        let work: Int
-        let wait: Int
+        var work: Int
+        var wait: Int
         let serves: Int
         let meal: String
         /// One portion.
@@ -76,22 +76,59 @@ struct Cookbook: Sendable {
         /// What `dishFor` and the person changed: old food to new food, and what was taken off.
         var instead: [String: String]?
         var off: [String]?
+        /// Fits into one basket of an air fryer, without liquid and in pieces. Every dish with this mark was looked at.
+        var airFryer: Bool?
+        /// How the microwave steps of this one dish go on the stove, before what actions.json says.
+        var stove: [StoveWay]?
+        /// What `inKitchen` found out: the tools that are missing, who stands in for whom, and the steps for the tools at home.
+        var missing: [String]?
+        var madeWith: [String: String]?
+        var steps: [Step]?
     }
 
     /// `[action, foods, minutes?, degrees?]` in the file. The words of an action stand in names/<lang>.json.
     struct Step: Decodable, Sendable {
         let action: String
         let foods: [String]
-        let minutes: Int?
-        let degrees: Int?
+        var minutes: Int?
+        var degrees: Int?
+    }
+
+    /// What foods become on the stove: minutes of the whole piece, then of the cut one. The first way that knows a food of the
+    /// step takes all of them, or with `apart` only those it knows. "" is for a food nobody named.
+    struct StoveWay: Decodable, Sendable {
+        let action: String
+        let minutes: [String: [Int]]
+        let apart: Bool
 
         init(from decoder: Decoder) throws {
             var parts = try decoder.unkeyedContainer()
             action = try parts.decode(String.self)
-            foods = try parts.decode([String].self)
-            minutes = parts.isAtEnd ? nil : try parts.decodeIfPresent(Int.self)
-            degrees = parts.isAtEnd ? nil : try parts.decode(Int.self)
+            minutes = try parts.decode([String: [Int]].self)
+            apart = parts.isAtEnd ? false : try parts.decode(String.self) == "apart"
         }
+    }
+
+    /// Another tool for the work of a missing one.
+    struct StandIn: Decodable, Sendable {
+        let tool: String
+        var action: String?
+        var ways: [StoveWay]?
+        // On the minutes of the step, and its degrees.
+        var times: Double?
+        var more: Int?
+        var warmer: Int?
+        var degrees: Int?
+        // Minutes beside the step: at the pot, and until the water boils.
+        var work: Int?
+        var wait: Int?
+    }
+
+    struct Action: Decodable, Sendable {
+        var needs: String?
+        var cooks: Bool?
+        /// Which tool does it when that one is missing, the best first.
+        var instead: [StandIn]?
     }
 
     struct Kitchen: Decodable, Identifiable, Sendable {
@@ -131,6 +168,7 @@ struct Cookbook: Sendable {
     let kitchens: [Kitchen]
     /// By dish id, in cooking order.
     let steps: [String: [Step]]
+    let actions: [String: Action]
 
     static let allergens = ["gluten", "crustacean", "egg", "fish", "peanut", "soy", "milk", "nuts", "celery", "mustard",
                             "sesame", "sulphite", "lupin", "mollusc"]
@@ -173,13 +211,24 @@ struct Cookbook: Sendable {
 
     private static func load() -> Cookbook? {
         guard let foods: [String: Ingredient] = read("foods"), let dishes: [Dish] = read("dishes"),
-              let kitchens: [Kitchen] = read("kitchens"), let steps: [String: [Step]] = read("steps") else { return nil }
-        return Cookbook(foods: foods, dishes: dishes, kitchens: kitchens, steps: steps)
+              let kitchens: [Kitchen] = read("kitchens"), let steps: [String: [Step]] = read("steps"),
+              let actions: [String: Action] = read("actions") else { return nil }
+        return Cookbook(foods: foods, dishes: dishes, kitchens: kitchens, steps: steps, actions: actions)
     }
 
     private static func read<Value: Decodable>(_ name: String) -> Value? {
         guard let url = Bundle.main.url(forResource: name, withExtension: "json", subdirectory: "cookbook"),
               let data = try? Data(contentsOf: url) else { return nil }
         return try? JSONDecoder().decode(Value.self, from: data)
+    }
+}
+
+extension Cookbook.Step {
+    init(from decoder: Decoder) throws {
+        var parts = try decoder.unkeyedContainer()
+        action = try parts.decode(String.self)
+        foods = try parts.decode([String].self)
+        minutes = parts.isAtEnd ? nil : try parts.decodeIfPresent(Int.self)
+        degrees = parts.isAtEnd ? nil : try parts.decode(Int.self)
     }
 }
