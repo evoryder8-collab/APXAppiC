@@ -13,12 +13,13 @@ struct PlanTable {
     let book: Cookbook
     /// Foods that stopped coming because they were swapped away.
     let away: [String]
+    /// Those and the foods the person hid.
+    let hidden: Set<String>
     /// The dishes this person may be offered, as they get them.
     let offered: [Cookbook.Dish]
     private let mine: [Cookbook.Dish]
     private let place: [String: Int]
     private let pure: Set<String>
-    private let hidden: Set<String>
     private let hands: [String: Double]
 
     init(_ plan: MealPlan, _ facts: PlanFacts, _ book: Cookbook) {

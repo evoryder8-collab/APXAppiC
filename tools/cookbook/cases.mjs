@@ -184,6 +184,13 @@ function questions() {
   kept.days = { [D[0]]: { dinner: plate('no-longer-there', [['tomato', 200]], { mine: true }), lunch: plate('ME06', [...COUSCOUS, ['scan:1', 40]], { mine: true }) } }
   fill('a dish that is gone, and one with a scanned food', kept, 1, facts(MAN))
   const small = filled(newPlan(MAN, { stop: 1, kitchens: ['italian'] }), D[0], 2, facts(MAN))
+  books.pot = { only: ['ME116', 'ME145', 'ME05', 'ME28', 'PU033'] } // one dish that keeps, so everyone who may finishes its pot
+  const cooked = (over) => ({ ...newPlan(MAN, { stop: 1, ...over }), days: { [D[0]]: { dinner: plate('ME116', shared.dishes.find(({ id }) => id === 'ME116').foods) } } })
+  const next = (name, over, given) => fill(name, cooked(over), 3, facts(MAN, given), 'pot', D[1])
+  next('yesterday\'s pot with tuna is eaten again', {})
+  next('yesterday\'s pot with tuna, fish left out since today', { leaveOut: ['fish'] })
+  next('yesterday\'s pot with tuna, vegetarian since today', { diet: 'vegetarian' })
+  next('yesterday\'s pot with tuna, tuna hidden since today', {}, { hidden: ['tuna'] })
   fill('the goal moved', small, 1, facts(BUILDER), undefined, D[1])
   fill('Pure, with few dishes', newPlan(MAN, { stop: 1, kitchens: ['pure', 'italian'] }), 4, { ...facts(MAN), meals: mealsOf('lunch', 'dinner') }, 'pure')
 
