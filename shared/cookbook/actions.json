@@ -4,7 +4,10 @@
 "wash": {},
 "peel": {},
 "cut": {},
+"halve": {},
 "slice": {},
+"hollow": {},
+"shred": {},
 "chop": {},
 "grate": {},
 "mash": {},
@@ -16,6 +19,7 @@
 "needs": "blender"
 },
 "knead": {},
+"rise": {},
 "roll_out": {},
 "shape": {},
 "coat": {},
@@ -38,6 +42,9 @@
 "boil": {
 "needs": "hob",
 "cooks": true
+},
+"add_water": {
+"needs": "hob"
 },
 "simmer": {
 "needs": "hob",
@@ -93,6 +100,10 @@
 "cooks": true
 },
 "deep_fry": {
+"needs": "hob",
+"cooks": true
+},
+"fry_batter": {
 "needs": "hob",
 "cooks": true
 },
