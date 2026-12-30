@@ -104,7 +104,7 @@ The names are the same in both languages; Swift puts them into enums `PlanPlate`
 **Eater** (`eater.ts`)
 - `mayEat(dish, answers, hidden, book)`: diet, allergens (food tags and the dish's `contains`), foods the person hid.
 - Bought roast chicken becomes plain cooked breast for anyone who leaves out gluten, milk, soy, mustard or celery.
-- `sidesFor(kitchen, answers, book)`: what may lie next to a dish, under the same rules.
+- `sidesFor(dish, answers, hidden, book)`: what may lie next to a dish, under the same rules.
 
 **Week** (`week.ts`)
 - `fillPlan(plan, from, days, facts, book)`: fills the days that are empty, keeps everything the person touched. The same
@@ -150,7 +150,7 @@ of 18.5 there is no deficit. The screen says why when one of them was used.
 Table `meal_plans`: `id`, `user_id`, `revision`, `plan` (at most 256 KB), `created_at`, `updated_at`, `ended_at`. The
 newest row that has not ended is the plan. Clients read their own rows; writing goes through
 `save_meal_plan(p_id, p_revision, p_plan)`, which refuses an old revision and returns the current row. The client then
-merges three ways (`mergePlan(base, mine, theirs)`): each day and meal by itself, and whatever anyone left out stays left
+merges three ways (`mergePlan(base, mine, theirs, book)`): each day and meal by itself, and whatever anyone left out stays left
 out. So an old phone that was offline can never bring an allergy back onto the plate.
 
 `feature_access_policy` gets `meal_plan`, open during the beta. When it is closed, an account without paid access sees
