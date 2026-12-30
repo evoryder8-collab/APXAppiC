@@ -156,6 +156,10 @@ final class MealPlanFlowTests: XCTestCase {
         XCTAssertNil(MealPlanFlow.startsAgain(plan, today: today, known))
     }
 
+    @MainActor func testEveryAllergenOfTheCookbookCanBeLeftOut() {
+        XCTAssertEqual(Set(MealPlanDietQuestion.allergens.map(\.id)), Set(Cookbook.allergens))
+    }
+
     // MARK: - Swap
 
     func testAfterTheSecondSwapADishStaysAwayUntilItIsBroughtBack() throws {
