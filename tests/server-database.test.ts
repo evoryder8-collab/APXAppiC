@@ -4,7 +4,11 @@ import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { after, before, describe, test } from 'node:test'
 import { fileURLToPath } from 'node:url'
+import dishes from '../shared/cookbook/dishes.json' with { type: 'json' }
+import foods from '../shared/cookbook/foods.json' with { type: 'json' }
 import { CARDIO_MODALITIES, MOVEMENTS } from '../src/data/movements.ts'
+import { changePlan, endPlan, NO_PLAN, storedPlan, syncPlan, type PlanServer, type SaveReply } from '../src/lib/cookbook/planStore.ts'
+import type { Cookbook, MealPlan } from '../src/lib/cookbook/types.ts'
 import { scopedUuid } from '../src/lib/ids.ts'
 import { generateTrainingPlan } from '../src/lib/trainingInduction.ts'
 import { weighedProfile } from '../src/lib/strengthProgress.ts'
@@ -119,7 +123,7 @@ describe('server database', { skip: !postgresAvailable }, () => {
   })
 
   // The other *-db-integration.sql files bring their own smaller database or need an account that exists.
-  for (const script of ['coach-access-revocation', 'coach-avatar-coverage', 'meal-edit-snapshot', 'train-together']) {
+  for (const script of ['coach-access-revocation', 'coach-avatar-coverage', 'meal-edit-snapshot', 'train-together', 'meal-plans']) {
     test(`tests/${script}-db-integration.sql passes`, () => {
       db.apply([fileURLToPath(new URL(`./${script}-db-integration.sql`, import.meta.url))])
     })
@@ -158,6 +162,51 @@ describe('server database', { skip: !postgresAvailable }, () => {
       assert.equal(Number(db.sql(`select set_config('request.jwt.claims', '{"sub":"${trainer}","role":"authenticated"}', false);
         select public.coach_get_client_overview('${relationship}') -> 'measurements' ->> 'weight_kg'`).split('\n').at(-1)), expected, `${name}, coach`)
     }
+  })
+
+  test('the website keeps two devices of one person in step, and an allergy survives the old one', async () => {
+    const eater = addPerson()
+    const server: PlanServer = {
+      read: async () => ({ allowed: true, row: JSON.parse(db.as(eater,
+        `select coalesce((select to_json(p) from (select id, revision, plan from public.meal_plans where ended_at is null) p), 'null');`)) }),
+      save: async (id, revision, plan) => JSON.parse(db.as(eater,
+        `select public.save_meal_plan('${id}', ${revision}, '${JSON.stringify(plan)}');`)) as SaveReply,
+      end: async (id) => { db.as(eater, `select public.end_meal_plan('${id}');`) },
+    }
+    const device = () => {
+      let record = NO_PLAN
+      return {
+        change: (edit: (plan: MealPlan) => MealPlan) => { record = changePlan(record, (plan) => edit(plan ?? start), '2026-12-30') },
+        end: () => { record = endPlan(record) },
+        sync: () => syncPlan({ load: () => record, store: (next) => { record = next }, active: () => true }, server,
+          async () => ({ foods, dishes }) as unknown as Cookbook),
+        plan: () => storedPlan(record).plan,
+      }
+    }
+    const dinner = (id: string) => ({ dish: id, foods: dishes.find((dish) => dish.id === id)!.foods as [string, number][], way: 'original' as const })
+    const start: MealPlan = {
+      v: 1, answers: { diet: 'everything', leaveOut: [], stop: 2, kitchens: ['brazilian'], way: 'original', kitchen: ['hob'], guests: [] },
+      madeFor: { kcal: 2000, protein: 130, carbs: 210, fat: 65 }, seed: 1, days: { '2026-12-30': { dinner: dinner('BR117') } }, swaps: [], recipes: [], bought: {},
+    }
+    const phone = device(), old = device()
+    phone.change((plan) => plan)
+    await phone.sync()
+    await old.sync()
+    assert.deepEqual(old.plan(), start)
+    old.change((plan) => ({ ...plan, seed: 2, days: { ...plan.days, '2026-12-31': { lunch: dinner('BR101'), dinner: dinner('MA148') } } }))
+    phone.change((plan) => ({ ...plan, answers: { ...plan.answers, leaveOut: ['nuts'] } }))
+    await phone.sync()
+    await old.sync()
+    await phone.sync()
+    const expected = { ...start, seed: 2, answers: { ...start.answers, leaveOut: ['nuts'] }, days: { ...start.days, '2026-12-31': { lunch: dinner('BR101') } } }
+    assert.deepEqual(old.plan(), expected)
+    assert.deepEqual(phone.plan(), expected)
+    phone.end()
+    await phone.sync()
+    old.change((plan) => ({ ...plan, seed: 3 }))
+    await old.sync()
+    assert.equal(old.plan(), null)
+    assert.equal(db.sql(`select count(*) from public.meal_plans where user_id = '${eater}' and ended_at is null`), '0')
   })
 
   describe('limits on edge functions', () => {

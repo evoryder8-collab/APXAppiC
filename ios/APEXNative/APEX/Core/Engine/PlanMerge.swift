@@ -1,0 +1,121 @@
+import Foundation
+
+/// Two phones changed the same plan. The same rules as src/lib/cookbook/mergePlan.ts, and shared/cookbook/merge-cases.json
+/// holds both to them. It works on the plan as it was stored, so fields this app does not know go through like every other.
+enum PlanMerge {
+    private typealias Value = JSONValue
+    private typealias Rule = (_ base: Value?, _ mine: Value?, _ theirs: Value?) -> Value?
+
+    private static let stricter = MealPlan.Diet.allCases.map(\.rawValue)
+
+    /// `base` is the plan both sides started from.
+    static func plan(base: JSONValue?, mine: JSONValue, theirs: JSONValue, book: Cookbook) -> JSONValue {
+        let answers = eachField { key in
+            switch key {
+            case "leaveOut": unite()
+            case "diet": strictest
+            case "guests": unite(by: id)
+            default: pick
+            }
+        }(base?["answers"], mine["answers"], theirs["answers"])
+        let recipes = unite(by: id)(base?["recipes"], mine["recipes"], theirs["recipes"])
+        let meal: Rule = { before, mineMeal, theirMeal in
+            guard let chosen = pick(before, mineMeal, theirMeal) else { return nil }
+            let held = [(before, base), (mineMeal, mine), (theirMeal, theirs)]
+            return [chosen, mineMeal, theirMeal].compactMap(\.self).first { each in
+                let planned = held.filter { $0.0 == each }.map { Answers($0.1?["answers"]) }
+                return mayStay(each, planned: planned, answers: Answers(answers), recipes: recipes, book: book)
+            }
+        }
+        return eachField { key in
+            switch key {
+            case "answers": { _, _, _ in answers }
+            case "recipes": { _, _, _ in recipes }
+            case "swaps": unite()
+            case "bought": eachField { _ in unite() }
+            case "days": { before, mineDays, theirDays in
+                eachField { _ in eachField { _ in meal } }(before, mineDays, theirDays)?.objectValue
+                    .map { .object($0.filter { $0.value != .object([:]) }) }
+            }
+            default: pick
+            }
+        }(base, mine, theirs) ?? theirs
+    }
+
+    /// What only one side changed is taken from that side. When both did, mine is the later save.
+    private static func pick(_ base: Value?, _ mine: Value?, _ theirs: Value?) -> Value? { mine == base ? theirs : mine }
+
+    private static func eachField(_ rule: @escaping (String) -> Rule) -> Rule {
+        { base, mine, theirs in
+            let keys = Set((mine?.objectValue ?? [:]).keys).union((theirs?.objectValue ?? [:]).keys)
+            return .object(Dictionary(uniqueKeysWithValues: keys.compactMap { key in
+                rule(key)(base?[key], mine?[key], theirs?[key]).map { (key, $0) }
+            }))
+        }
+    }
+
+    private static func id(_ entry: Value) -> Value { .string(entry["id"]?.stringValue?.lowercased() ?? "") }
+
+    /// A list both sides changed keeps the entries of both.
+    private static func unite(by key: @escaping (Value) -> Value = { $0 }) -> Rule {
+        { base, mine, theirs in
+            if mine == base { return theirs }
+            if theirs == base { return mine }
+            func twin(_ list: Value?, _ entry: Value) -> Value? { list?.arrayValue?.first { key($0) == key(entry) } }
+            let kept = (theirs?.arrayValue ?? []).map { entry in
+                twin(mine, entry).flatMap { pick(twin(base, entry), $0, entry) } ?? entry
+            }
+            return .array(kept + (mine?.arrayValue ?? []).filter { twin(theirs, $0) == nil })
+        }
+    }
+
+    private static func strictest(_ base: Value?, _ mine: Value?, _ theirs: Value?) -> Value? {
+        if mine == base { return theirs }
+        if theirs == base { return mine }
+        return rank(mine?.stringValue) >= rank(theirs?.stringValue) ? mine : theirs
+    }
+
+    private static func rank(_ diet: String?) -> Int { diet.flatMap(stricter.firstIndex) ?? -1 }
+
+    private struct Answers {
+        let diet: String
+        let leaveOut: [String]
+
+        init(_ answers: Value?) {
+            diet = answers?["diet"]?.stringValue ?? "everything"
+            leaveOut = answers?["leaveOut"]?.arrayValue?.compactMap(\.stringValue) ?? []
+        }
+    }
+
+    /// `planned` are the answers everyone who holds this meal had. What the merge adds to them, the meal must prove to fit:
+    /// unknown counts as "contains it". For the rest the plan may have replaced a food, so there only known foods can speak against it.
+    private static func mayStay(_ meal: Value, planned: [Answers], answers: Answers, recipes: Value?, book: Cookbook) -> Bool {
+        let name = meal["dish"]?.stringValue ?? ""
+        let own = name.hasPrefix("own:")
+        if own, !(recipes?.arrayValue ?? []).contains(where: { id($0).stringValue == name.dropFirst(4).lowercased() }) { return false }
+        let keys = (meal["foods"]?.arrayValue ?? []).compactMap { $0.arrayValue?.first?.stringValue }
+            + (meal["sides"]?.arrayValue ?? []).compactMap(\.stringValue)
+        let foods = keys.map { book.foods[$0] }
+        if foods.contains(where: { food in answers.leaveOut.contains { food?.tags.contains($0) == true } }) { return false }
+        let added = answers.leaveOut.filter { each in planned.contains { !$0.leaveOut.contains(each) } }
+        let isStricter = planned.contains { rank($0.diet) < rank(answers.diet) }
+        if added.isEmpty, !isStricter { return true }
+        if !own {
+            guard let dish = book.dishes.first(where: { $0.id == name }), !added.contains(where: dish.contains.contains) else { return false }
+            if isStricter, answers.diet == "vegan" && dish.diet != "vegan" || answers.diet == "vegetarian" && dish.diet == nil { return false }
+        }
+        return foods.allSatisfy { food in food.map { !(isStricter && forbids(answers.diet, $0)) } ?? false }
+    }
+
+    private static func forbids(_ diet: String, _ food: Cookbook.Ingredient) -> Bool {
+        func has(_ tags: String...) -> Bool { tags.contains(where: food.tags.contains) }
+        if diet == "everything" { return false }
+        if diet == "no_pork" { return has("pork") }
+        return has("meat", "beef", "pork") || diet != "pescatarian" && has("fish", "crustacean", "mollusc")
+            || diet == "vegan" && (food.animal == true || has("milk", "egg", "honey"))
+    }
+}
+
+extension JSONValue {
+    subscript(key: String) -> JSONValue? { objectValue?[key] }
+}

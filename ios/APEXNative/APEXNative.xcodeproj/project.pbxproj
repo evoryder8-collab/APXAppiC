@@ -74,6 +74,7 @@
 		1A4F0CEDAB2026112200000D /* WatchMealTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A4F0CEDAB2026112200000C /* WatchMealTests.swift */; };
 		96A9E160FF85369B226B677B /* WatchNextStepTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 90BAE95216E6DBAB97DFCD2A /* WatchNextStepTests.swift */; };
 		C4E635113B0FF6244267AFAE /* UsualMealTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC896B3B0C4159FB710CA846 /* UsualMealTests.swift */; };
+		5F95D4BFEEF80100D5D2E6B3 /* MealPlanStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6D754928C83B0DF4CAC5E0D /* MealPlanStoreTests.swift */; };
 		63BD8372A5BC9674994F3687 /* NextStepTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 578C574EDF51582224A89FF0 /* NextStepTests.swift */; };
 		A0BA02718D6F94D1C16847CE /* WidgetTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E79F6319A71706658E54308E /* WidgetTests.swift */; };
 		E44E210A6C9271EC123D1EAA /* DayMomentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03924C8C8BE55C4A8EB8A4C2 /* DayMomentTests.swift */; };
@@ -111,6 +112,8 @@
 		2A61FDD8CF11B5B70A53165C /* MealBlocks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C2B0838F9D735BF37008FFE /* MealBlocks.swift */; };
 		CEF350F2E021233D3A6BBB28 /* Cookbook.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0AD28E19FECC7BB96E0BB11C /* Cookbook.swift */; };
 		5D0FA517D1C19F2670E5AEE8 /* MealPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 87E08C7CC908F9A6EE53D70E /* MealPlan.swift */; };
+		15A0D58D68DA049BD8334CD9 /* PlanRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1ABF9C9A54899C2B18E355DF /* PlanRecord.swift */; };
+		D93455EF292FA5966A794EBF /* PlanMerge.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB686828124308AEB1B7B96C /* PlanMerge.swift */; };
 		2AE730DE0EF104F7DDDA1520 /* ExerciseCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F22D3ABC94F97A0A6511460 /* ExerciseCatalog.swift */; };
 		2B52272AF5BC8F9DCB1E4500 /* FoodRegionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83CB8593ABFEA904B505BC65 /* FoodRegionTests.swift */; };
 		2C0C4EFB8089AF18E47CC813 /* SupplementCatalogue.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5D60D6A952E3D2AEB29D6431 /* SupplementCatalogue.swift */; };
@@ -250,6 +253,7 @@
 		7C2F567D46B89C0AB7996E5E /* WatchAmount.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 7CB8A64AA612AB7662D5FCFD /* WatchAmount.xcstrings */; };
 		7FE25997D68A85FA565DDDD4 /* ProgressComparison.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9ED7764E8EA64DAD55DEF65F /* ProgressComparison.swift */; };
 		803AB91282B418FFB9B7300C /* AppRoute.swift in Sources */ = {isa = PBXBuildFile; fileRef = 135C463AB8CEF57FA521CD01 /* AppRoute.swift */; };
+		F78B82D30F749B682CC0D060 /* AppSession+MealPlan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61C43863CECF5CBDE4E05CC6 /* AppSession+MealPlan.swift */; };
 		8187549599BA32E091859557 /* SupplementMutationQueue.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA3D7D71971D9F075B4CA57C /* SupplementMutationQueue.swift */; };
 		82BBDBE227779625CC926024 /* progress-parity.json in Resources */ = {isa = PBXBuildFile; fileRef = 1B14F6053F580589E4CA2CE7 /* progress-parity.json */; };
 		83AB7CCD99EF5B25A515E9C3 /* TrainingPlanParityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 823ED9B3330B37611FD366A2 /* TrainingPlanParityTests.swift */; };
@@ -566,6 +570,7 @@
 		12CA9E1AD0141A2A992E8E80 /* FoodRegion.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoodRegion.swift; sourceTree = "<group>"; };
 		13557A81963363E286A7705D /* MealProtocolGuide.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealProtocolGuide.swift; sourceTree = "<group>"; };
 		135C463AB8CEF57FA521CD01 /* AppRoute.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppRoute.swift; sourceTree = "<group>"; };
+		61C43863CECF5CBDE4E05CC6 /* AppSession+MealPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "AppSession+MealPlan.swift"; sourceTree = "<group>"; };
 		13C42E6D8962A2AD2B91E47E /* WaterWatermarkTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WaterWatermarkTests.swift; sourceTree = "<group>"; };
 		1461F2B1B2C5B0A79D5BE0B3 /* MealComposerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealComposerTests.swift; sourceTree = "<group>"; };
 		1477C72FA445DA292C502653 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
@@ -727,6 +732,8 @@
 		7C2B0838F9D735BF37008FFE /* MealBlocks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealBlocks.swift; sourceTree = "<group>"; };
 		0AD28E19FECC7BB96E0BB11C /* Cookbook.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cookbook.swift; sourceTree = "<group>"; };
 		87E08C7CC908F9A6EE53D70E /* MealPlan.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealPlan.swift; sourceTree = "<group>"; };
+		1ABF9C9A54899C2B18E355DF /* PlanRecord.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanRecord.swift; sourceTree = "<group>"; };
+		BB686828124308AEB1B7B96C /* PlanMerge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanMerge.swift; sourceTree = "<group>"; };
 		7CB8A64AA612AB7662D5FCFD /* WatchAmount.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = WatchAmount.xcstrings; sourceTree = "<group>"; };
 		7CFF0404C3D3F56EA6D5FF7A /* th */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = th; path = th.lproj/LocalizableShort.strings; sourceTree = "<group>"; };
 		7D5BCB187A0A27A97258B96D /* Localizable.strings */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = Localizable.strings; path = de.lproj/Localizable.strings; sourceTree = "<group>"; };
@@ -805,6 +812,7 @@
 		1A4F0CEDAB2026112200000C /* WatchMealTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchMealTests.swift; sourceTree = "<group>"; };
 		90BAE95216E6DBAB97DFCD2A /* WatchNextStepTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchNextStepTests.swift; sourceTree = "<group>"; };
 		FC896B3B0C4159FB710CA846 /* UsualMealTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UsualMealTests.swift; sourceTree = "<group>"; };
+		F6D754928C83B0DF4CAC5E0D /* MealPlanStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealPlanStoreTests.swift; sourceTree = "<group>"; };
 		578C574EDF51582224A89FF0 /* NextStepTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NextStepTests.swift; sourceTree = "<group>"; };
 		E79F6319A71706658E54308E /* WidgetTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetTests.swift; sourceTree = "<group>"; };
 		03924C8C8BE55C4A8EB8A4C2 /* DayMomentTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayMomentTests.swift; sourceTree = "<group>"; };
@@ -1248,6 +1256,7 @@
 				1A4F0CEDAB2026112200000C /* WatchMealTests.swift */,
 				90BAE95216E6DBAB97DFCD2A /* WatchNextStepTests.swift */,
 				FC896B3B0C4159FB710CA846 /* UsualMealTests.swift */,
+				F6D754928C83B0DF4CAC5E0D /* MealPlanStoreTests.swift */,
 				578C574EDF51582224A89FF0 /* NextStepTests.swift */,
 				E79F6319A71706658E54308E /* WidgetTests.swift */,
 				03924C8C8BE55C4A8EB8A4C2 /* DayMomentTests.swift */,
@@ -1548,6 +1557,8 @@
 				7C2B0838F9D735BF37008FFE /* MealBlocks.swift */,
 				0AD28E19FECC7BB96E0BB11C /* Cookbook.swift */,
 				87E08C7CC908F9A6EE53D70E /* MealPlan.swift */,
+				1ABF9C9A54899C2B18E355DF /* PlanRecord.swift */,
+				BB686828124308AEB1B7B96C /* PlanMerge.swift */,
 				4FDB18182DA0A32F7CCB39EC /* MealFinishedAtReplacement.swift */,
 				741F4FF917AA63ADBC33F2F2 /* MealMacroGuidance.swift */,
 				E6A1160480AC757FD1D1C9DE /* MealMemory.swift */,
@@ -1632,6 +1643,7 @@
 				89435B73F6AC050CFACAA99E /* TrophyGallery.swift */,
 				4B49E8F5F785351C11F1E042 /* AppRootView.swift */,
 				135C463AB8CEF57FA521CD01 /* AppRoute.swift */,
+				61C43863CECF5CBDE4E05CC6 /* AppSession+MealPlan.swift */,
 				60170C01AE471FFE7A710F8E /* AppSession.swift */,
 				D7D02CE5AF1BE9D814FBCCEC /* DeveloperSandbox.swift */,
 			);
@@ -2028,6 +2040,7 @@
 				D5036B607D2C683255B150E9 /* AppBrand.swift in Sources */,
 				054B0D7445EFD25E0C212D92 /* AppRootView.swift in Sources */,
 				803AB91282B418FFB9B7300C /* AppRoute.swift in Sources */,
+				F78B82D30F749B682CC0D060 /* AppSession+MealPlan.swift in Sources */,
 				5179CE96D30A5E7676A5D37C /* AppSession.swift in Sources */,
 				8D333D944FA594ACEF54CCEC /* AvatarImage.swift in Sources */,
 				C301EDCBA3E46B36B3641448 /* AvatarReport.swift in Sources */,
@@ -2106,6 +2119,8 @@
 				2A61FDD8CF11B5B70A53165C /* MealBlocks.swift in Sources */,
 				CEF350F2E021233D3A6BBB28 /* Cookbook.swift in Sources */,
 				5D0FA517D1C19F2670E5AEE8 /* MealPlan.swift in Sources */,
+				15A0D58D68DA049BD8334CD9 /* PlanRecord.swift in Sources */,
+				D93455EF292FA5966A794EBF /* PlanMerge.swift in Sources */,
 				48303D0F50307649C7299C9C /* MealComposerView.swift in Sources */,
 				FAAFF2840006406F6F68D96B /* MealFinishedAtReplacement.swift in Sources */,
 				E0237E5C79F9711A20499E8A /* MealMacroGuidance.swift in Sources */,
@@ -2269,6 +2284,7 @@
 				1A4F0CEDAB2026112200000D /* WatchMealTests.swift in Sources */,
 				96A9E160FF85369B226B677B /* WatchNextStepTests.swift in Sources */,
 				C4E635113B0FF6244267AFAE /* UsualMealTests.swift in Sources */,
+				5F95D4BFEEF80100D5D2E6B3 /* MealPlanStoreTests.swift in Sources */,
 				63BD8372A5BC9674994F3687 /* NextStepTests.swift in Sources */,
 				A0BA02718D6F94D1C16847CE /* WidgetTests.swift in Sources */,
 				E44E210A6C9271EC123D1EAA /* DayMomentTests.swift in Sources */,

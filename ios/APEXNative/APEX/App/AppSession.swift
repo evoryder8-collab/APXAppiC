@@ -343,8 +343,12 @@ final class AppSession {
             dashboardMutationRevision &+= 1
             recomputeBrain()
             updateWidgets()
+            if data.profile?.userID != mealPlanMemory?.owner { openMealPlan() }
         }
     }
+    /// Written by AppSession+MealPlan.swift.
+    var mealPlanMemory: MealPlanMemory?
+    @ObservationIgnored let mealPlanQueue = SupplementMutationQueue()
     /// The app's own session writes for the home screen and the lock screen. No other one has this.
     @ObservationIgnored var widgets: WidgetWriter?
     /// Changes whenever `data` does, so a view can wait for new data without comparing it.
@@ -422,12 +426,12 @@ final class AppSession {
         }
     }
 
-    private let service: SupabaseService
+    let service: SupabaseService
     let developerSandboxRole: DeveloperSandboxRole?
     var isDeveloperSandbox: Bool { developerSandboxRole != nil }
     @ObservationIgnored private let sandboxSamples: DeveloperSandboxSamples?
     @ObservationIgnored private let foodSearchProvider: FoodSearchProvider
-    private let offlineStore: OfflineStore
+    let offlineStore: OfflineStore
     let defaults: UserDefaults
     @ObservationIgnored private let sandboxDefaultsSuiteName: String?
     /// A sandbox delete returns at once. A test waits here to act while one is still on its way to the server.
@@ -676,7 +680,7 @@ final class AppSession {
         return verifiedPersistenceOwnerID(operation.ownerID) == operation.ownerID
     }
 
-    private func requireCurrentAccountOperation(_ operation: AccountOperationLease) throws {
+    func requireCurrentAccountOperation(_ operation: AccountOperationLease) throws {
         guard accountOperationIsCurrent(operation) else { throw CancellationError() }
     }
 
@@ -2010,7 +2014,9 @@ final class AppSession {
         let supplementRefreshRevision = watchSupplementJournal(ownerID: ownerID).revision
         let pendingAtStart = await offlineStore.beginRead(readID, for: ownerID)
         guard accountGeneration.accepts(accountToken) else { throw CancellationError() }
+        let planBefore = try? await planRecord(for: ownerID).row
         var next = try await service.loadDashboard(heldRuns: data.orbitRuns)
+        let foundPlan = next.mealPlan
         var keptCachedDashboard = false
         guard accountGeneration.accepts(accountToken) else { throw CancellationError() }
         let currentUserID = await service.currentUserID()
@@ -2034,6 +2040,10 @@ final class AppSession {
             ?? expectedUserID
             ?? currentUserID
         refreshedUserID = authenticatedUserID
+        if let foundPlan, authenticatedUserID == ownerID {
+            await adoptMealPlan(foundPlan, before: planBefore, ownerID: ownerID)
+            guard accountGeneration.accepts(accountToken) else { throw CancellationError() }
+        }
         if let authenticatedUserID,
            let bootstrap = TrainingInduction.missingProfileBootstrap(
                in: next,
@@ -9823,6 +9833,9 @@ final class AppSession {
         await refreshFailedSyncOperations()
     }
 
+    /// The way in for AppSession+MealPlan.swift, whose plan goes out with every drain.
+    func sendWaitingChanges(for ownerID: UUID) async { await flushPendingChanges(for: ownerID) }
+
     private func flushPendingChanges(for userID: UUID, waitForActiveDrain: Bool = false, afterSave: Bool = false) async {
         guard syncDrainGate.begin(for: userID) else {
             // begin already requested another pass. Only edits and removals need the refusal before returning.
@@ -9944,6 +9957,7 @@ final class AppSession {
             alertMessage = "FITR MAX could not sync that change. Please try again after refreshing your account."
         }
         if report.succeeded > 0 { lastSyncAt = .now }
+        await sendMealPlan(AccountOperationLease(ownerID: userID, generation: accountToken))
     }
 
     private func bindHealthBackgroundMonitoring(operation: AccountOperationLease) {
