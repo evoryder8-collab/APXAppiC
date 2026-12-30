@@ -7,7 +7,7 @@ import { addDays, daysBetween, inOrder, minuteOfDay } from './numbers.ts'
 import { guestFacts, otherFood } from './serving.ts'
 import { MEALS } from './shopping.ts'
 import { setTable, weighAgain } from './table.ts'
-import type { Allergen, Cookbook, CookbookWords, MealPlan, OwnRecipe, PlanAnswers, PlanMeal, PlannedDish } from './types.ts'
+import { ALLERGENS, type Cookbook, type CookbookWords, type MealPlan, type OwnRecipe, type PlanAnswers, type PlanMeal, type PlannedDish } from './types.ts'
 import { clearPlan, fillPlan } from './week.ts'
 
 /** What the screens around the plate decide: which meal comes next, when the plan goes on by itself, and what a swap or a break
@@ -27,16 +27,25 @@ export const daysAhead = (plan: MealPlan, today: string): string[] =>
 
 export type Tended = { plan: MealPlan; gaveWay: GaveWay[] }
 
+/** Where the plan is filled from: today, or the day a break ends. A break ends with a whole day of the plan, so a later day with
+ * nothing but what the person chose is none. */
+const fillsFrom = (plan: MealPlan, today: string): string => {
+  const [first] = daysAhead(plan, today)
+  return first && Object.values(plan.days[first]).some(({ mine, hand }) => !mine && !hand?.length) ? first : today
+}
+
+function filled(plan: MealPlan, start: string, days: number, today: string, facts: PlanFacts, book: Cookbook): Tended {
+  const next = fillPlan(plan, start, days, start === today ? facts : { ...facts, now: undefined }, book)
+  return { plan: start === today ? bend(next.plan, today, facts.eaten ?? [], facts, book) : next.plan, gaveWay: next.gaveWay }
+}
+
 /** Brings the plan up to today: the next days when few are left, new grams when the target or lunch was another one, and nothing
  * the person leaves out by now. Twice in a row changes nothing more. A break ends on its own day, not earlier. */
 export function tended(plan: MealPlan, today: string, facts: PlanFacts, book: Cookbook): Tended {
   // A recipe with a food only another device knows would be thrown out here, and then there too.
   if (unknownFoods(plan, book, today).length) return { plan, gaveWay: [] }
-  const ahead = daysAhead(plan, today), start = ahead[0] ?? today, last = ahead.at(-1)
-  const goesOn = !last || daysBetween(today, last) < DAYS_IN_FRONT
-  const days = goesOn ? Math.max(1, WEEK - daysBetween(today, start)) : daysBetween(start, last) + 1
-  const filled = fillPlan(plan, start, days, start === today ? facts : { ...facts, now: undefined }, book)
-  return { plan: start === today ? bend(filled.plan, today, facts.eaten ?? [], facts, book) : filled.plan, gaveWay: filled.gaveWay }
+  const start = fillsFrom(plan, today), last = daysAhead(plan, today).at(-1), goesOn = !last || daysBetween(today, last) < DAYS_IN_FRONT
+  return filled(plan, start, goesOn ? Math.max(1, WEEK - daysBetween(today, start)) : daysBetween(start, last) + 1, today, facts, book)
 }
 
 /** The plan only got new days at its end, nothing else was missing. */
@@ -45,7 +54,8 @@ export const wentOn = (before: MealPlan, after: MealPlan, today: string): boolea
   return old.length > 0 && old.every((day) => meals(before, day) === meals(after, day)) && daysAhead(after, today).length > old.length
 }
 
-/** The plan with other answers. The days are filled again with them, except for what was eaten and what the person chose. */
+/** The plan with other answers. Its days are filled again with them in the same step, except for what was eaten and what the
+ * person chose, so a dish with something they just left out is never seen again. */
 export function answered(plan: MealPlan, change: Partial<PlanAnswers>, today: string, facts: PlanFacts, book: Cookbook): MealPlan {
   const next: MealPlan = { ...plan, answers: { ...plan.answers, ...change } }
   const moved = (Object.keys(change) as (keyof PlanAnswers)[]).filter((key) => JSON.stringify(change[key]) !== JSON.stringify(plan.answers[key]))
@@ -66,7 +76,8 @@ export function answered(plan: MealPlan, change: Partial<PlanAnswers>, today: st
     const planned = plan.days[today]?.[meal]
     if (planned && !stillToCome(today, meal, facts)) cleared.days[today] = { ...cleared.days[today], [meal]: planned }
   }
-  return cleared
+  const start = fillsFrom(plan, today), last = daysAhead(plan, today).at(-1) ?? today
+  return filled(cleared, start, Math.max(WEEK - daysBetween(today, start), daysBetween(start, last) + 1), today, facts, book).plan
 }
 
 /** The meals of one day in the order they are eaten. */
@@ -237,8 +248,6 @@ const unknownFoods = (plan: MealPlan, book: Pick<Cookbook, 'foods'>, today: stri
   return [...new Set(used.map(([food]) => food))].filter((food) => !book.foods[food])
 }
 
-const EVERY_ALLERGEN: Allergen[] = ['gluten', 'crustacean', 'egg', 'fish', 'peanut', 'soy', 'milk', 'nuts', 'celery', 'mustard', 'sesame', 'sulphite', 'lupin', 'mollusc']
-
 /** The cookbook with the foods a search or a scan brought into this plan. Nobody knows what is in them, so each one counts as
  * every allergen. */
 export function knowing<Kit extends { book: Cookbook; names: CookbookWords; language: IntroLanguage }>(kit: Kit, plan: MealPlan | null, rows: readonly FoodRecord[]): Kit {
@@ -248,7 +257,7 @@ export function knowing<Kit extends { book: Cookbook; names: CookbookWords; lang
   for (const row of rows) {
     const key = row.id.toLowerCase(), label = missing.has(key) && otherFood(row)
     if (!label) continue
-    foods[key] = { ...label.food, state: 'ready', kind: 'other', step: 5, max: 600, tags: EVERY_ALLERGEN }
+    foods[key] = { ...label.food, state: 'ready', kind: 'other', step: 5, max: 600, tags: [...ALLERGENS] }
     names[key] = displayFoodName(row, kit.language)
   }
   return { ...kit, book: { ...kit.book, foods }, names: { ...kit.names, foods: names } }

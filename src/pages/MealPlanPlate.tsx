@@ -5,7 +5,7 @@ import { Plate } from '../components/plan/Plate'
 import { Waiting } from '../components/plan/Room'
 import { usePlan } from '../components/plan/usePlan'
 import { draftPlan } from '../lib/cookbook/facts'
-import { answered, nextMain, placed, tookOff } from '../lib/cookbook/flow'
+import { nextMain, placed, tookOff } from '../lib/cookbook/flow'
 import type { MealPlan, PlanAnswers, PlanMeal } from '../lib/cookbook/types'
 
 /** The plate with this person's own target. `?day=2026-12-30&meal=dinner` opens it on one meal of the running plan, for that meal only. */
@@ -21,10 +21,10 @@ export function MealPlanPlate() {
   // Only for this meal, so what is chosen here must not change the plan's own answers.
   const [tonight, setTonight] = useState<PlanAnswers | null>(null)
   const plan = useMemo(() => planned ? { ...running!, answers: tonight ?? { ...running!.answers, stop: kit?.book.dishes.find(({ id }) => id === planned.dish)?.stop ?? running!.answers.stop } }
-    : running ?? draft, [planned, running, tonight, draft, kit])
+    : running ? { ...running, answers: { ...running.answers, ...desk.answering } } : draft, [planned, running, tonight, desk.answering, draft, kit])
   const onAnswers = (change: Partial<PlanAnswers>) => {
     if (planned) setTonight((now) => ({ ...(now ?? plan!.answers), ...change }))
-    else if (running) desk.change((now) => answered(now, change, known!.today, known!.facts, kit!.book))
+    else if (running) void desk.answer(change)
     else setDraft((now) => now && { ...now, answers: { ...now.answers, ...change } })
   }
 

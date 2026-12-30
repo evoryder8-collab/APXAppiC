@@ -67,6 +67,9 @@ main:has(.plate-room) { overflow-x: clip; overflow-y: visible; }
 /* the week */
 .week-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .week h1 { margin: 0; }
+.made-again:empty { display: none; }
+/* what the person just left out may still stand in the old week */
+.making :is(.week-meal, .notes, .shop-row, .days) { visibility: hidden; }
 .notes { display: grid; margin-top: 10px; }
 .notes > * + * { border-top: 1px solid var(--line); }
 .break { display: grid; justify-items: start; gap: 12px; padding: 6px 0 14px; font-size: 17px; line-height: 1.35; }

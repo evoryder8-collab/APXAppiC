@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { answered, broughtBack } from '../../lib/cookbook/flow'
+import { broughtBack } from '../../lib/cookbook/flow'
 import { learnSwaps } from '../../lib/cookbook/learn'
 import type { MealPlan, PlanAnswers } from '../../lib/cookbook/types'
 import { useStore } from '../../store/AppStore'
@@ -14,14 +14,14 @@ import { PLATE_WORDS } from './words'
 
 /** Everything about the plan that can be changed, and the two ways to stop it: for a while, or for good. */
 export function PlanSettings({ desk, plan, onReason, onCards, onClose }: { desk: PlanDesk; plan: MealPlan; onReason: (topic: string) => void; onCards: () => void; onClose: () => void }) {
-  const { kit, known, language } = desk, { book, names } = kit!, { today, facts } = known!, all = FLOW_WORDS[language], words = all.settings, { answers } = plan
+  const { kit, language } = desk, { names } = kit!, all = FLOW_WORDS[language], words = all.settings, { answers } = plan
   const { endMealPlan } = useStore(), [page, setPage] = useState<'eat' | 'who' | 'end' | null>(null), away = learnSwaps(plan)
   // Answers stay here until their page closes. One new week is enough for five taps.
   const [changed, setChanged] = useState<PlanAnswers>(answers)
   const open = (next: 'eat' | 'who') => { setChanged(answers); setPage(next) }
   const apply = () => {
     setPage(null)
-    if (JSON.stringify(changed) !== JSON.stringify(answers)) desk.change((now) => answered(now, { diet: changed.diet, leaveOut: changed.leaveOut, guests: changed.guests }, today, facts, book))
+    if (JSON.stringify(changed) !== JSON.stringify(answers)) void desk.answer({ diet: changed.diet, leaveOut: changed.leaveOut, guests: changed.guests })
   }
   const change = (next: Partial<PlanAnswers>) => setChanged({ ...changed, ...next })
   const rest = (days: number) => void desk.takeBreak(days).then(onClose)

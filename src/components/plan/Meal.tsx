@@ -9,7 +9,7 @@ import { dayName, figures, weekday } from './dayWords'
 import { FLOW_WORDS, limitLine } from './flowWords'
 import { GuideSheet } from './GuideSheet'
 import { PlatePhoto } from './PlatePhoto'
-import { ReasonLine } from './ReasonLine'
+import { Caution, ReasonLine } from './ReasonLine'
 import { amount } from './say'
 import { plannedMeal, type ShownMeal } from './plannedMeal'
 import type { PlanDesk } from './usePlan'
@@ -37,7 +37,7 @@ export const mealFigures = (meal: ShownMeal, { language }: PlanDesk): string => 
 export function MealReasons({ meal, plan, desk: { kit, language }, onReason }: { meal: ShownMeal; plan: MealPlan; desk: PlanDesk; onReason: (topic: string) => void }) {
   const words = FLOW_WORDS[language], again = againOn(plan, meal), lines = (meal.planned.why ?? []).flatMap((why) => kit!.reason(why) ?? [])
   if (again) lines.unshift({ topic: 'cook_twice', text: words.pot(weekday(again.day, language), words.meal[again.meal].toLocaleLowerCase(language)) })
-  return lines.map((line) => <ReasonLine key={line.text} {...line} onOpen={onReason} />)
+  return <>{lines.map((line) => <ReasonLine key={line.text} {...line} onOpen={onReason} />)}<Caution dish={meal.dish} names={kit!.names} /></>
 }
 
 /** What the plan could not do, and what it leaves to the person: one sentence for each, never a list of failures. */

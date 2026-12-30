@@ -15,7 +15,7 @@ import { Kitchens } from './Kitchens'
 import type { PlateKit } from './kit'
 import type { Finder } from './MissingFood'
 import { PlatePhoto } from './PlatePhoto'
-import { ReasonLine } from './ReasonLine'
+import { Caution, ReasonLine } from './ReasonLine'
 import { amount, facts as factsLine } from './say'
 import { Rolling, SimpleSlider } from './SimpleSlider'
 import { AdvantageSheet, EquipmentSheet, MoodSheet } from './SmallSheets'
@@ -159,6 +159,7 @@ export function Plate({ kit, plan, facts, wants, day, meal, find, onAnswers, onA
               {native && native.toLocaleLowerCase() !== title.toLocaleLowerCase() && <p className="native">{native}</p>}
               {dish && serving && <p className="dish-facts">{factsLine(dish, serving.totals, words)}</p>}
               {reasons.map((reason) => <ReasonLine key={reason.topic} {...reason} onOpen={onReason} />)}
+              <Caution dish={dish} names={names} />
             </motion.div>
           </AnimatePresence>
           {noneLeft && <p className="reason">{words.noneLeft}</p>}

@@ -1,11 +1,11 @@
 import { alternatives } from '../../lib/cookbook/day.ts'
-import { paused, resumed, tended } from '../../lib/cookbook/flow.ts'
+import { answered, paused, resumed, tended } from '../../lib/cookbook/flow.ts'
 import type { PlanFacts } from '../../lib/cookbook/goal.ts'
 import type { Cookbook, MealPlan, PlanMeal } from '../../lib/cookbook/types.ts'
 
 /** The work that takes long on a slow phone. Putting a week together away from the page keeps the page moving. */
 export const JOBS = {
-  tended, paused, resumed,
+  tended, answered, paused, resumed,
   alternatives: (plan: MealPlan, day: string, meal: PlanMeal, facts: PlanFacts, book: Cookbook) => alternatives(plan, day, meal, facts, book),
 }
 

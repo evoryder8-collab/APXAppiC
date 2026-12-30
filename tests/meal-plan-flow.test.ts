@@ -53,16 +53,44 @@ test('a plan with a food only another device knows is left alone', () => {
 
 test('new answers fill the days again, but not what was chosen or is over, and one more person changes no dish', () => {
   const day = addDays(today, 1), mine: MealPlan = flow.swapped(plan, { day, meal: 'dinner' }, { ...plan.days[day].dinner!, mine: true })
-  const night = { ...facts, now: '23:00' }, over = flow.tended(flow.answered(mine, { stop: 0 }, today, night, book), today, night, book).plan
+  const night = { ...facts, now: '23:00' }, over = flow.answered(mine, { stop: 0 }, today, night, book)
   assert.deepEqual(over.days[today], mine.days[today], 'today is over')
-  const vegan = flow.tended(flow.answered(mine, { diet: 'vegan' }, today, facts, book), today, facts, book).plan
+  const vegan = flow.answered(mine, { diet: 'vegan' }, today, facts, book)
   for (const later of flow.daysAhead(vegan, day)) for (const { dish } of Object.values(vegan.days[later])) assert.equal(book.dishes.find(({ id }) => id === dish)!.diet, 'vegan')
   const quick = flow.answered(mine, { stop: 0 }, today, facts, book)
-  assert.deepEqual(quick.days[day], { dinner: mine.days[day].dinner })
+  assert.equal(quick.days[day].dinner!.dish, mine.days[day].dinner!.dish)
   const guest = { id: 'g', name: '', sex: 'female' as const, kg: 60, goal: 'maintain' as const, level: 'light' }
   assert.deepEqual(flow.answered(mine, { guests: [guest] }, today, facts, book).days, mine.days)
   const original = flow.answered(mine, { way: 'original' }, today, facts, book)
   for (const later of flow.daysAhead(mine, day)) assert.deepEqual(Object.values(original.days[later]).map(({ dish, way }) => [dish, way]), Object.values(mine.days[later]).map(({ dish }) => [dish, 'original']))
+})
+
+test('new answers leave no day empty and no old dish, also with one dish chosen for later, and a break stays a break', () => {
+  const early = { ...facts, now: '06:00' }, whole = made({}, early), mayStay = (from: MealPlan) => flow.daysAhead(from, today).every((day) =>
+    Object.values(from.days[day]).every(({ dish }) => !book.dishes.find(({ id }) => id === dish)!.contains.includes('fish')))
+  assert.ok(!mayStay(whole), 'the week has fish')
+  for (const later of [2, 5]) {
+    const day = addDays(today, later), snack = book.dishes.find((dish) => dish.meal === 'snack' && dish.diet === 'vegan' && !dish.contains.length)!
+    const chosen = flow.placed(whole, { day, meal: 'snack' }, { dish: snack.id, foods: snack.foods, way: 'tailored', mine: true })
+    const next = flow.answered(chosen, { leaveOut: ['fish'] }, today, early, book)
+    assert.deepEqual(flow.daysAhead(next, today), Array.from({ length: 7 }, (_, i) => addDays(today, i)))
+    assert.equal(next.days[day].snack!.dish, snack.id)
+    assert.ok(mayStay(next))
+    // The same when another device saved the answers and not yet the new days.
+    const bare = { ...chosen, days: { [day]: { snack: chosen.days[day].snack } } }
+    assert.equal(flow.daysAhead(flow.tended(bare, today, early, book).plan, today)[0], today)
+  }
+  const back = addDays(today, 3), rest = flow.answered(flow.paused(whole, today, 3, early, book), { leaveOut: ['fish'] }, today, early, book)
+  assert.equal(flow.startsAgain(rest, today, early), back)
+  assert.ok(mayStay(rest))
+})
+
+test('a recipe that is taken away leaves the days that are over, and its later meals become free', () => {
+  const recipe = { id: 'r', name: 'Moussaka', serves: 2, meal: 'dinner' as const, foods: [['aubergine', 300]] as [string, number][] }, day = addDays(today, 1)
+  const own: PlannedDish = { dish: 'own:r', foods: recipe.foods, way: 'tailored', mine: true }
+  const next = flow.withoutRecipe({ ...plan, recipes: [recipe], days: { ...plan.days, [today]: { dinner: own }, [day]: { ...plan.days[day], dinner: own } } }, 'r', day)
+  assert.deepEqual([next.recipes, next.days[today].dinner, next.days[day].dinner], [[], own, undefined])
+  assert.ok(flow.tended(next, day, facts, book).plan.days[day].dinner)
 })
 
 test('a swap is remembered, a food that was taken off counts by itself, and both can come back', () => {

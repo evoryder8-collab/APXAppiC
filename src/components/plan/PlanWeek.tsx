@@ -53,13 +53,14 @@ export function PlanWeek({ desk, plan }: { desk: PlanDesk; plan: MealPlan }) {
       onFoods={() => setSheet({ kind: 'foods', spot: open })} onSwap={() => setSheet({ kind: 'swap', spot: open })} />
   )
   return (
-    <Room desk={desk} className="week">
+    <Room desk={desk} className={desk.answering ? 'week making' : 'week'}>
       {wide && <section className="week-meal" aria-label={meal?.name}>{detail}</section>}
       <section className="week-days">
         <div className="week-top">
           <h1>{words.week}</h1>
           <button type="button" className="round" aria-label={words.plan} aria-haspopup="dialog" onClick={() => setSheet({ kind: 'settings' })}><SlidersIcon className="round-icon" /></button>
         </div>
+        <p className="lead made-again" role="status">{desk.answering && words.making}</p>
         <div className="notes">
           {back && (
             <div className="break">

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { accountAccessHasSponsoredAccess, clientPolicyForAccount } from '../../lib/coachAccess'
 import { planFacts, type KnownFacts } from '../../lib/cookbook/facts'
 import { daysAhead, knowing, wentOn } from '../../lib/cookbook/flow'
@@ -6,7 +6,7 @@ import { habit } from '../../lib/cookbook/learn'
 import type { GaveWay } from '../../lib/cookbook/limits'
 import { sameJSON } from '../../lib/cookbook/mergePlan'
 import { mealItems } from '../../lib/cookbook/serving'
-import type { Cookbook, MealPlan, PlanMeal } from '../../lib/cookbook/types'
+import type { Cookbook, MealPlan, PlanAnswers, PlanMeal } from '../../lib/cookbook/types'
 import { displayFoodName, foodNeedsPrivateMaterialization, isPlannedPrescriptionFood, rankFoods, type ComposerFoodItem, type FoodRecord } from '../../lib/food'
 import { useLanguage } from '../../lib/i18n'
 import { mealBlockIdempotencyKey, mealSlotForBlock } from '../../lib/mealBlocks'
@@ -75,14 +75,23 @@ export function usePlan() {
   }, [running, known, book, changeMealPlan, owner])
   /** Changes the plan that runs. Without one nothing happens. */
   const change = useCallback((edit: (plan: MealPlan) => MealPlan) => changeMealPlan((plan) => plan && edit(plan)), [changeMealPlan])
-  /** No meals for this many days, or the end of a break with 0. When the plan moved on while this was worked out, it is done again. */
-  const takeBreak = async (days: number) => {
-    const { today, facts } = known!
-    for (let before = running; before;) {
-      const next = await (days ? think(book!, 'paused', before, today, days, facts) : think(book!, 'resumed', before, today, facts)), old = before
+  /** Saves what `make` works out of the plan. When the plan moved on meanwhile, it is worked out again. */
+  const rework = async (make: (plan: MealPlan) => Promise<MealPlan>, isWanted = () => true) => {
+    for (let before = running; before && isWanted();) {
+      const old = before, next = await make(old)
       before = null
-      change((now) => { if (sameJSON(now, old)) return next; before = now; return now })
+      if (isWanted()) change((now) => { if (sameJSON(now, old)) return next; before = now; return now })
     }
+  }
+  /** No meals for this many days, or the end of a break with 0. */
+  const takeBreak = (days: number) => rework((plan) => days ? think(book!, 'paused', plan, known!.today, days, known!.facts) : think(book!, 'resumed', plan, known!.today, known!.facts))
+
+  // The answers and the week they make are saved together. Until then `answering` holds them, and the old dishes are not shown.
+  const [answering, setAnswering] = useState<Partial<PlanAnswers> | null>(null), asked = useRef<Partial<PlanAnswers> | null>(null)
+  const answer = async (wanted: Partial<PlanAnswers>) => {
+    const all = asked.current = { ...asked.current, ...wanted }, isLatest = () => asked.current === all
+    setAnswering(all)
+    try { await rework((plan) => think(book!, 'answered', plan, all, known!.today, known!.facts), isLatest) } finally { if (isLatest()) { asked.current = null; setAnswering(null) } }
   }
 
   const { widerSearch, lookupBarcode } = food
@@ -113,6 +122,6 @@ export function usePlan() {
   }
   const logItems = async (meal: PlanMeal, name: string, items: ComposerFoodItem[], day: string): Promise<string> =>
     (await food.logMeal({ date: day, slot: mealSlotForBlock(meal), name, items, loggedAs: 'custom', idempotencyKey: mealBlockIdempotencyKey(crypto.randomUUID(), meal) })).id
-  return { owner, birthdate: data.profile?.birthdate, language, kit, known, failed, again: () => setTries(tries + 1), stored: mealPlan, running, usual, gaveWay, begin: changeMealPlan, change, takeBreak, find, rowOf, log, logItems, food }
+  return { owner, birthdate: data.profile?.birthdate, language, kit, known, failed, again: () => setTries(tries + 1), stored: mealPlan, running, usual, gaveWay, begin: changeMealPlan, change, takeBreak, answer, answering, find, rowOf, log, logItems, food }
 }
 export type PlanDesk = ReturnType<typeof usePlan>
