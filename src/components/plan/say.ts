@@ -36,9 +36,9 @@ export const facts = (dish: CookbookDish, { protein, kcal }: { protein: number; 
 ])
 
 /** How the plate stands towards the goal. `fitted` is right after "Fit the rest". */
-export function verdictLine({ goal, totals, hit, hand, way }: Serving, eats: Eats, fitted: boolean, words: PlateWords): string {
+export function verdictLine({ goal, totals, hit, planned: { hand, way } }: Serving, eats: Eats, fitted: boolean, words: PlateWords): string {
   if (fitted) return hit ? words.closest : words.fitted
-  if (hand.length) return !hit ? words.still[eats] : totals.protein < goal.protein * 0.9 ? words.short : totals.kcal > goal.kcal ? words.tooMuch : words.tooLittle
+  if (hand?.length) return !hit ? words.still[eats] : totals.protein < goal.protein * 0.9 ? words.short : totals.kcal > goal.kcal ? words.tooMuch : words.tooLittle
   if (way === 'original') {
     const far = ([['protein', -1], ['fat', 1], ['carbs', 1], ['carbs', -1], ['fat', -1]] as const).find(([what, sign]) => (totals[what] - goal[what]) * sign > goal[what] * 0.1)
     return `${words.asItIs} ${!hit || !far ? words.fitsToo[eats] : words.apart(Math.round(Math.abs(totals[far[0]] - goal[far[0]])), far[0], far[1] > 0)}`
