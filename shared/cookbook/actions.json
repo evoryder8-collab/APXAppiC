@@ -30,7 +30,11 @@
 "soak": {},
 "soak_overnight": {},
 "pour_over": {
-"needs": "kettle"
+"needs": "kettle",
+"instead": [
+{"tool":"hob","action":"pour_over_pot","wait":3},
+{"tool":"microwave","action":"pour_over_cup","wait":3}
+]
 },
 "mix": {},
 "dress": {},
@@ -67,7 +71,10 @@
 },
 "cook_rice": {
 "needs": "hob",
-"cooks": true
+"cooks": true,
+"instead": [
+{"tool":"rice_cooker","action":"rice_cooker","more":10}
+]
 },
 "soften": {
 "needs": "hob"
@@ -120,25 +127,87 @@
 },
 "bake": {
 "needs": "oven",
-"cooks": true
+"cooks": true,
+"instead": [
+{"tool":"air_fryer","action":"air_fry","times":0.8,"warmer":-20}
+]
 },
 "roast": {
 "needs": "oven",
-"cooks": true
+"cooks": true,
+"instead": [
+{"tool":"air_fryer","action":"air_fry","times":0.8,"warmer":-20}
+]
 },
 "melt": {
-"needs": "oven"
+"needs": "oven",
+"instead": [
+{"tool":"air_fryer","action":"air_fry","times":0.8,"warmer":-20}
+]
 },
 "grill": {
 "needs": "grill",
-"cooks": true
+"cooks": true,
+"instead": [
+{"tool":"hob","action":"grill"},
+{"tool":"oven","action":"roast","more":5,"degrees":220},
+{"tool":"air_fryer","action":"air_fry","more":2,"degrees":200}
+]
 },
 "microwave": {
-"needs": "microwave"
+"needs": "microwave",
+"instead": [
+{"tool":"hob","work":1,"ways":[
+["simmer",{"oats":[6],"veg_soup":[6],"ghormeh_tin":[8],"mung_cooked":[6]}],
+["steam",{"idli":[6],"kenkey":[12]}],
+["boil",{"mochi":[4],"udon":[3]}],
+["pop",{"popcorn_plain":[5]}],
+["warm",{"milk":[4],"soy_drink":[4],"blueberry_soup":[4],"berries":[3],"acai_pulp":[2],"baked_beans_low":[4],"mash":[5],"passata":[5],"coconut_light":[4],"coconut_milk":[4],"chicken_stock_ns":[5],"dashi":[4],"skuta_lean":[3]}],
+["warm_lid",{"":[4],"rice_cooked":[4],"quinoa":[4],"rot_breast":[4],"black_beans_tin":[4],"pinto_tin":[4],"fava_tin_rinsed":[4],"shrimp_cooked":[3]}],
+["toast_pan",{"corn_tortilla":[2],"tortilla":[2],"wrap_whole":[2],"tostada":[2],"tortilla_chips":[2],"lavash":[2],"roti":[2],"injera":[2],"duck_pancake":[2],"leipajuusto":[4],"karelian_pasty":[6],"cheese_pie":[8],"falafel_shop":[6],"makhana":[4]}],
+["warm",{"brown_sugar":[2],"butter":[2],"peanut_butter":[2],"peanut_butter_ns":[2],"oil":[2]}]
+]}
+]
 },
 "microwave_through": {
 "needs": "microwave",
+"cooks": true,
+"instead": [
+{"tool":"hob","work":1,"ways":[
+["simmer",{"milk":[4],"milk_skim":[4],"soy_drink":[4],"passata":[6],"pelati":[6],"salsa_jar":[6],"coconut_light":[5],"dashi":[4],"chicken_stock_ns":[6],"pea_soup":[6],"oats":[6],"polenta_dry":[10],"grits_dry":[8],"ragi_flour":[6],"fonio_dry":[6],"barley_flour":[6],"chickpea_flour":[6],"rice_dry":[25]}],
+["boil",{"potato_skin":[25,14],"potato_raw":[25,14],"sweet_potato_raw":[28,12],"plantain_ripe_raw":[14,12],"pasta_dry":[10]},"apart"],
+["steam",{"eggplant_raw":[20,10],"flocao":[8],"baozi_frozen":[15]}],
+["pop",{"popcorn_plain":[5]}],
+["scramble",{"egg":[3],"egg_white":[3]}],
+["cook_lid",{"":[5],"spinach_frozen":[6],"spinach_raw":[3],"collards_frozen":[8],"kale_frozen":[8],"moringa_raw":[5],"sabzi":[4],"peas_frozen":[5],"edamame":[5],"fava_frozen":[6],"greenbeans":[8],"broccoli":[6],"cauliflower":[8],"brussels_sprouts":[10],"cabbage":[8],"savoy_raw":[8],"napa_raw":[6],"pak_choi":[4],"asparagus":[6],"carrot":[14,9],"turnip_raw":[14,9],"celeriac":[14,10],"celery":[10],"daikon":[10],"jicama":[8],"pepper":[7],"courgette_raw":[6],"leek":[10],"tomato":[5],"squash_raw":[14,12],"pumpkin_raw":[14,12],"mushroom":[5],"enoki":[4],"shimeji":[5],"shiitake":[5],"wood_ear_c":[4],"sprouts_raw":[3],"soy_sprouts_raw":[7],"wakame_wet":[3],"apple":[8,6],"plum":[5],"rhubarb_raw":[6],"berries":[4],"blackberry":[4],"banana":[4],"cod_raw":[9],"rohu_raw":[12],"tempeh":[8],"tofu":[5],"tofu_silken":[5],"lentils_tin_rinsed":[5],"chickpeas_tin":[5],"rice_pouch":[5],"tuna":[5]}],
+["soften",{"onion":[7],"spring_onion":[3],"garlic":[2]}],
+["toast_pan",{"pecan":[4]}]
+]}
+]
+},
+"toast": {},
+"pour_over_pot": {
+"needs": "hob"
+},
+"pour_over_cup": {
+"needs": "microwave"
+},
+"warm_lid": {
+"needs": "hob"
+},
+"cook_lid": {
+"needs": "hob",
 "cooks": true
 },
-"toast": {}
+"pop": {
+"needs": "hob"
+},
+"rice_cooker": {
+"needs": "rice_cooker",
+"cooks": true
+},
+"air_fry": {
+"needs": "air_fryer",
+"cooks": true
+}
 }

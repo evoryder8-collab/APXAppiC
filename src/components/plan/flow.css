@@ -21,6 +21,7 @@
 .flow-ends > * { pointer-events: auto; }
 .flow-ends .main-button { min-height: 54px; border-radius: 27px; font-size: 17px; }
 main:has(.flow-ends) { padding-bottom: 0; }
+.flow-ends .small { margin-top: 6px !important; text-align: center; }
 .flow-ends:empty { display: none; }
 /* a clipped page would be the box that something sticky sticks to */
 main:has(.plate-room) { overflow-x: clip; overflow-y: visible; }
@@ -192,6 +193,7 @@ main:has(.plate-room) { overflow-x: clip; overflow-y: visible; }
   .flow-room .flow-ends .main-button { min-width: 240px; }
   .flow-top { width: min(100%, 560px); }
   .flow-room h1 { font-size: 44px; }
+  .flow-room .tools { grid-template-columns: repeat(4, 1fr); }
   .plate-room.week { display: grid; align-content: start; grid-template-columns: 1fr 1.02fr; column-gap: 72px; width: min(100%, 1120px); }
   .week-meal { position: sticky; top: 92px; }
   .week-meal .meal-detail { padding: 0; }

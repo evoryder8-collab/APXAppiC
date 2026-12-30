@@ -4244,7 +4244,14 @@
 "microwave": "Aquecer no micro-ondas",
 "microwave_through": "Cozinhar no micro-ondas, tapado",
 "toast": "Torrar",
-"marinate_overnight": "Misturar e deixar no frigorífico durante a noite"
+"marinate_overnight": "Misturar e deixar no frigorífico durante a noite",
+"pour_over_pot": "Ferver água numa panela, deitar por cima e tapar",
+"pour_over_cup": "Ferver água no micro-ondas com uma colher de pau lá dentro, deitar por cima e tapar",
+"warm_lid": "Aquecer na frigideira com um pouco de água, com tampa",
+"cook_lid": "Cozinhar numa panela com um pouco de água, com tampa",
+"pop": "Fazer as pipocas numa panela com tampa, abanando de vez em quando",
+"rice_cooker": "Cozer na panela de arroz com o dobro da água",
+"air_fry": "Cozinhar na fritadeira de ar"
 },
 "units": {
 "egg": ["ovo", "ovos"],

@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { mergePlan, sameJSON } from './mergePlan.ts'
 import { addDays } from './numbers.ts'
-import type { Cookbook, MealPlan } from './types.ts'
+import { APPLIANCES, type Appliance, type Cookbook, type MealPlan } from './types.ts'
 
 /** Keeps a person's meal plan on this device and in step with the server. The iPhone does the same in PlanRecord.swift. */
 
@@ -128,6 +128,13 @@ export async function syncPlan(here: PlanPlace, server: PlanServer, cookbook: ()
   const found = await server.read()
   const now = here.load(), next = adoptRow(now, before, found.row)
   if (next !== now || now.allowed !== found.allowed || !now.isKnown) here.store({ ...next, allowed: found.allowed, isKnown: true })
+}
+
+/** The tools of the plan before this one, so whoever comes back finds their answer. Null for the first plan. */
+export async function lastTools(client: SupabaseClient): Promise<Appliance[] | null> {
+  const { data } = await client.from('meal_plans').select('plan').order('created_at', { ascending: false }).limit(1).maybeSingle()
+  const had = (data?.plan as MealPlan | undefined)?.answers?.appliances
+  return had ? APPLIANCES.filter((tool) => had.includes(tool)) : null
 }
 
 export function planServer(client: SupabaseClient): PlanServer {

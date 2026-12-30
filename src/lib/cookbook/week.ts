@@ -9,6 +9,7 @@ import { findWeek, lift, type Week } from './search.ts'
 import { openShelf, type Slot, type Want } from './shelf.ts'
 import { MEALS, openPacks, takeFrom, type Stock } from './shopping.ts'
 import { intoPlan, kindOf, kitchensAround, setTable, weighAgain, type Table } from './table.ts'
+import { cookedAt } from './tools.ts'
 import type { Cookbook, CookbookDish, Goal, MealPlan, PlanMeal, PlannedDish, PlanReason, Stop } from './types'
 
 /** Fills the empty meals of a plan. First every promising dish is weighed for its meal, then the days are put together from
@@ -21,7 +22,7 @@ export function dayMinutes(plan: MealPlan, day: string, book: Cookbook): number 
   return MEALS.reduce((sum, meal) => {
     const planned = plan.days[day]?.[meal]
     if (!planned) return sum
-    return sum + (planned.from ? WARM_UP : book.dishes.find(({ id }) => id === planned.dish)?.work ?? 0)
+    return sum + (planned.from ? WARM_UP : cookedAt(planned.dish, plan, book)?.work ?? 0)
   }, 0)
 }
 

@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import test from 'node:test'
-import type { CookbookDish, CookbookFood, CookbookStep } from '../src/lib/cookbook/types.ts'
+import { inKitchen } from '../src/lib/cookbook/tools.ts'
+import { APPLIANCES, type Appliance, type CookbookAction, type CookbookDish, type CookbookFood, type CookbookStep } from '../src/lib/cookbook/types.ts'
 
 const read = (name: string) => JSON.parse(readFileSync(new URL(`../shared/cookbook/${name}.json`, import.meta.url), 'utf8'))
 const foods = read('foods') as Record<string, CookbookFood>
-const actions = read('actions') as Record<string, { needs?: string; cooks?: boolean }>
+const actions = read('actions') as Record<string, CookbookAction>
 const dishes = read('dishes') as CookbookDish[]
 const allSteps = read('steps') as Record<string, CookbookStep[]>
 const cooked = dishes.flatMap((dish) => {
@@ -41,6 +42,16 @@ function touched(steps: CookbookStep[], fits: (step: CookbookStep) => boolean) {
 const minutesOf = ([action, , number]: CookbookStep) => (action === 'add_water' ? 0 : number ?? 0)
 const isCooked = (steps: CookbookStep[]) => touched(steps, ([action, , minutes]) => actions[action].cooks === true && minutes != null)
 
+/** Kitchens that lack a tool. `cooked` is how each dish is made there, when nothing is missing for it. */
+const lacking = (tools: Appliance[]) => cooked.flatMap(({ dish }) => {
+  const made = inKitchen(dish, { appliances: tools }, { actions, steps: allSteps })
+  return made.steps && !made.missing ? [{ dish: made, steps: made.steps }] : []
+})
+const without: Record<string, Appliance[]> = {
+  ...Object.fromEntries(APPLIANCES.map((gone) => [`no ${gone}`, APPLIANCES.filter((each) => each !== gone)])),
+  'only an air fryer and a microwave': ['air_fryer', 'microwave'], 'only an oven and a microwave': ['oven', 'microwave'], 'only a stove': ['hob'],
+}
+
 test('a dish lists every allergen that its name promises', () => {
   const names = read('names/en').dishes as Record<string, string>
   const words: Record<string, RegExp> = {
@@ -74,8 +85,8 @@ test('every step is a known action on foods of its dish', () => {
   }
 })
 
-test('every raw animal food is cooked through unless the dish is meant to be eaten raw', () => {
-  for (const { dish, steps } of cooked) {
+test('every raw animal food is cooked through unless the dish is meant to be eaten raw, also with another tool', () => {
+  for (const { dish, steps } of [...cooked, ...Object.values(without).flatMap(lacking)]) {
     const done = isCooked(steps)
     const left = dish.foods.map(([food]) => food).filter((food) =>
       foods[food].state === 'raw' && foods[food].tags.some((tag) => animal.includes(tag)) && !done.has(food))
@@ -186,5 +197,54 @@ test('the minutes of the steps agree with the minutes of the dish', () => {
 test('a dish needs exactly the appliances its steps use', () => {
   for (const { dish, steps } of cooked) {
     assert.deepEqual(dish.needs ?? [], [...new Set(steps.flatMap(([action]) => actions[action].needs ?? []))].sort(), dish.id)
+  }
+})
+
+test('another tool does the whole step: with minutes, with degrees where a dial has them, and only with what is there', () => {
+  for (const [name, tools] of Object.entries(without)) for (const { dish, steps } of lacking(tools)) {
+    const own = new Set(dish.foods.map(([food]) => food)), before = isCooked(allSteps[dish.id])
+    const after = new Set([...isCooked(steps), ...touched(steps, ([action]) => action === 'soften')])
+    assert.deepEqual([...before].filter((food) => !after.has(food) && ['raw', 'dry'].includes(foods[food].state) && !['taste', 'fat'].includes(foods[food].kind)), [], `${name}: ${dish.id} leaves something uncooked`)
+    for (const [action, list, minutes, degrees] of steps) {
+      const { needs } = actions[action]
+      assert.ok(!needs || tools.includes(needs) || (needs === 'grill' && tools.includes('hob')), `${name}: ${dish.id} ${action}`)
+      assert.equal(degrees != null, needs === 'oven' || needs === 'air_fryer', `${name}: ${dish.id} ${action} and its degrees`)
+      assert.deepEqual(list.filter((food) => !own.has(food)), [], `${name}: ${dish.id} ${action}`)
+    }
+    const minutes = steps.map(minutesOf)
+    assert.ok(Math.max(...minutes) <= dish.wait && dish.work <= dish.wait, `${name}: ${dish.id} waits ${dish.wait} min, a step takes ${Math.max(...minutes)}`)
+    const water = dish.madeWith?.kettle ? 3 : 0 // until it boils
+    if (dish.wait - dish.work >= 5) assert.ok(minutes.reduce((all, one) => all + one, 0) >= (dish.wait - dish.work) / 2 - water, `${name}: ${dish.id} waits ${dish.wait} min for nothing`)
+  }
+})
+
+test('raw and dry food from the microwave has minutes of its own on the stove, never those of a food nobody named', () => {
+  const [{ ways }] = actions.microwave_through.instead!, unnamed: string[] = []
+  for (const { dish, steps } of cooked) {
+    const listed = [...dish.stove ?? [], ...ways!].flatMap(([, minutes]) => Object.keys(minutes)), soFar = new Set<string>(), soft = new Set<string>()
+    for (const [action, list] of steps) {
+      for (const food of list) soFar.add(food)
+      if (action === 'pour_over') for (const food of list) soft.add(food)
+      if (action !== 'microwave_through') continue
+      const heavy = (list.length ? list : [...soFar]).filter((food) => !soft.has(food) && ['raw', 'dry'].includes(foods[food].state) && !['taste', 'fat'].includes(foods[food].kind))
+      if (heavy.length && !heavy.some((food) => listed.includes(food))) unnamed.push(`${dish.id} ${heavy}`)
+      for (const food of heavy) if (foods[food].tags.some((tag) => animal.includes(tag)) && !listed.includes(food)) unnamed.push(`${dish.id} ${food}`)
+    }
+  }
+  assert.deepEqual(unnamed, [])
+})
+
+test('a mark on a dish finds its step, and an air fryer only gets pieces that fit one basket', () => {
+  for (const { dish, steps } of cooked) {
+    if (dish.stove) assert.ok(steps.some(([action, list]) => action.startsWith('microwave') && (!list.length || list.some((food) => dish.stove!.some(([, minutes]) => minutes[food])))), `${dish.id}: stove`)
+    const hot = steps.filter(([action]) => actions[action].needs === 'oven')
+    if (!dish.airFryer) continue
+    assert.ok(hot.length, `${dish.id} never goes into the oven`)
+    for (const [action, list] of hot) {
+      const at = steps.findIndex((step) => step[0] === action && step[1] === list), load = list.length ? list : steps.slice(0, at).flatMap((step) => step[1])
+      const grams = [...new Set(load)].reduce((all, food) => all + (dish.foods.find(([each]) => each === food)?.[1] ?? 0), 0) * (dish.serves ?? 1)
+      assert.ok(grams <= 800, `${dish.id}: ${grams} g in one basket`)
+      assert.ok(!steps.slice(0, at).some(([each]) => ['add_water', 'layer', 'knead'].includes(each) && steps[at][1].length === 0), `${dish.id}: nothing wet, layered or raised`)
+    }
   }
 })

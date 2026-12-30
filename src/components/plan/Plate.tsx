@@ -20,6 +20,7 @@ import { Cautions, ReasonLine } from './ReasonLine'
 import { amount, facts as factsLine } from './say'
 import { Rolling, SimpleSlider } from './SimpleSlider'
 import { AdvantageSheet, EquipmentSheet, MoodSheet } from './SmallSheets'
+import { ToolLine, toolText } from './Tools'
 import { PLATE_WORDS, type Eats } from './words'
 import './plate.css'
 
@@ -88,11 +89,11 @@ export function Plate({ kit, plan, facts, wants, day, meal, find, onAnswers, onA
     if (now?.stop === at) return { dish: now }
     if (!nearest.has(at)) {
       const offer = tonight(plan, day, meal, at, facts, book), dish = offer && table.dish(offer.planned.dish)
-      nearest.set(at, dish ? { dish } : null)
+      nearest.set(at, dish ? { dish } : dishAt(table, day, meal, at)) // nothing the plan would choose, so what the list has first
     }
     return nearest.get(at) ?? null
   }, [planned, stays, table, day, meal, plan, facts, book, nearest])
-  const usual = useMemo(() => shownAt(stop), [shownAt, stop]), dish = picked?.dish ?? usual?.dish
+  const usual = useMemo(() => shownAt(stop), [shownAt, stop]), dish = picked ? table.dish(picked.dish.id) ?? picked.dish : usual?.dish
   const weighed = useCallback((each: CookbookDish, at: PlanMeal): Serving => {
     const mine = planned?.dish.dish === each.id ? planned.dish : undefined
     return mine && eats === 'self' ? servePlanned(table, each, mine, day, at)
@@ -155,13 +156,14 @@ export function Plate({ kit, plan, facts, wants, day, meal, find, onAnswers, onA
         </AnimatePresence>
       </div>
       <section className="plate-side">
-        <PlatePhoto dish={dish?.id ?? ''} photo={dish?.photo} title={title} small={dish && serving && { facts: factsLine(dish, serving.totals, words), back: words.toPlate }} lines={lines} near={near} stop={stop} />
+        <PlatePhoto dish={dish?.id ?? ''} photo={dish?.photo} title={title} lacks={dish?.missing && toolText(dish, words)} small={dish && serving && { facts: factsLine(dish, serving.totals, words), back: words.toPlate }} lines={lines} near={near} stop={stop} />
         <div className="dish" aria-live="polite">
           <AnimatePresence mode="wait" initial={false}>
             <motion.div key={dish?.id ?? 'none'} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 4, transition: { duration: .15 } }} transition={{ duration: .3, ease: [.2, .8, .2, 1] }}>
               <h1 data-size={title.length > 58 ? 'long' : title.length > 30 ? 'middle' : 'short'}>{title}</h1>
               {native && native.toLocaleLowerCase() !== title.toLocaleLowerCase() && <p className="native">{native}</p>}
               {dish && serving && <p className="dish-facts">{factsLine(dish, serving.totals, words)}</p>}
+              {dish && <ToolLine dish={dish} words={words} sign={!dish.photo} onOpen={onReason} />}
               {serving && <Cautions keys={table.cautions(serving.foods)} names={names} />}
               {reasons.map((reason) => <ReasonLine key={reason.topic} {...reason} onOpen={onReason} />)}
             </motion.div>
@@ -216,6 +218,7 @@ export function Plate({ kit, plan, facts, wants, day, meal, find, onAnswers, onA
         back={open.back} find={find} isAdded={!!inDay(open.start.dish.id)}
         onAdd={async (each, serving) => { const id = await onAdd(each, serving); setAdded((now) => ({ ...now, [open.start.dish.id]: { id, eats, serving } })) }}
         onTakeOut={() => onTakeOut(added[open.start.dish.id].id)} onWay={(way) => onAnswers({ way, stop })}
+        onTools={open.start.dish.id === planned?.dish.dish ? undefined : (appliances) => onAnswers({ appliances, stop })}
         isTonight={planned?.isTonight} onTake={planned && open.meal === meal && eats === 'self' ? takeTonight : undefined}
         onReason={onReason} onClose={() => setOpen(null)} />}
       {topic && <GuideSheet topic={topic} onClose={() => onReason(null)} />}

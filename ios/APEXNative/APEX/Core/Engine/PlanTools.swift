@@ -1,0 +1,79 @@
+import Foundation
+
+/// What the tools of a kitchen can do. Another tool may do the work of one that is missing: `instead` in actions.json says which,
+/// and a mark on the dish says what no rule can know. The same as src/lib/cookbook/tools.ts.
+enum PlanTools {
+    private static let cuts: Set = ["cut", "halve", "slice", "hollow", "shred", "chop", "grate", "mash", "crush", "blend"]
+
+    /// The steps on the stove that do what one step in the microwave does. Peas get a pot of their own next to the potatoes.
+    private static func onStove(_ ways: [Cookbook.StoveWay], _ foods: [String], cut: Set<String>) -> [Cookbook.Step] {
+        func takes(_ food: String) -> Int {
+            guard let minutes = ways.first(where: { $0.minutes[food] != nil })?.minutes[food], let whole = minutes.first else { return 0 }
+            return cut.contains(food) && minutes.count > 1 ? minutes[1] : whole
+        }
+        guard let way = ways.first(where: { way in foods.contains { way.minutes[$0] != nil } }) else {
+            guard let usual = ways.first(where: { $0.minutes[""] != nil }) else { return [] }
+            return [.init(action: usual.action, foods: foods, minutes: usual.minutes[""]?.first)]
+        }
+        let rest = way.apart ? foods.filter { way.minutes[$0] == nil } : []
+        guard rest.contains(where: { takes($0) > 0 }) else { return [.init(action: way.action, foods: foods, minutes: foods.map(takes).max())] }
+        let mine = foods.filter { way.minutes[$0] != nil }
+        return [.init(action: way.action, foods: mine, minutes: mine.map(takes).max())] + onStove(ways, rest, cut: cut)
+    }
+
+    /// The dish the way this kitchen cooks it: `missing` holds the tools nothing here stands in for, `madeWith` who stands in for
+    /// whom, and the steps and minutes are those of the tools at home. With every tool at home it is the dish itself.
+    static func inKitchen(_ dish: Cookbook.Dish, _ appliances: [String], _ book: Cookbook) -> Cookbook.Dish {
+        let gone = (dish.needs ?? []).filter { !appliances.contains($0) }
+        if gone.isEmpty { return dish }
+        var lost: [String: [Cookbook.StandIn]] = [:], madeWith: [String: String] = [:]
+        var soFar: [String] = [], cut: Set<String> = [], boiled: Set<String> = []
+        var work = 0, wait = 0
+        var steps = (book.steps[dish.id] ?? []).flatMap { step -> [Cookbook.Step] in
+            for food in step.foods where !soFar.contains(food) { soFar.append(food) }
+            if cuts.contains(step.action) { cut.formUnion(step.foods) }
+            guard let action = book.actions[step.action], let needs = action.needs, !appliances.contains(needs) else { return [step] }
+            guard let other = action.instead?.first(where: {
+                appliances.contains($0.tool) && ($0.tool != "air_fryer" || dish.airFryer == true)
+            }) else {
+                lost[needs] = action.instead ?? []
+                return [step]
+            }
+            madeWith[needs] = other.tool
+            work += other.work ?? 0
+            if let ways = other.ways {
+                let pots = onStove((dish.stove ?? []) + ways, step.foods.isEmpty ? soFar : step.foods, cut: cut)
+                for pot in pots where pot.action == "boil" { boiled.formUnion(pot.foods) }
+                wait += (pots.compactMap(\.minutes).max() ?? 0) - (step.minutes ?? 0)
+                return pots.count > 1 ? pots : pots.map { .init(action: $0.action, foods: step.foods, minutes: $0.minutes) }
+            }
+            let takes = step.minutes.map { Int(PlanNumbers.round(Double($0) * (other.times ?? 1) + Double(other.more ?? 0))) }
+            wait += (takes ?? 0) - (step.minutes ?? 0) + (other.wait ?? 0)
+            return [.init(action: other.action ?? step.action, foods: step.foods, minutes: takes,
+                          degrees: other.degrees ?? step.degrees.map { $0 + (other.warmer ?? 0) })]
+        }
+        steps.removeAll { $0.action == "prick" && $0.foods.allSatisfy(boiled.contains) } // only the microwave needs the holes
+        for tool in gone where madeWith[tool] == nil && lost[tool] == nil { lost[tool] = [] }
+        // Whoever gets the stove this dish needs has no use for a kettle any more.
+        let missing = gone.filter { tool in lost[tool].map { others in !others.contains { lost[$0.tool] != nil } } ?? false }
+        var made = dish
+        made.missing = missing.isEmpty ? nil : missing
+        made.madeWith = madeWith.isEmpty ? nil : madeWith
+        made.steps = steps
+        made.work += work
+        made.wait = max(dish.wait + wait, made.work, steps.map { $0.action == "add_water" ? 0 : $0.minutes ?? 0 }.max() ?? 0)
+        return made
+    }
+
+    static func steps(of dish: Cookbook.Dish, _ book: Cookbook) -> [Cookbook.Step] { dish.steps ?? book.steps[dish.id] ?? [] }
+
+    /// A dish of the plan the way this kitchen cooks it. Nil for a recipe of the person.
+    static func cooked(_ id: String, _ plan: MealPlan, _ book: Cookbook) -> Cookbook.Dish? {
+        book.dishes.first { $0.id == id }.map { inKitchen($0, plan.answers.appliances, book) }
+    }
+}
+
+extension Cookbook.Dish {
+    /// Dishes that lack fewer tools come first.
+    var lacks: Int { missing?.count ?? 0 }
+}

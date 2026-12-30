@@ -12,7 +12,7 @@ import { dishAt, fitAgain, foodRow, forTonight, guestFacts, leaveOut, mealItems,
 import { reasonLine } from '../src/lib/cookbook/reasons.ts'
 
 const read = (name: string) => JSON.parse(readFileSync(new URL(`../shared/cookbook/${name}.json`, import.meta.url), 'utf8'))
-const book: Cookbook = { foods: read('foods'), dishes: read('dishes'), kitchens: read('kitchens'), steps: read('steps') }
+const book: Cookbook = { foods: read('foods'), dishes: read('dishes'), kitchens: read('kitchens'), steps: read('steps'), actions: read('actions') }
 const words: CookbookWords = read('names/en'), guide = JSON.parse(readFileSync(new URL('../shared/guide/en.json', import.meta.url), 'utf8'))
 const DAY = '2026-12-30', APPLIANCES = ['kettle', 'microwave', 'hob', 'oven', 'blender']
 

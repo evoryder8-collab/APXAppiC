@@ -14,6 +14,7 @@ import { Cautions, ReasonLine } from './ReasonLine'
 import { amount } from './say'
 import { plannedMeal, type ShownMeal } from './plannedMeal'
 import type { PlanDesk } from './usePlan'
+import { toolText } from './Tools'
 import { PLATE_WORDS } from './words'
 
 /** What the ready screen, the week and the cards show of one meal of the plan. */
@@ -29,7 +30,7 @@ export function MealPicture({ meal, desk: { kit, language } }: { meal: ShownMeal
     const row = meal.logged.foods.find((each) => each.row.id.toLowerCase() === key || each.row.provider_product_id === `fitr-kitchen:${key}`)?.row
     return !book.foods[key] || book.foods[key].kind === 'taste' ? [] : [{ key, name: kit!.names.foods[key] ?? (row ? displayFoodName(row, language) : key), amount: `${amount(grams, language)} ${PLATE_WORDS[language].gram}` }]
   }).slice(0, 7)
-  return <PlatePhoto dish={meal.planned.dish} photo={meal.dish?.photo} title={meal.name} lines={lines} near={[]} />
+  return <PlatePhoto dish={meal.planned.dish} photo={meal.dish?.photo} title={meal.name} lacks={meal.dish?.missing && toolText(meal.dish, PLATE_WORDS[language])} lines={lines} near={[]} />
 }
 
 export const mealFigures = (meal: ShownMeal, { language }: PlanDesk): string => figures(meal.minutes, meal.totals, PLATE_WORDS[language])

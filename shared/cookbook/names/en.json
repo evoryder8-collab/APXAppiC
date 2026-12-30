@@ -4244,7 +4244,14 @@
 "microwave": "Heat in the microwave",
 "microwave_through": "Cook in the microwave, covered",
 "toast": "Toast",
-"marinate_overnight": "Mix and leave in the fridge overnight"
+"marinate_overnight": "Mix and leave in the fridge overnight",
+"pour_over_pot": "Boil water in a pot, pour it over, lid on",
+"pour_over_cup": "Boil water in the microwave with a wooden spoon in it, pour it over, lid on",
+"warm_lid": "Warm in a pan with a splash of water, lid on",
+"cook_lid": "Cook in a pot with a splash of water, lid on",
+"pop": "Pop in a pot with the lid on, shake it now and then",
+"rice_cooker": "Cook in the rice cooker with twice as much water",
+"air_fry": "Cook in the air fryer"
 },
 "units": {
 "egg": ["egg", "eggs"],
