@@ -344,8 +344,6 @@ enum PlanPlate {
     }
 
     private static let flesh = ["meat", "fish", "crustacean", "mollusc"]
-    static let allergens = ["gluten", "crustacean", "egg", "fish", "peanut", "soy", "milk", "nuts", "celery", "mustard",
-                            "sesame", "sulphite", "lupin", "mollusc"]
 
     /// A food from the search or a scan, with the values of its label. Nobody knows its allergens, so it counts as all of them.
     struct OtherFood: Sendable {
@@ -367,7 +365,7 @@ enum PlanPlate {
             Cookbook.Ingredient(
                 id: label.id, state: "ready", kind: old?.kind ?? .other, kcal: label.kcal, protein: label.protein, carbs: label.carbs,
                 fat: label.fat, salt: label.salt, fibre: label.fibre, sugar: label.sugar, saturated: label.saturated,
-                step: old?.whole == true ? 5 : old?.step ?? 5, max: old?.max ?? 300, tags: allergens, source: label.source
+                step: old?.whole == true ? 5 : old?.step ?? 5, max: old?.max ?? 300, tags: Cookbook.allergens, source: label.source
             )
         }
         guard var like = scanned ?? book.foods[key], key != food else { return (dish, book) }
@@ -382,7 +380,7 @@ enum PlanPlate {
         let isFlesh = like.tags.contains(where: flesh.contains)
         let animal = like.animal ?? (isFlesh || like.tags.contains { ["milk", "egg", "honey"].contains($0) })
         if isFlesh { next.diet = nil } else if dish.diet == "vegan", animal { next.diet = "vegetarian" }
-        next.contains = allergens.filter { dish.contains.contains($0) || like.tags.contains($0) }
+        next.contains = Cookbook.allergens.filter { dish.contains.contains($0) || like.tags.contains($0) }
         like.animal = animal
         nextBook.foods[key] = like
         return (next, nextBook)

@@ -193,7 +193,7 @@ export function Plate({ kit, plan, facts, wants, day, meal, find, onAnswers, onA
           </button>
         )}
         <button type="button" className="quiet-link equipment" aria-haspopup="dialog" onClick={() => setSheet('equipment')}>
-          {answers.kitchen.length ? words.equipment(answers.kitchen.map((each) => words.appliances[each] ?? each)) : words.equipmentTitle}<ChevronRightIcon className="link-arrow" />
+          {answers.appliances.length ? words.equipment(answers.appliances.map((each) => words.appliances[each] ?? each)) : words.equipmentTitle}<ChevronRightIcon className="link-arrow" />
         </button>
       </section>
 
@@ -201,7 +201,7 @@ export function Plate({ kit, plan, facts, wants, day, meal, find, onAnswers, onA
         weigh={weigh} onOpen={(each) => setOpen({ start: logged(each.dish.id) ?? weighed(each.dish, mealOf(each)), meal: mealOf(each), back: words.allDishes })} onClose={() => setSheet(null)} />}
       {sheet === 'moods' && <MoodSheet words={words} findMoods={() => recommend(planNow, day, meal, undefined, [], eaterFacts, book).moods}
         onPick={(mood) => { setSheet(null); pick(mood, dish ? [dish.id] : []) }} onClose={() => setSheet(null)} />}
-      {sheet === 'equipment' && <EquipmentSheet words={words} has={answers.kitchen} onChange={(has) => onAnswers({ kitchen: has, stop })} onClose={() => setSheet(null)} />}
+      {sheet === 'equipment' && <EquipmentSheet words={words} has={answers.appliances} onChange={(has) => onAnswers({ appliances: has, stop })} onClose={() => setSheet(null)} />}
       {sheet === 'advantage' && advantage && <AdvantageSheet words={words} tip={advantage} onNext={kit.advantage.length > 1 ? () => setAdvantageAt(advantageAt + 1) : undefined} onClose={() => setSheet(null)} />}
       {sheet === 'eater' && <EaterSheet words={words} eats={eats} wants={wants} guest={guest} onReason={onReason} onClose={() => setSheet(null)}
         mine={goalOf(day, meal, facts)} theirs={goalOf(day, meal, theirs)}

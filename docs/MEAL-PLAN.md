@@ -11,6 +11,7 @@ This is the reference for the iPhone app and the website. Both read the same fil
 2. **Nothing clever happens silently.** Every automatic act carries a `PlanReason`. One plain line on the spot
    says why, and a tap on it opens the matching guide page. A test fails when a reason has no page.
 3. **Real dishes, real photographs.** No invented mixes. A dish without a photo shows none, never a drawing.
+   Where a kitchen has two photographed dinners at one stop, the plate shows the one without `v` to everyone who may eat it.
 4. **What the person set by hand stands.** The app moves the other foods, never that one.
 5. **An unknown allergen counts as "contains".** A food without a salt value cannot be in a plan.
 6. **No blame.** No red number, no "you went over", no praise for eating less, no streak.
@@ -28,7 +29,7 @@ This is the reference for the iPhone app and the website. Both read the same fil
 | `shared/cookbook/names/<lang>.json` | names of foods, dishes, kitchens, regions, actions, units, `how`, tips |
 | `shared/cookbook/cases.json` | inputs and expected results, written by the TypeScript engine, checked by Swift |
 | `shared/guide/topics.json`, `shared/guide/<lang>.json` | the guide: order, chapter, reasons, then the words |
-| `public/meal-photos/` | 120 dinners (`<kitchen>-<stop>.avif`), their stencils, the plate, `layers.json` |
+| `public/meal-photos/` | dinners (`<kitchen>-<stop>.avif`, and `<kitchen>-<stop>v.avif` for whoever cannot eat the first), their stencils, the plate, `layers.json` |
 | `src/lib/cookbook/` | types and engine of the website |
 | `ios/APEXNative/APEX/Core/Engine/MealPlan.swift`, `Cookbook.swift`, `Plan*.swift` | types and engine of the iPhone |
 
@@ -124,8 +125,8 @@ The names are the same in both languages; Swift puts them into enums `PlanPlate`
   normal lunches, three quick breakfasts.
 - Kitchens: the first one counts most. When it is thin at this stop, the second fills up (`second_kitchen`), and only
   then dishes from the same region.
-- Cook once, eat twice (`cook_twice`): a dish that serves two or more may return as the next lunch or dinner. Rice
-  keeps one day, the rest two. The minutes count once.
+- Cook once, eat twice (`cook_twice`): a dish that serves two or more may return as tomorrow's lunch, never later. The
+  minutes count once.
 - Training day (`training_day`): carbs in the meal before, protein in the meal after, nothing heavy right before.
 - Open packs (`leftover`): see Shopping.
 - Limits per day: kcal within 5 % of the target, protein reaches the aim, 25 g fibre, 400 g vegetables and fruit, salt
@@ -141,9 +142,23 @@ The names are the same in both languages; Swift puts them into enums `PlanPlate`
   stays, starch gives way first, no meal under 60 % of its goal, the day never under the lowest energy.
 - `learnHand(history, plan)`: the same food four times below or above the plan becomes the new amount.
 - `learnSwaps(plan)`: a food swapped away twice stops coming.
-- `habit(history, meal)`: the same foods in this meal five days running, and the plan leaves that meal alone.
+- `habit(history, meal)`: the same foods in this meal five days running, and the plan leaves that meal alone. The meal is
+  empty in the plan; the screens show the person's usual there, with the line of `your_habit`.
 - `tonight(plan, day, meal, stop, ...)`: the nearest dish at another stop: same kitchen, same main protein if possible.
 - `alternatives(plan, day, meal, ...)`: dishes to swap to, the best fit first.
+
+**What a person changes.** The same on both platforms, whatever the screen looks like:
+- Slider, kitchens, diet, leave-outs, appliances, guests: `clearPlan`, then `fillPlan`. `fillPlan` alone only fills empty meals.
+- Only the way, tailored or original: the same dishes, weighed again. No new week.
+- Another food in a dish ("I don't have sardines"): the meal remembers it in `instead`, old food to new food. From then on the
+  new food is part of the dish. A bigger lunch, a new target or the other way weigh it like any other; the old one never returns.
+- Grams set by hand and foods taken off stand in `hand`. A key in `hand` that is missing from `foods` was taken off.
+- Only a food the person replaced or took off, or a dish they swapped, goes into `swaps`. What "Fit the rest" lets go does not.
+- An own recipe that was changed: its planned meals are weighed again, and grams set by hand stay for foods still in it.
+- The shopping list knows what was really eaten, and everyone who eats along.
+- A plan with a dish or a food this version does not know stays as it is: not weighed, not replaced, not thrown away.
+- A food from the search or a scan goes into the meal that is logged, and into own recipes, as the lowercase `id` of its row in
+  `foods`. A planned dish keeps to the foods of the cookbook.
 
 **Shopping** (`shopping.ts`)
 - `shoppingList(plan, from, days, book)`: every food once, summed, in packs the shop sells, by aisle.
@@ -156,6 +171,9 @@ They belong to the daily target itself, so the plan and the target never disagre
 of 18.5 there is no deficit. The screen says why when one of them was used.
 
 ## Storage
+
+Until the server has answered once on this device, nobody knows whether there is a plan (`isKnown`). The setup opens only when
+it is known that there is none. Offline on a new device the screen says that it could not look yet.
 
 Table `meal_plans`: `id`, `user_id`, `revision`, `plan` (at most 256 KB), `created_at`, `updated_at`, `ended_at`. The
 newest row that has not ended is the plan. Clients read their own rows; writing goes through

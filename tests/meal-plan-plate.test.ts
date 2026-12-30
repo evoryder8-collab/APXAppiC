@@ -12,7 +12,7 @@ const book: Cookbook = { foods: read('foods'), dishes: read('dishes'), kitchens:
 const dish = (id: string) => book.dishes.find((each) => each.id === id) as CookbookDish
 const grams = (foods: readonly [string, number][], key: string) => foods.find(([each]) => each === key)?.[1]
 const answers = (over: Partial<PlanAnswers> = {}): PlanAnswers =>
-  ({ diet: 'everything', leaveOut: [], stop: 0, kitchens: ['mediterranean'], way: 'tailored', kitchen: ['kettle', 'microwave'], guests: [], ...over })
+  ({ diet: 'everything', leaveOut: [], stop: 0, kitchens: ['mediterranean'], way: 'tailored', appliances: ['kettle', 'microwave'], guests: [], ...over })
 const none = new Set<string>()
 
 const day = { kcal: 2134, protein: 156, carbs: 245, fat: 59 }
@@ -121,7 +121,7 @@ test('bought roast chicken gives way to plain breast, but a sauce with the same 
 test('a dish needs only what the person has', () => {
   assert.equal(canCook({ ...couscous, needs: ['oven'] }, answers()), false)
   assert.equal(canCook({ ...couscous, needs: ['kettle'] }, answers()), true)
-  assert.equal(canCook({ ...couscous, needs: undefined }, answers({ kitchen: [] })), true, 'nothing noted, nothing needed')
+  assert.equal(canCook({ ...couscous, needs: undefined }, answers({ appliances: [] })), true, 'nothing noted, nothing needed')
 })
 
 test('Pure takes any dish of pure foods, cooks it in olive oil, and puts only pure things next to it', () => {

@@ -74,8 +74,9 @@ export function mayEat(dish: CookbookDish, answers: Eats, hidden: ReadonlySet<st
   })
 }
 
-export const canCook = (dish: CookbookDish, answers: Pick<PlanAnswers, 'kitchen'>): boolean =>
-  (dish.needs ?? []).every((each) => answers.kitchen.includes(each))
+/** A hot pan or the oven does what a grill does. */
+export const canCook = (dish: CookbookDish, { appliances }: Pick<PlanAnswers, 'appliances'>): boolean =>
+  (dish.needs ?? []).every((each) => appliances.includes(each) || (each === 'grill' && (appliances.includes('hob') || appliances.includes('oven'))))
 
 /** What may lie next to a dish: things of its kitchen that need no cooking, only pure ones next to a Pure dish, no rice next to
  * a breakfast or a snack, and only fruit, nuts and yoghurt next to a sweet one. */

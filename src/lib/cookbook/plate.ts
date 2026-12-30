@@ -1,5 +1,5 @@
 import { clamp, inOrder, round } from './numbers.ts'
-import type { Allergen, Cookbook, CookbookDish, CookbookFood, FoodKind, Goal, Hit, PlannedDish, Way } from './types'
+import { ALLERGENS, type Cookbook, type CookbookDish, type CookbookFood, type FoodKind, type Goal, type Hit, type PlannedDish, type Way } from './types.ts'
 
 /** Weighs one dish for one person. Every ingredient gets its own grams, and the dish stays the dish. */
 
@@ -258,8 +258,6 @@ export function sharePlate(dish: Pick<CookbookDish, 'foods'>, goals: readonly Go
 }
 
 const FLESH = ['meat', 'fish', 'crustacean', 'mollusc']
-const ALLERGENS: readonly Allergen[] = ['gluten', 'crustacean', 'egg', 'fish', 'peanut', 'soy', 'milk', 'nuts', 'celery', 'mustard',
-  'sesame', 'sulphite', 'lupin', 'mollusc']
 
 /** A food from the search or a scan, with the values of its label. Without `tags` nobody knows its allergens, so it counts as all. */
 export type OtherFood = { key: string; food: Pick<CookbookFood, 'id' | 'kcal' | 'protein' | 'carbs' | 'fat' | 'salt' | 'fibre' | 'source'> & Partial<CookbookFood> }

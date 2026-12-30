@@ -1,5 +1,7 @@
 /** Made-up people for the simulation and the cases. The day's goal is worked out as in EnergyEngine.swift, with the floors of
  * docs/MEAL-PLAN.md: 1,200 or 1,500 kcal, protein at most 35 % of the kcal. */
+import { APPLIANCES } from '../../src/lib/cookbook/types.ts'
+
 const PAL = { sedentary: 1.2, light: 1.375, moderate: 1.55, very: 1.725 }, PROTEIN = { sedentary: 1.6, light: 1.75, moderate: 1.9, very: 2 }
 const GOAL = { lose: { by: 0.88, protein: 0.2, fat: 0.25, floor: 0.7 }, stay: { by: 1, protein: 0, fat: 0.275, floor: 0.8 }, build: { by: 1.07, protein: -0.1, fat: 0.28, floor: 0.8 } }
 
@@ -13,9 +15,8 @@ export function dayOf({ sex, kg, cm, age, level, goal }) {
 
 const TIME = { breakfast: '07:00', lunch: '13:00', snack: '16:00', dinner: '19:00', post_workout: '21:00' }
 export const mealsOf = (...meals) => (meals.length ? meals : ['breakfast', 'lunch', 'snack', 'dinner']).map((meal) => ({ meal, time: TIME[meal] }))
-export const EVERYTHING = ['kettle', 'microwave', 'hob', 'oven', 'grill', 'air_fryer', 'rice_cooker', 'blender']
 
 export const newPlan = (goal, answers = {}, seed = 7) => ({
-  v: 1, answers: { diet: 'everything', leaveOut: [], stop: 1, kitchens: ['mediterranean'], way: 'tailored', kitchen: EVERYTHING, guests: [], ...answers },
+  v: 1, answers: { diet: 'everything', leaveOut: [], stop: 1, kitchens: ['mediterranean'], way: 'tailored', appliances: APPLIANCES, guests: [], ...answers },
   madeFor: goal, seed, days: {}, swaps: [], recipes: [], bought: {},
 })
