@@ -76,17 +76,19 @@ export function openReminders(data: AppData, food: ReminderFoods, day: string, l
       body: () => {
         const plan = planned(kind)
         if (plan) return `${t('Planned meal')} · ${t(plan.foods || plan.name)}`
+        const withoutPlan = () => {
+          const usual = usualMeals({
+            kind, date: day, owner: data.profile?.user_id ?? null, meals: food.meals, entries: food.entries,
+            foods: new Map(food.foods.map((value) => [value.id, value])), preferences: food.preferences,
+            weekly: data.settings?.addons.meal_memory_mode === 'weekly',
+          }).find((meal) => meal.days > 1)
+          return usual
+            ? t('Your usual: {foods}, {kcal} kcal').replace('{kcal}', String(usual.kcal))
+              .replace('{foods}', () => list(usual.items.map((item) => displayFoodName(item.food, language))))
+            : t('What are you having?')
+        }
         const dish = food.fromPlan?.(day, kind)
-        if (dish) return dish.catch(() => null).then((found) => found ? (found.from ? `${found.from}: {dish}, {kcal} kcal` : t('From your plan: {dish}, {kcal} kcal')).replace('{kcal}', String(found.kcal)).replace('{dish}', () => found.name) : t('What are you having?'))
-        const usual = usualMeals({
-          kind, date: day, owner: data.profile?.user_id ?? null, meals: food.meals, entries: food.entries,
-          foods: new Map(food.foods.map((value) => [value.id, value])), preferences: food.preferences,
-          weekly: data.settings?.addons.meal_memory_mode === 'weekly',
-        }).find((meal) => meal.days > 1)
-        return usual
-          ? t('Your usual: {foods}, {kcal} kcal').replace('{kcal}', String(usual.kcal))
-            .replace('{foods}', () => list(usual.items.map((item) => displayFoodName(item.food, language))))
-          : t('What are you having?')
+        return dish ? dish.catch(() => null).then((found) => found ? (found.from ? `${found.from}: {dish}, {kcal} kcal` : t('From your plan: {dish}, {kcal} kcal')).replace('{kcal}', String(found.kcal)).replace('{dish}', () => found.name) : withoutPlan()) : withoutPlan()
       },
     }))
 
