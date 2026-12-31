@@ -157,7 +157,7 @@
     .map-name { position: static; width: auto; height: auto; clip-path: none; color: #cdd4de; font-size: 15px; font-weight: 560; line-height: 1.25; }
     [aria-current] .map-name { color: #fff; }
   }
-  .flow-room.cook .flow-ends { justify-items: stretch; }
+  .flow-room.cook .flow-ends { z-index: 3; justify-items: stretch; }
   .flow-room.cook .call-two .main-button { min-width: 0; }
   .cook-cards { padding-top: 24px; }
   .cook-photos { height: 330px; }

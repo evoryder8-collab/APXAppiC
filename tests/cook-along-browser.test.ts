@@ -405,6 +405,13 @@ describe('cooking along', () => {
         const { left, top, width, height } = document.querySelector('.cook-map')!.getBoundingClientRect(), bar = document.querySelector('.cook-bar')!.getBoundingClientRect()
         return !!document.elementFromPoint(left + width / 2, Math.max(top + height / 2, bar.top + 20))!.closest('.cook-bar')
       }), true)
+
+      // On a desk the steps stand beside the call, and its dark ground stays behind them.
+      await page.setViewportSize({ width: 1280, height: 800 })
+      await page.addStyleTag({ content: '.flow-ends { pointer-events: auto !important; }' })
+      assert.deepEqual(await page.locator('.cook-map button').evaluateAll((all) => all.map((each) => [each, each.getBoundingClientRect()] as const)
+        .filter(([, { bottom }]) => bottom <= innerHeight)
+        .filter(([each, { right, top, height }]) => !each.contains(document.elementsFromPoint(right - 20, top + height / 2)[0])).map(([{ textContent }]) => textContent)), [])
       assert.deepEqual(page.errors, [])
       await page.context().close()
     }
