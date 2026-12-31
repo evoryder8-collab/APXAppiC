@@ -61,6 +61,8 @@ test('guided player in local mode', async t => {
     await mount(circuit)
     const caption = page.getByText('1/5 · Bird-Dog')
     await caption.waitFor()
+    // The still picture covers the clip until its first frame is there.
+    await page.locator('video + img').waitFor({ state: 'detached' })
     const clip = page.locator('video')
     await clip.evaluate(video => {
       Object.defineProperty(video, 'seeking', { configurable: true, value: true })
