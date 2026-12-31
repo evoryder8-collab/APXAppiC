@@ -1,0 +1,182 @@
+import { after, before, describe, it } from 'node:test'
+import assert from 'node:assert/strict'
+import type { Page } from '@playwright/test'
+import { dayName, weekday } from '../src/components/plan/dayWords.ts'
+import { FLOW_WORDS } from '../src/components/plan/flowWords.ts'
+import { PREP_WORDS } from '../src/components/plan/prepWords.ts'
+import { SIMPLE_WORDS } from '../src/components/plan/simpleWords.ts'
+import type { IntroLanguage } from '../src/lib/introLanguage.ts'
+import { addDays } from '../src/lib/cookbook/numbers.ts'
+import { cooling } from '../src/lib/cookbook/prep.ts'
+import type { MealPlan } from '../src/lib/cookbook/types.ts'
+import { book, email, planBackend, plannedWeek, read } from './fixtures/mealPlan.ts'
+import { startWebsite, TODAY, type Backend, type Website } from './fixtures/website.ts'
+
+// Six dinners from one pot, from the choice to the count on the Simple page, and the simple plate that follows into every kitchen.
+const words = PREP_WORDS.en, flow = FLOW_WORDS.en, whole = { ...book, keeping: read('keeping'), simple: read('simple') }
+
+describe('meal prep and the simple plate', () => {
+  let site: Website
+  before(async () => { site = await startWebsite() })
+  after(() => site.close())
+
+  const open = async (backend: Backend, options: Parameters<Website['open']>[1] = {}) => {
+    const page = await site.open(backend, { email, hash: '/meal-plan', ...options }), errors: string[] = []
+    page.setDefaultTimeout(30_000)
+    page.on('pageerror', ({ message }) => errors.push(message))
+    // The test website serves no files of public/.
+    await page.route('**/meal-photos/*', (route) => route.fulfill({ path: `public${new URL(route.request().url()).pathname}` }))
+    return Object.assign(page, { errors, press: (name: string | RegExp) => page.getByRole('button', { name, exact: true }).last().click() })
+  }
+  type Opened = Awaited<ReturnType<typeof open>>
+  const until = async (done: () => unknown) => {
+    for (let tries = 0; tries < 150 && !await done(); tries++) await new Promise((resolve) => setTimeout(resolve, 100))
+    assert.ok(await done())
+  }
+  const boxesOf = (saved: MealPlan[]) => saved.at(-1)?.batches?.[0]?.boxes ?? []
+  const goTo = (page: Page, hash: string) => page.evaluate((to) => { location.hash = to }, hash)
+  /** From the week to a pot of six dinners for today. */
+  const choose = async (page: Opened, language: IntroLanguage = 'en') => {
+    const own = PREP_WORDS[language]
+    await page.getByRole('link', { name: own.way }).click()
+    await page.getByRole('slider', { name: own.many.dinner }).waitFor()
+    await page.press(own.otherDay)
+    await page.getByRole('dialog').getByRole('button', { name: dayName(TODAY, TODAY, language, FLOW_WORDS[language]), exact: true }).click()
+    await page.getByRole('button', { name: own.cook.today, exact: true }).waitFor()
+  }
+
+  it('someone cooks once, and the page remembers which box goes where and how many are left', async () => {
+    const { backend, saved } = planBackend(plannedWeek()), page = await open(backend)
+    await choose(page)
+    const slider = page.getByRole('slider', { name: words.many.dinner }), says = (count: number) => page.waitForFunction((text) => document.querySelector('.box-slider input')!.getAttribute('aria-valuetext') === text, words.meals.dinner(count))
+    await says(6)
+    await slider.focus()
+    await page.keyboard.press('ArrowLeft')
+    await says(5)
+    await page.keyboard.press('ArrowRight')
+    await says(6)
+    const dish = await page.locator('h1').innerText(), places = await page.locator('.prep-places').innerText()
+
+    await page.press(words.cook.today)
+    await page.getByRole('button', { name: words.isCooked, exact: true }).waitFor()
+    assert.equal(await page.locator('h1').innerText(), dish)
+    await until(() => boxesOf(saved).length === 6)
+    assert.ok(boxesOf(saved).every(({ place }) => place === 'pot'), 'it waits until it is cooked')
+
+    await page.press(words.isCooked)
+    await page.getByRole('heading', { level: 1, name: words.fill }).waitFor()
+    await until(() => boxesOf(saved).every(({ place }) => place !== 'pot'))
+    const [fridge, freezer] = (['fridge', 'freezer'] as const).map((place) => boxesOf(saved).filter((box) => box.place === place).length)
+    assert.equal(words.places(fridge, freezer), places, 'as it was promised before cooking')
+    for (const [place, count] of [['fridge', fridge], ['freezer', freezer]] as const) assert.equal(await page.locator(`.box-place[data-place=${place}] li`).count(), count, place)
+    await page.getByRole('spinbutton').fill('3000')
+    await page.getByRole('heading', { level: 1, name: /^Your pot holds 3.000\sg$/ }).waitFor()
+    assert.match(await page.locator('.prep-numbers b').innerText(), /^500\sg$/)
+    await page.getByRole('timer').waitFor()
+
+    // The steam is still out, and the first dinner is eaten.
+    await goTo(page, '/')
+    const card = page.getByRole('region', { name: words.yours.dinner }), left = (count: number) => card.locator('.box-count b').getByText(String(count), { exact: true }).waitFor()
+    await left(6)
+    await card.getByText(words.enough(weekday(addDays(TODAY, 5), 'en'))).waitFor()
+    const meals = () => backend.writes.filter(({ table }) => table === 'log_structured_meal').length, eaten = () => boxesOf(saved).filter(({ gone }) => gone?.how === 'eaten').length
+    await card.getByRole('button', { name: words.ateOne, exact: true }).click()
+    await left(5)
+    await until(() => meals() === 1 && eaten() === 1)
+    await card.getByRole('button', { name: flow.undo, exact: true }).click()
+    await left(6)
+    await until(() => eaten() === 0)
+    await card.getByRole('button', { name: words.ateOne, exact: true }).click()
+    await left(5)
+    await until(() => eaten() === 1)
+
+    await page.reload()
+    await left(5)
+    await card.getByRole('button', { name: `${dayName(TODAY, TODAY, 'en', flow)}, ${words.place.eaten}`, exact: true }).waitFor()
+    assert.equal(await card.locator('.box-marks li').count(), 6)
+
+    // Whatever page is open, it calls when the boxes have to go into the cold.
+    const call = page.getByRole('alert').filter({ hasText: words.cold })
+    assert.equal(await call.count(), 0)
+    await page.clock.install({ time: await page.evaluate(() => Date.now()) })
+    await page.clock.fastForward((cooling(saved.at(-1)!.batches![0], whole) + 1) * 60_000)
+    await call.getByRole('button', { name: words.away(5), exact: true }).click()
+    await call.waitFor({ state: 'detached' })
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
+  it('the week and the meal of today say that the box is ready', async () => {
+    const { backend, saved } = planBackend(plannedWeek()), page = await open(backend)
+    await choose(page)
+    const dish = await page.locator('h1').innerText()
+    await page.press(words.cook.today)
+    await page.press(words.isCooked)
+    await until(() => boxesOf(saved).some(({ place }) => place === 'fridge'))
+    await goTo(page, '/meal-plan')
+    const dinner = page.getByRole('button', { name: dish }).first()
+    assert.match(await dinner.innerText(), new RegExp(words.from.fridge.replaceAll(' ', '\\s')))
+    await dinner.click()
+    await page.getByText(words.heat).first().waitFor()
+    assert.equal(await page.getByRole('link', { name: read('names/en').cook.now, exact: true }).count(), 0, 'nobody cooks a box again')
+    await page.getByRole('button', { name: flow.log, exact: true }).click()
+    await until(() => boxesOf(saved).filter(({ gone }) => gone).length === 1)
+    assert.ok(Object.values(saved.at(-1)!.days).every((meals) => Object.values(meals).every((planned) => !planned.box)), 'no box is saved with the days')
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
+  it('the simple plate stays the same in three kitchens, and only its seasoning changes', async () => {
+    const { backend, saved } = planBackend(plannedWeek()), page = await open(backend, { hash: `/meal-plan/plate?day=${TODAY}&meal=dinner` }), simple = SIMPLE_WORDS.en
+    await page.getByRole('button', { name: simple.plate, exact: true }).click()
+    const { styles } = whole.simple.words.en, titles = new Set<string>()
+    for (const [id, name] of [['thai', 'Thai'], ['italian', 'Italian'], ['mexican', 'Mexican']]) {
+      await page.getByRole('button', { name, exact: true }).click()
+      await page.locator('.seasoned').getByText(styles[id]).waitFor()
+      titles.add(await page.locator('h1').innerText())
+    }
+    assert.equal(titles.size, 1, [...titles].join(' | '))
+    await page.getByRole('button', { name: simple.tonight, exact: true }).click()
+    await until(() => /^simple:.*:mexican:\d$/.test(saved.at(-1)?.days[TODAY].dinner?.dish ?? ''))
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
+  for (const language of ['en', 'ro', 'th'] as const) {
+    it(`fits a phone and a desk, for eyes and fingers (${language})`, async () => {
+      const { backend, saved } = planBackend(plannedWeek()), page = await open(backend, { language }), own = PREP_WORDS[language]
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+      const look = async (name: string, room: string) => {
+        for (const [width, height] of [[320, 568], [375, 812], [1280, 800]]) {
+          await page.setViewportSize({ width, height })
+          const found = await page.evaluate((within) => {
+            const all = (what: string) => [...document.querySelectorAll<HTMLElement>(within.split(', ').map((each) => `${each} ${what}`).join(', '))].filter((each) => each.checkVisibility()), short = (each: HTMLElement) => each.outerHTML.slice(0, 120)
+            const words = all(':is(button, a, p, h1, h2, span, b, small, label, time)').filter((each) => [...each.childNodes].some((node) => node.nodeType === 3 && node.textContent!.trim()) && !each.closest('[aria-hidden=true]'))
+            return {
+              wide: document.documentElement.scrollWidth > innerWidth,
+              small: all(':is(button, a, input)').filter((each) => !each.closest('[aria-hidden=true]')).filter((each) => { const { width, height } = each.getBoundingClientRect(); return width < 44 || height < 44 }).map(short),
+              tiny: words.filter((each) => parseFloat(getComputedStyle(each).fontSize) < 13).map(short),
+              cut: words.filter((each) => getComputedStyle(each).display !== 'inline' && each.scrollWidth > each.clientWidth + 1).map(short),
+              nameless: all(':is(button, a)').filter((each) => !each.getAttribute('aria-label')?.trim() && !each.textContent!.trim()).map(short),
+            }
+          }, room)
+          assert.deepEqual(found, { wide: false, small: [], tiny: [], cut: [], nameless: [] }, `${name} at ${width}`)
+        }
+      }
+      await choose(page, language)
+      await look('choose', '.prep')
+      await page.press(own.cook.today)
+      await page.getByRole('button', { name: own.isCooked, exact: true }).waitFor()
+      await look('the pot', '.prep')
+      await page.press(own.isCooked)
+      await page.getByRole('heading', { level: 1, name: own.fill }).waitFor()
+      await look('the boxes', '.prep')
+      await until(() => boxesOf(saved).every(({ place }) => place !== 'pot'))
+      await goTo(page, '/')
+      await page.getByRole('region', { name: own.yours.dinner }).waitFor()
+      await look('the card', '.box-cards')
+      assert.deepEqual(page.errors, [])
+      await page.context().close()
+    })
+  }
+})
