@@ -114,6 +114,14 @@ export function ChevronRightIcon({ className, strokeWidth = 2 }: IconProps) {
   )
 }
 
+export function WarningIcon({ className, strokeWidth = 2 }: IconProps) {
+  return (
+    <svg {...base(className)} strokeWidth={strokeWidth}>
+      <path d="M12 3.8 21.6 20H2.4ZM12 10v4.6M12 17.2v.1" />
+    </svg>
+  )
+}
+
 export function ChevronLeftIcon({ className, strokeWidth = 2 }: IconProps) {
   return (
     <svg {...base(className)} strokeWidth={strokeWidth}>

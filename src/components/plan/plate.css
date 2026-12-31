@@ -101,6 +101,7 @@ body:has(.plate-room) header .glass { background: rgba(22, 27, 36, .95); border-
 .link-arrow { flex: none; width: 15px; height: 15px; }
 .reason { display: block; position: relative; z-index: 1; max-width: 42ch; margin: 4px auto 0 !important; color: #dfe4ec; font-size: 13.5px; text-align: center; text-wrap: balance; }
 button.reason::after { content: ''; position: absolute; inset: -13px 0; }
+.reason-mark { display: inline; width: 15px; height: 15px; margin-right: 6px; vertical-align: -2px; }
 .reason-more { display: inline; width: 13px; height: 13px; margin-left: 2px; vertical-align: -2px; }
 
 /* the slider */

@@ -14,7 +14,7 @@ import type { PlateKit } from './kit'
 import { MissingFood, type Finder } from './MissingFood'
 import { PlanSheet } from './PlanSheet'
 import { PREP_WORDS } from './prepWords'
-import { Cautions, ReasonLine } from './ReasonLine'
+import { Caution, Cautions, ReasonLine } from './ReasonLine'
 import { amount, bringsLine, describe, dishTitle, sourceHost, stepLine, verdictLine } from './say'
 import { NoTool, ToolLine } from './Tools'
 import type { Eats, PlateWords } from './words'
@@ -168,7 +168,7 @@ export function IngredientsSheet({ kit, words, table, start, day, meal, eats, gu
       )}
       <div role="status"><Cautions keys={table.cautions(all)} names={names} /></div>
       {(cooking.length > 0 || how) && !box && <h3>{words.cooking}</h3>}
-      <div role="status">{raw.length > 0 && <p className="reason">{words.leftRaw(raw.map(nameOf))}</p>}</div>
+      <div role="status">{raw.length > 0 && <Caution text={words.leftRaw(raw.map(nameOf))} />}</div>
       {cooking.length > 0 && owner && !now.planned.from && <Link to={COOK_PAGE} className="main-button quiet cook-now" state={{ owner, meal: {
         day, meal, name: title, ...whole, appliances, logged: eats === 'guest' ? null : share,
         others: Object.fromEntries(all.filter(([key]) => others[key]).map(([key]) => [key, { food: now.book.foods[key], name: nameOf(key) }])),
