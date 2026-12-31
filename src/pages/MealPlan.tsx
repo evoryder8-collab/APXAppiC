@@ -31,5 +31,5 @@ export function MealPlan() {
       })
     }} />
   }
-  return step === 'ready' ? <PlanReady desk={desk} plan={running} onWeek={() => { setStep(null); window.scrollTo(0, 0) }} /> : <PlanWeek desk={desk} plan={running} />
+  return step === 'ready' ? <PlanReady desk={desk} plan={desk.shown!} onWeek={() => { setStep(null); window.scrollTo(0, 0) }} /> : <PlanWeek desk={desk} plan={running} />
 }

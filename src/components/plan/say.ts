@@ -2,7 +2,8 @@ import type { IntroLanguage } from '../../lib/introLanguage.ts'
 import { measure } from '../../lib/cookbook/plate.ts'
 import { midSentence } from '../../lib/cookbook/reasons.ts'
 import type { Serving } from '../../lib/cookbook/serving.ts'
-import type { CookbookDish, CookbookFood, CookbookStep, CookbookWords } from '../../lib/cookbook/types.ts'
+import { simpleChoice, simpleName } from '../../lib/cookbook/simple.ts'
+import type { CookbookDish, CookbookFood, CookbookStep, CookbookWords, Stop } from '../../lib/cookbook/types.ts'
 import type { Eats, PlateWords } from './words.ts'
 
 /** Turns what the engine worked out into the sentences a person reads. */
@@ -16,6 +17,20 @@ export const amount = (grams: number, language: IntroLanguage): string => {
 
 const PART: Record<number, string> = { 0: '', 0.25: '¼', 0.5: '½', 0.75: '¾' }
 export const pieces = (count: number): string => `${Math.floor(count) || ''}${PART[count % 1]}`
+
+export const capital = (text: string, language: IntroLanguage): string => text.slice(0, 1).toLocaleUpperCase(language) + text.slice(1)
+
+/** What a dish is called, wherever it stands. The name of a simple plate is put together from what is on it. */
+export const dishTitle = ({ id, own }: Pick<CookbookDish, 'id' | 'own'>, names: CookbookWords): string => simpleName(id, names) ?? names.dishes[id] ?? own ?? id
+
+/** "Rice", and "roast peppers" at the stop where they come from a jar. */
+export const partName = (part: string, stop: Stop, { simple }: CookbookWords): string => simple?.parts[`${part}:${stop}`] ?? simple?.parts[part] ?? part
+
+/** The name of a simple plate in two lines: what is on it, and how it is seasoned. The seasoning stands last in the languages of this site. */
+export function simpleLines(id: string, names: CookbookWords, language: IntroLanguage): [plate: string, style: string] | null {
+  const name = simpleName(id, names), style = name && names.simple!.styles[simpleChoice(id)!.kitchen]
+  return style ? [name.slice(0, name.lastIndexOf(style)).replace(/[\s,]+$/, ''), capital(style, language)] : null
+}
 
 /** Breaks a line only between the facts, never inside of one. */
 const listed = (parts: unknown[]): string => parts.filter((part) => typeof part === 'string' && part).map((part) => (part as string).replaceAll(' ', '\u00a0')).join(', ')
@@ -31,10 +46,10 @@ export function describe(food: CookbookFood, grams: number, names: CookbookWords
   ])
 }
 
-/** "8 min of work, ready in 35 min, 42 g protein, 585 kcal" */
-export const facts = (dish: CookbookDish, { protein, kcal }: { protein: number; kcal: number }, words: PlateWords): string => listed([
+/** "8 min of work, ready in 35 min, 42 g protein, 585 kcal". Without `totals` only the minutes. */
+export const facts = (dish: CookbookDish, totals: { protein: number; kcal: number } | null, words: PlateWords): string => listed([
   words.work(words.time(dish.work), dish.serves), dish.wait > dish.work + 10 && words.ready(words.time(dish.wait)),
-  words.protein(Math.round(protein)), words.kcal(Math.round(kcal)),
+  totals && words.protein(Math.round(totals.protein)), totals && words.kcal(Math.round(totals.kcal)),
 ])
 
 /** How the plate stands towards the goal. `fitted` is right after "Fit the rest". */

@@ -651,6 +651,10 @@ export function Settings() {
                 <div><p className={label}>{t('Show next action card')}</p><p className={sub}>{t('Show the next meal or supplement shortcut below the four quick actions.')}</p></div>
                 <Toggle accent={ACCENTS.amber} label={t('Show next action card')} on={settings.addons.simple_show_next_action ?? false} onChange={(value) => setSettings({ addons: { ...settings.addons, simple_show_next_action: value } })} />
               </div>
+              <div className={row}>
+                <div><p className={label}>{t('Show my boxes')}</p><p className={sub}>{t('How many cooked meals are left. The card comes with your first pot and goes with the last box.')}</p></div>
+                <Toggle accent={ACCENTS.ice} label={t('Show my boxes')} on={settings.addons.simple_show_boxes ?? true} onChange={(value) => setSettings({ addons: { ...settings.addons, simple_show_boxes: value } })} />
+              </div>
             </div>
 
             <div className="mt-3 rounded-[22px] border border-violet-200/70 bg-[linear-gradient(135deg,rgba(237,233,254,.8),rgba(236,254,255,.78))] p-4">

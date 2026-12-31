@@ -2,17 +2,20 @@ import { useMemo, useState } from 'react'
 import { againOn, halfADay, there, type Spot, type There } from '../../lib/cookbook/flow'
 import { inTime, stillToCome } from '../../lib/cookbook/goal'
 import type { GaveWay } from '../../lib/cookbook/limits'
+import { keeps } from '../../lib/cookbook/prep'
 import { setTable } from '../../lib/cookbook/table'
 import type { MealPlan, PlanMeal } from '../../lib/cookbook/types'
 import { displayFoodName, mealTotals } from '../../lib/food'
 import type { UsualMeal } from '../../lib/usualMeal'
-import { dayName, figures, weekday } from './dayWords'
+import { dayName, figures, foodList, weekday } from './dayWords'
 import { FLOW_WORDS, limitLine } from './flowWords'
 import { GuideSheet } from './GuideSheet'
 import { PlatePhoto } from './PlatePhoto'
 import { Cautions, ReasonLine } from './ReasonLine'
 import { amount } from './say'
 import { plannedMeal, type ShownMeal } from './plannedMeal'
+import { boxOf } from './prepView'
+import { PREP_WORDS } from './prepWords'
 import type { PlanDesk } from './usePlan'
 import { toolText } from './Tools'
 import { PLATE_WORDS } from './words'
@@ -33,13 +36,24 @@ export function MealPicture({ meal, desk: { kit, language } }: { meal: ShownMeal
   return <PlatePhoto dish={meal.planned.dish} photo={meal.dish?.photo} title={meal.name} lacks={meal.dish?.missing && toolText(meal.dish, PLATE_WORDS[language])} lines={lines} near={[]} />
 }
 
-export const mealFigures = (meal: ShownMeal, { language }: PlanDesk): string => figures(meal.minutes, meal.totals, PLATE_WORDS[language])
+/** "From the freezer" in the place of the minutes. */
+export function mealFigures(meal: ShownMeal, { language, running }: PlanDesk): string {
+  const at = running && boxOf(meal.planned, running)
+  return at ? `${PREP_WORDS[language].from[at.box.place].replaceAll(' ', '\u00a0')}, ${figures(undefined, meal.totals, PLATE_WORDS[language])}` : figures(meal.planned.box ? undefined : meal.minutes, meal.totals, PLATE_WORDS[language]) // the pot has its own page with its minutes
+}
 
 /** Why this meal stands there, each reason one line that opens its page of the guide. */
 export function MealReasons({ meal, plan, desk: { kit, language }, onReason }: { meal: ShownMeal; plan: MealPlan; desk: PlanDesk; onReason: (topic: string) => void }) {
   const words = FLOW_WORDS[language], again = againOn(plan, meal), lines = (meal.planned.why ?? []).flatMap((why) => kit!.reason(why) ?? [])
   if (again) lines.unshift({ topic: 'cook_twice', text: words.pot(weekday(again.day, language), words.meal[again.meal].toLocaleLowerCase(language)) })
-  return <>{lines.map((line) => <ReasonLine key={line.text} {...line} onOpen={onReason} />)}</>
+  const at = boxOf(meal.planned, plan), prep = PREP_WORDS[language], { fresh } = keeps({ id: meal.planned.dish, foods: meal.planned.foods }, kit!.book)
+  return (
+    <>
+      {lines.map((line) => <ReasonLine key={line.text} {...line} onOpen={onReason} />)}
+      {at && !at.box.gone && <p className="reason">{prep.heat}{at.box.place === 'freezer' && ` ${prep.frozen}`}</p>}
+      {at && fresh.length > 0 && <p className="reason">{prep.fresh(foodList(fresh, kit!.names, words))}</p>}
+    </>
+  )
 }
 
 export function MealCautions({ meal, plan, desk: { kit, known } }: { meal: ShownMeal; plan: MealPlan; desk: PlanDesk }) {

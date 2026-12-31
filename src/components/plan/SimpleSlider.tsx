@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, type ReactNode } from 'react'
 import type { Stop } from '../../lib/cookbook/types'
 import type { PlateWords } from './words'
 
@@ -31,53 +31,62 @@ export function Rolling({ value, unit = '' }: { value: number; unit?: string }) 
   return <span ref={place} />
 }
 
-/** "How simple should cooking be?" The knob follows the finger, and the dinner changes at each of the four stops. */
-export function SimpleSlider({ stop, onStop, words }: { stop: Stop; onStop: (stop: Stop) => void; words: PlateWords }) {
-  const id = useId(), rail = useRef<HTMLDivElement>(null), input = useRef<HTMLInputElement>(null), stopGlide = useRef(() => {})
-  const place = (value: number) => rail.current!.style.setProperty('--at', String(value / 3))
-  const settle = (to: Stop) => {
+/** A rail whose knob follows the finger and rests on whole numbers. It goes no further than `most`. */
+export function Rail({ id, min, max, most = max, value, says, knob, onValue }: {
+  id: string; min: number; max: number; most?: number; value: number; says: string; knob?: ReactNode; onValue: (value: number) => void
+}) {
+  const rail = useRef<HTMLDivElement>(null), input = useRef<HTMLInputElement>(null), stopGlide = useRef(() => {}), held = useRef(false)
+  const place = (at: number) => rail.current!.style.setProperty('--at', String((at - min) / (max - min)))
+  const settle = (to: number) => {
     stopGlide.current()
     const from = Number(input.current!.value)
     stopGlide.current = glide(240, (part) => {
-      const value = from + (to - from) * part
-      input.current!.value = String(value)
-      place(value)
+      const at = from + (to - from) * part
+      input.current!.value = String(at)
+      place(at)
     })
   }
-  useLayoutEffect(() => { input.current!.value = String(stop); place(stop); return () => stopGlide.current() }, []) // eslint-disable-line react-hooks/exhaustive-deps
-  const held = useRef(false)
-  useEffect(() => { if (!held.current) settle(stop) }, [stop]) // eslint-disable-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => { input.current!.value = String(value); place(value); return () => stopGlide.current() }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!held.current) settle(value) }, [value]) // eslint-disable-line react-hooks/exhaustive-deps
   const go = (to: number) => {
-    const next = Math.max(0, Math.min(3, Math.round(to))) as Stop
-    if (next !== stop) { navigator.vibrate?.(8); onStop(next) }
+    const next = Math.max(min, Math.min(most, Math.round(to)))
+    if (next !== value) { navigator.vibrate?.(8); onValue(next) }
     return next
   }
   return (
+    <div ref={rail} className="rail">
+      <input ref={input} id={id} type="range" min={min} max={max} step={0.01} aria-valuetext={says}
+        onPointerDown={() => { held.current = true }}
+        onInput={(event) => {
+          const at = Number(event.currentTarget.value)
+          // Without a finger it was a screen reader, whose small steps would need many swipes from one stop to the next.
+          if (!held.current) { settle(go(at > value ? value + 1 : value - 1)); return }
+          stopGlide.current()
+          place(Math.min(at, most))
+          go(at)
+        }}
+        onPointerUp={() => { held.current = false; settle(go(Number(input.current!.value))) }}
+        onPointerCancel={() => { held.current = false; settle(value) }}
+        onKeyDown={(event) => {
+          const by = { ArrowRight: 1, ArrowUp: 1, PageUp: 1, ArrowLeft: -1, ArrowDown: -1, PageDown: -1, Home: -max, End: max }[event.key]
+          if (by) { event.preventDefault(); go(value + by) }
+        }} />
+      <div className="rail-fill" />
+      <div className="rail-dots" aria-hidden>{Array.from({ length: max - min + 1 }, (_, at) => <i key={at} />)}</div>
+      <div className="rail-knob" aria-hidden>{knob}</div>
+    </div>
+  )
+}
+
+/** "How simple should cooking be?" The dinner changes at each of the four stops. */
+export function SimpleSlider({ stop, onStop, words }: { stop: Stop; onStop: (stop: Stop) => void; words: PlateWords }) {
+  const id = useId()
+  return (
     <>
       <label htmlFor={id} className="ask">{words.simple}</label>
-      <div ref={rail} className="rail">
-        <input ref={input} id={id} type="range" min={0} max={3} step={0.01} aria-valuetext={`${words.stops[stop]}, ${words.than[stop]}`}
-          onPointerDown={() => { held.current = true }}
-          onInput={(event) => {
-            const at = Number(event.currentTarget.value)
-            // Without a finger it was a screen reader, whose small steps would need many swipes from one stop to the next.
-            if (!held.current) { settle(go(at > stop ? stop + 1 : stop - 1)); return }
-            stopGlide.current()
-            place(at)
-            go(at)
-          }}
-          onPointerUp={() => { held.current = false; settle(go(Number(input.current!.value))) }}
-          onPointerCancel={() => { held.current = false; settle(stop) }}
-          onKeyDown={(event) => {
-            const by = { ArrowRight: 1, ArrowUp: 1, PageUp: 1, ArrowLeft: -1, ArrowDown: -1, PageDown: -1, Home: -3, End: 3 }[event.key]
-            if (by) { event.preventDefault(); go(stop + by) }
-          }} />
-        <div className="rail-fill" />
-        <div className="rail-dots" aria-hidden><i /><i /><i /><i /></div>
-        <div className="rail-knob" />
-      </div>
+      <Rail id={id} min={0} max={3} value={stop} says={`${words.stops[stop]}, ${words.than[stop]}`} onValue={(next) => onStop(next as Stop)} />
       <div className="stops">
-        {words.stops.map((name, index) => <button key={name} type="button" aria-pressed={index === stop} onClick={() => go(index)}>{name}</button>)}
+        {words.stops.map((name, index) => <button key={name} type="button" aria-pressed={index === stop} onClick={() => { if (index !== stop) { navigator.vibrate?.(8); onStop(index as Stop) } }}>{name}</button>)}
       </div>
     </>
   )

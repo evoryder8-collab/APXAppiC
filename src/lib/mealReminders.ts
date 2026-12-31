@@ -11,7 +11,9 @@ export interface ReminderFoods {
   foods: FoodRecord[]
   preferences: FoodPreference[]
   /** The dish the meal plan has for this meal. The cookbook is only read when a reminder needs its name. */
-  fromPlan?: (day: string, meal: MealBlockKind) => Promise<{ name: string; kcal: number } | null> | null
+  fromPlan?: (day: string, meal: MealBlockKind) => Promise<{ name: string; kcal: number; /** "From the freezer" */ from?: string } | null> | null
+  /** The boxes of a big pot, in one message. Missing without a pot. */
+  evening?: () => Promise<{ title: string; text: string } | null>
 }
 
 export interface Reminder {
@@ -19,9 +21,12 @@ export interface Reminder {
   /** Minutes after midnight in the account's time zone. */
   minute: number
   title: string
-  body: () => string | Promise<string>
+  /** Null when there is nothing to say after all. */
+  body: () => string | Promise<string | { title: string; text: string } | null>
 }
 
+/** When nobody is reminded after five, half past seven, as on the iPhone. */
+const FIVE = 17 * 60, EVENING = 19.5 * 60
 const minutes = (clock: string): number => Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3, 5))
 const list = (names: string[]): string => names.slice(0, 3).join(', ') + (names.length > 3 ? ` +${names.length - 3}` : '')
 
@@ -61,17 +66,18 @@ export function openReminders(data: AppData, food: ReminderFoods, day: string, l
   ])
   const planned = (kind: string) => data.meals.filter((meal) => plannedKind(meal) === kind).sort((left, right) => left.time.localeCompare(right.time))[0]
 
-  const meals = normalizeMealBlockSettings(data.settings?.addons.meal_blocks).blocks
+  const theirs = normalizeMealBlockSettings(data.settings?.addons.meal_blocks).blocks
     // Not everyone has a snack or an evening meal: those count only for a person who plans them or ate one lately.
-    .filter(({ kind, enabled }) => enabled && !answered.has(kind)
+    .filter(({ kind, enabled }) => enabled
       && (!['snack', 'post_workout'].includes(kind) || planned(kind) != null || lately.some((meal) => loggedKind(meal) === kind)))
+  const meals = theirs.filter(({ kind }) => !answered.has(kind))
     .map(({ kind, time }): Reminder => ({
       key: `meal-${kind}`, minute: minutes(time), title: t(mealBlockLabel(kind)),
       body: () => {
         const plan = planned(kind)
         if (plan) return `${t('Planned meal')} · ${t(plan.foods || plan.name)}`
         const dish = food.fromPlan?.(day, kind)
-        if (dish) return dish.catch(() => null).then((found) => found ? t('From your plan: {dish}, {kcal} kcal').replace('{kcal}', String(found.kcal)).replace('{dish}', () => found.name) : t('What are you having?'))
+        if (dish) return dish.catch(() => null).then((found) => found ? (found.from ? `${found.from}: {dish}, {kcal} kcal` : t('From your plan: {dish}, {kcal} kcal')).replace('{kcal}', String(found.kcal)).replace('{dish}', () => found.name) : t('What are you having?'))
         const usual = usualMeals({
           kind, date: day, owner: data.profile?.user_id ?? null, meals: food.meals, entries: food.entries,
           foods: new Map(food.foods.map((value) => [value.id, value])), preferences: food.preferences,
@@ -89,5 +95,7 @@ export function openReminders(data: AppData, food: ReminderFoods, day: string, l
     const open = items.filter((item) => !taken.has(item.id)).sort((left, right) => left.sort_order - right.sort_order)
     return open.length ? [{ key: `supplements-${minute}`, minute, title: t('Supplements'), body: () => list(open.map((item) => t(item.name))) }] : []
   })
-  return [...meals, ...supplements]
+  // Once an evening, at the time of the last reminder this person has, answered or not.
+  const last = Math.max(...theirs.map(({ time }) => minutes(time)), ...supplementTimes(data).keys())
+  return [...meals, ...supplements, ...(food.evening ? [{ key: 'boxes', minute: last >= FIVE ? last : EVENING, title: '', body: food.evening }] : [])]
 }

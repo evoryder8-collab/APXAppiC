@@ -59,13 +59,17 @@ export function RunningPlan({ children }: { children: (desk: PlanDesk, plan: Mea
   return running ? children(desk, running) : <Navigate to="/meal-plan" replace />
 }
 
+export const BackToWeek = ({ language }: { language: PlanDesk['language'] }) => (
+  <Link to="/meal-plan" className="round" aria-label={FLOW_WORDS[language].week}><ChevronLeftIcon className="round-icon" /></Link>
+)
+
 /** The way back to the week, and what this page is. */
 export function PageTop({ title, language, children }: { title: string; language: PlanDesk['language']; children?: ReactNode }) {
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => heading.current?.focus({ preventScroll: true }), [])
   return (
     <header className="page-top">
-      <Link to="/meal-plan" className="round" aria-label={FLOW_WORDS[language].week}><ChevronLeftIcon className="round-icon" /></Link>
+      <BackToWeek language={language} />
       <h1 ref={heading} tabIndex={-1}>{title}</h1>
       {children}
     </header>

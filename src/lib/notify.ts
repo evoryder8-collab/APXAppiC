@@ -61,10 +61,12 @@ export function startReminderLoop(
     for (const { key, minute, title, body } of openReminders(data, food, date, language, t)) {
       if (now < minute || now >= minute + 2 || firedOn(date, key)) continue
       markFired(date, key)
-      const ring = (text: string) => { new Notification(title, { body: text, tag: key }) }, text = body()
+      const ring = (says: string | { title: string; text: string } | null) => {
+        if (says) new Notification(typeof says === 'string' ? title : says.title, { body: typeof says === 'string' ? says : says.text, tag: key })
+      }, says = body()
       // Only a dish of the plan has to be read first.
-      if (typeof text === 'string') ring(text)
-      else void text.then(ring)
+      if (typeof says === 'string') ring(says)
+      else void Promise.resolve(says).then(ring, () => undefined)
     }
   }
   const id = window.setInterval(check, 30_000)

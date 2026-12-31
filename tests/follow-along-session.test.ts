@@ -346,7 +346,7 @@ test('the mode a session opens on is the one chosen last time', () => {
     rememberSessionMode('guided')
     assert.equal(preferredSessionMode('tracked'), 'guided')
   } finally {
-    Object.defineProperty(globalThis, 'localStorage', { value: original, configurable: true })
+    Object.defineProperty(globalThis, 'localStorage', { value: original, configurable: true, writable: true })
   }
 })
 

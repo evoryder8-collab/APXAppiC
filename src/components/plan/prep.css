@@ -1,0 +1,104 @@
+/* Cook once, eat for days: the choice, the pot and its boxes. The room of the plate, with its words in the middle. */
+.prep {
+  a.main-button { display: grid; place-items: center; }
+  .plate { width: min(80%, 31dvh); margin: 14px auto 16px; }
+  .glassy { margin-top: 14px; padding: 16px 16px 14px; border-radius: 30px; }
+  .glassy .reason { text-align: center; }
+  .shop-row { margin-top: 14px; }
+}
+.prep-top { display: flex; align-items: center; justify-content: space-between; min-height: 44px; }
+.prep .prep-name {
+  margin-top: 2px; text-align: center;
+  h1 { margin: 0; font-size: 30px; line-height: 1.08; }
+  h1[data-size=long] { font-size: 24px; line-height: 1.14; }
+  .lead { margin-top: 7px !important; text-wrap: balance; }
+  .tool-line { margin-top: 5px; font-size: 14.5px; }
+}
+.prep-meals {
+  display: flex; justify-content: center; gap: 8px;
+  button { flex: 0 1 auto; min-height: 46px; padding: 4px 18px; border: 1px solid rgba(255, 255, 255, .15); border-top-color: rgba(255, 255, 255, .32); border-radius: 23px; background: rgba(255, 255, 255, .08); font-size: 16px; font-weight: 580; line-height: 1.15; }
+  button[aria-pressed=true] { border-color: rgba(255, 255, 255, .6); background: var(--go); box-shadow: 0 8px 26px color-mix(in oklab, var(--b) 34%, transparent); color: #0d0f13; font-weight: 640; }
+}
+.prep-numbers {
+  display: grid; grid-template-columns: 1fr 1.3fr; text-align: center;
+  &.one { grid-template-columns: 1fr; }
+  p + p { padding-left: 10px; border-left: 1px solid var(--line); }
+  b { display: block; background: linear-gradient(96deg, var(--a), var(--b)); background-clip: text; color: transparent; filter: brightness(1.12); font-size: 30px; font-weight: 720; line-height: 1.12; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+  span { display: block; margin-top: 1px; color: #cdd4de; font-size: 14px; line-height: 1.3; text-wrap: balance; }
+}
+.box-slider {
+  margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line);
+  .ask { margin: 0; font-size: 17px; }
+  .rail { --knob: 50px; margin-top: 10px; }
+  .rail-knob { color: #0d0f13; font-size: 24px; font-weight: 720; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+}
+.box-ticks {
+  display: flex; justify-content: space-between; padding: 0 7px;
+  button { width: 44px; height: 38px; color: var(--soft); font-size: 14px; font-weight: 560; font-variant-numeric: tabular-nums; }
+  button[data-now] { color: #fff; font-weight: 700; }
+  button:disabled { opacity: .38; cursor: default; }
+}
+.prep-places { font-size: 16.5px; font-weight: 580; line-height: 1.34; text-align: center; text-wrap: balance; }
+.prep-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 12px; }
+.prep-links .quiet-link, .prep .flow-ends > .quiet-link { font-size: 15.5px; }
+.prep-drop { margin: 10px auto 0; }
+
+.prep-name .kicker { font-size: 15px; text-wrap: balance; }
+
+/* the boxes: a whole photo of the dish in each, the freezer in ice blue */
+.prep, .box-call, .box-sheet { --ice: #9ee0ff; }
+.prep-fill .glassy:first-of-type { padding-bottom: 6px; }
+.prep-numbers[data-count='1'] { grid-template-columns: 1fr; }
+.prep-numbers:is([data-count='3'], [data-count='4']) { grid-template-columns: 1fr 1fr; row-gap: 12px; }
+.pot-weight {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 60px; margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--line); cursor: text;
+  > span:first-child > b { display: block; font-size: 15.5px; font-weight: 620; line-height: 1.25; }
+  > span:first-child > span { color: var(--soft); font-size: 13.5px; line-height: 1.3; }
+}
+.pot-grams { flex: none; color: var(--soft); font-size: 16px; white-space: nowrap; }
+.pot-grams input { width: 92px; height: 48px; padding: 0 12px; border: 1px solid rgba(255, 255, 255, .24); border-top-color: rgba(255, 255, 255, .42); border-radius: 16px; background: rgba(0, 0, 0, .28); color: #fff; font-size: 19px; font-weight: 680; font-variant-numeric: tabular-nums; text-align: right; appearance: textfield; }
+.pot-grams input::-webkit-inner-spin-button { display: none; }
+.box-place {
+  margin-top: 20px;
+  h2 { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 0 4px 8px; font-size: 20px; font-weight: 700; letter-spacing: -.02em; }
+  h2 small { color: #cdd4de; font-size: 15px; font-weight: 520; letter-spacing: 0; text-align: right; }
+  &[data-place=freezer] h2 span { color: var(--ice); }
+}
+.boxes {
+  display: flex; flex-wrap: wrap; gap: 12px 10px; margin: 0; padding: 0; list-style: none;
+  li { display: grid; flex: 0 1 calc(50% - 5px); max-width: 168px; justify-items: center; gap: 5px; text-align: center; }
+  li b { font-size: 14.5px; font-weight: 620; line-height: 1.2; overflow-wrap: anywhere; }
+  li > span:not(.box) { color: var(--soft); font-size: 13px; line-height: 1.2; }
+}
+.box-place[data-place=freezer] .boxes li { flex-basis: calc(25% - 7.5px); max-width: 104px; }
+.box {
+  display: grid; place-items: center; width: 100%; aspect-ratio: 1 / .84; border: 2px solid rgba(255, 255, 255, .34); border-radius: 24px;
+  background: linear-gradient(165deg, rgba(255, 255, 255, .16), rgba(255, 255, 255, .05)); box-shadow: 0 12px 26px rgba(0, 0, 0, .4), inset 0 1px 0 rgba(255, 255, 255, .3), inset 0 -10px 18px rgba(0, 0, 0, .22);
+  img { width: 84%; height: 84%; object-fit: contain; filter: drop-shadow(0 5px 7px rgba(0, 0, 0, .5)); }
+}
+[data-place=freezer] .box { border-color: var(--ice); border-radius: 20px; background: linear-gradient(165deg, color-mix(in oklab, var(--ice) 26%, transparent), color-mix(in oklab, var(--ice) 8%, transparent)); }
+.box-clock {
+  display: grid; grid-template-columns: auto 1fr; align-items: center; column-gap: 16px; border-color: color-mix(in oklab, var(--ice) 46%, transparent) !important;
+  time { min-width: 3.1em; color: var(--ice); font-size: 38px; font-weight: 740; letter-spacing: -.035em; font-variant-numeric: tabular-nums; }
+  p { font-size: 16px; line-height: 1.35; text-wrap: pretty; }
+  .small { grid-column: 1 / -1; margin-top: 8px !important; }
+  &[data-due] { grid-template-columns: 1fr; background: linear-gradient(150deg, color-mix(in oklab, var(--ice) 30%, transparent), color-mix(in oklab, var(--ice) 10%, transparent)); }
+  &[data-due] p { font-size: 18px; }
+}
+
+/* the same call over any other page */
+.box-call {
+  --a: #b5ecff; --b: #62b4ff; --go: linear-gradient(120deg, var(--a), var(--b));
+  position: fixed; inset: auto 16px max(10px, env(safe-area-inset-bottom)); z-index: 499; max-width: 560px; margin: 0 auto; padding: 18px 20px; border: 1px solid color-mix(in oklab, var(--ice) 70%, transparent); border-radius: 32px;
+  background: linear-gradient(150deg, color-mix(in oklab, var(--b) 34%, transparent), color-mix(in oklab, var(--b) 14%, transparent)), rgba(16, 21, 31, .97); box-shadow: 0 0 46px color-mix(in oklab, var(--b) 38%, transparent), 0 14px 44px rgba(0, 0, 0, .5); color: #f4f6fa; color-scheme: dark; animation: box-calls .5s;
+  h2 { margin: 0; font-size: 23px; font-weight: 700; line-height: 1.14; letter-spacing: -.02em; text-wrap: balance; }
+  p { margin: 5px 0 0; font-size: 16px; line-height: 1.35; text-wrap: pretty; }
+  > div { display: grid; grid-template-columns: 1.3fr 1fr; gap: 9px; margin-top: 14px; }
+  .main-button { display: grid; place-items: center; min-height: 54px; padding: 4px 12px; border-radius: 27px; font-size: 16.5px; line-height: 1.15; text-align: center; cursor: pointer; }
+  :is(a, button):focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+}
+@keyframes box-calls { from { translate: 0 14px; opacity: 0; } }
+
+@media (max-width: 374px) { .prep-meals button { padding-inline: 13px; font-size: 15px; } }
+@media (min-width: 900px) and (min-height: 600px) { .prep .flow-ends { justify-items: center; } .prep .prep-name h1 { font-size: 38px; } }
+@media (prefers-reduced-motion: reduce) { .box-call { animation: none; } }

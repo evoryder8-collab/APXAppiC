@@ -13,6 +13,7 @@ import { FoodStoreProvider, useFoodStore } from './store/FoodStore'
 import { ProgressPhotoStoreProvider } from './store/ProgressPhotoStore'
 import { OrbitStoreProvider } from './orbit/store/OrbitStore'
 import { Toasts } from './components/ui'
+import { BoxCall } from './components/plan/BoxCall'
 import { ACCENTS } from './lib/theme'
 import { startReminderLoop } from './lib/notify'
 import type { MealBlockKind } from './lib/mealBlocks'
@@ -46,6 +47,7 @@ const MealPlan = lazy(() => import('./pages/MealPlan').then((module) => ({ defau
 const Guide = lazy(() => import('./pages/Guide').then((module) => ({ default: module.Guide })))
 const MealPlanRecipes = lazy(() => import('./pages/MealPlanRecipes').then((module) => ({ default: module.MealPlanRecipes })))
 const MealPlanShopping = lazy(() => import('./pages/MealPlanShopping').then((module) => ({ default: module.MealPlanShopping })))
+const MealPlanPrep = lazy(() => import('./pages/MealPlanPrep').then((module) => ({ default: module.MealPlanPrep })))
 const MealPlanPlate = lazy(() => import('./pages/MealPlanPlate').then((module) => ({ default: module.MealPlanPlate })))
 const CookAlong = lazy(() => import('./components/plan/CookAlong').then((module) => ({ default: module.CookAlong })))
 const WorkoutSection = lazy(() => import('./pages/WorkoutSection').then((module) => ({ default: module.WorkoutSection })))
@@ -116,6 +118,7 @@ function AnimatedRoutes() {
       <Route path="/meal-plan" element={<AccountFeature capability="can_use_nutrition"><Page><FinishedSetup><MealPlan /></FinishedSetup></Page></AccountFeature>} />
       <Route path="/meal-plan/plate" element={<AccountFeature capability="can_use_nutrition"><Page><FinishedSetup><MealPlanPlate /></FinishedSetup></Page></AccountFeature>} />
       <Route path="/meal-plan/shopping" element={<AccountFeature capability="can_use_nutrition"><Page><FinishedSetup><MealPlanShopping /></FinishedSetup></Page></AccountFeature>} />
+      <Route path="/meal-plan/prep" element={<AccountFeature capability="can_use_nutrition"><Page><FinishedSetup><MealPlanPrep /></FinishedSetup></Page></AccountFeature>} />
       <Route path="/meal-plan/cook" element={<AccountFeature capability="can_use_nutrition"><Page><FinishedSetup><CookAlong /></FinishedSetup></Page></AccountFeature>} />
       <Route path="/guide" element={<Page><FinishedSetup><Guide /></FinishedSetup></Page>} />
       <Route path="/meal-plan/recipes" element={<AccountFeature capability="can_use_nutrition"><Page><FinishedSetup><MealPlanRecipes /></FinishedSetup></Page></AccountFeature>} />
@@ -167,13 +170,15 @@ function AnimatedRoutes() {
 
 /* Meal + supplement reminders run whenever the app is open and signed in */
 function Reminders() {
-  const { data, mealPlan: { plan } } = useStore()
+  const { data, mealPlan: { plan, allowed } } = useStore()
   const store = useFoodStore()
   const { language } = useLanguage()
   const food = {
     ...store,
-    fromPlan: (day: string, meal: MealBlockKind) => plan?.days[day]?.[meal]
-      ? import('./components/plan/plannedMeal').then(({ mealFromPlan }) => mealFromPlan(plan, { day, meal }, language, store.foods)) : null,
+    fromPlan: (day: string, meal: MealBlockKind) => plan?.batches?.length || plan?.days[day]?.[meal]
+      ? import('./components/plan/plannedMeal').then(({ mealFromPlan }) => mealFromPlan(plan, { day, meal }, language, { data, meals: store.meals, foods: store.foods })) : null,
+    evening: plan?.batches?.length && (data.settings?.addons.simple_show_boxes ?? true)
+      ? () => import('./components/plan/plannedMeal').then(({ eveningFromPlan }) => eveningFromPlan(plan, language, allowed, { data, meals: store.meals, foods: store.foods })) : undefined,
   }
   const latest = useRef({ data, food, language })
   latest.current = { data, food, language }
@@ -314,6 +319,7 @@ function Shell() {
       {/* Without app access the food store is not there. */}
       {appUnlocked && <Reminders />}
       <Toasts items={toasts} />
+      {appUnlocked && <BoxCall />}
     </PrivateStoreScope>
   )
 }

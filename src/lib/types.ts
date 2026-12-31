@@ -492,6 +492,7 @@ export interface Settings {
     simple_show_hydration_reminder?: boolean
     simple_show_manual_workout?: boolean
     simple_show_next_action?: boolean
+    simple_show_boxes?: boolean
     adhd_mode?: boolean
     /* IANA zone used by the live nutrition dayline and all timing exports.
        When absent, the browser's current zone is used. */

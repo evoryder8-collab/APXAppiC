@@ -18,6 +18,8 @@ export type CookMeal = {
   plates: number
   /** What "Let's eat" logs: this person's own share. Null when someone else eats all of it. */
   logged: LoggedDish | null
+  /** The pot of the plan that is cooked here. After its last step come the boxes. */
+  batch?: string
 }
 export const COOK_PAGE = '/meal-plan/cook'
 /** The dish someone tapped "Cook it now" on travels with the address, so a reload still knows it. */

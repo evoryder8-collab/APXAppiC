@@ -5,8 +5,9 @@ import { answered, daysAhead, knowing, wentOn } from '../../lib/cookbook/flow'
 import { habit } from '../../lib/cookbook/learn'
 import type { GaveWay } from '../../lib/cookbook/limits'
 import { answersOn, sameJSON } from '../../lib/cookbook/mergePlan'
+import { withBoxes } from '../../lib/cookbook/prep'
 import { mealItems } from '../../lib/cookbook/serving'
-import type { Cookbook, MealPlan, PlanAnswers, PlanMeal } from '../../lib/cookbook/types'
+import type { Batch, Cookbook, MealPlan, PlanAnswers, PlanMeal } from '../../lib/cookbook/types'
 import { displayFoodName, foodNeedsPrivateMaterialization, isPlannedPrescriptionFood, rankFoods, type ComposerFoodItem, type FoodRecord } from '../../lib/food'
 import { useLanguage } from '../../lib/i18n'
 import { loggedKind, mealBlockIdempotencyKey, mealSlotForBlock } from '../../lib/mealBlocks'
@@ -70,6 +71,9 @@ export function usePlan() {
     usualMeals({ kind: meal, date: known!.today, owner: owner ?? null, meals: food.meals, entries: food.entries, foods: new Map(food.foods.map((row) => [row.id, row])), preferences: food.preferences, limit: 1 })
       .map((found): [PlanMeal, UsualMeal] => [meal, found]))), [known, owner, food.meals, food.entries, food.foods, food.preferences])
 
+  /** The plan with the boxes of a big pot in their meals. Whoever shows or logs a planned meal looks here, and nobody saves it. */
+  const shown = useMemo(() => running && known && kit ? withBoxes(running, known.today, known.facts, kit.book) : running, [running, known, kit])
+
   const [gaveWay, setGaveWay] = useState<GaveWay[]>([]), book = kit?.book, keptWith = useRef<KnownFacts | null>(null)
   useEffect(() => {
     if (!running || !known || !book) return
@@ -98,6 +102,8 @@ export function usePlan() {
   }
   /** No meals for this many days, or the end of a break with 0. */
   const takeBreak = (days: number) => rework((plan) => days ? think(book!, 'paused', plan, known!.today, days, known!.facts) : think(book!, 'resumed', plan, known!.today, known!.facts))
+  /** A big pot joins the plan, and with it the shopping list. */
+  const addPot = (batch: Batch) => rework((plan) => think(book!, 'withPot', plan, batch, known!.today, known!.facts))
 
   // The answers and the week they make are saved together. Until then `answering` holds them, and the old dishes are not shown.
   // Another tab may save its own answers meanwhile, so what is saved in the end is what was changed since `seen`.
@@ -147,6 +153,6 @@ export function usePlan() {
   }
   const logItems = async (meal: PlanMeal, name: string, items: ComposerFoodItem[], day: string): Promise<string> =>
     (await food.logMeal({ date: day, slot: mealSlotForBlock(meal), name, items, loggedAs: 'custom', idempotencyKey: mealBlockIdempotencyKey(crypto.randomUUID(), meal) })).id
-  return { owner, birthdate: data.profile?.birthdate, language, kit, known, failed, again: () => setTries(tries + 1), stored: mealPlan, running, usual, gaveWay, begin: changeMealPlan, change, takeBreak, answer, answering, find, rowOf, log, logItems, food }
+  return { owner, birthdate: data.profile?.birthdate, language, kit, known, failed, again: () => setTries(tries + 1), stored: mealPlan, running, shown, usual, gaveWay, begin: changeMealPlan, change, takeBreak, addPot, answer, answering, find, rowOf, log, logItems, food }
 }
 export type PlanDesk = ReturnType<typeof usePlan>

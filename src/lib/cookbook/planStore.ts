@@ -31,9 +31,9 @@ export type PlanRecord = {
 
 export const NO_PLAN: PlanRecord = { row: null, unsent: null, ending: [], ahead: null, allowed: true, isKnown: false }
 
-/** The foods the recipes and the days of a plan name. One of the shared catalogue may be on no other list of this device. */
-export const foodsIn = ({ recipes, days }: MealPlan): string[] =>
-  [...new Set([...recipes, ...Object.values(days).flatMap((meals) => Object.values(meals))].flatMap(({ foods }) => foods.map(([food]) => food)))]
+/** The foods the recipes, the days and the boxes of a plan name. One of the shared catalogue may be on no other list of this device. */
+export const foodsIn = ({ recipes, days, batches = [] }: MealPlan): string[] =>
+  [...new Set([...[...recipes, ...Object.values(days).flatMap((meals) => Object.values(meals))].map(({ foods }) => foods), ...batches.flatMap(({ portions }) => Object.values(portions))].flatMap((foods) => foods.map(([food]) => food)))]
 
 /** What a screen sees. Until `isKnown`, no plan here does not mean that there is none. */
 export type StoredPlan = { plan: MealPlan | null; needsNewerApp: boolean; isBroken: boolean; waiting: boolean; allowed: boolean; isKnown: boolean }
