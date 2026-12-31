@@ -10,7 +10,7 @@ export function MealStartLine({ meal, finished, started, saved, mealId, times, d
   const label = t(minutes ? 'You started at' : 'You started about')
   const id = mealId ?? ''
   return (
-    <div className="mt-2 text-xs font-semibold text-ink-soft">
+    <div className="mt-2 text-sm font-semibold text-ink-soft">
       <label className="flex min-h-11 flex-wrap items-center gap-x-2">
         {label}
         <input
@@ -19,7 +19,7 @@ export function MealStartLine({ meal, finished, started, saved, mealId, times, d
           onChange={(event) => onChange(event.target.value)}
           onBlur={() => { if (!started) onChange(saved) }}
           aria-label={label}
-          className="min-h-11 bg-transparent font-mono text-sm font-black text-ink outline-none"
+          className="min-h-11 bg-transparent font-mono text-base font-black text-ink outline-none"
         />
       </label>
       <p role="status">
