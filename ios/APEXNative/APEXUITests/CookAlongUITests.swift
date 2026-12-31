@@ -27,12 +27,20 @@ final class CookAlongUITests: XCTestCase {
     }
 
     private func openDinner(in app: XCUIApplication) {
-        let foods = app.buttons["meal-plan-foods"]
         XCTAssertTrue(app.buttons["meal-plan-next"].waitForExistence(timeout: 12))
         tap("meal-plan-next", in: app)
         XCTAssertTrue(app.scrollViews["meal-plan-week-page"].waitForExistence(timeout: 6))
-        // The next meal is open from the start.
-        if !foods.waitForExistence(timeout: 2) { tap("meal-plan-meal-\(calendarKey(offset: 0))-dinner", in: app) }
+        openFoods(in: app)
+    }
+
+    /// The dish of today's dinner, eaten or not.
+    private func openFoods(in app: XCUIApplication) {
+        let dinner = app.buttons["meal-plan-meal-\(calendarKey(offset: 0))-dinner"], foods = app.buttons["meal-plan-foods"], breakfast = app.buttons["meal-plan-meal-\(calendarKey(offset: 0))-breakfast"]
+        XCTAssertTrue(dinner.waitForExistence(timeout: 6))
+        func isOpen() -> Bool { foods.exists && foods.frame.minY > dinner.frame.minY && foods.frame.minY < breakfast.frame.minY }
+        if !isOpen() { tap(dinner.identifier, in: app) }
+        sleep(1) // the row unfolds
+        XCTAssertTrue(isOpen(), "The dinner is open, and no other meal")
         tap("meal-plan-foods", in: app)
         XCTAssertTrue(app.buttons["plate-close"].waitForExistence(timeout: 8))
     }
@@ -44,7 +52,9 @@ final class CookAlongUITests: XCTestCase {
     }
 
     private func go(to tile: String, in app: XCUIApplication) {
-        app.buttons["cook-tile-\(tile)"].tap() // brings a photo at the side into view by itself
+        let photo = app.buttons["cook-tile-\(tile)"]
+        photo.tap() // brings a photo at the side into view by itself
+        XCTAssertTrue(becomes(photo, "isSelected == true"), "The page goes to \(tile)")
         sleep(1) // the page moves
     }
 
@@ -82,13 +92,13 @@ final class CookAlongUITests: XCTestCase {
         app.buttons["cook-yes"].tap()
         XCTAssertTrue(app.buttons["cook-clock-4"].waitForExistence(timeout: 4), "The oven is still on")
         capture("cook-home-clock")
-        app.buttons["cooking-card-open"].tap()
+        openCooking(in: app)
         XCTAssertTrue(becomes(app.buttons["cook-tile-5"], "isSelected == true"), "It opens at the first step nobody can have finished")
         start(6, in: app)
         app.terminate()
 
         app = open(minutes: 34)
-        tap("cooking-card-open", in: app)
+        openCooking(in: app)
         XCTAssertTrue(calls("Turn it over", in: app), "What can burn comes before the oven")
         capture("cook-call")
         app.buttons["cook-yes"].tap()
@@ -100,7 +110,7 @@ final class CookAlongUITests: XCTestCase {
         app.terminate()
 
         app = open(minutes: 60)
-        tap("cooking-card-open", in: app)
+        openCooking(in: app)
         for words in ["Cut the thickest piece open", "Take it out of the oven"] {
             XCTAssertTrue(calls(words, in: app), words)
             app.buttons["cook-yes"].tap()
@@ -110,8 +120,7 @@ final class CookAlongUITests: XCTestCase {
         XCTAssertTrue(app.buttons["cooking-card-open"].waitForExistence(timeout: 6))
         XCTAssertTrue(app.buttons["meal-plan-next"].exists, "Nothing is on a clock any more, so the next step is there as well")
         capture("cook-home-quiet")
-        tap("cooking-card-open", in: app)
-        XCTAssertTrue(app.buttons["cook-tile-0"].waitForExistence(timeout: 8))
+        openCooking(in: app)
         let line = eat(in: app, picture: "cook-end")
         XCTAssertEqual(line.label, "Added. You can still change every amount in your day.")
         sleep(2)
@@ -135,12 +144,18 @@ final class CookAlongUITests: XCTestCase {
         return line
     }
 
+    /// Somebody logs first and cooks afterwards.
     func testADinnerThatIsInTheDayAlreadyIsNotLoggedAgain() {
-        let app = open()
+        let app = open(), added = app.descendants(matching: .any)["ingredients-added"].firstMatch
         openDinner(in: app)
         tap("ingredients-add", in: app)
-        XCTAssertTrue(app.descendants(matching: .any)["ingredients-added"].firstMatch.waitForExistence(timeout: 6))
-        XCTAssertTrue(scrollUpUntilVisible(app.buttons["ingredients-cook"], in: app))
+        XCTAssertTrue(added.waitForExistence(timeout: 6))
+        XCTAssertTrue(scrollUntilVisible(app.buttons["ingredients-cook"], in: app), "The recipe is still there")
+        app.buttons["plate-close"].tap()
+        let dinner = app.buttons["meal-plan-meal-\(calendarKey(offset: 0))-dinner"]
+        XCTAssertTrue(becomes(dinner, "label CONTAINS %@", "Eaten"), dinner.label)
+        openFoods(in: app)
+        XCTAssertTrue(added.waitForExistence(timeout: 6), "It is not offered a second time")
         tap("ingredients-cook", in: app)
         XCTAssertTrue(app.buttons["cook-tile-0"].waitForExistence(timeout: 8))
         XCTAssertEqual(eat(in: app).label, "It was in your day already.")
@@ -196,12 +211,12 @@ final class CookAlongUITests: XCTestCase {
             tap("cook-yes", in: app)
             sleep(1)
             capture("\(name)-home-clock")
-            tap("cooking-card-open", in: app)
+            openCooking(in: app)
             start(6, in: app)
             app.terminate()
 
             app = open(minutes: 48, language: language, arguments: text)
-            tap("cooking-card-open", in: app)
+            openCooking(in: app)
             XCTAssertTrue(app.buttons["cook-yes"].waitForExistence(timeout: 8))
             sleep(1)
             capture("\(name)-call")
@@ -227,9 +242,7 @@ final class CookAlongUITests: XCTestCase {
         let first = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'cook-start-'")).firstMatch, id = first.identifier
         func ask() {
             go(to: id.replacingOccurrences(of: "cook-start-", with: ""), in: app)
-            XCTAssertTrue(becomes(first, "isHittable == true"))
-            sleep(1)
-            first.tap()
+            tap(id, in: app)
         }
         ask()
         let back = app.buttons["Back to what is cooking"], stop = app.buttons["Stop those clocks and start this"]

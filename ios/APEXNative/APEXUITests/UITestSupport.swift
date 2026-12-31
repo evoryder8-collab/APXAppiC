@@ -273,6 +273,16 @@ extension XCTestCase {
         return XCTWaiter().wait(for: [reached], timeout: 4) == .completed
     }
 
+    /// From the Simple page to the dish on the stove.
+    func openCooking(in app: XCUIApplication) {
+        let card = app.buttons["cooking-card-open"]
+        XCTAssertTrue(card.waitForExistence(timeout: 12))
+        XCTAssertTrue(scrollUntilVisible(card, in: app))
+        card.tap()
+        XCTAssertTrue(app.buttons["cook-tile-0"].waitForExistence(timeout: 8))
+        sleep(1) // until then the call of the Simple page is there as well
+    }
+
     /// A run that starts asks for the location in the background, and that question covers the screen.
     func answerBackgroundLocation() {
         let alert = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch

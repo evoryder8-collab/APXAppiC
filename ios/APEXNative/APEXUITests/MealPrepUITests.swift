@@ -34,8 +34,7 @@ final class MealPrepUITests: XCTestCase {
         XCTAssertTrue(app.buttons["meal-plan-next"].waitForExistence(timeout: 12))
         tap("meal-plan-next", in: app)
         XCTAssertTrue(app.scrollViews["meal-plan-week-page"].waitForExistence(timeout: 6))
-        // The next meal is open from the start.
-        if !app.buttons["meal-plan-simpler"].waitForExistence(timeout: 2) { tap("meal-plan-meal-\(calendarKey(offset: 0))-dinner", in: app) }
+        // The dinner is the next meal, so it is open from the start.
         tap("meal-plan-simpler", in: app)
         XCTAssertTrue(any("plate-title", in: app).waitForExistence(timeout: 12))
     }
@@ -74,8 +73,7 @@ final class MealPrepUITests: XCTestCase {
         app.terminate()
 
         app = open(minutes: minutes, language: language, arguments: arguments)
-        XCTAssertTrue(app.buttons["cooking-card-open"].waitForExistence(timeout: 12))
-        tap("cooking-card-open", in: app)
+        openCooking(in: app)
         while app.buttons["cook-yes"].waitForExistence(timeout: 3) { app.buttons["cook-yes"].tap() }
         app.buttons["cook-tile-end"].tap()
         tap("cook-fill", in: app)

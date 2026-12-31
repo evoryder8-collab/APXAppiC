@@ -41,7 +41,7 @@ final class WatchCookTests: XCTestCase {
         // Also when the clock of the phone was set back in between.
         let nothing = WatchCookNews.next(after: first, ownerID: owner, sign: nil, now: start - 3600)
         XCTAssertGreaterThan(nothing.revision, first.revision)
-        XCTAssertGreaterThan(WatchCookNews.next(after: nothing, ownerID: owner, sign: nil, now: start).revision, nothing.revision)
+        XCTAssertGreaterThan(WatchCookNews.next(after: nothing, ownerID: owner, sign: first.sign, now: start).revision, nothing.revision)
     }
 
     func testASignOfAnOlderPhoneAppWithoutMinutesIsRefusedWhole() throws {
@@ -229,7 +229,7 @@ final class WatchCookTests: XCTestCase {
         writer.open(owner)
         writer.start(card, of: meal(dish), now: began)
         await writer.settled()
-        let session = try signedIn()
+        let session = try await signedIn()
         await stove.settled()
         let sign = try XCTUnwrap(stove.sign)
         XCTAssertFalse(sign.dish.isEmpty)
@@ -277,7 +277,7 @@ final class WatchCookTests: XCTestCase {
         XCTAssertLessThan(try Data(contentsOf: file).count, 60_000)
     }
 
-    private func signedIn() throws -> AppSession {
+    private func signedIn() async throws -> AppSession {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString), owner = owner
         CookStove.shared.open(nil)
         addTeardownBlock { @MainActor in
@@ -289,6 +289,9 @@ final class WatchCookTests: XCTestCase {
             NudgeCenter.shared.clearAccountBoundary()
         }
         let session = AppSession(offlineStore: OfflineStore(rootURL: root))
+        // An answer starts an app that has not started yet, and that start would find nobody signed in here.
+        await session.bootstrap()
+        session.route = .portal
         session.data = APEXDebugFixture.dashboard(userID: owner)
         session.debugConfigureSignedInOwner(owner)
         session.debugReplayOverride = { _ in }

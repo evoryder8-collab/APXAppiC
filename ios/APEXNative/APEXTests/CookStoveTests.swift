@@ -8,6 +8,9 @@ import XCTest
 final class CookStoveTests: XCTestCase {
     private let owner = UUID()
 
+    // The phone may have been used in another language before.
+    override func setUp() async throws { LanguageState.shared.language = .english }
+
     // MARK: When it rings
 
     func testACallRingsWhenItIsDueAndOnceMoreAMinuteLater() {
@@ -488,15 +491,15 @@ final class CookStoveTests: XCTestCase {
     func testEveryCallFitsOnTheLockScreen() throws {
         let book = try XCTUnwrap(Cookbook.shared), now = Date.now, began = ContinuousClock.now
         var bytes = 0, most = 0, rows: CGFloat = 0, words: CGFloat = 0, large: CGFloat = 0, seen: Set<String> = []
-        for language in AppLanguage.allCases {
-            let table = try XCTUnwrap(Cookbook.words(language))
-            for dish in book.dishes {
-                let pot = CookPageTests.pot(dish)
-                let meal = CookStove.Meal(day: "2026-12-31", meal: "dinner", pot: pot, appliances: Cookbook.appliances, learned: [:], touched: now)
-                guard let page = CookStove.page(meal, book) else { continue }
-                var run = CookRun()
-                for card in page.cards.indices where page.cards[card].start != nil { run.start(card, Int(now.timeIntervalSince1970 * 1000)) }
-                let photos = CookPhotos.shared?.of(page, PlanTools.inKitchen(dish, Cookbook.appliances, book), book) ?? []
+        let tables = try AppLanguage.allCases.map { try XCTUnwrap(Cookbook.words($0)) }
+        for dish in book.dishes {
+            let pot = CookPageTests.pot(dish)
+            let meal = CookStove.Meal(day: "2026-12-31", meal: "dinner", pot: pot, appliances: Cookbook.appliances, learned: [:], touched: now)
+            guard let page = CookStove.page(meal, book) else { continue }
+            var run = CookRun()
+            for card in page.cards.indices where page.cards[card].start != nil { run.start(card, Int(now.timeIntervalSince1970 * 1000)) }
+            let photos = CookPhotos.shared?.of(page, PlanTools.inKitchen(dish, Cookbook.appliances, book), book) ?? []
+            for table in tables {
                 let all = run.openCalls(page).map { CookSign.Call($0, page, photos, pot, book, table) }
                 guard !all.isEmpty else { continue }
                 let sign = CookSign(owner: owner, dish: table.dishes[dish.id] ?? "", calls: all), clocks = sign.onLockScreen.calls
@@ -515,7 +518,7 @@ final class CookStoveTests: XCTestCase {
                 }
             }
         }
-        print("COOK LOCK SCREEN: \(bytes) bytes, at most \(most) at once, rows \(rows), words \(words) and \(large) points, took \(ContinuousClock.now - began)")
+        print("COOK LOCK SCREEN: \(bytes) bytes, at most \(most) at once, rows \(rows), words \(words) and \(large) points, \(seen.count) different, took \(ContinuousClock.now - began)")
         XCTAssertLessThan(bytes, 4_000)
         XCTAssertLessThanOrEqual(rows, 160 - 2 * CookLockFace.edge)
         XCTAssertLessThanOrEqual(max(words, large), CookLockFace.wordsHeight)
@@ -526,8 +529,11 @@ final class CookStoveTests: XCTestCase {
     /// How much room something needs whole on the narrowest iPhone, which has 375 points. Apple names 22 less for the lock screen.
     private func height(_ view: some View, _ size: DynamicTypeSize) -> CGFloat {
         let width = 353 - 2 * CookLockFace.margin
-        return UIHostingController(rootView: view.dynamicTypeSize(size).fixedSize(horizontal: false, vertical: true).frame(width: width))
-            .sizeThatFits(in: CGSize(width: width, height: 4_000)).height
+        // Thousands of them in one test would fill the memory of a small test machine.
+        return autoreleasepool {
+            UIHostingController(rootView: view.dynamicTypeSize(size).fixedSize(horizontal: false, vertical: true).frame(width: width))
+                .sizeThatFits(in: CGSize(width: width, height: 4_000)).height
+        }
     }
 
     /// For the eye: how it runs and how it calls, in every language.
@@ -623,19 +629,24 @@ final class CookStoveTests: XCTestCase {
     }
 
     private func picture(_ page: some View, named name: String) {
-        let host = UIHostingController(rootView: page.background(.gray))
-        host.safeAreaRegions = []
-        let window = UIWindow(windowScene: UIApplication.shared.connectedScenes.first as! UIWindowScene)
-        window.frame = CGRect(origin: .zero, size: host.sizeThatFits(in: CGSize(width: 4000, height: 4000)))
-        window.rootViewController = host
-        window.isHidden = false
-        window.layoutIfNeeded()
-        RunLoop.main.run(until: .now + 0.4)
-        let image = UIGraphicsImageRenderer(bounds: window.bounds).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
-        window.isHidden = true
-        let picture = XCTAttachment(image: image)
-        (picture.name, picture.lifetime) = (name, .keepAlways)
-        add(picture)
+        // Nine of these sheets kept at once take more than a gigabyte.
+        autoreleasepool {
+            let host = UIHostingController(rootView: page.background(.gray))
+            host.safeAreaRegions = []
+            let window = UIWindow(windowScene: UIApplication.shared.connectedScenes.first as! UIWindowScene)
+            window.frame = CGRect(origin: .zero, size: host.sizeThatFits(in: CGSize(width: 4000, height: 4000)))
+            window.rootViewController = host
+            window.isHidden = false
+            window.layoutIfNeeded()
+            RunLoop.main.run(until: .now + 0.4)
+            let format = UIGraphicsImageRendererFormat()
+            (format.scale, format.preferredRange) = (2, .standard)
+            let image = UIGraphicsImageRenderer(bounds: window.bounds, format: format).image { _ in window.drawHierarchy(in: window.bounds, afterScreenUpdates: true) }
+            window.isHidden = true
+            let picture = XCTAttachment(image: image)
+            (picture.name, picture.lifetime) = (name, .keepAlways)
+            add(picture)
+        }
     }
 }
 

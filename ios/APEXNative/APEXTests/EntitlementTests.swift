@@ -7,10 +7,10 @@ final class EntitlementTests: XCTestCase {
         let nativeRoot = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent()
         let source = try String(contentsOf: nativeRoot.appending(path: "APEX/App/AppSession.swift"))
-        let start = try XCTUnwrap(source.range(of: "private func publishHydrationState()"))
+        let start = try XCTUnwrap(source.range(of: "private func companionOwnerID()"))
         let end = try XCTUnwrap(source.range(of: "private func beginHydrationMutation", range: start.upperBound..<source.endIndex))
         let publisher = String(source[start.lowerBound..<end.lowerBound])
-        let sandbox = try XCTUnwrap(publisher.range(of: "if isDeveloperSandbox { return }"))
+        let sandbox = try XCTUnwrap(publisher.range(of: "if isDeveloperSandbox { return nil }"))
         let gate = try XCTUnwrap(publisher.range(of: "guard accountAccessAllowsPrivateWork(for: ownerID) else"))
         let snapshot = try XCTUnwrap(publisher.range(of: "let snapshot = HydrationCompanionSnapshot.make"))
         let denial = String(publisher[gate.upperBound..<snapshot.lowerBound])
@@ -18,7 +18,13 @@ final class EntitlementTests: XCTestCase {
         XCTAssertLessThan(sandbox.lowerBound, gate.lowerBound)
         XCTAssertLessThan(gate.lowerBound, snapshot.lowerBound)
         XCTAssertTrue(denial.contains("hydrationConnectivity?.publishDisconnected()"))
-        XCTAssertTrue(denial.contains("return"))
+        XCTAssertTrue(denial.contains("return nil"))
+        // The day and the stove both ask it before they send anything.
+        for sends in ["link.publish(", "hydrationConnectivity?.publish("] {
+            let before = publisher[..<(try XCTUnwrap(publisher.range(of: sends), sends)).lowerBound]
+            let function = before[(try XCTUnwrap(before.range(of: "private func publish", options: .backwards), sends)).lowerBound...]
+            XCTAssertTrue(function.contains("let ownerID = companionOwnerID()") || function.contains("let ownerID = self.companionOwnerID()"), sends)
+        }
         XCTAssertTrue(publisher.contains("makeWatchSupplementSnapshot(ownerID: ownerID, day: day)"))
     }
 
