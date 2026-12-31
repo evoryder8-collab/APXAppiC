@@ -189,6 +189,11 @@ struct IngredientPage: View {
         let steps = PlanTools.stepsFor(dish, now.planned, table.book)
         if !steps.isEmpty {
             PlateHeading(text: "How to cook it")
+            // Of the steps shown here, also after "I have one now".
+            let raw = table.leftRaw(in: PlateServing(dish, now.planned, now.goal, now.book))
+            if !raw.isEmpty {
+                PlateCautions(texts: [language.format("These steps do not cook this through: %@. Unless it is already cooked, cook it through first.", say.list(raw.map(name)))])
+            }
             // What finishes an earlier pot only has to get warm.
             if now.planned.from == nil {
                 Button { cooks = dinner } label: { Label(say.words.cook["now"] ?? "", systemImage: "flame") }

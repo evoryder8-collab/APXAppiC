@@ -38,7 +38,7 @@ export type PlateWords = {
   beside: string; brings: Record<Nutrient, string>; taste: string
   less: (food: string) => string; plus: (food: string) => string; about: (count: string) => string; cooked: (grams: number) => string; raw: string
   missing: string; missingHint: string; leaveOut: string; takeThese: string; search: string; scan: string; searching: string; nothing: string; unknownCode: string; onlyDay: string
-  cooking: string; degrees: (count: number) => string; source: (host: string) => string; eatenRaw: string; ahead: string
+  cooking: string; degrees: (count: number) => string; source: (host: string) => string; eatenRaw: string; ahead: string; leftRaw: (foods: string[]) => string
   forWhom: string; who: Record<Eats, string>; yourGoal: string; wants: Record<Guest['goal'], string>; yourMeal: string; theirMeal: string
   numbers: (goal: { kcal: number; protein: number; carbs: number; fat: number }) => string[]
   change: string; sex: Record<Guest['sex'], string>; weight: string; kg: string; theyWant: string; theyMove: string
@@ -103,6 +103,7 @@ const en: PlateWords = {
   searching: 'Searching', nothing: 'Nothing found. Try a shorter word.', unknownCode: 'This product is not known yet. Search for it by name.',
   onlyDay: 'The plan does not know this food, so it only goes into your day.',
   cooking: 'How to cook it', degrees: (count) => `${count} °C`, source: (host) => `Recipe from ${host}`, eatenRaw: 'This one is eaten raw. Buy it very fresh, and made for that.', ahead: 'Something soaks or rests overnight. Start the evening before.',
+  leftRaw: (foods) => `These steps do not cook this through: ${list(foods, ' and ')}. Unless it is already cooked, cook it through first.`,
   forWhom: 'Who is this for?', who: { self: 'Myself', guest: 'Someone else', both: 'Both of us' },
   yourGoal: 'Your goal from your profile', wants: { recomp: 'lose fat', maintain: 'keep your weight', bulk: 'build muscle' }, yourMeal: 'This meal', theirMeal: 'Their meal',
   numbers: ({ kcal, protein, carbs, fat }) => [`${kcal}\u00a0kcal,`, `${protein}\u00a0g protein,`, `${carbs}\u00a0g carbs,`, `${fat}\u00a0g fat`],
@@ -164,6 +165,7 @@ const ro: PlateWords = {
   searching: 'Căutăm', nothing: 'Nu am găsit nimic. Încearcă un cuvânt mai scurt.', unknownCode: 'Produsul nu este cunoscut încă. Caută-l după nume.',
   onlyDay: 'Planul nu cunoaște acest aliment, așa că intră doar în ziua ta.',
   cooking: 'Cum se gătește', degrees: (count) => `${count} °C`, source: (host) => `Rețetă de la ${host}`, eatenRaw: 'Se mănâncă crud. Cumpără foarte proaspăt și potrivit pentru asta.', ahead: 'Ceva stă la înmuiat sau la odihnit peste noapte. Începe cu o seară înainte.',
+  leftRaw: (foods) => `Pașii aceștia nu gătesc asta până la mijloc: ${list(foods, ' și ')}. Dacă nu e deja gătit, gătește-l bine mai întâi.`,
   forWhom: 'Pentru cine este?', who: { self: 'Pentru mine', guest: 'Altcineva', both: 'Amândoi' },
   yourGoal: 'Obiectivul tău din profil', wants: { recomp: 'să slăbești', maintain: 'să îți păstrezi greutatea', bulk: 'să pui masă musculară' }, yourMeal: 'Masa asta', theirMeal: 'Masa lor',
   numbers: ({ kcal, protein, carbs, fat }) => [`${kcal}\u00a0kcal,`, `${protein}\u00a0g proteine,`, `${carbs}\u00a0g carbohidrați,`, `${fat}\u00a0g grăsimi`],
@@ -221,6 +223,7 @@ const th: PlateWords = {
   searching: 'กำลังค้นหา', nothing: 'ไม่พบ ลองใช้คำที่สั้นกว่านี้', unknownCode: 'ยังไม่รู้จักสินค้านี้ ค้นหาด้วยชื่อได้',
   onlyDay: 'แผนไม่รู้จักอาหารนี้ จึงเข้าไปในวันของคุณเท่านั้น',
   cooking: 'วิธีทำ', degrees: (count) => `${count} °C`, source: (host) => `สูตรจาก ${host}`, eatenRaw: 'จานนี้กินดิบ เลือกของสดมากที่ขายสำหรับกินดิบ', ahead: 'มีบางอย่างต้องแช่หรือพักข้ามคืน เริ่มตั้งแต่เย็นวันก่อน',
+  leftRaw: (foods) => `ขั้นตอนเหล่านี้ทำให้สิ่งนี้สุกไม่ถึงข้างใน: ${list(foods, ' และ ')} ถ้ายังไม่สุก ให้ทำให้สุกถึงข้างในก่อน`,
   forWhom: 'จานนี้สำหรับใคร', who: { self: 'ตัวฉัน', guest: 'คนอื่น', both: 'เราสองคน' },
   yourGoal: 'เป้าหมายจากโปรไฟล์ของคุณ', wants: { recomp: 'ลดไขมัน', maintain: 'รักษาน้ำหนัก', bulk: 'สร้างกล้ามเนื้อ' }, yourMeal: 'มื้อนี้', theirMeal: 'มื้อของเขา',
   numbers: ({ kcal, protein, carbs, fat }) => [`${kcal}\u00a0แคลอรี`, `โปรตีน ${protein} ก.`, `คาร์บ ${carbs} ก.`, `ไขมัน ${fat} ก.`],

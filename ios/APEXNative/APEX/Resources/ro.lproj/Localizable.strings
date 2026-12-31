@@ -6951,6 +6951,7 @@
 "One pot. %1$d %% of it is yours, %2$d %% is for the other one." = "O singură oală. %1$d %% este partea ta, %2$d %% a celeilalte persoane.";
 "How to cook it" = "Cum se gătește";
 "Something soaks or rests overnight. Start the evening before." = "Ceva stă la înmuiat sau la odihnit peste noapte. Începe cu o seară înainte.";
+"These steps do not cook this through: %@. Unless it is already cooked, cook it through first." = "Pașii aceștia nu gătesc asta până la mijloc: %@. Dacă nu e deja gătit, gătește-l bine mai întâi.";
 "This one is eaten raw. Buy it very fresh, and made for that." = "Se mănâncă crud. Cumpără foarte proaspăt și potrivit pentru asta.";
 "Recipe from %@" = "Rețetă de la %@";
 "Added. You can still change every amount in your day." = "Adăugat. În ziua ta poți schimba oricând fiecare cantitate.";

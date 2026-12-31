@@ -5,7 +5,7 @@ import { potOf } from '../../lib/cookbook/flow'
 import type { PlanFacts } from '../../lib/cookbook/goal'
 import { isOvernight, stepsFor } from '../../lib/cookbook/tools'
 import { APPLIANCES, type Appliance, type PlanMeal, type PlannedDish, type Way } from '../../lib/cookbook/types'
-import { fitAgain, foodRow, forTonight, leaveOut, mayHold, otherFood, serve, setByHand, standIns, takeInstead, type Serving } from '../../lib/cookbook/serving'
+import { fitAgain, foodRow, forTonight, leaveOut, leftRaw, mayHold, otherFood, serve, setByHand, standIns, takeInstead, type Serving } from '../../lib/cookbook/serving'
 import type { Table } from '../../lib/cookbook/table'
 import { ChevronRightIcon } from '../Icons'
 import { useStore } from '../../store/AppStore'
@@ -104,6 +104,7 @@ export function IngredientsSheet({ kit, words, table, start, day, meal, eats, gu
   const beside = all.filter(([key]) => sides.includes(key)), own = all.filter(([key]) => !sides.includes(key))
   const plain = own.filter(([key]) => now.book.foods[key]?.kind === 'taste'), foods = own.filter(([key]) => now.book.foods[key] && now.book.foods[key].kind !== 'taste')
   const steps = stepsFor(cooked, now.planned, table.book), cooking = steps.map((each) => stepLine(each, nameOf, names, words))
+  const raw = leftRaw({ ...now, dish: cooked }, table) // of the steps shown here, also after "I have one now"
   const host = sourceHost(dish.source), how = names.how[dish.id]
   // A note may speak of the bought chicken that this person does not get.
   const isPlain = start.planned.why?.some(({ kind }) => kind === 'plain_chicken')
@@ -164,6 +165,7 @@ export function IngredientsSheet({ kit, words, table, start, day, meal, eats, gu
       )}
       <div role="status"><Cautions keys={table.cautions(all)} names={names} /></div>
       {(cooking.length > 0 || how) && <h3>{words.cooking}</h3>}
+      <div role="status">{raw.length > 0 && <p className="reason">{words.leftRaw(raw.map(nameOf))}</p>}</div>
       {cooking.length > 0 && owner && !now.planned.from && <Link to={COOK_PAGE} className="main-button quiet cook-now" state={{ owner, meal: {
         day, meal, name: title, ...whole, appliances, logged: eats === 'guest' ? null : share,
         others: Object.fromEntries(all.filter(([key]) => others[key]).map(([key]) => [key, { food: now.book.foods[key], name: nameOf(key) }])),

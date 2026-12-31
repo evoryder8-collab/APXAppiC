@@ -171,6 +171,8 @@ The names are the same in both languages; Swift puts them into enums `PlanPlate`
   Whoever leaves out peanut gets no lupin either, because many react to both.
 - `standIns(serving, key, table)`: five foods for "I don't have this". A raw or dry one is offered only when the dish cooks it as long
   as most dishes of the book do (`heatOf`), and dry beans only where the recipe soaks beans overnight.
+- `leftRaw(serving, table)`: what a person put in by hand although the steps leave it raw, named in one line above the steps. A raw
+  protein always needs heat unless the dish is marked `raw`. A scanned food nobody knows counts where the dish only warms its protein.
 - `dishFor(dish, answers, book)`: bought roast chicken becomes plain cooked breast for anyone who leaves out gluten, milk, soy,
   mustard or celery (`plain_chicken`), and Pure cooks in olive oil. Both stand in `instead` of the planned meal, so the steps
   name the food that is on the plate.

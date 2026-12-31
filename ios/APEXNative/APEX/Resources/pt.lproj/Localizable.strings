@@ -6972,6 +6972,7 @@
 "One pot. %1$d %% of it is yours, %2$d %% is for the other one." = "Uma só panela. %1$d %% é para ti, %2$d %% é para a outra pessoa.";
 "How to cook it" = "Como se cozinha";
 "Something soaks or rests overnight. Start the evening before." = "Algo fica de molho ou a repousar durante a noite. Começa na véspera.";
+"These steps do not cook this through: %@. Unless it is already cooked, cook it through first." = "Estes passos não cozinham isto por dentro: %@. Se ainda não estiver cozinhado, cozinha-o bem primeiro.";
 "This one is eaten raw. Buy it very fresh, and made for that." = "Come-se cru. Compra muito fresco e próprio para comer cru.";
 "Recipe from %@" = "Receita de %@";
 "Added. You can still change every amount in your day." = "Adicionado. No teu dia ainda podes mudar cada quantidade.";
