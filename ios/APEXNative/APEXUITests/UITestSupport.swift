@@ -289,6 +289,25 @@ extension XCTestCase {
         return page.exists ? page : app.descendants(matching: .any)["cooking-card"].firstMatch
     }
 
+    /// The clock somebody turned to is still in front of them after a look into the guide, so the page did not start afresh.
+    func guideLeavesTheCookingAlone(in app: XCUIApplication) {
+        let guide = app.buttons["plate-reason-cook_along"], tray = app.descendants(matching: .any)["cook-tray"].firstMatch, done = app.buttons["guide-done"]
+        sleep(1) // the page goes on by itself after a start
+        let strip = app.buttons["cook-close"].frame.maxY
+        for _ in 0..<12 where guide.frame.minY < strip { app.scrollViews["cook-page"].swipeDown(velocity: .fast) }
+        XCTAssertTrue(guide.isHittable && guide.frame.minY > strip, "Clear of the photos above the steps")
+        tray.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'cook-clock-'")).firstMatch.tap()
+        XCTAssertTrue(tray.buttons["cook-back"].waitForExistence(timeout: 4))
+        guide.tap()
+        XCTAssertTrue(done.waitForExistence(timeout: 6))
+        sleep(2)
+        XCTAssertTrue(done.exists, "The guide stays open")
+        done.tap()
+        XCTAssertTrue(done.waitForNonExistence(timeout: 4))
+        XCTAssertTrue(tray.buttons["cook-back"].exists, "The page is as it was")
+        tray.buttons["cook-back"].tap()
+    }
+
     /// A run that starts asks for the location in the background, and that question covers the screen.
     func answerBackgroundLocation() {
         let alert = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch

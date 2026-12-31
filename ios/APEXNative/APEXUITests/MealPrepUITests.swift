@@ -70,6 +70,7 @@ final class MealPrepUITests: XCTestCase {
         let question = XCUIApplication(bundleIdentifier: "com.apple.springboard").alerts.firstMatch
         if question.waitForExistence(timeout: 2) { question.buttons.allElementsBoundByIndex.last?.tap() }
         sleep(1)
+        if picture == nil { guideLeavesTheCookingAlone(in: app) }
         app.terminate()
 
         app = open(minutes: minutes, language: language, arguments: arguments)

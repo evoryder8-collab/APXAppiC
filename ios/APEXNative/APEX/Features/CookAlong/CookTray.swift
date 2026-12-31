@@ -10,6 +10,8 @@ struct CookTray: View {
     /// A clock somebody tapped because the food is ready before it.
     @State private var early: String?
     @State private var note: String?
+    /// Its page of the guide is open.
+    @State private var isNoteRead = false
     let table: CookTable
     let run: CookRun
     /// The page reads a call out and taps the hand. The card on the Simple page may lie under it and stays silent.
@@ -32,8 +34,8 @@ struct CookTray: View {
             }
             .sensoryFeedback(.warning, trigger: call?.said.id) { _, id in isSpoken && id != nil }
         }
-        .task(id: note) {
-            guard note != nil else { return }
+        .task(id: isNoteRead ? nil : note) {
+            guard note != nil, !isNoteRead else { return }
             do { try await Task.sleep(for: .seconds(6)) } catch { return }
             withAnimation(APEXMotion.calm) { note = nil }
         }
@@ -45,7 +47,7 @@ struct CookTray: View {
         // One line for each pan: what comes first there.
         let first = all.filter { each in all.first { $0.open.card == each.open.card }?.open == each.open }
         return VStack(alignment: .leading, spacing: 10) {
-            if let note { PlateLine(symbol: "bell", text: note, topic: "stove_learns").transition(.opacity) }
+            if let note { PlateLine(symbol: "bell", text: note, topic: "stove_learns", isRead: $isNoteRead).transition(.opacity) }
             ForEach(first, id: \.said.id) { each in
                 Button { early = each.said.id } label: { clock(each.said, CookRun.minutes(until: each.open.at, now)) }
                     .buttonStyle(.plain)
