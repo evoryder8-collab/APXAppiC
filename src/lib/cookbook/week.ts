@@ -5,9 +5,10 @@ import { brokenWeek, helpsFor, isMain, type GaveWay } from './limits.ts'
 import { sameJSON } from './mergePlan.ts'
 import { addDays, daysBetween, dice, inOrder } from './numbers.ts'
 import { changedDish, takenOff, totals } from './plate.ts'
+import { besideBoxes, boxDays, laid, prepDays } from './prep.ts'
 import { findWeek, lift, type Week } from './search.ts'
 import { openShelf, type Slot, type Want } from './shelf.ts'
-import { MEALS, openPacks, takeFrom, type Stock } from './shopping.ts'
+import { MEALS, openPacks, potted, takeFrom, type Stock } from './shopping.ts'
 import { intoPlan, kindOf, kitchensAround, setTable, weighAgain, type Table } from './table.ts'
 import { cookedAt } from './tools.ts'
 import type { Cookbook, CookbookDish, Goal, MealPlan, PlanMeal, PlannedDish, PlanReason, Stop } from './types'
@@ -70,15 +71,22 @@ export type Filled = { plan: MealPlan; gaveWay: GaveWay[] }
 
 export function fillPlan(plan: MealPlan, from: string, days: number, facts: PlanFacts, book: Cookbook): Filled {
   const moved = clearlyMoved(facts.goal, plan.madeFor)
-  let now: MealPlan = withoutLost({ ...plan, madeFor: moved || !Object.keys(plan.days).length ? facts.goal : plan.madeFor }, from, facts, book)
+  let now: MealPlan = withoutLost({ ...withoutBoxed(plan, from, facts, book), madeFor: moved || !Object.keys(plan.days).length ? facts.goal : plan.madeFor }, from, facts, book)
   if (moved) now = weighAnew(now, from, facts, book)
-  const gaveWay: GaveWay[] = []
+  const gaveWay: GaveWay[] = [], boxes = boxDays(now, from, facts, book)
   for (let start = 0; start < days; start += 7) {
-    const filled = fillWeek(now, addDays(from, start), Math.min(7, days - start), start === 0, facts, book)
+    const filled = fillWeek(now, addDays(from, start), Math.min(7, days - start), start === 0, boxes, facts, book)
     now = filled.plan
     gaveWay.push(...filled.gaveWay)
   }
   return { plan: now, gaveWay }
+}
+
+/** Without the dishes the plan thought of for meals that have a box by now. */
+function withoutBoxed(plan: MealPlan, from: string, facts: PlanFacts, book: Cookbook): MealPlan {
+  const days = { ...plan.days }
+  for (const { day, meal } of prepDays(plan, from, facts, book)) if (days[day]?.[meal]) { const { [meal]: _gone, ...others } = days[day]; days[day] = others }
+  return { ...plan, days }
 }
 
 /** What the person changed on the recipe itself goes for everyone who eats from the pot. What lies next to it does not. */
@@ -143,7 +151,16 @@ function weighAnew(plan: MealPlan, from: string, facts: PlanFacts, book: Cookboo
   return { ...plan, days }
 }
 
-function fillWeek(plan: MealPlan, first: string, days: number, today: boolean, facts: PlanFacts, book: Cookbook): Filled {
+/** What a box has too much or too little, the empty meals of that day make up for, each as much as it is of them. */
+function besideBox({ day, goal }: Slot, wants: readonly Want[], all: MealPlan, facts: PlanFacts, book: Cookbook): Goal {
+  const boxes = MEALS.flatMap((meal) => { const planned = all.days[day]?.[meal]; return planned?.box ? [{ aim: goalOf(day, meal, facts), is: totals(planned.foods, book) }] : [] })
+  if (!boxes.length) return goal
+  const part = goal.kcal / wants.reduce((sum, { slot }) => slot.day === day ? sum + goalOf(day, slot.meal, facts).kcal : sum, 0)
+  const next = (key: keyof Goal) => Math.max(goal[key] / 2, goal[key] + part * boxes.reduce((sum, { aim, is }) => sum + aim[key] - is[key], 0))
+  return { kcal: next('kcal'), protein: next('protein'), carbs: next('carbs'), fat: next('fat') }
+}
+
+function fillWeek(plan: MealPlan, first: string, days: number, today: boolean, boxes: MealPlan['days'], facts: PlanFacts, book: Cookbook): Filled {
   const table = setTable(plan, facts, book), { answers } = plan, enabled = inTime(facts).map((each) => each.meal)
   const last = addDays(first, days - 1), roll = dice(plan.seed + 7919 * daysBetween('2026-01-01', first))
   const [chosen, region] = kitchensAround(answers, book), shelf = openShelf(table, first, roll)
@@ -151,14 +168,14 @@ function fillWeek(plan: MealPlan, first: string, days: number, today: boolean, f
   // The seven days up to the last one: the limits of a week also count what was planned before.
   const slots: Slot[] = [], slotAt = new Map<string, number>()
   const plans = new Map(enabled.map((meal) => [meal, cooking(answers.stop, meal, meal === 'dinner' || (meal === 'post_workout' && !enabled.includes('dinner')), days, roll)]))
-  const wants: Want[] = []
+  const wants: Want[] = [], all = laid(plan, boxes), eaten = besideBoxes(plan, facts.eaten ?? [])
   const turn = roll(6)
   for (let i = -6; i < days; i++) {
     const day = addDays(first, i)
     if (daysBetween(day, last) > 6) continue
     for (const meal of MEALS) {
       if (!enabled.includes(meal)) continue
-      const planned = plan.days[day]?.[meal], main = isMain(meal, enabled), goal = goalOf(day, meal, facts)
+      const planned = all.days[day]?.[meal], main = isMain(meal, enabled), goal = goalOf(day, meal, facts)
       const slot: Slot = {
         day, meal, goal, main, light: !main || meal === 'breakfast', share: mealShare(meal, enabled), options: [],
         wanted: kitchenAt(turn + 2 * i + 12 + Number(meal === 'dinner'), chosen.length),
@@ -167,8 +184,9 @@ function fillWeek(plan: MealPlan, first: string, days: number, today: boolean, f
         const dish = table.dish(planned.dish)
         if (!dish) continue
         slot.kept = shelf.option(changedDish(dish, { foods: planned.foods, ...potOf(planned, dish) }, book), { foods: planned.foods, sides: planned.sides ?? [], totals: totals(planned.foods, book), hit: 0, learned: [] }, goal, 0, false)
+        if (planned.box) slot.kept.packs = [] // opened on the day of the pot
       } else {
-        if (i < 0 || (today && i === 0 && !stillToCome(day, meal, facts)) || habit(facts.eaten ?? [], meal)) continue
+        if (i < 0 || (today && i === 0 && !stillToCome(day, meal, facts)) || habit(eaten, meal)) continue
         const stops = plans.get(meal)![i]
         wants.push({ slot, stops, kind: kindOf(meal, enabled) })
         const pot = slotAt.get(`${addDays(day, -1)}|dinner`)
@@ -177,9 +195,12 @@ function fillWeek(plan: MealPlan, first: string, days: number, today: boolean, f
         const mayFinish = !cooked || mayEat({ ...cooked.dish, foods: [...cooked.dish.foods, ...cooked.plate.foods] }, answers, table.hidden, book)
         if (meal === 'lunch' && answers.stop > 0 && stops[0] === 0 && pot !== undefined && mayFinish) slot.pot = pot
       }
-      slotAt.set(`${day}|${meal}`, slots.push(slot) - 1)
+      const at = slots.push(slot) - 1
+      if (!planned?.box) slotAt.set(`${day}|${meal}`, at) // a box is no pot that is left for tomorrow
     }
   }
+
+  for (const { slot } of wants) slot.goal = besideBox(slot, wants, all, facts, book)
 
   let thin = shelf.stock(wants, days, false), week = findWeek(slots, shelf, first, table, roll)
   if (region.length && broken(filled(week)).length) { // the person's own kitchens cannot hold every limit, so the region helps out
@@ -212,7 +233,7 @@ function fillWeek(plan: MealPlan, first: string, days: number, today: boolean, f
     return { ...plan, days: withLeftovers(next, first, last, plan, book) }
   }
   function broken(of: MealPlan): GaveWay[] {
-    return brokenWeek(of, last, facts, book).filter(({ day }) => !day || day >= first)
+    return brokenWeek(laid(of, boxes), last, facts, book).filter(({ day }) => !day || day >= first)
   }
 
   const done = filled(week), gaveWay = broken(done)
@@ -229,16 +250,19 @@ function fillWeek(plan: MealPlan, first: string, days: number, today: boolean, f
 /** Says where a dish uses up what an earlier day left open. */
 function withLeftovers(days: MealPlan['days'], first: string, last: string, plan: MealPlan, book: Cookbook): MealPlan['days'] {
   const next = { ...days }, stock: Stock = new Map(openPacks(plan, first, book).map((each) => [each.food, each]))
-  for (let day = first; day <= last; day = addDays(day, 1)) for (const meal of MEALS) {
-    const planned = next[day]?.[meal]
-    if (!planned || planned.from) continue
-    let most: { food: string; grams: number; day: string } | null = null, part = 0.2 // a fifth of a pack is worth a word
-    for (const [food, grams] of planned.foods) {
-      const pack = book.foods[food]?.pack, left = pack && takeFrom(stock, food, grams, day, pack)
-      const same = left && MEALS.some((each) => next[left.day]?.[each]?.dish === planned.dish) // its own yoghurt, no news
-      if (left && !same && left.grams / pack.grams >= part) { most = left; part = left.grams / pack.grams }
+  for (let day = first; day <= last; day = addDays(day, 1)) {
+    for (const meal of MEALS) {
+      const planned = next[day]?.[meal]
+      if (!planned || planned.from) continue
+      let most: { food: string; grams: number; day: string } | null = null, part = 0.2 // a fifth of a pack is worth a word
+      for (const [food, grams] of planned.foods) {
+        const pack = book.foods[food]?.pack, left = pack && takeFrom(stock, food, grams, day, pack)
+        const same = left && MEALS.some((each) => next[left.day]?.[each]?.dish === planned.dish) // its own yoghurt, no news
+        if (left && !same && left.grams / pack.grams >= part) { most = left; part = left.grams / pack.grams }
+      }
+      if (most && !plan.days[day]?.[meal]) next[day] = { ...next[day], [meal]: { ...planned, why: [{ kind: 'leftover', ...most }, ...planned.why ?? []] } }
     }
-    if (most && !plan.days[day]?.[meal]) next[day] = { ...next[day], [meal]: { ...planned, why: [{ kind: 'leftover', ...most }, ...planned.why ?? []] } }
+    for (const [food, grams] of potted(plan, day)) if (book.foods[food]?.pack) takeFrom(stock, food, grams, day, book.foods[food].pack)
   }
   return next
 }

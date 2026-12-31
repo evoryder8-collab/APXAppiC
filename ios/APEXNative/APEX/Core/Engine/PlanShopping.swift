@@ -29,14 +29,19 @@ enum PlanShopping {
 
     /// Every food that is taken out of a cupboard, in the order it happens. A pot that is eaten twice is cooked once.
     private static func used(_ plan: MealPlan, _ from: String, before: String) -> [(day: String, food: String, grams: Double)] {
-        plan.days.keys.filter { $0 >= from && $0 < before }.sorted(by: PlanNumbers.inOrder).flatMap { day in
+        Set(Array(plan.days.keys) + (plan.batches ?? []).map(\.day)).filter { $0 >= from && $0 < before }.sorted(by: PlanNumbers.inOrder).flatMap { day in
             var cooked = meals.compactMap { plan.days[day]?[$0] }.filter { $0.from == nil }
             for later in 0...2 {
                 let next = plan.days[PlanNumbers.addDays(day, later)]
-                cooked += meals.compactMap { next?[$0] }.filter { $0.from == day }
+                cooked += meals.compactMap { next?[$0] }.filter { $0.from == day && $0.box == nil }
             }
-            return cooked.flatMap { $0.foods.map { (day, $0.food, $0.grams) } }
+            return (cooked.flatMap(\.foods) + potted(plan, day)).map { (day, $0.food, $0.grams) }
         }
+    }
+
+    /// What the pots of a day take, box by box.
+    static func potted(_ plan: MealPlan, _ day: String) -> [MealPlan.Portion] {
+        (plan.batches ?? []).filter { $0.day == day }.flatMap { batch in batch.boxes.flatMap { batch.portions[$0.of] ?? [] } }
     }
 
     /// What is left of the packs opened before this day, while it keeps. "Half a tin of chickpeas."

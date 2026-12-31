@@ -19,15 +19,20 @@ export function takeFrom(stock: Stock, food: string, grams: number, day: string,
   return open && used > 0 && open.day !== day ? { food, grams: used, day: open.day } : null
 }
 
+/** What the pots of a day take, box by box. */
+export const potted = ({ batches = [] }: MealPlan, day: string): [food: string, grams: number][] =>
+  batches.filter((batch) => batch.day === day).flatMap(({ boxes, portions }) => boxes.flatMap(({ of }) => portions[of] ?? []))
+
 /** Every food that is taken out of a cupboard, in the order it happens. A pot that is eaten twice is cooked once. */
 function* used(plan: MealPlan, from: string, before: string): Generator<{ day: string; food: string; grams: number }> {
-  for (const day of Object.keys(plan.days).sort(inOrder)) {
+  for (const day of [...new Set([...Object.keys(plan.days), ...(plan.batches ?? []).map((batch) => batch.day)])].sort(inOrder)) {
     if (day < from || day >= before) continue
-    const cooked = MEALS.flatMap((meal) => plan.days[day][meal]?.from ? [] : plan.days[day][meal] ?? [])
-    for (const later of [day, addDays(day, 1), addDays(day, 2)]) {
-      for (const meal of MEALS) if (plan.days[later]?.[meal]?.from === day) cooked.push(plan.days[later][meal]!)
+    const cooked = MEALS.flatMap((meal) => plan.days[day]?.[meal]?.from ? [] : plan.days[day]?.[meal] ?? [])
+    for (const later of [day, addDays(day, 1), addDays(day, 2)]) for (const meal of MEALS) {
+      const again = plan.days[later]?.[meal]
+      if (again?.from === day && !again.box) cooked.push(again)
     }
-    for (const { foods } of cooked) for (const [food, grams] of foods) yield { day, food, grams }
+    for (const [food, grams] of [...cooked.flatMap(({ foods }) => foods), ...potted(plan, day)]) yield { day, food, grams }
   }
 }
 

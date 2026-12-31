@@ -131,9 +131,10 @@ export type Recommended = {
 }
 
 /** "Recommend me": one dish at this stop from these kitchens. Open packs first, then what was not eaten for the longest time, then
- * the best fit. `seen` are the dishes "Another one" already went past. */
+ * the best fit. `seen` are the dishes "Another one" already went past. For a big pot `boxes` says how many days it is eaten, and the
+ * book is the one of `forBoxes`. */
 export function recommend(plan: MealPlan, day: string, meal: PlanMeal, mood: Mood | undefined, seen: readonly string[],
-  facts: PlanFacts, book: Cookbook): Recommended {
+  facts: PlanFacts, book: Cookbook, boxes = 0): Recommended {
   const table = setTable(plan, facts, book), goal = goalOf(day, meal, facts), kind = kindOf(meal, facts.meals.map((each) => each.meal))
   const [chosen] = kitchensAround(plan.answers, book), stop = kind === 'main' ? plan.answers.stop : 0
   const all = table.offered.filter((dish) => suits(dish, kind) && chosen.some((kitchen) => table.isOf(dish, kitchen)))
@@ -162,9 +163,12 @@ export function recommend(plan: MealPlan, day: string, meal: PlanMeal, mood: Moo
       .sort((a, b) => Number(isForFew(a.dish, book)) - Number(isForFew(b.dish, book)) || Number(!a.left) - Number(!b.left)
         || (a.last === b.last ? 0 : b.last - a.last) || Number(!a.dish.photo) - Number(!b.dish.photo) || a.plate.hit - b.plate.hit
         || miss(a.plate.totals, goal) - miss(b.plate.totals, goal) || inOrder(a.dish.id, b.dish.id))
-    const breaks = (planned: PlannedDish | undefined) =>
-      brokenWeek({ ...plan, days: { ...plan.days, [day]: { ...plan.days[day], [meal]: planned } } }, addDays(day, 3), facts, book) // the seven days around this one
+    const on = Array.from({ length: boxes || 1 }, (_, i) => addDays(day, i)), end = addDays(day, boxes ? 6 : 3) // the seven days around this one, or after the pot
+    const breaks = (planned: PlannedDish | undefined) => {
+      const box = planned && boxes ? { ...planned, box: { batch: '', id: '' } } : planned
+      return brokenWeek({ ...plan, days: { ...plan.days, ...Object.fromEntries(on.map((each) => [each, { ...plan.days[each], [meal]: box }])) } }, end, facts, book)
         .filter(({ limit }) => KEEP.includes(limit)).length
+    }
     const before = fitting.length ? breaks(undefined) : 0
     const best = fitting.find(({ plate }) => breaks(plate.planned) <= before) ?? fitting[0]
     if (best) {

@@ -92,7 +92,8 @@ extension Cookbook {
     /// them, so each one counts as every allergen and as meat.
     func knowing(_ foods: [Food], in plan: MealPlan?) -> Cookbook {
         guard let plan else { return self }
-        let used = plan.recipes.flatMap(\.foods) + plan.days.values.flatMap { $0.values.flatMap(\.foods) }
+        let boxed = (plan.batches ?? []).flatMap { $0.portions.values.joined() }
+        let used = plan.recipes.flatMap(\.foods) + boxed + plan.days.values.flatMap { $0.values.flatMap(\.foods) }
         let missing = Set(used.map(\.food).filter { self.foods[$0] == nil })
         return missing.isEmpty ? self : foods.filter { missing.contains($0.id.lowercased()) }.reduce(self) { $0.adding($1) }
     }

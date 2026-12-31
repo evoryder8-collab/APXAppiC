@@ -16,7 +16,7 @@ final class PlanShelf {
         /// A bit for each of the chosen kitchens it belongs to.
         let home: UInt64
         let cost: Double
-        let packs: [(food: Int, grams: Double)]
+        var packs: [(food: Int, grams: Double)]
         /// The number of the food that brings the most protein.
         let hero: Int
         let no: Int
@@ -39,7 +39,7 @@ final class PlanShelf {
     struct Slot {
         let day: String
         let meal: String
-        let goal: Goal
+        var goal: Goal
         let share: Double
         let main: Bool
         let light: Bool

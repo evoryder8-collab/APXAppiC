@@ -180,6 +180,14 @@ export type Cookbook = {
   /** By dish id, in cooking order. */
   steps: Record<string, CookbookStep[]>
   actions: Record<string, CookbookAction>
+  keeping?: Keeping
+}
+
+/** How food keeps in a box (shared/cookbook/keeping.json). `foods` holds only what differs from the rule every food has, `dishes`
+ * only those somebody has read and would cook a big pot of. `fresh` never goes into the box, and `why` is a key of `sources`. */
+export type Keeping = {
+  foods: Record<string, { days?: number; freezes?: boolean; fresh?: boolean; why?: string }>
+  dishes: Record<string, { days?: number; freezes?: boolean; fresh?: string[]; why?: string }>
 }
 
 export type CookbookKitchen = { id: string; region: string; light: [string, string]; sides: string[] }
@@ -236,6 +244,8 @@ export type PlannedDish = {
   instead?: Record<string, string>
   /** The person chose this dish or changed what is in it, so nothing replaces it. */
   mine?: true
+  /** The box it comes out of. Only in what `withBoxes` gives back, and never saved. */
+  box?: { batch: string; id: string }
   why?: PlanReason[]
 }
 
@@ -249,10 +259,12 @@ export type OwnRecipe = {
 export type Box = {
   id: string
   of: string // "me" or a guest's id
-  place: 'fridge' | 'freezer'
+  /** `pot` until it is cooked. */
+  place: 'pot' | 'fridge' | 'freezer'
   /** The day it moved from the freezer to the fridge. */
   thawed?: string
-  gone?: { day: string; how: 'eaten' | 'away' }
+  /** `meal` when it was eaten in another one than the batch is for. */
+  gone?: { day: string; how: 'eaten' | 'away'; meal?: PlanMeal }
 }
 
 /** A dish cooked once for several days (docs/MEAL-PREP.md). No count is stored, every number comes from the boxes. */
@@ -260,7 +272,7 @@ export type Batch = {
   id: string
   dish: string
   meal: 'breakfast' | 'lunch' | 'dinner'
-  day: string // cooked on
+  day: string // cooked on, or to be cooked on
   instead?: Record<string, string>
   /** One box of each eater: "me" or a guest's id. */
   portions: Record<string, [food: string, grams: number][]>
@@ -277,6 +289,6 @@ export type MealPlan = {
   recipes: OwnRecipe[]
   /** Foods crossed off the shopping list, by the first day the list is for. */
   bought: Record<string, string[]>
-  /** Nothing here fills it yet. It is known now, so that no app drops the boxes of a later one. */
+  /** What was cooked ahead, see prep.ts. */
   batches?: Batch[]
 }

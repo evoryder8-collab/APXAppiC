@@ -113,7 +113,9 @@ export function brokenWeek(plan: MealPlan, last: string, facts: PlanFacts, book:
     if (!count.meals.length) continue
     days.push(count)
     for (const { meal } of count.meals) {
-      const dish = plan.days[day][meal]!.dish, light = meal === 'breakfast' || !isMain(meal, facts.meals.map((each) => each.meal))
+      const { dish, box } = plan.days[day][meal]!
+      if (box) continue // five days from one pot are what the person wanted
+      const light = meal === 'breakfast' || !isMain(meal, facts.meals.map((each) => each.meal))
       const seen = uses.get(dish) ?? { times: 0, light: true }
       uses.set(dish, { times: seen.times + 1, light: seen.light && light })
     }

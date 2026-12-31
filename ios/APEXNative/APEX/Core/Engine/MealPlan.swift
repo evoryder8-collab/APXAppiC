@@ -84,6 +84,14 @@ struct MealPlan: Codable, Equatable, Sendable {
         /// The person chose this dish or changed what is in it, so nothing replaces it.
         var mine: Bool?
         var why: [Reason]?
+        /// The box it comes out of. Only in what `MealPrep.withBoxes` gives back, and never saved.
+        var box: BoxRef?
+    }
+
+    /// Where a box is found in the plan.
+    struct BoxRef: Codable, Hashable, Sendable {
+        var batch: String
+        var id: String
     }
 
     struct Swap: Codable, Equatable, Sendable {
@@ -112,12 +120,14 @@ struct MealPlan: Codable, Equatable, Sendable {
                 var day: String
                 /// `eaten` or `away`.
                 var how: String
+                /// When it was eaten in another meal than the batch is for.
+                var meal: String?
             }
 
             var id: String
             /// `me` or a guest's id.
             var of: String
-            /// `fridge` or `freezer`.
+            /// `fridge` or `freezer`, and `pot` until it is cooked.
             var place: String
             /// The day it moved from the freezer to the fridge.
             var thawed: String?
@@ -127,7 +137,7 @@ struct MealPlan: Codable, Equatable, Sendable {
         var id: String
         var dish: String
         var meal: String
-        /// Cooked on.
+        /// Cooked on, or to be cooked on.
         var day: String
         var instead: [String: String]?
         /// One box of each eater: `me` or a guest's id.
@@ -152,6 +162,6 @@ struct MealPlan: Codable, Equatable, Sendable {
     var recipes: [Recipe] = []
     /// Foods crossed off the shopping list, by the first day the list is for.
     var bought: [String: [String]] = [:]
-    /// Nothing here fills it yet. It is known now, so that no app drops the boxes of a later one.
+    /// What was cooked ahead, see MealPrep.
     var batches: [Batch]?
 }

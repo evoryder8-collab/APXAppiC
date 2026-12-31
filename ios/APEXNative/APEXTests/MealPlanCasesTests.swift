@@ -4,12 +4,12 @@ import XCTest
 /// shared/cookbook/cases.json holds the engines of the website and of the iPhone to the same answers, gram for gram. The website
 /// writes it (tools/cookbook/cases.mjs) and checks it in tests/meal-plan-cases.test.ts.
 final class MealPlanCasesTests: XCTestCase {
-    private struct File: Decodable {
+    struct File: Decodable {
         let books: [String: JSONValue]
         let cases: [Case]
     }
 
-    private struct Case: Decodable {
+    struct Case: Decodable {
         let name: String
         let call: String
         let book: String?
@@ -19,21 +19,24 @@ final class MealPlanCasesTests: XCTestCase {
         enum CodingKeys: String, CodingKey { case name, call, book, given = "in", out }
     }
 
-    func testEveryCaseGivesWhatTheWebsiteGives() throws {
-        let file = try JSONDecoder().decode(File.self, from: Self.data("cases"))
+    func testEveryCaseGivesWhatTheWebsiteGives() throws { try Self.check("cases", Self.run) }
+
+    /// Asks everything a file of cases asks. `run` is nil for a call nobody answers.
+    static func check(_ name: String, _ run: (String, Given, Cookbook) throws -> JSONValue?) throws {
+        let file = try JSONDecoder().decode(File.self, from: Self.data(name))
         let shared = try SharedBook(), whole = try shared.book(with: nil), books = try file.books.mapValues { try shared.book(with: $0) }
         XCTAssertGreaterThan(file.cases.count, 50)
         for each in file.cases {
             let book = try each.book.map { try XCTUnwrap(books[$0], each.name) } ?? whole
             let given = Given(fields: each.given.objectValue ?? [:])
-            let got = try XCTUnwrap(Self.run(each.call, given, book), "\(each.call) has no Swift side")
+            let got = try XCTUnwrap(run(each.call, given, book), "\(each.call) has no Swift side")
             if let difference = Self.difference(each.out, got) { XCTFail("\(each.name) (\(each.call)): \(difference)") }
         }
     }
 
     // MARK: - The functions of the engine
 
-    private static func run(_ call: String, _ given: Given, _ book: Cookbook) throws -> JSONValue? {
+    static func run(_ call: String, _ given: Given, _ book: Cookbook) throws -> JSONValue? {
         func dish(_ id: String) throws -> Cookbook.Dish { try XCTUnwrap(book.dishes.first { $0.id == id }, id) }
         func dishes() throws -> [Cookbook.Dish] { try given.read("dishes", [String].self).map(dish) }
         switch call {
@@ -293,7 +296,7 @@ final class MealPlanCasesTests: XCTestCase {
 
     // MARK: - Reading the questions
 
-    private struct Given {
+    struct Given {
         let fields: [String: JSONValue]
 
         func has(_ key: String) -> Bool { fields[key] != nil }
@@ -313,7 +316,7 @@ final class MealPlanCasesTests: XCTestCase {
         }
     }
 
-    private struct Ate: Decodable {
+    struct Ate: Decodable {
         let day: String, meal_: String?
         let kcal: Double, protein: Double, carbs: Double, fat: Double
         let foods: [MealPlan.Portion]
@@ -325,7 +328,7 @@ final class MealPlanCasesTests: XCTestCase {
         }
     }
 
-    private struct Facts: Decodable {
+    struct Facts: Decodable {
         struct Meal: Decodable { let meal: String; let time: String }
 
         let goal: MealPlan.DayGoal, lowest: Double, meals: [Meal]
@@ -419,17 +422,18 @@ final class MealPlanCasesTests: XCTestCase {
             func decoded<Value: Decodable>(_ value: Any) throws -> Value {
                 try JSONDecoder().decode(Value.self, from: JSONSerialization.data(withJSONObject: value))
             }
-            return try Cookbook(foods: decoded(foods), dishes: decoded(mine), kitchens: decoded(first + rest), steps: steps, actions: actions)
+            return try Cookbook(foods: decoded(foods), dishes: decoded(mine), kitchens: decoded(first + rest), steps: steps, actions: actions,
+                                keeping: set["keeping"].map(decoded))
         }
     }
 
     // MARK: - Comparing the answers
 
-    private static func json<Value: Encodable>(_ value: Value) throws -> JSONValue {
+    static func json<Value: Encodable>(_ value: Value) throws -> JSONValue {
         try JSONDecoder().decode([JSONValue].self, from: JSONEncoder().encode([value]))[0]
     }
 
-    private static func json(_ sum: PlanPlate.Totals) -> JSONValue {
+    static func json(_ sum: PlanPlate.Totals) -> JSONValue {
         .object(["kcal": .number(sum.kcal), "protein": .number(sum.protein), "carbs": .number(sum.carbs), "fat": .number(sum.fat),
                  "salt": .number(sum.salt), "fibre": .number(sum.fibre), "saturated": .number(sum.saturated), "sugar": .number(sum.sugar)])
     }
@@ -445,13 +449,13 @@ final class MealPlanCasesTests: XCTestCase {
         try .object(["foods": json(plate.foods), "sides": json(plate.sides), "totals": json(plate.totals), "hit": json(plate.hit.rawValue)])
     }
 
-    private static func json(_ offer: PlanDay.Offer?) throws -> JSONValue {
+    static func json(_ offer: PlanDay.Offer?) throws -> JSONValue {
         guard let offer else { return .null }
         return try .object(["planned": json(offer.planned), "stop": json(offer.stop), "totals": json(offer.totals), "hit": json(offer.hit.rawValue),
                             "missing": json(offer.missing)])
     }
 
-    private static func json(_ gave: PlanLimits.GaveWay) throws -> JSONValue {
+    static func json(_ gave: PlanLimits.GaveWay) throws -> JSONValue {
         try .object(["limit": .string(gave.limit.rawValue), "day": json(gave.day), "meal": json(gave.meal), "is": .number(gave.amount),
                      "aim": .number(gave.aim), "helps": json(gave.helps.map(\.rawValue))])
     }
@@ -493,7 +497,7 @@ final class MealPlanCasesTests: XCTestCase {
     }
 
     /// Where the two differ first. What one side leaves out is null on the other.
-    private static func difference(_ web: JSONValue?, _ phone: JSONValue?, _ place: String = "") -> String? {
+    static func difference(_ web: JSONValue?, _ phone: JSONValue?, _ place: String = "") -> String? {
         switch (web ?? .null, phone ?? .null) {
         case let (.number(web), .number(phone)) where abs(web - phone) <= 0.001: return nil
         case let (.array(web), .array(phone)) where web.count == phone.count:

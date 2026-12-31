@@ -22,12 +22,13 @@ function once<T>(key: string, read: () => Promise<T>): Promise<T> {
 }
 
 export const loadCookbook = (): Promise<Cookbook> => once('book', async () => {
-  const [foods, dishes, kitchens, steps, actions] = await Promise.all([
+  const [keepingFile] = Object.values(import.meta.glob('../../../shared/cookbook/keeping.json', { import: 'default' }))
+  const [foods, dishes, kitchens, steps, actions, keeping] = await Promise.all([
     import('../../../shared/cookbook/foods.json'), import('../../../shared/cookbook/dishes.json'),
     import('../../../shared/cookbook/kitchens.json'), import('../../../shared/cookbook/steps.json'),
-    import('../../../shared/cookbook/actions.json'),
+    import('../../../shared/cookbook/actions.json'), keepingFile?.(), // without the file no dish is offered for boxes
   ])
-  return { foods: foods.default, dishes: dishes.default, kitchens: kitchens.default, steps: steps.default, actions: actions.default } as unknown as Cookbook
+  return { foods: foods.default, dishes: dishes.default, kitchens: kitchens.default, steps: steps.default, actions: actions.default, keeping } as unknown as Cookbook
 })
 
 /** What Cook along needs beside the cookbook: how each action behaves on the stove, and the photos of the steps. */

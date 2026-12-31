@@ -156,7 +156,7 @@ enum PlanDay {
     /// "Recommend me": one dish at this stop from these kitchens. Open packs first, then what was not eaten for the longest time,
     /// then the best fit. `seen` are the dishes "Another one" already went past.
     static func recommend(
-        _ plan: MealPlan, _ day: String, _ meal: String, mood: String?, seen: [String], _ facts: PlanFacts, _ book: Cookbook
+        _ plan: MealPlan, _ day: String, _ meal: String, mood: String?, seen: [String], _ facts: PlanFacts, _ book: Cookbook, boxes: Int = 0
     ) -> Recommended {
         let table = PlanTable(plan, facts, book), goal = PlanGoal.goalOf(day, meal, facts), kind = table.kind(of: meal)
         let chosen = PlanTable.kitchensAround(plan.answers, book).chosen, stop = kind == .main ? plan.answers.stop : 0
@@ -190,11 +190,12 @@ enum PlanDay {
                 if let dish = meals[each]?.dish { last[dish] = min(last[dish] ?? .max, away) }
             }
         }
-        /// How many of those limits do not hold in the seven days around this one.
+        /// How many of those limits do not hold in the seven days around this one, or after the pot.
         func breaks(_ planned: MealPlan.Dish?) -> Int {
-            var with = plan
-            with.days[day, default: [:]][meal] = planned
-            return PlanLimits.brokenWeek(with, PlanNumbers.addDays(day, 3), facts, book).filter { keep.contains($0.limit) }.count
+            var with = plan, planned = planned
+            if boxes > 0 { planned?.box = .init(batch: "", id: "") }
+            for i in 0..<max(1, boxes) { with.days[PlanNumbers.addDays(day, i), default: [:]][meal] = planned }
+            return PlanLimits.brokenWeek(with, PlanNumbers.addDays(day, boxes > 0 ? 6 : 3), facts, book).filter { keep.contains($0.limit) }.count
         }
         struct Fitting { let id: String; let isForFew: Bool; let hasPhoto: Bool; let offer: Offer; let left: PlanShopping.OpenPack?; let last: Int; let miss: Double }
         let now = plan.days[day]?[meal]?.dish

@@ -135,6 +135,16 @@ struct Cookbook: Sendable {
         var instead: [StandIn]?
     }
 
+    /// How food keeps in a box. `foods` holds only what differs from the rule every food has, `dishes` only those somebody has read
+    /// and would cook a big pot of. `fresh` never goes into the box, and `why` is a key of the sources in keeping.json.
+    struct Keeping: Decodable, Sendable {
+        struct Food: Decodable, Sendable { var days: Int?; var freezes: Bool?; var fresh: Bool?; var why: String? }
+        struct Rule: Decodable, Sendable { var days: Int?; var freezes: Bool?; var fresh: [String]?; var why: String? }
+
+        let foods: [String: Food]
+        let dishes: [String: Rule]
+    }
+
     struct Kitchen: Decodable, Identifiable, Sendable {
         let id: String
         let region: String
@@ -220,6 +230,7 @@ struct Cookbook: Sendable {
     /// By dish id, in cooking order.
     let steps: [String: [Step]]
     let actions: [String: Action]
+    var keeping: Keeping?
 
     static let allergens = ["gluten", "crustacean", "egg", "fish", "peanut", "soy", "milk", "nuts", "celery", "mustard",
                             "sesame", "sulphite", "lupin", "mollusc"]
@@ -267,7 +278,7 @@ struct Cookbook: Sendable {
         guard let foods: [String: Ingredient] = read("foods"), let dishes: [Dish] = read("dishes"),
               let kitchens: [Kitchen] = read("kitchens"), let steps: [String: [Step]] = read("steps"),
               let actions: [String: Action] = read("actions") else { return nil }
-        return Cookbook(foods: foods, dishes: dishes, kitchens: kitchens, steps: steps, actions: actions)
+        return Cookbook(foods: foods, dishes: dishes, kitchens: kitchens, steps: steps, actions: actions, keeping: read("keeping"))
     }
 
     static func read<Value: Decodable>(_ name: String) -> Value? {

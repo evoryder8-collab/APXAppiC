@@ -64,11 +64,14 @@ enum PlanWeek {
         let moved = clearlyMoved(facts.goal, plan.madeFor)
         var now = plan
         if moved || plan.days.isEmpty { now.madeFor = facts.goal }
+        // Without the dishes the plan thought of for meals that have a box by now.
+        for each in MealPrep.prepDays(plan, from: from, facts, book) { now.days[each.day]?[each.meal] = nil }
         now = withoutLost(now, from, facts, book)
         if moved { now = weighAnew(now, from, facts, book) }
+        let boxes = MealPrep.boxDays(now, from: from, facts, book)
         var done = Filled(plan: now)
         for start in stride(from: 0, to: days, by: 7) {
-            let week = fillWeek(done.plan, PlanNumbers.addDays(from, start), days: min(7, days - start), today: start == 0, facts, book)
+            let week = fillWeek(done.plan, PlanNumbers.addDays(from, start), days: min(7, days - start), today: start == 0, boxes, facts, book)
             done.plan = week.plan
             done.gaveWay += week.gaveWay
         }
@@ -144,7 +147,22 @@ enum PlanWeek {
         return next
     }
 
-    private static func fillWeek(_ plan: MealPlan, _ first: String, days: Int, today: Bool, _ facts: PlanFacts, _ book: Cookbook) -> Filled {
+    /// What a box has too much or too little, the empty meals of that day make up for, each as much as it is of them.
+    private static func besideBox(_ slot: PlanShelf.Slot, _ wants: [PlanShelf.Slot], _ all: MealPlan, _ facts: PlanFacts, _ book: Cookbook) -> MealPlan.DayGoal {
+        let boxes = PlanShopping.meals.compactMap { meal in
+            all.days[slot.day]?[meal].flatMap { $0.box == nil ? nil : (aim: PlanGoal.goalOf(slot.day, meal, facts), foods: PlanPlate.totals($0.foods, book)) }
+        }
+        if boxes.isEmpty { return slot.goal }
+        let part = slot.goal.kcal / wants.reduce(0) { $1.day == slot.day ? $0 + PlanGoal.goalOf(slot.day, $1.meal, facts).kcal : $0 }
+        func next(_ aim: KeyPath<MealPlan.DayGoal, Double>, _ of: KeyPath<PlanPlate.Totals, Double>) -> Double {
+            max(slot.goal[keyPath: aim] / 2, slot.goal[keyPath: aim] + part * boxes.reduce(0) { $0 + $1.aim[keyPath: aim] - $1.foods[keyPath: of] })
+        }
+        return .init(kcal: next(\.kcal, \.kcal), protein: next(\.protein, \.protein), carbs: next(\.carbs, \.carbs), fat: next(\.fat, \.fat))
+    }
+
+    private static func fillWeek(
+        _ plan: MealPlan, _ first: String, days: Int, today: Bool, _ boxes: Days, _ facts: PlanFacts, _ book: Cookbook
+    ) -> Filled {
         let table = PlanTable(plan, facts, book), answers = plan.answers, enabled = PlanGoal.inTime(facts).map(\.meal)
         let last = PlanNumbers.addDays(first, days - 1)
         let dice = PlanNumbers.Dice(seed: plan.seed &+ 7919 * PlanNumbers.daysBetween("2026-01-01", first))
@@ -156,7 +174,7 @@ enum PlanWeek {
             let isDinner = meal == "dinner" || (meal == "post_workout" && !enabled.contains("dinner"))
             stops[meal] = cooking(answers.stop, meal, isDinner: isDinner, days: days, dice)
         }
-        let turn = dice.roll(6)
+        let turn = dice.roll(6), all = MealPrep.laid(plan, boxes), eaten = MealPrep.besideBoxes(plan, facts.eaten)
         for i in (days - 7)..<days {
             let day = PlanNumbers.addDays(first, i), yesterday = PlanNumbers.addDays(day, -1)
             for meal in PlanShopping.meals where enabled.contains(meal) {
@@ -165,13 +183,15 @@ enum PlanWeek {
                     day: day, meal: meal, goal: goal, share: PlanGoal.mealShare(meal, enabled), main: main, light: !main || meal == "breakfast",
                     wanted: kitchen(at: turn + 2 * i + 12 + (meal == "dinner" ? 1 : 0), of: chosen.count)
                 )
-                if let planned = plan.days[day]?[meal] {
+                let planned = all.days[day]?[meal]
+                if let planned {
                     guard let dish = table.dish(planned.dish) else { continue }
                     let plate = PlanPlate.Plate(foods: planned.foods, sides: planned.sides ?? [], totals: PlanPlate.totals(planned.foods, book), hit: .onGoal)
                     let pot = potOf(planned, dish)
                     slot.kept = shelf.option(PlanPlate.changedDish(dish, instead: pot.instead, off: pot.off, book), plate, goal, far: 0, less: false)
+                    if planned.box != nil { slot.kept?.packs = [] } // opened on the day of the pot
                 } else {
-                    if i < 0 || (today && i == 0 && !PlanGoal.stillToCome(day, meal, facts)) || PlanLearn.habit(facts.eaten, meal) != nil { continue }
+                    if i < 0 || (today && i == 0 && !PlanGoal.stillToCome(day, meal, facts)) || PlanLearn.habit(eaten, meal) != nil { continue }
                     let at = stops[meal]?[i] ?? [0]
                     wants.append(.init(slot: slots.count, same: .init(kind: table.kind(of: meal), stops: at)))
                     if meal == "lunch", answers.stop > 0, at.first == 0, let pot = dinners[yesterday] {
@@ -181,7 +201,7 @@ enum PlanWeek {
                         if whole.map({ PlanEater.mayEat($0, answers, hidden: table.hidden, book) }) ?? true { slot.pot = pot }
                     }
                 }
-                if meal == "dinner" { dinners[day] = slots.count }
+                if meal == "dinner", planned?.box == nil { dinners[day] = slots.count } // a box is no pot that is left for tomorrow
                 slots.append(slot)
             }
         }
@@ -210,8 +230,11 @@ enum PlanWeek {
             return next
         }
         func broken(_ plan: MealPlan) -> [PlanLimits.GaveWay] {
-            PlanLimits.brokenWeek(plan, last, facts, book).filter { each in each.day.map { $0 >= first } ?? true }
+            PlanLimits.brokenWeek(MealPrep.laid(plan, boxes), last, facts, book).filter { each in each.day.map { $0 >= first } ?? true }
         }
+
+        let empty = wants.map { slots[$0.slot] }
+        for want in wants { slots[want.slot].goal = besideBox(slots[want.slot], empty, all, facts, book) }
 
         var thin = shelf.stock(&slots, wants, days: days, wide: false, dice)
         var week = PlanSearch.findWeek(slots, shelf, first: first, table, dice)
@@ -258,6 +281,9 @@ enum PlanWeek {
                 }
                 guard let most, plan.days[day]?[meal] == nil else { continue }
                 next[day]?[meal]?.why = [.init(kind: .leftover, food: most.food, grams: most.grams, day: most.day)] + (planned.why ?? [])
+            }
+            for each in PlanShopping.potted(plan, day) {
+                if let pack = book.foods[each.food]?.pack { PlanShopping.takeFrom(&stock, each.food, each.grams, day, pack) }
             }
         }
         return next

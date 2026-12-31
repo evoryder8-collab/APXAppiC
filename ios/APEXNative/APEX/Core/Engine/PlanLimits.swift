@@ -150,7 +150,8 @@ enum PlanLimits {
             guard !count.meals.isEmpty else { continue }
             days.append(count)
             for each in count.meals {
-                guard let dish = plan.days[day]?[each.meal]?.dish else { continue }
+                // Five days from one pot are what the person wanted.
+                guard let planned = plan.days[day]?[each.meal], planned.box == nil, case let dish = planned.dish else { continue }
                 let light = each.meal == "breakfast" || !isMain(each.meal, facts.enabled)
                 if let seen = uses.firstIndex(where: { $0.dish == dish }) {
                     uses[seen].times += 1

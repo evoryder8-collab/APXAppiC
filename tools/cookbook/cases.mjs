@@ -175,7 +175,7 @@ export const CALLS = {
   readLines: ({ language }) => read('recipe-lines')[language].map(([line]) => finder(language).read(line, 2).lines.map(({ food = '', isUnsure }) => food + (isUnsure ? '?' : '')).join(' + ')),
 }
 
-const short = (value) => typeof value === 'number' ? Number(value.toFixed(4)) + 0 : Array.isArray(value) ? value.map(short)
+export const short = (value) => typeof value === 'number' ? Number(value.toFixed(4)) + 0 : Array.isArray(value) ? value.map(short)
   : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).filter(([, each]) => each !== undefined).map(([key, each]) => [key, short(each)])) : value
 export function run({ call, book = 'shared', in: given }, books) {
   const mine = bookOf(books[book])
