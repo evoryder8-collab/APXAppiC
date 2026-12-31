@@ -35,7 +35,7 @@ enum SimplePlate {
         let stop = choice.stop, ways = [simple.proteins[choice.protein], simple.sides[choice.side], simple.greens[choice.green]]
         let parts = ways.compactMap { $0.flatMap { $0.indices.contains(stop) ? $0[stop] : nil } }
         guard parts.count == 3 else { return nil }
-        let cut = (style.prep ?? []).flatMap(\.foods), salted = [Amount("salt", style.salt), Amount("pepper_black", 0.5)]
+        let cut = (style.prep ?? []).flatMap(\.foods), salt = style.salt, salted = [Amount("salt", salt), Amount("pepper_black", 0.5)]
         let spice = stop == 3 ? style.marinade : stop > 0 ? style.foods.filter { style.rub?.contains($0.food) == true } : []
         let top = stop > 0 ? style.foods.filter { each in !spice.contains { $0.food == each.food } } : style.quick ?? style.foods.filter { !cut.contains($0.food) }
         return Made(choice: choice, parts: parts, style: style, top: top, onProtein: stop > 0 ? salted + spice : [], pure: simple.pure)
@@ -69,7 +69,7 @@ enum SimplePlate {
         let effort = Double(work) + Double(wait - work) / 5 + Double(parts.reduce(cuts) { $0 + $1.head }) // docs/MEAL-PLAN.md: what one plate asks of a cook
         // Chicken, rice and salad was photographed for every kitchen, every other mix once, without a seasoning.
         let isPhotographed = [choice.protein, choice.side, choice.green] == ["chicken", "rice", "salad"] && choice.kitchen != "plain" && style.foods.allSatisfy { isOn($0.food) }
-        let photo = isPhotographed ? "simple-\(choice.kitchen)" : parts.allSatisfy { $0.shown == true } ? "simple-\(choice.protein)-\(choice.side)-\(choice.green)" : nil
+        let photo = isPhotographed ? "simple-\(choice.kitchen)" : parts.allSatisfy { $0.shown == true } ? ["simple", choice.protein, choice.side, choice.green].joined(separator: "-") : nil
         let isAnimal = !tags.isDisjoint(with: ["milk", "egg", "honey"]) || foods.contains { book.foods[$0.food]?.animal == true }
         return Cookbook.Dish(
             id: id, kitchen: choice.kitchen == "plain" ? "mixed" : choice.kitchen, stop: stop, score: Int((100 * pow(2, -effort / 40)).rounded()),
