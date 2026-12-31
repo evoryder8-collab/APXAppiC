@@ -81,9 +81,17 @@ final class CookPageTests: XCTestCase {
         XCTAssertGreaterThan(file.evenings.count, 10)
         for evening in file.evenings {
             let dish = try XCTUnwrap(book.dishes.first { $0.id == evening.dish }), page = CookPage(dish, Self.pot(dish), book, cooking)
-            var run = CookRun()
+            let shown = photos.of(page, dish, book), words = try XCTUnwrap(Cookbook.words(.english))
+            var run = CookRun(), calls: [String] = []
             for (tap, said) in zip(evening.taps, evening.said) {
-                if let call = tap.call { run.answer(page, card: tap.card, call: call, isDone: tap.isDone == true, tap.at * 1000) } else { run.start(tap.card, tap.at * 1000) }
+                if let call = tap.call {
+                    let open = try XCTUnwrap(run.openCalls(page).first { $0.card == tap.card && $0.call == call })
+                    let words = CookSign.Call(open, page, shown, Self.pot(dish), book, words)
+                    calls.append([words.food, words.title, words.look, words.late, words.yes, words.no, words.photo].compactMap(\.self).joined(separator: "|"))
+                    run.answer(page, card: tap.card, call: call, isDone: tap.isDone == true, tap.at * 1000)
+                } else {
+                    run.start(tap.card, tap.at * 1000)
+                }
                 let now = run.callNow(page, tap.at * 1000).map { "\($0.card).\($0.call)" } ?? ""
                 XCTAssertEqual(([now] + run.openCalls(page).map { "\($0.card).\($0.call)@\($0.from / 1000)-\($0.at / 1000)" }).joined(separator: " "), said, "\(evening.dish) at \(tap.at)")
             }
