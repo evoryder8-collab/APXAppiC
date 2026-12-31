@@ -74,3 +74,11 @@ export function NoTool({ missing, words, onAnyway, onHave }: { missing: Applianc
     </section>
   )
 }
+
+export const BasketIcon = () => (
+  <svg className="basket" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m8 4-3 6m11-6 3 6M3 10h18l-1.6 8.3a2 2 0 0 1-2 1.7H6.6a2 2 0 0 1-2-1.7L3 10Zm6 4v3m6-3v3" /></svg>
+)
+/** A pot with its lid. */
+export const PotIcon = () => (
+  <svg className="basket" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 10.5h14V17a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3v-6.5ZM2.5 13H5m14 0h2.5M4 7.5h16M10.5 5h3" /></svg>
+)

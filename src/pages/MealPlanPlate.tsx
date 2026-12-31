@@ -40,6 +40,7 @@ export function MealPlanPlate() {
   if (!kit || !known || !plan || !meal) return <Waiting desk={desk} />
   return (
     <Plate key={`${day} ${meal} ${language}`} kit={kit} plan={plan} facts={known.facts} wants={known.wants} day={day} meal={meal} onAnswers={onAnswers}
+      prep={!!running && desk.stored.allowed}
       diary={{ find: desk.find, onAdd: (dish, serving) => {
         if (planned?.dish === serving.dish.id) desk.change((now) => remembered(now, { day, meal }, forTonight(serving), known.facts, kit.book))
         return desk.log(dish, day)

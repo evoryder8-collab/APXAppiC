@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
+import { Link } from 'react-router-dom'
 import { goalOf, type PlanFacts } from '../../lib/cookbook/goal'
 import { recommend, tonight } from '../../lib/cookbook/day'
 import { changedDish } from '../../lib/cookbook/plate'
@@ -17,6 +18,8 @@ import { Kitchens } from './Kitchens'
 import type { PlateKit } from './kit'
 import type { Finder } from './MissingFood'
 import { PlatePhoto } from './PlatePhoto'
+import { prepPage } from './prepView'
+import { isPrepMeal, PREP_WORDS } from './prepWords'
 import { Cautions, ReasonLine } from './ReasonLine'
 import { amount, dishTitle, facts as factsLine, partName, simpleLines } from './say'
 import { SimpleSheet } from './SimpleSheet'
@@ -49,6 +52,8 @@ export type PlateProps = {
   diary?: { find: Finder; onAdd: (dish: LoggedDish, serving: OpenedServing) => Promise<string>; onTakeOut: (id: string) => Promise<void>; isLogged: (id: string) => boolean }
   /** The dish of the plan this plate was opened on, and the way to put another one there for this one meal. */
   planned?: { dish: PlannedDish; isTonight: boolean; onChange: (dish: PlannedDish) => void }
+  /** The way to a big pot of the dish on the plate, for days. */
+  prep?: boolean
   /** The way on from here. It gets the stop, which the plan only hears of once the slider has rested. */
   footer?: (stop: Stop) => ReactNode
 }
@@ -56,7 +61,7 @@ export type PlateProps = {
 type Sheet = 'dishes' | 'simple' | 'eater' | 'moods' | 'equipment' | 'advantage' | null
 type Picked = { dish: CookbookDish; because: PlanReason[]; mood?: Mood; seen: string[] }
 
-export function Plate({ kit, plan, facts, wants, day, meal, onAnswers, diary, planned, footer }: PlateProps) {
+export function Plate({ kit, plan, facts, wants, day, meal, onAnswers, diary, planned, prep, footer }: PlateProps) {
   const { book, names, language } = kit, words = PLATE_WORDS[language], simpleWords = SIMPLE_WORDS[language], { answers } = plan
   const [stop, setStop] = useState<Stop>(answers.stop)
   const [eats, setEats] = useState<Eats>('self'), [sheet, setSheet] = useState<Sheet>(null)
@@ -200,6 +205,7 @@ export function Plate({ kit, plan, facts, wants, day, meal, onAnswers, diary, pl
             {simpleWords.change(...(['protein', 'side', 'green'] as const).map((part) => midSentence(partName(simple.parts![part], stop, names))) as [string, string, string])}
           </button>}
           {more.length > 0 && <button type="button" className="quiet-link" aria-haspopup="dialog" onClick={() => setSheet('dishes')}>{words.more(more.length, stop)}<ChevronRightIcon className="link-arrow" /></button>}
+          {prep && isPrepMeal(meal) && <Link className="quiet-link" to={prepPage({ meal, ...(dish && { dish: dish.id }) })}>{PREP_WORDS[language].way}<ChevronRightIcon className="link-arrow" /></Link>}
         </div></>}
       </section>
       <section className="plate-side">

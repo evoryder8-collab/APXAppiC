@@ -9,6 +9,7 @@ import { PLATE_WORDS } from '../components/plan/words'
 import { crossed, daysAhead, forTheShop, isUnknown, listStart, newList, WEEK } from '../lib/cookbook/flow'
 import { eatAlong } from '../lib/cookbook/guest'
 import { addDays } from '../lib/cookbook/numbers'
+import { withBoxes } from '../lib/cookbook/prep'
 import { openPacks, shoppingList } from '../lib/cookbook/shopping'
 import type { MealPlan } from '../lib/cookbook/types'
 
@@ -19,7 +20,7 @@ export function MealPlanShopping() {
 
 function Shopping({ desk, plan }: { desk: PlanDesk; plan: MealPlan }) {
   const { kit, known, language } = desk, { book, names } = kit!, { today, facts } = known!, words = FLOW_WORDS[language], shop = words.shop, plate = PLATE_WORDS[language]
-  const start = listStart(plan, today), last = daysAhead(plan, start).at(-1) ?? start
+  const start = listStart(plan, today), shown = withBoxes(plan, today, facts, book), last = daysAhead(shown, start).at(-1) ?? start // a day with nothing but a box counts too
   const days = Array.from({ length: WEEK }, (_, index) => addDays(start, index)).filter((day) => day <= last)
   const [reach, setReach] = useState<number | null>(null), until = Math.min(reach ?? days.length, days.length)
   const basis = forTheShop(plan, facts, book, start), items = shoppingList(basis, start, until, book).filter(({ food }) => book.foods[food]), buy = items.filter((item) => item.buy > 0), home = items.filter((item) => item.buy <= 0)
@@ -77,7 +78,7 @@ function Shopping({ desk, plan }: { desk: PlanDesk; plan: MealPlan }) {
       </div>
       {atHome.length > 0 && <p className="small">{shop.home(foodList(atHome.map(({ food }) => food), names, words))}</p>}
       {cupboard.length > 0 && <p className="small">{shop.cupboard(foodList(cupboard.map(({ food }) => food), names, words))}</p>}
-      {mealsOfDay(plan, start, desk).map((here) => here.kind === 'usual' && <ReasonLine key={here.meal} topic="habit" text={shop.always(usualSays(here.usual, desk).name)} onOpen={onReason} />)}
+      {mealsOfDay(shown, start, desk).map((here) => here.kind === 'usual' && <ReasonLine key={here.meal} topic="habit" text={shop.always(usualSays(here.usual, desk).name)} onOpen={onReason} />)}
       {page}
     </Room>
   )

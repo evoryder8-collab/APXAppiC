@@ -6,7 +6,7 @@ import { habit } from '../../lib/cookbook/learn'
 import type { GaveWay } from '../../lib/cookbook/limits'
 import { answersOn, sameJSON } from '../../lib/cookbook/mergePlan'
 import { mealItems } from '../../lib/cookbook/serving'
-import type { Cookbook, MealPlan, PlanAnswers, PlanMeal } from '../../lib/cookbook/types'
+import type { Batch, Cookbook, MealPlan, PlanAnswers, PlanMeal } from '../../lib/cookbook/types'
 import { displayFoodName, foodNeedsPrivateMaterialization, isPlannedPrescriptionFood, rankFoods, type ComposerFoodItem, type FoodRecord } from '../../lib/food'
 import { useLanguage } from '../../lib/i18n'
 import { loggedKind, mealBlockIdempotencyKey, mealSlotForBlock } from '../../lib/mealBlocks'
@@ -98,6 +98,8 @@ export function usePlan() {
   }
   /** No meals for this many days, or the end of a break with 0. */
   const takeBreak = (days: number) => rework((plan) => days ? think(book!, 'paused', plan, known!.today, days, known!.facts) : think(book!, 'resumed', plan, known!.today, known!.facts))
+  /** A big pot joins the plan, and with it the shopping list. */
+  const addPot = (batch: Batch) => rework((plan) => think(book!, 'withPot', plan, batch, known!.today, known!.facts))
 
   // The answers and the week they make are saved together. Until then `answering` holds them, and the old dishes are not shown.
   // Another tab may save its own answers meanwhile, so what is saved in the end is what was changed since `seen`.
@@ -147,6 +149,6 @@ export function usePlan() {
   }
   const logItems = async (meal: PlanMeal, name: string, items: ComposerFoodItem[], day: string): Promise<string> =>
     (await food.logMeal({ date: day, slot: mealSlotForBlock(meal), name, items, loggedAs: 'custom', idempotencyKey: mealBlockIdempotencyKey(crypto.randomUUID(), meal) })).id
-  return { owner, birthdate: data.profile?.birthdate, language, kit, known, failed, again: () => setTries(tries + 1), stored: mealPlan, running, usual, gaveWay, begin: changeMealPlan, change, takeBreak, answer, answering, find, rowOf, log, logItems, food }
+  return { owner, birthdate: data.profile?.birthdate, language, kit, known, failed, again: () => setTries(tries + 1), stored: mealPlan, running, usual, gaveWay, begin: changeMealPlan, change, takeBreak, addPot, answer, answering, find, rowOf, log, logItems, food }
 }
 export type PlanDesk = ReturnType<typeof usePlan>

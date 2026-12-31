@@ -110,13 +110,13 @@ button.reason::after { content: ''; position: absolute; inset: -13px 0; }
 .numbers small { font-size: 14px; font-weight: 640; letter-spacing: 0; }
 .numbers div > span { display: block; color: var(--soft); font-size: 12px; line-height: 1.35; }
 .ask { display: block; margin-top: 9px; text-align: center; font-size: 15px; font-weight: 600; }
-.rail { position: relative; height: 46px; margin-top: 5px; border-radius: 23px; background: rgba(0, 0, 0, .42); box-shadow: inset 0 1px 0 rgba(0, 0, 0, .6), inset 0 -1px 0 rgba(255, 255, 255, .1); }
+.rail { --knob: 38px; position: relative; height: calc(var(--knob) + 8px); margin-top: 5px; border-radius: 30px; background: rgba(0, 0, 0, .42); box-shadow: inset 0 1px 0 rgba(0, 0, 0, .6), inset 0 -1px 0 rgba(255, 255, 255, .1); }
 .rail input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: grab; touch-action: pan-y; }
 .rail input:active { cursor: grabbing; }
-.rail-fill { position: absolute; inset: 4px auto 4px 4px; width: calc(38px + (100% - 46px) * var(--at)); border-radius: 19px; background: linear-gradient(90deg, var(--b), var(--a)); box-shadow: 0 0 26px color-mix(in oklab, var(--a) 40%, transparent), inset 0 1px 0 rgba(255, 255, 255, .55); pointer-events: none; }
-.rail-dots { position: absolute; inset: 0 21px; display: flex; align-items: center; justify-content: space-between; pointer-events: none; }
+.rail-fill { position: absolute; inset: 4px auto 4px 4px; width: calc(var(--knob) + (100% - var(--knob) - 8px) * var(--at)); border-radius: 26px; background: linear-gradient(90deg, var(--b), var(--a)); box-shadow: 0 0 26px color-mix(in oklab, var(--a) 40%, transparent), inset 0 1px 0 rgba(255, 255, 255, .55); pointer-events: none; }
+.rail-dots { position: absolute; inset: 0 calc(var(--knob) / 2 + 2px); display: flex; align-items: center; justify-content: space-between; pointer-events: none; }
 .rail-dots i { width: 4px; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, .4); }
-.rail-knob { position: absolute; top: 4px; left: calc(4px + (100% - 46px) * var(--at)); width: 38px; height: 38px; border-radius: 50%; background: linear-gradient(155deg, #fff, #cfd5df); box-shadow: 0 4px 12px rgba(0, 0, 0, .5), inset 0 -1px 0 rgba(0, 0, 0, .2); transition: scale .2s; pointer-events: none; }
+.rail-knob { position: absolute; top: 4px; left: calc(4px + (100% - var(--knob) - 8px) * var(--at)); display: grid; place-items: center; width: var(--knob); height: var(--knob); border-radius: 50%; background: linear-gradient(155deg, #fff, #cfd5df); box-shadow: 0 4px 12px rgba(0, 0, 0, .5), inset 0 -1px 0 rgba(0, 0, 0, .2); transition: scale .2s; pointer-events: none; }
 .rail input:active ~ .rail-knob { scale: 1.12; }
 .rail input:focus-visible ~ .rail-knob { outline: 3px solid #fff; outline-offset: 3px; }
 /* each name stands under its dot */

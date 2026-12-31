@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import { Link } from 'react-router-dom'
 import { aheadOf, daysAhead, forTheShop, listStart, mealsOn, minutesOf, nextMeal, placed, remembered, startsAgain, type Spot } from '../../lib/cookbook/flow'
 import { isMain } from '../../lib/cookbook/limits'
+import { inOrder } from '../../lib/cookbook/numbers'
 import { totals } from '../../lib/cookbook/plate'
 import { forTonight, guestFacts, servePlanned } from '../../lib/cookbook/serving'
 import { openPacks } from '../../lib/cookbook/shopping'
@@ -16,10 +17,12 @@ import { IngredientsSheet } from './IngredientsSheet'
 import { isOver, MealCautions, mealFigures, MealPicture, MealReasons, mealsOfDay, PlanNotes, shownMeal, timeOf, useReason, usualSays } from './Meal'
 import { planMark, savePlanMark } from './planMarks'
 import { PlanSettings } from './PlanSettings'
+import { isWaiting, mineOf, PREP_PAGE, prepMeals, prepPage } from './prepView'
+import { PREP_WORDS } from './prepWords'
 import { ReasonLine } from './ReasonLine'
 import { Room } from './Room'
 import { SwapSheet } from './SwapSheet'
-import { ToolLine } from './Tools'
+import { BasketIcon, PotIcon, ToolLine } from './Tools'
 import { inTheDay, type PlanDesk } from './usePlan'
 import { PLATE_WORDS } from './words'
 
@@ -88,6 +91,7 @@ export function PlanWeek({ desk, plan }: { desk: PlanDesk; plan: MealPlan }) {
             <ChevronRightIcon className="link-arrow" />
           </Link>
         )}
+        <PotRow desk={desk} plan={plan} />
         <ol className="days">
           {days.map((day) => (
             <DayCard key={day} desk={desk} plan={plan} day={day} isOpen={(day === days[0]) !== turned.has(day)} open={open} onTurn={() => turn(day)}
@@ -103,6 +107,20 @@ export function PlanWeek({ desk, plan }: { desk: PlanDesk; plan: MealPlan }) {
       {sheet?.kind === 'cards' && <GuideCards desk={desk} plan={plan} onClose={() => setSheet(null)} onOpen={() => setSheet(null)} />}
       {guide}
     </Room>
+  )
+}
+
+/** The pot that waits to be cooked, or the way to one while no boxes are left. */
+function PotRow({ desk: { kit, known, language, stored }, plan }: { desk: PlanDesk; plan: MealPlan }) {
+  const words = PREP_WORDS[language], flow = FLOW_WORDS[language], { today, facts } = known!, batches = plan.batches ?? []
+  const pot = batches.filter(isWaiting).sort((a, b) => inOrder(a.day, b.day))[0], isFull = batches.some((batch) => mineOf(batch).some(({ gone }) => !gone))
+  if (!pot && (isFull || !stored.allowed || !prepMeals(facts).length)) return null
+  return (
+    <Link to={pot ? prepPage({ batch: pot.id }) : PREP_PAGE} className="shop-row">
+      <PotIcon />
+      <span><b>{pot ? dishName(pot.dish, plan, kit!.names, flow) : words.way}</b><span>{pot ? words.fromOne(words.meals[pot.meal](mineOf(pot).length), dayName(pot.day, today, language, flow)) : words.wayHint}</span></span>
+      <ChevronRightIcon className="link-arrow" />
+    </Link>
   )
 }
 
@@ -261,7 +279,4 @@ function PlannedFoods({ desk, plan, spot, onReason, onClose }: { desk: PlanDesk;
 
 export const Tick = ({ label }: { label: string }) => (
   <svg className="tick" viewBox="0 0 20 20" role="img" aria-label={label || undefined} aria-hidden={!label || undefined}><circle cx="10" cy="10" r="10" fill="#38d39a" /><path d="m5.6 10.3 3 3 5.8-6.2" fill="none" stroke="#06281b" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
-)
-const BasketIcon = () => (
-  <svg className="basket" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="m8 4-3 6m11-6 3 6M3 10h18l-1.6 8.3a2 2 0 0 1-2 1.7H6.6a2 2 0 0 1-2-1.7L3 10Zm6 4v3m6-3v3" /></svg>
 )

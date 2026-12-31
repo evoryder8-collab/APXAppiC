@@ -46,6 +46,7 @@ const MealPlan = lazy(() => import('./pages/MealPlan').then((module) => ({ defau
 const Guide = lazy(() => import('./pages/Guide').then((module) => ({ default: module.Guide })))
 const MealPlanRecipes = lazy(() => import('./pages/MealPlanRecipes').then((module) => ({ default: module.MealPlanRecipes })))
 const MealPlanShopping = lazy(() => import('./pages/MealPlanShopping').then((module) => ({ default: module.MealPlanShopping })))
+const MealPlanPrep = lazy(() => import('./pages/MealPlanPrep').then((module) => ({ default: module.MealPlanPrep })))
 const MealPlanPlate = lazy(() => import('./pages/MealPlanPlate').then((module) => ({ default: module.MealPlanPlate })))
 const CookAlong = lazy(() => import('./components/plan/CookAlong').then((module) => ({ default: module.CookAlong })))
 const WorkoutSection = lazy(() => import('./pages/WorkoutSection').then((module) => ({ default: module.WorkoutSection })))
@@ -116,6 +117,7 @@ function AnimatedRoutes() {
       <Route path="/meal-plan" element={<AccountFeature capability="can_use_nutrition"><Page><FinishedSetup><MealPlan /></FinishedSetup></Page></AccountFeature>} />
       <Route path="/meal-plan/plate" element={<AccountFeature capability="can_use_nutrition"><Page><FinishedSetup><MealPlanPlate /></FinishedSetup></Page></AccountFeature>} />
       <Route path="/meal-plan/shopping" element={<AccountFeature capability="can_use_nutrition"><Page><FinishedSetup><MealPlanShopping /></FinishedSetup></Page></AccountFeature>} />
+      <Route path="/meal-plan/prep" element={<AccountFeature capability="can_use_nutrition"><Page><FinishedSetup><MealPlanPrep /></FinishedSetup></Page></AccountFeature>} />
       <Route path="/meal-plan/cook" element={<AccountFeature capability="can_use_nutrition"><Page><FinishedSetup><CookAlong /></FinishedSetup></Page></AccountFeature>} />
       <Route path="/guide" element={<Page><FinishedSetup><Guide /></FinishedSetup></Page>} />
       <Route path="/meal-plan/recipes" element={<AccountFeature capability="can_use_nutrition"><Page><FinishedSetup><MealPlanRecipes /></FinishedSetup></Page></AccountFeature>} />
