@@ -47,6 +47,10 @@ final class PlanFactsTests: XCTestCase {
         data.settings?.addons["meal_blocks"] = .object(["blocks": .array([
             .object(["id": .string("breakfast"), "enabled": .bool(false)]), .object(["id": .string("dinner"), "enabled": .bool(true), "time": .string("20:15")]),
         ])])
+        // The fixture trains on the weekday of this phone. In Samoa that is the day before the one of the account.
+        var clock = Calendar(identifier: .gregorian)
+        clock.timeZone = data.accountTimeZone
+        for index in data.programDays.indices { data.programDays[index].weekday = (clock.component(.weekday, from: now) + 5) % 7 + 1 }
         let known = try XCTUnwrap(facts(data))
         XCTAssertEqual(known.meals.map(\.meal), ["lunch", "dinner", "snack", "post_workout"], "In the order of the website, or the shares would add up differently")
         XCTAssertEqual(known.meals.first { $0.meal == "dinner" }?.time, "20:15")
