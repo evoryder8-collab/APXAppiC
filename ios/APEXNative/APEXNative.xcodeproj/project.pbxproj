@@ -61,6 +61,7 @@
 		4CD8FF24E2FF508FA465F177 /* WatchCook.swift in Sources */ = {isa = PBXBuildFile; fileRef = A797151164C94C7A1B792CF5 /* WatchCook.swift */; };
 		1A4F0CEDAB20261122000003 /* WatchMealState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A4F0CEDAB20261122000001 /* WatchMealState.swift */; };
 		F93C6EFA3C0C229BF12888B6 /* WatchNextStep.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0719D3F5A8148F5761E0CA70 /* WatchNextStep.swift */; };
+		ED6911D9A820CCD7095FA710 /* CookSign.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8779BBDC7D583CC7B425D68 /* CookSign.swift */; };
 		26ABFFB054B839494FF19677 /* WatchCook.swift in Sources */ = {isa = PBXBuildFile; fileRef = A797151164C94C7A1B792CF5 /* WatchCook.swift */; };
 		1A4F0CEDAB20261122000005 /* WatchMealCompanion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A4F0CEDAB20261122000004 /* WatchMealCompanion.swift */; };
 		B761D87D4F40BB0E27383A07 /* WatchCookCompanion.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06562DEB43B962A5F47E90C6 /* WatchCookCompanion.swift */; };
@@ -133,7 +134,6 @@
 		0D76B1FD6B152D3DC9E8734A /* CookStove.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2EA3227600EAFE933CF7263 /* CookStove.swift */; };
 		F3B38BC87BFB3101021C4C60 /* CookSay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82335E97E1AE30D5F7DA7FDB /* CookSay.swift */; };
 		1C73A1908997B9B2A7D37F7A /* CookSign.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8779BBDC7D583CC7B425D68 /* CookSign.swift */; };
-		ED6911D9A820CCD7095FA710 /* CookSign.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8779BBDC7D583CC7B425D68 /* CookSign.swift */; };
 		CFACF26C7F9BE9709363AEB7 /* CookRun.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60B6B3ECA2F462F364E8D432 /* CookRun.swift */; };
 		0A28FD85086DD65BD1151D77 /* CookSteps.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29C8F73466B6AF053AC8E80B /* CookSteps.swift */; };
 		40012251D23C816F515E5669 /* PlanLimits.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76C74787771867677FAD7ED0 /* PlanLimits.swift */; };
