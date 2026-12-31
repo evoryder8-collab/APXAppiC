@@ -92,6 +92,7 @@ body:has(.plate-room) header .glass { background: rgba(22, 27, 36, .95); border-
 .main-button { min-height: 44px; padding: 0 20px; border: 1px solid rgba(255, 255, 255, .55); border-radius: 22px; background: var(--go); box-shadow: 0 8px 26px color-mix(in oklab, var(--b) 36%, transparent); color: #0d0f13; font-size: 15.5px; font-weight: 660; }
 .main-button.quiet { background: rgba(255, 255, 255, .1); border-color: rgba(255, 255, 255, .2); border-top-color: rgba(255, 255, 255, .42); box-shadow: none; color: #f4f6fa; }
 .main-button:disabled { opacity: .55; }
+.cook-now { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 50px; margin: 10px 0 4px; border-radius: 25px; }
 .quiet-link { display: flex; align-items: center; justify-content: center; gap: 4px; min-height: 44px; padding: 0 10px; color: var(--tint); font-size: 14px; font-weight: 620; text-wrap: balance; }
 .quiet-link.equipment { display: block; margin-inline: auto; }
 .equipment .link-arrow { display: inline; margin-left: 4px; vertical-align: -3px; }

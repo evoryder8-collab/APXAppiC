@@ -4,6 +4,7 @@ import { motion } from 'framer-motion'
 import { AmbientBackground } from './components/AmbientBackground'
 import { needsStartingPoints } from './lib/avatarStartingPoints'
 import { AvatarStartingPoints } from './components/avatar/AvatarStartingPoints'
+import { StoveCall } from './components/plan/StoveCall'
 import { TopBar } from './components/TopBar'
 import { ProfileSwitcher } from './components/ProfileSwitcher'
 import { AccessRecovery } from './components/AccessRecovery'
@@ -318,6 +319,7 @@ function Shell() {
       )}
       {/* Without app access the food store is not there. */}
       {appUnlocked && <Reminders />}
+      {appUnlocked && <StoveCall />}
       <Toasts items={toasts} />
       {appUnlocked && <BoxCall />}
     </PrivateStoreScope>

@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict'
 import test, { beforeEach } from 'node:test'
-import { isSameMeal, readStove, saveStove, saveTold, takeBack, wasTold, type CookingMeal } from '../src/components/plan/cookStove.ts'
-import { cookView, goesOn, isWaiting, lastTap, placeOf } from '../src/components/plan/cookView.ts'
+import { eatenOn, isForgotten, isSameMeal, readStove, saveStove, saveTold, takeBack, wasTold, type CookingMeal } from '../src/components/plan/cookStove.ts'
+import { cookView, goesOn, isWaiting, lastTap, placeOf, timeLeft } from '../src/components/plan/cookView.ts'
+import { COOK_WORDS, silenced } from '../src/components/plan/cookWords.ts'
+import { PLATE_WORDS } from '../src/components/plan/words.ts'
 import { learnMore } from '../src/lib/cookbook/cook.ts'
 import { answer, callNow, openCalls, startClock, type CookRun } from '../src/lib/cookbook/cookRun.ts'
 import { sayCall } from '../src/lib/cookbook/cookSay.ts'
@@ -23,11 +25,12 @@ beforeEach(() => {
 
 test('what is on survives a reload, for this account and for half a day', () => {
   const meal = mealOf('PU072', { run: startClock({}, 1, NOON) })
-  saveStove('me', { cooking: meal, learned: { 'grill no_pink': 2 } })
+  assert.equal(saveStove('me', { cooking: meal, learned: { 'grill no_pink': 2 } }), true)
   assert.deepEqual(readStove('me', NOON + HOUR), { cooking: meal, learned: { 'grill no_pink': 2 } })
   assert.deepEqual(readStove('someone', NOON + HOUR), { cooking: null, learned: {} })
   assert.deepEqual(readStove(undefined), { cooking: null, learned: {} })
   assert.deepEqual(readStove('me', NOON + 13 * HOUR), { cooking: null, learned: { 'grill no_pink': 2 } }, 'nobody is called for yesterday, and what the stove taught stays')
+  assert.ok(isForgotten(meal, NOON + 13 * HOUR) && !isForgotten(meal, NOON + 11 * HOUR), 'also in a tab that stays open')
   saveStove('me', { cooking: null, learned: {} })
   assert.equal(readStove('me', NOON).cooking, null)
   assert.ok(isSameMeal(meal, mealOf('PU072')) && !isSameMeal(meal, mealOf('BR151')) && !isSameMeal(meal, { ...meal, day: '2026-12-15' }))
@@ -42,7 +45,7 @@ test('a broken note, or a browser that keeps nothing, is an empty stove', () => 
   saveTold('me')
   assert.equal(wasTold('me'), true)
   globalThis.localStorage = { getItem() { throw new Error('blocked') }, setItem() { throw new Error('full') } } as unknown as Storage
-  saveStove('me', { cooking: mealOf('PU072'), learned: {} })
+  assert.equal(saveStove('me', { cooking: mealOf('PU072'), learned: {} }), false, 'the page has to say so')
   assert.deepEqual(readStove('me', NOON), { cooking: null, learned: {} })
 })
 
@@ -130,5 +133,23 @@ test('meat from a scan is cooked, looked at and called like the meat it stands i
     const card = view.page.cards.findIndex(({ start }) => start?.look === look), [call] = openCalls(view.page, startClock({}, card, 0))
     assert.equal(call.what.do, said, dish)
     assert.equal(sayCall(call, view.page, view.photos, pot, view.book, view.names).food, 'Village meat', dish)
+  }
+})
+
+test('a clock never shows 0:00 before its time', () => {
+  const said = [600_000, 60_001, 60_000, 59_001, 59_000, 1, 0, -5].map((left) => timeLeft(left, PLATE_WORDS.en))
+  assert.deepEqual(said, [PLATE_WORDS.en.time(10), PLATE_WORDS.en.time(2), PLATE_WORDS.en.time(1), PLATE_WORDS.en.time(1), '0:59', '0:01', '0:00', '0:00'])
+})
+
+test("tomorrow's dinner eaten tonight is in today, and yesterday's stays where it was", () => {
+  assert.deepEqual(['2026-12-13', '2026-12-14', '2026-12-15'].map((day) => eatenOn(day, '2026-12-14')), ['2026-12-13', '2026-12-14', '2026-12-14'])
+})
+
+test('a browser that makes no sound promises no call', () => {
+  for (const language of ['en', 'ro', 'th'] as const) {
+    const own: CookbookWords = read(`names/${language}`), { cook } = silenced(own, language)
+    for (const word of ['leave', 'again'] as const) assert.equal(cook[word], COOK_WORDS[language].silent[word])
+    assert.match(cook.again, /\{n\}/)
+    assert.equal(cook.call_turn, own.cook.call_turn)
   }
 })

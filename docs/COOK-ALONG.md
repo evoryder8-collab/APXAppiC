@@ -22,6 +22,7 @@ Everything is cut before anything that can burn is started. Salad comes before r
 - No answer after a minute: ring once more, and the words change to what saves the food ("Turn the heat down first").
 - A clock is stored as its end time, so it survives a closed app, a restart and a dead battery.
 - Answering in one place clears the call everywhere: page, lock screen, Watch.
+- One tap too many is better than a call nobody hears. A late answer to a call that is answered already changes nothing.
 - "Still pale" is remembered for this stove and kind of food and offered next time. Never shorter than the recipe for meat, fish and egg.
 
 ## What the iPhone allows
@@ -31,7 +32,12 @@ Everything is cut before anything that can burn is started. Salad comes before r
 - iOS 17 to 25, where alarms are refused, and when iOS has no room for one more: a notification with both answers, the photo and how the food should look. On silent it only vibrates. The page says so once.
 - A yes to the notifications of the stove is no yes to reminders. Those still ask for themselves.
 - A Live Activity shows the running clocks, the soonest first, three at most. When the first one calls, iOS draws it again by itself with the two answers on it. It can do that once while the app sleeps, so the next change waits for a tap.
-- An ordinary notification appears on the Watch only while the phone is locked or its screen is off. With the phone open on the counter the Watch app itself has to tap the wrist.
+- The notifications of iOS 17 to 25 are `.timeSensitive`. To pass a Focus they also need the entitlement
+  `com.apple.developer.usernotifications.time-sensitive`, and that needs a new signing profile. Until then the hint on the page names the Focus.
+- An ordinary notification appears on the Watch only while the phone is locked or its screen is off, and never when the phone is dead. So the Watch
+  app plans its own for every call it knows, whatever the phone does. It takes a call away as soon as the two hear each other.
+- The Watch app can ask for its permission only while it is open. It asks the first time it is opened with something on the stove.
+- A tapped call opens the cooking page over whatever sheet is open (`openStovePage`).
 - The screen stays on while cooking (`isIdleTimerDisabled`, as in the workout player).
 - To check on real devices: the buttons of a forwarded alarm on the Watch, double tap as an answer, the new drawing of a locked screen at the second of the call.
 
@@ -44,6 +50,9 @@ Everything is cut before anything that can burn is started. Salad comes before r
 - On a card: `heat`, then `bubbles`, `stay` or `leave`, then the button `tap_<place>` (`tap_bubbles` where the clock starts with the bubbles). With no calls there is no button, and `look_<look>` says when it is time to go on. At the end `drains`, or `over` (in the oven `over_oven`).
 - A call: `call_<do>`, `look_<look>` (`turn_look` for a turn), then `yes_<do>` and `no_<do>`. "Not yet" adds `more` minutes (`again`). After a minute without an answer `late_<do>`. `next` has one answer.
 - `oven_on` without minutes means the oven is hot already: `oven_change`. `uncooked` must be shown: after a swap no step cooks that food.
+- A food counts as cooked only once a step whose action `cooks` has had it. Marinating or cutting raw chicken is not enough.
+- A food from a scan or the search that stands in for a raw one takes over its `state`, `kind` and `tags` (`bookOf`, `standingIn`), so it is
+  cooked, looked at and called like it. In the place of a ready or dry food nobody can know whether it is raw.
 - What "not yet" taught goes in as `learned` and comes out of `learnMore`.
 - `cookPage` takes its steps from `stepsFor`, like every page. `pot` is a planned dish with everything that is cooked at once.
 
@@ -72,14 +81,21 @@ rings again at its old time, at once if that has passed, and what "Not yet" taug
 One dish at a time: before a second one takes the stove, the page asks whether the clocks of the first may stop.
 A stove nobody touched for twelve hours is forgotten. It is kept per account, on this device only.
 
-**On the website** the same lives in this browser. A closed tab calls nobody, and the page says so once.
+An answer from a locked phone is written down under its owner before anything else looks at it.
+
+**On the website** the same lives in this browser (`useStove.ts`). `StoveCall` stands beside every page of the site, so the call shows and
+rings wherever the person is, each minute until somebody answers. The bell is the one of the iPhone (`cookBell.ts`). A browser is silent
+until somebody has tapped, so "It's in the pan" opens it. Where that fails, no word on the page promises a call. A closed tab calls nobody,
+and the page says so once. A tap on a clock answers its call early. "Undo" stands there for one minute. Two open tabs both ring, and one
+answer makes both quiet.
 
 ## Where it opens
 
 - The dish page: "Cook it now" above the steps, for every dish with steps, also before the dish is in a day.
 - The next-step card on the Simple page: while something is on the stove it is the cooking card (what, how long, the call with its two
   answers), and a tap leads back to the page. That goes before every other next step.
+- With nothing on a clock the cooking card stands above the next step instead of taking its place.
 - Own recipes have no steps, so they have no button.
 
-"Let's eat" logs the meal through the same way as the dish page, with the person's own share of the pot. If it is logged already, it only
-says that everything is off. The guide has the pages `cook_along`, `stove_calls` and `stove_learns`.
+"Let's eat" logs the meal through the same way as the dish page, with the person's own share of the pot. A meal of a later day that is eaten
+now counts for today. If it is logged already, it only says that everything is off. The page stays at its end after that. The guide has the pages `cook_along`, `stove_calls` and `stove_learns`.

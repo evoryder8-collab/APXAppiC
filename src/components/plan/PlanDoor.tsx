@@ -11,6 +11,7 @@ import { DOOR } from './doorWords'
 import { planMark, savePlanMark } from './planMarks'
 import './door.css'
 
+const StoveTime = lazy(() => import('./StoveAway').then((module) => ({ default: module.StoveTime })))
 const PlanNow = lazy(() => import('./PlanNow').then((module) => ({ default: module.PlanNow })))
 
 /** The door to the meal plan on the Simple page and under Nutrition, and once a plan runs its next meal. Without a daily target,
@@ -21,7 +22,7 @@ export function PlanDoor({ goal, place }: { goal: { kcal: number; protein_g: num
   if (!owner || !goal || isGrowing(data.profile!.birthdate, new Date()) || !clientPolicyForAccount(appAccess, coachContext).can_use_nutrition) return null
   const say = (value: number) => new Intl.NumberFormat(language === 'en' ? 'en-GB' : language).format(Math.round(value)), [warm, deep] = words.light
   const row = <Link to="/meal-plan" className="plan-row" data-no-translate lang={language}><b>{words.plan}</b><ChevronRightIcon className="door-more" /></Link>
-  const { cooking } = readStove(owner), stove = cooking && <Link to={COOK_PAGE} className="plan-row" data-no-translate lang={language}><b>{words.onNow(cooking.name)}</b><ChevronRightIcon className="door-more" /></Link>
+  const { cooking } = readStove(owner), stove = cooking && <Link to={COOK_PAGE} className="plan-row" data-no-translate lang={language}><b>{words.onNow(cooking.name)}</b><ErrorBoundary fallback={null}><Suspense fallback={null}><StoveTime owner={owner} /></Suspense></ErrorBoundary><ChevronRightIcon className="door-more" /></Link>
   if (mealPlan.plan || mealPlan.needsNewerApp || mealPlan.isBroken) {
     return <>{stove}<ErrorBoundary fallback={row}><Suspense fallback={<div className="plan-door plan-door-waits" />}><PlanNow boxes={place === 'simple'} /></Suspense></ErrorBoundary></>
   }

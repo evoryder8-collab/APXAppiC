@@ -12,3 +12,5 @@ Four real recordings in `ios/APEXNative/APEX/Resources/MomentSounds`. All are CC
 Each one was only cut, faded out and set to the same loudness: the loudest 0.4 seconds are at -16 LUFS on a small speaker that plays nothing below about 400 Hz. A gong was tried for the rank and lost 18 dB on such a speaker.
 
 They play in the `.ambient` category. The silent switch counts, and other apps' music goes on. While the coach is talking a moment stays silent.
+
+`week.m4a` is also the bell of a call while someone cooks, on the iPhone and on the website ([COOK-ALONG.md](COOK-ALONG.md)). The website bundles this same file.
