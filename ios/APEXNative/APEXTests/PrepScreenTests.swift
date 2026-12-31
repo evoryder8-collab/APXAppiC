@@ -149,6 +149,9 @@ final class PrepScreenTests: XCTestCase {
         XCTAssertEqual(next?.mine.count, 6)
         XCTAssertEqual(next?.isWaiting, true)
         XCTAssertNotEqual(next?.id, last.id)
+        plan.answers.kitchens = ["thai"]
+        let elsewhere = await PrepModel(plan, facts, book, cooking, today: today, meal: "dinner").again(last)
+        XCTAssertEqual(elsewhere?.dish, chili, "a dish somebody asks for may come from any kitchen")
         plan.answers.leaveOut = ["milk"]
         let not = await PrepModel(plan, facts, book, cooking, today: today, meal: "dinner").again(last)
         XCTAssertNil(not, "nobody gets the milk they left out since")

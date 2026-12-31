@@ -466,7 +466,19 @@ enum APEXDebugFixture {
             let tonight = PlanTable(week, facts, book).serve(dish, today, "dinner").chosen()
             week.days[today]?["dinner"] = tonight
         }
-        try? await session.changeMealPlan { _ in week }
+        // Launch with `-fitr-ui-test-boxes 2` for six dinners cooked two days ago, with one eaten on each evening since.
+        let days = UserDefaults.standard.integer(forKey: "fitr-ui-test-boxes")
+        if days > 0, let dish = book.findDish("TX136"), let cooking = Cooking.shared {
+            let day = APEXDateMath.adding(days: -days, to: today)
+            let pot = MealPrep.batch("pot", MealPrep.pot(dish, "dinner", 6, week, facts, book, cooking), "dinner", on: day, count: 6)
+            week = MealPrep.cooked(MealPlanFlow.withPot(week, pot, today: day, facts, book), pot.id, today: day, facts, book)
+            for ago in 0..<days {
+                week = MealPrep.ate(week, .init(batch: pot.id, id: "me-\(ago + 1)"), on: APEXDateMath.adding(days: ago, to: day), as: "dinner")
+            }
+            week = MealPlanFlow.tended(week, today: today, facts, book).plan
+        }
+        // Started again as the same person, the pot and its boxes are still there.
+        try? await session.changeMealPlan { $0?.batches?.isEmpty == false ? $0 : week }
     }
 
     /// Habits that each earn a hint: "water" is 330 ml typed on three days, "meal-time" a breakfast around 08:30 that is

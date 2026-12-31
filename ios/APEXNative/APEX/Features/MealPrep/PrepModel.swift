@@ -60,8 +60,9 @@ struct PrepRoom: Sendable {
                 PlanDay.recommend(plan, day, meal, mood: mood, seen: seen, facts, MealPrep.forBoxes(meal, count, plan, facts, near), boxes: count).pick?.planned.dish
             }.first
         }
-        // The dish of the last pot may hold what the person leaves out by now.
-        let table = PlanTable(plan, facts, near)
+        // The whole book: the plate this was opened from may stand in a kitchen of one evening. And the dish of the last pot may
+        // hold what the person leaves out by now.
+        let table = PlanTable(plan, facts, book)
         guard let dish = id.flatMap(table.dish), PlanEater.mayEat(dish, plan.answers, hidden: table.hidden, book), MealPrep.suitsBoxes(dish, book) else { return nil }
         let (most, why) = MealPrep.stopsAt(dish, meal, plan, facts, book)
         guard most >= 2 else { return nil }

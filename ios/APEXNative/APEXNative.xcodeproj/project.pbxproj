@@ -565,6 +565,7 @@
 		9FF4538C25652592E9D5C0E4 /* MealPlanUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E729E9002A587E1DE80EEBCE /* MealPlanUITests.swift */; };
 		0425C72D256B6980373C0DCD /* PlanDoorUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F620FF69C49D4D485FD340F /* PlanDoorUITests.swift */; };
 		B8D93F94658406272A5545C7 /* CookAlongUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D35F81710E8568D324DB239 /* CookAlongUITests.swift */; };
+		B957007D543A7CAFFB04886C /* MealPrepUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13B568E46D6F69D3FB406C40 /* MealPrepUITests.swift */; };
 		0A99314D3E84D8DB16B3D119 /* WidgetUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 690F0B77B33D84C4CAA2B273 /* WidgetUITests.swift */; };
 		4C6915593483F83120703A9E /* BigMomentUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5F10F78752161A0C060178E /* BigMomentUITests.swift */; };
 		58F85BE91B1D1DB42696EA97 /* StepOrdersUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 963C6F8C8D92B2F3DCC47AF1 /* StepOrdersUITests.swift */; };
@@ -1196,6 +1197,7 @@
 		E729E9002A587E1DE80EEBCE /* MealPlanUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealPlanUITests.swift; sourceTree = "<group>"; };
 		4F620FF69C49D4D485FD340F /* PlanDoorUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanDoorUITests.swift; sourceTree = "<group>"; };
 		1D35F81710E8568D324DB239 /* CookAlongUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookAlongUITests.swift; sourceTree = "<group>"; };
+		13B568E46D6F69D3FB406C40 /* MealPrepUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealPrepUITests.swift; sourceTree = "<group>"; };
 		690F0B77B33D84C4CAA2B273 /* WidgetUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetUITests.swift; sourceTree = "<group>"; };
 		F5F10F78752161A0C060178E /* BigMomentUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BigMomentUITests.swift; sourceTree = "<group>"; };
 		963C6F8C8D92B2F3DCC47AF1 /* StepOrdersUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StepOrdersUITests.swift; sourceTree = "<group>"; };
@@ -1398,6 +1400,7 @@
 				E729E9002A587E1DE80EEBCE /* MealPlanUITests.swift */,
 				4F620FF69C49D4D485FD340F /* PlanDoorUITests.swift */,
 				1D35F81710E8568D324DB239 /* CookAlongUITests.swift */,
+				13B568E46D6F69D3FB406C40 /* MealPrepUITests.swift */,
 				690F0B77B33D84C4CAA2B273 /* WidgetUITests.swift */,
 				F5F10F78752161A0C060178E /* BigMomentUITests.swift */,
 				963C6F8C8D92B2F3DCC47AF1 /* StepOrdersUITests.swift */,
@@ -2876,6 +2879,7 @@
 				9FF4538C25652592E9D5C0E4 /* MealPlanUITests.swift in Sources */,
 				0425C72D256B6980373C0DCD /* PlanDoorUITests.swift in Sources */,
 				B8D93F94658406272A5545C7 /* CookAlongUITests.swift in Sources */,
+				B957007D543A7CAFFB04886C /* MealPrepUITests.swift in Sources */,
 				0A99314D3E84D8DB16B3D119 /* WidgetUITests.swift in Sources */,
 				4C6915593483F83120703A9E /* BigMomentUITests.swift in Sources */,
 				58F85BE91B1D1DB42696EA97 /* StepOrdersUITests.swift in Sources */,
