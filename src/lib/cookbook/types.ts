@@ -207,7 +207,7 @@ export type SimpleBook = {
 }
 export type SimplePart = {
   foods: [food: string, grams: number][]; steps: CookbookStep[]; work: number; wait: number; head: number
-  shown?: boolean; raw?: boolean; box?: { freezes?: boolean; why?: string }
+  look?: string; raw?: boolean; box?: { freezes?: boolean; why?: string }
 }
 export type SimpleStyle = {
   foods: [food: string, grams: number][]; salt: number; prep?: CookbookStep[]; rub?: string[]; dress?: string[]

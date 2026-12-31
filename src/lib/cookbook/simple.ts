@@ -55,10 +55,10 @@ export function simpleDish(id: string, book: Book): CookbookDish | undefined {
   const needs = [...new Set(all.flatMap(([action]) => book.actions[action].needs ?? []))].sort() as Appliance[]
   // Chicken, rice and salad was photographed for every kitchen, every other mix once, without a seasoning.
   const isPhotographed = protein === 'chicken' && side === 'rice' && green === 'salad' && kitchen !== 'plain' && style.foods.every(([food]) => grams.has(food))
-  const photo = isPhotographed ? `simple-${kitchen}` : parts.every((part) => part.shown) ? `simple-${protein}-${side}-${green}` : undefined
+  const photo = isPhotographed ? `simple-${kitchen}` : ['simple', ...[protein, side, green].map((name, index) => parts[index].look ?? name)].join('-')
   return {
     id, kitchen: kitchen === 'plain' ? 'mixed' : kitchen, stop, score: Math.round(100 * 2 ** (-effort / 40)), work, wait, serves: stop ? 2 : 1, meal: 'dinner', foods,
-    contains: ALLERGENS.filter((each) => tags.has(each)), needs, steps: all, ...(photo && { photo }), ...(has('alcohol') && { alcohol: true }),
+    contains: ALLERGENS.filter((each) => tags.has(each)), needs, steps: all, photo, ...(has('alcohol') && { alcohol: true }),
     ...(!has('meat', 'beef', 'pork', 'fish', 'crustacean', 'mollusc') && { diet: has('milk', 'egg', 'honey') || foods.some(([food]) => book.foods[food].animal) ? 'vegetarian' : 'vegan' }),
     ...(all.filter(([action]) => action === 'roast').length === 1 && { airFryer: true }), // one tray for two fits into one basket
   }

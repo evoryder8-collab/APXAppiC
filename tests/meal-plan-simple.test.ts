@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { simpleParts, simplePlate, tonight } from '../src/lib/cookbook/day.ts'
 import { mayEat } from '../src/lib/cookbook/eater.ts'
@@ -101,14 +101,14 @@ test('an id nobody can read is no dish, and an older cookbook leaves the meal al
   assert.deepEqual(tended(plan, today, facts(), { ...book, simple: undefined }).plan.days[today].dinner, planned)
 })
 
-test('a photo shows what is on the plate, and only 95 of them are needed', () => {
-  const photos = new Set(plates.flatMap(({ photo }) => photo ?? []))
-  assert.equal(photos.size, 4 * 4 * 4 + 31)
+test('a photo shows what is on the plate, and 183 of them are enough', () => {
+  const photos = new Set(plates.map(({ photo }) => photo))
+  assert.equal(photos.size, 4 * 4 * 4 + 88 + 31)
+  for (const photo of photos) assert.ok(existsSync(new URL(`../public/meal-photos/${photo}.avif`, import.meta.url)), photo)
   for (const { id, photo, foods: own } of plates) {
-    const { protein, side, green, kitchen, stop } = simpleChoice(id)!, isWhole = [simple.proteins[protein], simple.sides[side], simple.greens[green]].every((ways) => ways[stop].shown)
-    if (!isWhole) assert.equal(photo, undefined, id)
-    else if (photo === `simple-${kitchen}`) assert.deepEqual([[protein, side, green], simple.kitchens[kitchen].foods.filter(([food]) => !own.some(([each]) => each === food))], [['chicken', 'rice', 'salad'], []], id)
-    else assert.equal(photo, `simple-${protein}-${side}-${green}`, id)
+    const { protein, side, green, kitchen, stop } = simpleChoice(id)!, looks = [[simple.proteins, protein], [simple.sides, side], [simple.greens, green]].map(([ways, name]) => (ways as typeof simple.sides)[name as string][stop].look ?? name)
+    if (photo === `simple-${kitchen}`) assert.deepEqual([[protein, side, green], simple.kitchens[kitchen].foods.filter(([food]) => !own.some(([each]) => each === food))], [['chicken', 'rice', 'salad'], []], id)
+    else assert.equal(photo, ['simple', ...looks].join('-'), id)
   }
 })
 

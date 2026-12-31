@@ -69,7 +69,7 @@ enum SimplePlate {
         let effort = Double(work) + Double(wait - work) / 5 + Double(parts.reduce(cuts) { $0 + $1.head }) // docs/MEAL-PLAN.md: what one plate asks of a cook
         // Chicken, rice and salad was photographed for every kitchen, every other mix once, without a seasoning.
         let isPhotographed = [choice.protein, choice.side, choice.green] == ["chicken", "rice", "salad"] && choice.kitchen != "plain" && style.foods.allSatisfy { isOn($0.food) }
-        let photo = isPhotographed ? "simple-\(choice.kitchen)" : parts.allSatisfy { $0.shown == true } ? ["simple", choice.protein, choice.side, choice.green].joined(separator: "-") : nil
+        let photo = isPhotographed ? "simple-\(choice.kitchen)" : (["simple"] + zip(parts, [choice.protein, choice.side, choice.green]).map { $0.look ?? $1 }).joined(separator: "-")
         let isAnimal = !tags.isDisjoint(with: ["milk", "egg", "honey"]) || foods.contains { book.foods[$0.food]?.animal == true }
         return Cookbook.Dish(
             id: id, kitchen: choice.kitchen == "plain" ? "mixed" : choice.kitchen, stop: stop, score: Int((100 * pow(2, -effort / 40)).rounded()),
