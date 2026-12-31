@@ -506,6 +506,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const [planRecord, setPlanRecord] = useState(() => isLocalMode ? loadPlanRecord(LOCAL_USER) : NO_PLAN)
   const [isPlanHeard, setIsPlanHeard] = useState(false)
   const planSync = useRef({ running: false, again: false })
+  const planRetry = useRef({ timer: 0, tries: 0 })
   const [online, setOnline] = useState(navigator.onLine)
   const [hydrationRetry, setHydrationRetry] = useState(0)
   const [toasts, setToasts] = useState<Array<{ id: number; message: string; kind: 'error' | 'ok' }>>([])
@@ -1173,7 +1174,13 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         // Only a merge needs the cookbook, so not even its loader is part of the first download.
         planServer(client), async () => (await import('../lib/cookbook/load')).loadCookbook())
     } catch {
-      /* What waits stays on this device and goes out with the next sync. */
+      /* What waits stays on this device and goes out with the next sync. Whoever has not seen their plan yet looks at an empty
+         page, and one lost answer must not leave it empty. */
+      if (scopeRef.current === scope && !loadPlanRecord(scope).isKnown) {
+        window.clearTimeout(planRetry.current.timer)
+        const tries = planRetry.current.tries + 1
+        planRetry.current = { tries, timer: window.setTimeout(() => void syncMealPlan(), syncBackoffDelayMs(tries)) }
+      }
     } finally {
       const { again } = planSync.current
       planSync.current = { running: false, again: false }

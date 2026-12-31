@@ -62,6 +62,18 @@ describe('the way into the meal plan, the week and its pages', () => {
     await page.context().close()
   })
 
+  it('opens the week by itself when the server was away for a while', async () => {
+    const { backend } = planBackend(plannedWeek()), answer = backend.answer.bind(backend)
+    // The library asks four times within seven seconds and then gives up. The browser itself never was offline.
+    let lost = 0
+    backend.answer = (route) => route.request().url().includes('/meal_plans') && route.request().method() === 'GET' && lost++ < 4 ? route.abort() : answer(route)
+    const page = await open(backend, '/meal-plan')
+    await page.getByRole('heading', { name: words.notYet }).waitFor()
+    await page.getByRole('heading', { name: words.week }).waitFor()
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
   it('makes no plan for the five groups, and keeps the answer nowhere', async () => {
     const { backend, saved } = planBackend(null), page = await open(backend, '/meal-plan'), sent: string[] = []
     page.on('request', (request) => sent.push(`${request.url()} ${request.postData() ?? ''}`))
