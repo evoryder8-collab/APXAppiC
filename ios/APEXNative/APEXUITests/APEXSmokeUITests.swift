@@ -4007,7 +4007,8 @@ final class APEXSmokeUITests: XCTestCase {
         let search = app.searchFields.firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 4))
         search.tap()
-        search.typeText("Walking")
+        // With the keyboard gone the search bar covers no row of a small phone.
+        search.typeText("Walking\n")
         let walk = app.buttons["movement-picker-item-walk"]
         XCTAssertTrue(walk.waitForExistence(timeout: 4))
         walk.tap()

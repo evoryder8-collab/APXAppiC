@@ -34,7 +34,8 @@ final class StepOrdersUITests: XCTestCase {
     private func makeShortcut(_ action: String) {
         shortcuts.terminate()
         shortcuts.launch()
-        shortcuts.buttons["Create Shortcut"].tap()
+        // "Create Shortcut" until iOS 26, "New Shortcut" since iOS 27.
+        shortcuts.buttons.matching(NSPredicate(format: "label IN {'Create Shortcut', 'New Shortcut'}")).firstMatch.tap()
         let search = shortcuts.searchFields["Search Actions"]
         XCTAssertTrue(search.waitForExistence(timeout: 10))
         search.tap()

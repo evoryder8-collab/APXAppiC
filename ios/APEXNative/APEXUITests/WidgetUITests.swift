@@ -205,6 +205,7 @@ final class WidgetUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["next-card-words"].firstMatch.waitForExistence(timeout: 15))
         sleep(2)
         app.terminate()
+        turnToTheWidgets()
         // The button of the person before is still there until iOS has drawn the new one. Their glass is a sign of it.
         XCTAssertTrue(springboard.staticTexts["1.50\u{00A0}L"].firstMatch.waitForNonExistence(timeout: 20))
         XCTAssertTrue(yes.waitForExistence(timeout: 15))
@@ -218,11 +219,17 @@ final class WidgetUITests: XCTestCase {
         app.launch()
         sleep(3)
         app.terminate()
+        turnToTheWidgets()
         XCTAssertTrue(glass.waitForExistence(timeout: 15))
         glass.tap()
         XCTAssertTrue(springboard.staticTexts["Open FITR MAX"].firstMatch.waitForExistence(timeout: 30))
         XCTAssertTrue(glass.waitForNonExistence(timeout: 15))
         capture("home-signed-out")
+    }
+
+    /// When an app ends, iOS 27 shows the page with its icon, and the widgets have pushed that to the next page.
+    private func turnToTheWidgets() {
+        if !springboard.buttons["+ 250\u{00A0}ml"].firstMatch.waitForExistence(timeout: 5) { springboard.swipeRight() }
     }
 
     private func add(page: Int) {
