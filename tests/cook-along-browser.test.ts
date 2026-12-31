@@ -15,21 +15,34 @@ import { startWebsite, TODAY, type Backend, type Website } from './fixtures/webs
 const JERK = 'PU072', FEIJOADA = 'BR151', KEY = `fitrmax.cook-along.cooking.${ME}`
 const words = COOK_WORDS.en, names = read('names/en'), { cook, dishes } = names, plate = PLATE_WORDS.en
 const potOf = (dish: string): PlannedDish => ({ dish, foods: book.dishes.find(({ id }) => id === dish)!.foods, way: 'tailored' })
-const withDinner = (dish: string): MealPlan => {
+const withDinner = (dish: string, day = TODAY): MealPlan => {
   const plan = plannedWeek({ appliances: [...APPLIANCES] })
-  return { ...plan, days: { ...plan.days, [TODAY]: { ...plan.days[TODAY], dinner: potOf(dish) } } }
+  return { ...plan, days: { ...plan.days, [day]: { ...plan.days[day], dinner: potOf(dish) } } }
 }
 const cooking = (dish: string, run: CookingMeal['run'], touched: number): Record<string, string> => ({ [KEY.replace('.cooking.', '.told.')]: 'true', [KEY]: JSON.stringify({
   day: TODAY, meal: 'dinner', name: dishes[dish], pot: potOf(dish), plates: 1, appliances: [...APPLIANCES], others: {}, logged: null, learned: {}, run, touched,
 } satisfies CookingMeal) })
+
+declare const rung: number[]
+/** The browser of this test plays no such file, so it only writes down when the bell would be heard. */
+const listen = (isAble: boolean) => {
+  const heard: number[] = Object.assign(window, { rung: [] }).rung
+  HTMLMediaElement.prototype.pause = () => {}
+  HTMLMediaElement.prototype.play = async function () {
+    if (!isAble) throw new DOMException('no', 'NotAllowedError')
+    if (!this.muted) heard.push(Date.now())
+  }
+}
 
 describe('cooking along', () => {
   let site: Website
   before(async () => { site = await startWebsite() })
   after(() => site.close())
 
-  const open = async (backend: Backend, hash = '/meal-plan', options: { language?: string; storage?: Record<string, string> } = {}) => {
+  const open = async (backend: Backend, hash = '/meal-plan', { isAble = true, ...options }: { language?: string; storage?: Record<string, string>; isAble?: boolean } = {}) => {
     const page = await site.open(backend, { email, hash, ...options }), errors: string[] = []
+    await page.addInitScript(listen, isAble)
+    await page.evaluate(listen, isAble)
     page.setDefaultTimeout(20_000)
     page.on('pageerror', (error) => errors.push(error.message))
     const card = (at: number) => page.locator(`#cook-${at}`), bar = page.locator('.cook-bar')
@@ -73,6 +86,7 @@ describe('cooking along', () => {
     await page.pass(20)
     await page.bar.getByRole('heading', { name: cook.call_next }).waitFor()
     assert.match(await page.title(), new RegExp(cook.call_next))
+    assert.equal(await page.evaluate(() => rung.length), 1, 'the taps before made no sound')
     assert.equal(await page.bar.getByRole('button').count(), 1)
     await page.press(cook.yes_next)
     await page.isAt(6)
@@ -140,7 +154,7 @@ describe('cooking along', () => {
     await page.isAt(2)
     await page.evaluate(() => { location.hash = '/meal-plan' })
     await page.cookDinner(JERK)
-    await page.bar.getByText(dishes[FEIJOADA], { exact: true }).waitFor()
+    assert.ok((await page.bar.getByRole('button', { name: dishes[FEIJOADA], exact: true }).boundingBox())!.height >= 44)
 
     await page.press(cook.tap_stand)
     const asks = page.getByRole('dialog')
@@ -185,6 +199,113 @@ describe('cooking along', () => {
     assert.equal(await undo.count(), 0)
     await page.press(cook.yes_turn)
     await page.bar.getByText(cook.yes_turn, { exact: true }).waitFor()
+    await page.pass(1)
+    await undo.waitFor({ state: 'detached' })
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
+  const NOON = Date.parse('2026-12-14T10:00:00Z'), onGrill = () => cooking(JERK, { 6: { from: NOON, shift: 0, answered: [] } }, NOON)
+
+  it('calls on every page of the site, each minute until somebody answers', async () => {
+    const page = await open(planBackend(withDinner(JERK)).backend, '/', { storage: onGrill() }), away = page.locator('.stove-away')
+    await page.locator('.plan-row-time').getByText(/^1[12] min$/).waitFor()
+    assert.equal(await away.count(), 0)
+    await page.stopTime()
+    await page.pass(12)
+    await away.getByRole('alert').getByRole('heading', { name: cook.call_turn }).waitFor()
+    await page.locator('.plan-row-time').getByText(cook.call_turn, { exact: true }).waitFor()
+    assert.match(await page.title(), new RegExp(cook.call_turn))
+    assert.equal(await page.evaluate(() => rung.length), 1)
+    await page.pass(1)
+    await page.waitForFunction(() => rung.length === 2)
+    for (const width of [320, 1280]) {
+      await page.setViewportSize({ width, height: 700 })
+      const found = await away.evaluate((box) => {
+        const { left, right, bottom } = box.getBoundingClientRect(), all = [...box.querySelectorAll<HTMLElement>('button, h2, p')]
+        return { isIn: left >= 0 && right <= innerWidth && bottom <= innerHeight, low: all.filter((each) => each.matches('.main-button') && each.offsetHeight < 56).length, cut: all.filter((each) => each.scrollWidth > each.clientWidth + 1).length }
+      })
+      assert.deepEqual(found, { isIn: true, low: 0, cut: 0 }, `${width}`)
+    }
+    await page.evaluate(() => { location.hash = '/guide' })
+    await page.locator('.plan-row-time').waitFor({ state: 'detached' })
+    await away.getByRole('button', { name: cook.yes_turn, exact: true }).click()
+    await away.waitFor({ state: 'detached' })
+    assert.doesNotMatch(await page.title(), new RegExp(cook.call_turn))
+    assert.deepEqual(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).run[6].answered, KEY), [0])
+    await page.pass(14)
+    await away.getByRole('heading', { name: cook.call_check }).waitFor()
+    await away.getByRole('button', { name: dishes[JERK], exact: true }).click()
+    await page.getByRole('heading', { level: 1, name: dishes[JERK] }).waitFor()
+    await page.bar.getByRole('heading', { name: cook.call_check }).waitFor()
+    assert.equal(await page.locator('.cook-bar').count(), 1, 'one bar, the one of the page')
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
+  it('takes an answer before the call comes', async () => {
+    const page = await open(planBackend(withDinner(JERK)).backend, '/meal-plan/cook', { storage: onGrill() }), row = page.bar.locator('.cook-row')
+    await row.click()
+    await page.bar.getByRole('heading', { name: cook.call_turn }).waitFor()
+    assert.equal(await page.getByRole('alert').count(), 0, 'nobody is called, somebody looks')
+    await page.bar.getByRole('button', { name: FLOW_WORDS.en.back, exact: true }).click()
+    await row.click()
+    await page.bar.getByRole('button', { name: cook.yes_turn, exact: true }).click()
+    await row.getByText(cook.call_check, { exact: true }).waitFor()
+    assert.deepEqual(await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).run[6].answered, KEY), [0])
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
+  it("writes tomorrow's dinner into today when it is eaten today", async () => {
+    const { backend } = planBackend(withDinner(JERK, '2026-12-15')), page = await open(backend)
+    await page.locator('.day-card').nth(1).getByRole('button').first().click()
+    await page.locator('.day-card').nth(1).locator('.day-meals').getByRole('button', { name: dishes[JERK] }).first().click()
+    await page.getByRole('button', { name: plate.ingredients, exact: true }).click()
+    await page.getByRole('link', { name: cook.now, exact: true }).click()
+    await page.press(cook.eat_off)
+    await page.getByRole('heading', { name: words.enjoy }).waitFor()
+    assert.deepEqual(logged(backend).map(({ body }) => (body as { p_meal: { local_date: string } }).p_meal.local_date), [TODAY])
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
+  it('leads from the eaten dish to the one that is still on, and a keyboard stays with the call', async () => {
+    const page = await open(planBackend(withDinner(JERK)).backend, '/meal-plan', { storage: cooking(FEIJOADA, { 4: { from: NOON, shift: 0, answered: [] } }, NOON) })
+    await page.cookDinner(JERK)
+    await page.press(cook.eat_off)
+    await page.getByRole('heading', { name: words.enjoy }).waitFor()
+    await page.bar.locator('.cook-row').first().click()
+    await page.waitForFunction(() => document.activeElement?.className === 'cook-bar')
+    await page.bar.getByRole('button', { name: dishes[FEIJOADA], exact: true }).click()
+    await page.getByRole('heading', { level: 1, name: dishes[FEIJOADA] }).waitFor()
+    await page.locator('.cook-card').first().waitFor()
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
+  it('promises no call in a browser without sound, and says when it cannot remember', async () => {
+    const page = await open(planBackend(withDinner(JERK)).backend, '/meal-plan', { isAble: false })
+    await page.cookDinner(JERK)
+    await page.getByText(words.onlyOpen).waitFor()
+    await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('full', 'QuotaExceededError') } })
+    await page.press(cook.tap_stand)
+    await page.getByText(words.silent.leave, { exact: true }).first().waitFor()
+    assert.equal(await page.getByText(cook.leave, { exact: true }).count(), 0)
+    assert.equal(await page.getByText(words.onlyOpen).count(), 0)
+    await page.bar.getByText(words.notKept, { exact: true }).waitFor()
+    assert.equal(await page.bar.locator('.cook-row').count(), 1, 'it still cooks')
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
+  it('lets go of a stove nobody has touched for half a day, also in an open tab', async () => {
+    const page = await open(planBackend(withDinner(JERK)).backend, '/meal-plan/cook', { storage: onGrill() })
+    await page.bar.locator('.cook-row').waitFor()
+    await page.stopTime()
+    await page.pass(12 * 60)
+    await page.getByRole('heading', { name: FLOW_WORDS.en.week }).waitFor()
+    assert.equal(await page.locator('.cook-bar').count(), 0)
     assert.deepEqual(page.errors, [])
     await page.context().close()
   })

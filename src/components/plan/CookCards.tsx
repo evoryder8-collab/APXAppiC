@@ -6,7 +6,7 @@ import { measure } from '../../lib/cookbook/plate'
 import { midSentence } from '../../lib/cookbook/reasons'
 import type { PlannedDish } from '../../lib/cookbook/types'
 import type { IntroLanguage } from '../../lib/introLanguage'
-import { isWaiting, tapWord, type CookView } from './cookView'
+import { isWaiting, tapWord, timeLeft, type CookView } from './cookView'
 import type { CookPageWords } from './cookWords'
 import { kitchenAmount } from './dayWords'
 import { amount } from './say'
@@ -20,10 +20,6 @@ const isPlate = (photo: string) => photo.startsWith('meal-photos/') && !photo.in
 
 /** What every part of the page reads. */
 export type CookScreen = CookView & { run: CookRun; now: number; pot: PlannedDish; language: IntroLanguage; words: CookPageWords; plate: PlateWords }
-
-/** "12 min", and the seconds of the last minute. */
-export const timeLeft = (left: number, plate: PlateWords): string =>
-  left > 60_000 ? plate.time(Math.ceil(left / 60_000)) : `0:${String(Math.max(0, Math.ceil(left / 1000)) % 60).padStart(2, '0')}`
 
 const titleOf = ({ action, minutes }: CookPart, { names }: Pick<CookView, 'names'>): string =>
   action === 'oven_on' && !minutes ? names.cook.oven_change : names.actions[action] ?? action
@@ -54,7 +50,7 @@ export function CookMap({ screen, here, onGo }: { screen: CookScreen; here: numb
           const title = titleOf(parts[0], screen), photo = photos[card].card[0], open = run[card] && openCalls(page, run).find((each) => each.card === card)
           if (!open) return isDone(screen, card, here) ? step(card, title, photo, <Tick />, 'done', plate.done) : step(card, title, photo, card + 1, undefined)
           const left = open.at - now
-          return step(card, title, photo, left > 0 ? `${left > 60_000 ? Math.ceil(left / 60_000) : '<1'}′` : '!', left > 0 ? 'hot' : 'calls', left > 0 ? timeLeft(left, plate) : names.cook[`call_${open.what.do}`], Math.min(1, (now - open.from) / (open.at - open.from)))
+          return step(card, title, photo, left > 0 ? `${left > 59_000 ? Math.ceil(left / 60_000) : '<1'}′` : '!', left > 0 ? 'hot' : 'calls', left > 0 ? timeLeft(left, plate) : names.cook[`call_${open.what.do}`], Math.min(1, (now - open.from) / (open.at - open.from)))
         })}
         {step(cards.length, names.cook.eat, dish.photo && `meal-photos/${dish.photo}`, dish.photo ? '' : cards.length + 1, undefined)}
       </ol>

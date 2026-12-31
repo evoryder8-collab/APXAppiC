@@ -40,11 +40,13 @@ const key = (what: 'cooking' | 'learned' | 'told', owner: string) => `fitrmax.co
 const read = (what: 'cooking' | 'learned' | 'told', owner: string): unknown => {
   try { return JSON.parse(localStorage.getItem(key(what, owner)) ?? 'null') } catch { return null }
 }
-const write = (what: 'cooking' | 'learned' | 'told', owner: string, value: unknown) => {
+/** False when this browser keeps nothing, or has no room left. */
+const write = (what: 'cooking' | 'learned' | 'told', owner: string, value: unknown): boolean => {
   try {
     if (value === null) localStorage.removeItem(key(what, owner))
     else localStorage.setItem(key(what, owner), JSON.stringify(value))
-  } catch { /* The page itself still knows what is on, it only does not survive a reload. */ }
+    return true
+  } catch { return false }
 }
 
 const isMeal = (value: unknown): value is CookingMeal => {
@@ -52,15 +54,21 @@ const isMeal = (value: unknown): value is CookingMeal => {
   return typeof pot?.dish === 'string' && Array.isArray(pot.foods) && Array.isArray(appliances) && !!run && typeof touched === 'number'
 }
 
+export const isForgotten = ({ touched }: Pick<CookingMeal, 'touched'>, now: number): boolean => now - touched > FORGOTTEN
+
+/** A meal of a later day that is eaten now counts for today, as on the iPhone. */
+export const eatenOn = (day: string, today: string): string => day < today ? day : today
+
 export function readStove(owner: string | undefined, now = Date.now()): Stove {
   if (!owner) return { cooking: null, learned: {} }
   const cooking = read('cooking', owner)
-  return { cooking: isMeal(cooking) && now - cooking.touched <= FORGOTTEN ? cooking : null, learned: read('learned', owner) as Learned | null ?? {} }
+  return { cooking: isMeal(cooking) && !isForgotten(cooking, now) ? cooking : null, learned: read('learned', owner) as Learned | null ?? {} }
 }
 
-export function saveStove(owner: string, { cooking, learned }: Stove) {
-  write('cooking', owner, cooking)
+/** False when a reload would not know it any more. The page itself still does. */
+export function saveStove(owner: string, { cooking, learned }: Stove): boolean {
   write('learned', owner, learned)
+  return write('cooking', owner, cooking)
 }
 
 /** The last tap was a mistake. Only one goes back, and the very first one had taken the stove. */

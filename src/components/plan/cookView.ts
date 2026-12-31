@@ -5,6 +5,7 @@ import { bookOf, type Cooking } from '../../lib/cookbook/cookSteps.ts'
 import { inKitchen } from '../../lib/cookbook/tools.ts'
 import type { Cookbook, CookbookDish, CookbookWords } from '../../lib/cookbook/types.ts'
 import type { CookingMeal } from './cookStove.ts'
+import type { PlateWords } from './words.ts'
 
 /** Everything the page shows of one dish, worked out again from what was stored. */
 export type CookView = { dish: CookbookDish; book: Cookbook; names: CookbookWords; page: CookPage; photos: CardPhotos[] }
@@ -60,6 +61,10 @@ export function goesOn(page: CookPage, old: CookRun, run: CookRun, here: number)
 
 /** The word on the button that starts this clock. */
 export const tapWord = ({ bubbles, place }: CookStart): string => bubbles ? 'tap_bubbles' : `tap_${place}`
+
+/** "12 min", and the seconds of the last minute. */
+export const timeLeft = (left: number, plate: Pick<PlateWords, 'time'>): string =>
+  left > 59_000 ? plate.time(Math.ceil(left / 60_000)) : `0:${String(Math.max(0, Math.ceil(left / 1000))).padStart(2, '0')}`
 
 /** What was tapped between two runs: at which card, and the word on that button. */
 export function lastTap(page: CookPage, old: CookRun, run: CookRun): { card: number; word: string } | null {

@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
-import { learnMore, tapsOf } from '../../lib/cookbook/cook'
-import { answer, callNow, LATE, openCalls, startClock, type CookRun, type OpenCall } from '../../lib/cookbook/cookRun'
+import { tapsOf } from '../../lib/cookbook/cook'
+import { LATE, type CookRun, type OpenCall } from '../../lib/cookbook/cookRun'
 import { remembered } from '../../lib/cookbook/flow'
 import { loadCooking } from '../../lib/cookbook/load'
-import { CookBar } from './CookBar'
+import { CookBar, land } from './CookBar'
 import { CookMap, cookPhoto, CookStep, type CookScreen } from './CookCards'
-import { COOK_PAGE, isSameMeal, readStove, saveStove, saveTold, takeBack, wasTold, type CookAsked, type CookingMeal, type CookMeal, type Stove } from './cookStove'
+import { COOK_PAGE, eatenOn, isSameMeal, saveTold, wasTold, type CookAsked, type CookingMeal, type CookMeal } from './cookStove'
 import { cookView, goesOn, lastTap, placeOf, type CookView } from './cookView'
-import { COOK_WORDS } from './cookWords'
+import { COOK_WORDS, silenced } from './cookWords'
 import { FLOW_WORDS } from './flowWords'
 import type { PlateKit } from './kit'
 import { useReason } from './Meal'
@@ -18,6 +18,7 @@ import { ReasonLine } from './ReasonLine'
 import { PageTop, Room, Waiting } from './Room'
 import { stayAway } from './Tools'
 import { inTheDay, usePlan, type PlanDesk } from './usePlan'
+import { useBell, useCalls, useStove } from './useStove'
 import { PLATE_WORDS } from './words'
 import './cook.css'
 
@@ -38,15 +39,14 @@ export function CookAlong() {
 }
 
 function Kitchen({ desk, kit, tables, owner }: { desk: PlanDesk; kit: PlateKit; tables: Tables; owner: string }) {
-  const { language, food, running, known } = desk, words = COOK_WORDS[language], plate = PLATE_WORDS[language], flow = FLOW_WORDS[language], navigate = useNavigate()
+  const { language, food, running, known } = desk, words = COOK_WORDS[language], plate = PLATE_WORDS[language], navigate = useNavigate()
   const state = useLocation().state as CookAsked | null, [kept, keep] = useState<CookMeal | null>(null), asked = state?.owner === owner ? state.meal : kept
-  const stove = useStove(owner), { cooking, learned } = stove
+  const stove = useStove(owner), { cooking, learned, now } = stove, isSilent = useBell()
   const shown = useMemo((): CookingMeal | null => cooking && (!asked || isSameMeal(cooking, asked)) ? cooking : asked && { ...asked, learned, run: {}, touched: 0 }, [cooking, asked, learned])
   const view = useView(shown, kit, tables), isOther = !!cooking && cooking !== shown, other = useView(isOther ? cooking : null, kit, tables), on = isOther ? other : view
-  const calls = cooking && on ? openCalls(on.page, cooking.run) : [], isOn = calls.length > 0
-  // The tap may be newer than the last look at the clock.
-  const now = Math.max(useNow(isOn), cooking?.touched ?? 0), call = cooking && on ? callNow(on.page, cooking.run, now) : undefined
-  useAwake(isOn)
+  const { calls, call } = useCalls(stove, on), isOn = calls.length > 0
+  // The call on the other pages has to be here before the connection is gone.
+  useEffect(() => { void import('./StoveAway').catch(() => {}) }, [])
 
   const [here, follow] = useHere(view?.page.cards.length ?? 0), [guide, onReason] = useReason()
   const [asking, setAsking] = useState<number | null>(null), [isTold] = useState(() => wasTold(owner))
@@ -58,26 +58,27 @@ function Kitchen({ desk, kit, tables, owner }: { desk: PlanDesk; kit: PlateKit; 
   useLayoutEffect(() => {
     if (view && Object.keys(shown!.run).length) follow(placeOf(view.page, shown!.run), 'back')
     else window.scrollTo({ top: 0, behavior: 'instant' })
-  }, [view?.dish.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [view?.dish.id, eaten]) // eslint-disable-line react-hooks/exhaustive-deps
 
   function reply(due: OpenCall, isDone: boolean) {
     const run = stove.answer(on!.page, due, isDone)
     if (!isOther && !eaten) goOn(run)
+    else land()
   }
   function undo() {
     // After the very first tap nothing is on any more, and the page still shows this dish.
-    if (!isOther) keep(cooking)
+    keep(cooking)
     stove.undo()
     left.current = null
-    if (!isOther && !eaten) follow(cooking!.before!.run[tapped!.card] ? null : tapped!.card, 'gently')
+    follow(cooking!.before!.run[tapped!.card] ? null : tapped!.card, 'gently')
   }
-  const toStove = () => { keep(null); navigate(COOK_PAGE) }
-  const tapped = cooking?.before && on ? lastTap(on.page, cooking.before.run, cooking.run) : null
-  const screenOf = (of: CookView, { run, pot }: CookingMeal): CookScreen => ({ ...of, run, pot, now, language, words, plate })
+  const toStove = () => { keep(null); setEaten(null); navigate(COOK_PAGE) }
+  // Later the button would only be a danger to a clock that is right.
+  const tapped = cooking?.before && view && !isOther && !eaten && now - cooking.touched < LATE ? lastTap(view.page, cooking.before.run, cooking.run) : null
+  const screenOf = (of: CookView, { run, pot }: CookingMeal): CookScreen => ({ ...of, names: isSilent ? silenced(of.names, language) : of.names, run, pot, now, language, words, plate })
   const bar = (idle?: ReactNode) => cooking && on ? (
-    <CookBar screen={screenOf(on, cooking)} calls={calls} call={call} dish={isOther || eaten ? cooking.name : undefined} idle={idle}
-      tapped={tapped && { ...tapped, isFresh: now - cooking.touched < LATE, undo: flow.undo }} onReason={onReason} onUndo={undo}
-      onAnswer={reply} onGo={(card) => isOther ? toStove() : follow(card)} />
+    <CookBar screen={screenOf(on, cooking)} calls={calls} call={call} dish={isOther || eaten ? cooking.name : undefined} idle={idle} note={stove.isKept ? undefined : words.notKept}
+      undo={tapped && { ...tapped, onUndo: undo, onReason }} onAnswer={reply} onDish={toStove} />
   ) : idle ? <section className="cook-bar" aria-label={words.stove}>{idle}</section> : null
 
   if (eaten) return <Eaten desk={desk} eaten={eaten} onReason={onReason} footer={isOn ? bar() : undefined}>{guide}</Eaten>
@@ -98,11 +99,11 @@ function Kitchen({ desk, kit, tables, owner }: { desk: PlanDesk; kit: PlateKit; 
   const eat = async () => {
     setBusy(true)
     setFailed(false)
-    const { logged, day, meal, pot } = shown, wasIn = !!logged && !!inTheDay(food, day, logged)
+    const { logged, day, meal, pot } = shown, today = known ? eatenOn(day, known.today) : day, wasIn = !!logged && !!inTheDay(food, today, logged)
     try {
       if (logged && !wasIn) {
         if (known && running?.days[day]?.[meal]?.dish === pot.dish) desk.change((plan) => remembered(plan, { day, meal }, pot, known.facts, kit.book))
-        await desk.log(logged, day)
+        await desk.log(logged, today)
       }
       const sum = (what: 'kcal_100' | 'protein_100') => Math.round((logged?.foods ?? []).reduce((all, { row, grams }) => all + (row[what] ?? 0) * grams / 100, 0))
       // What was learned on the way counts from the next time on, so the difference is what this evening taught.
@@ -121,7 +122,7 @@ function Kitchen({ desk, kit, tables, owner }: { desk: PlanDesk; kit: PlateKit; 
       <CookStep key={card} screen={screen} card={card} here={here} isCalm={card === firstHands}
         onStart={() => isOther && isOn ? setAsking(card) : start(card)}
         extra={<>
-          {card === firstClock && !isTold && <ReasonLine topic="stove_calls" text={words.onlyOpen} onOpen={onReason} />}
+          {card === firstClock && !isTold && !isSilent && <ReasonLine topic="stove_calls" text={words.onlyOpen} onOpen={onReason} />}
           {clock && shown.learned[clock.key] > 0 && <ReasonLine topic="stove_learns" text={cook.learned} onOpen={onReason} />}
         </>} />
     )
@@ -182,65 +183,6 @@ function Eaten({ desk, eaten: { view: { dish }, line, more }, footer, onReason, 
 const useView = (meal: CookingMeal | null, kit: PlateKit, tables: Tables): CookView | null => {
   const { pot, appliances, others, learned } = meal ?? {}
   return useMemo(() => pot ? cookView({ pot, appliances: appliances!, others: others!, learned: learned! }, kit, tables) : null, [pot, appliances, others, learned, kit, tables])
-}
-
-/** What is on at this person's stove. Another tab of this browser hears of every tap. */
-function useStove(owner: string) {
-  const [stove, setStove] = useState(() => readStove(owner))
-  useEffect(() => {
-    const hear = ({ key }: StorageEvent) => { if (!key || key.startsWith('fitrmax.cook-along.')) setStove(readStove(owner)) }
-    window.addEventListener('storage', hear)
-    return () => window.removeEventListener('storage', hear)
-  }, [owner])
-  const keep = (next: Stove) => { setStove(next); saveStove(owner, next) }
-  return {
-    ...stove,
-    /** "It's in the pan". The first tap of a dish takes the stove. */
-    start(meal: CookingMeal, card: number): CookRun {
-      const now = Date.now(), run = startClock(meal.run, card, now)
-      if (run !== meal.run) keep({ ...stove, cooking: { ...meal, run, touched: now, before: { run: meal.run, learned: stove.learned } } })
-      return run
-    },
-    answer(page: CookView['page'], { card, call }: OpenCall, isDone: boolean): CookRun {
-      const { cooking, learned } = stove, now = Date.now(), run = answer(page, cooking!.run, { card, call }, isDone, now)
-      if (run !== cooking!.run) keep({ cooking: { ...cooking!, run, touched: now, before: { run: cooking!.run, learned } }, learned: isDone ? learned : learnMore(learned, page.cards[card].start!) })
-      return run
-    },
-    undo: () => keep(takeBack(stove, Date.now())),
-    finish: () => keep({ ...stove, cooking: null }),
-  }
-}
-
-/** The time, looked at every second while something is on. */
-function useNow(isOn: boolean): number {
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    if (!isOn) return
-    const look = () => setNow(Date.now()), timer = window.setInterval(look, 1000)
-    look()
-    document.addEventListener('visibilitychange', look)
-    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', look) }
-  }, [isOn])
-  return now
-}
-
-/** The screen stays on while a clock runs. The browser lets go of it whenever the tab goes away. */
-function useAwake(isOn: boolean) {
-  useEffect(() => {
-    if (!isOn) return
-    let lock: WakeLockSentinel | undefined, active = true
-    const hold = async () => {
-      if (document.hidden) return
-      try {
-        const next = await navigator.wakeLock?.request('screen')
-        if (active) lock = next
-        else await next?.release()
-      } catch { /* An older browser, or a phone that saves its battery. The page still calls while its screen is on. */ }
-    }
-    void hold()
-    document.addEventListener('visibilitychange', hold)
-    return () => { active = false; document.removeEventListener('visibilitychange', hold); void lock?.release().catch(() => {}) }
-  }, [isOn])
 }
 
 /** The card in front of the eyes, and the way to another one. */
