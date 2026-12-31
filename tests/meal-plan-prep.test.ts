@@ -2,12 +2,13 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import type { Cooking } from '../src/lib/cookbook/cookSteps.ts'
-import { answered, tended, withPot } from '../src/lib/cookbook/flow.ts'
+import { answered, listStart, minutesOf, tended, withPot } from '../src/lib/cookbook/flow.ts'
 import type { PlanFacts } from '../src/lib/cookbook/goal.ts'
 import { brokenWeek } from '../src/lib/cookbook/limits.ts'
-import { mergePlan } from '../src/lib/cookbook/mergePlan.ts'
+import { mergePlan, sameJSON } from '../src/lib/cookbook/mergePlan.ts'
 import { addDays, daysBetween } from '../src/lib/cookbook/numbers.ts'
-import { ate, batchOf, cooked, evening, keeps, moved, next, notFor, pot, potMinutes, prepDays, putBack, state, withBoxes, type PrepMeal } from '../src/lib/cookbook/prep.ts'
+import { changePlan, NO_PLAN } from '../src/lib/cookbook/planStore.ts'
+import { ate, batchOf, cooked, eatenOn, evening, keeps, moved, next, notFor, pot, potMinutes, prepDays, putBack, state, withBoxes, type PrepMeal } from '../src/lib/cookbook/prep.ts'
 import { shoppingList } from '../src/lib/cookbook/shopping.ts'
 import type { Cookbook, MealPlan } from '../src/lib/cookbook/types.ts'
 import { dayOf, mealsOf, newPlan } from '../tools/cookbook/people.mjs'
@@ -67,6 +68,68 @@ test('a box with something the person leaves out by now is never offered, and th
   assert.equal(next(answered(strict, { leaveOut: [] }, all.today, all.facts, book), on(1), book)?.box.id, 'me-1')
 })
 
+/** A week with a pot that waits. */
+function waits(dish: string, meal: PrepMeal, count: number, day = sunday, plan = tended(start(), sunday, facts(), book).plan): MealPlan {
+  return withPot(plan, batchOf('pot', pot(find(dish), meal, count, { plan, facts: facts(), book }, cooking), meal, day, count), sunday, facts(), book)
+}
+
+test('a pot with something the person leaves out by now is not bought or cooked, whichever device they said it on', () => {
+  const plan = waits('IT20', 'lunch', 5, on(1)), milk = (list: MealPlan) => shoppingList(list, sunday, 7, book).filter(({ food }) => book.foods[food].tags.includes('milk'))
+  assert.ok(milk(plan).length > 0)
+  const isClean = (now: MealPlan, name: string) => {
+    assert.deepEqual([now.batches, milk(now)], [[], []], name)
+    for (let i = 0; i < 7; i++) assert.ok(now.days[on(i)].lunch, `${name}: lunch on day ${i}`)
+    assert.deepEqual(tended(now, sunday, facts(), book).plan, now, `${name}: a second look changes nothing`)
+  }
+  const mine = answered(plan, { leaveOut: ['milk'] }, sunday, facts(), book)
+  isClean(mine, 'here')
+  isClean(tended({ ...plan, answers: { ...plan.answers, leaveOut: ['milk'] } }, sunday, facts(), book).plan, 'an older app sent only the answer')
+
+  const theirs = { ...plan, batches: plan.batches!.map((batch) => ({ ...batch, day: on(2) })) }, done = cooked(plan, 'pot', sunday, facts(), book)
+  for (const [one, other] of [[mine, theirs], [theirs, mine]]) {
+    const merged = mergePlan(plan, one, other, book), clean = tended(merged, sunday, facts(), book).plan
+    assert.equal(merged.batches!.length, 1, 'the other device moved the pot, so the merge has it again')
+    isClean(clean, 'after the merge')
+    assert.ok(sameJSON(mergePlan(merged, clean, merged, book), clean) && sameJSON(mergePlan(merged, merged, clean, book), clean), 'and it does not come back')
+  }
+  for (const merged of [mergePlan(plan, mine, done, book), mergePlan(plan, done, mine, book)]) {
+    const now = tended(merged, sunday, facts(), book).plan
+    assert.deepEqual([now.batches![0].boxes.length, prepDays(now, sunday, facts(), book)], [5, []], 'cooked on the other device: the boxes are there and are not offered')
+  }
+})
+
+test('the list always holds the foods of the pot that waits', () => {
+  const week = tended(start(), sunday, facts(), book).plan, need = (plan: MealPlan, from: string) => new Map(shoppingList(plan, from, 7, book).map((item) => [item.food, item.need]))
+  const ticked: MealPlan = { ...week, bought: { [sunday]: Object.keys(book.foods) } }, plan = waits('GB168', 'dinner', 4, on(2), ticked), keys = (all: MealPlan) => Object.values(all.batches![0].portions).flat().map(([food]) => book.foods[food].buyAs ?? food)
+  assert.deepEqual(plan.bought[sunday].filter((food) => keys(plan).includes(food)), [], 'crossed off before the pot was planned')
+  assert.deepEqual([listStart(waits('GB168', 'dinner', 4, on(7), ticked), on(1)), listStart(plan, on(1))], [sunday, sunday])
+  const made = plan.batches![0], late = withPot(ticked, { ...made, day: on(8) }, on(4), facts(), book)
+  assert.deepEqual([late.bought, listStart(late, on(4))], [{}, on(4)], 'a pot after the end of the list')
+
+  const empty = { ...waits('GB168', 'dinner', 4), days: {} }
+  for (let i = 0; i <= 7; i++) assert.deepEqual(need(empty, on(i)), need(empty, sunday), `not cooked for ${i} days`)
+  assert.equal(need(cooked(empty, 'pot', sunday, facts(), book), on(1)).size, 0, 'cooked, so nothing more to buy')
+})
+
+test('the count is true when a dinner box is eaten for lunch, or only marked the day after', () => {
+  const plan = stands('GB168', 'dinner', 3, start({ guests: [guest] })), ref = { batch: 'GB168-dinner', id: 'me-1' }, gone = (now: MealPlan) => now.batches![0].boxes.filter(({ gone }) => gone).map(({ id }) => id)
+  assert.deepEqual(gone(ate(plan, ref, { day: on(1), meal: 'lunch' })), ['me-1'], 'the other one still has their box')
+  // One box of the guest is left for good. It must not keep the batch in the plan for ever.
+  const all = [1, 2, 3].reduce((now, at) => ate(now, { ...ref, id: `me-${at}` }, { day: on(at), meal: at === 1 ? 'lunch' : 'dinner' }), plan)
+  const kept = (today: string) => changePlan({ ...NO_PLAN, row: { id: 'p', revision: 1, plan: all } }, (now) => ({ ...now! }), today).unsent!.plan.batches!.length
+  assert.deepEqual([gone(all).length, kept(on(30)), kept(on(40))], [5, 1, 0])
+
+  const afternoon = facts({ now: '16:00' }), day = eatenOn(plan.batches![0], on(1), afternoon), marked = ate(plan, ref, { day, meal: 'dinner' })
+  assert.deepEqual([day, prepDays(marked, on(1), afternoon, book).map(({ day, box }) => `${day} ${box.id}`)], [sunday, [`${on(1)} me-2`, `${on(2)} me-3`]], 'tonight still has its box')
+})
+
+test('the day a pot is cooked counts the minutes of the whole pot', () => {
+  const plan = waits('GB168', 'dinner', 5), on = withBoxes(plan, sunday, facts(), book), whole = pot(find('GB168'), 'dinner', 5, { plan, facts: facts(), book }, cooking).dish.work
+  const minutes = (day: string, all = on, ...tables: [Cooking?]) => minutesOf(all.days[day].dinner!, all, book, ...tables), ready = withBoxes(cooked(plan, 'pot', sunday, facts(), book), sunday, facts(), book)
+  assert.ok(whole > find('GB168').work)
+  assert.deepEqual([minutes(sunday, on, cooking), minutes(sunday), minutes(addDays(sunday, 1), on, cooking), minutes(sunday, ready, cooking)], [whole, find('GB168').work, 2, 2])
+})
+
 test('eaten and taken back leaves the plan as it was, with the box of the guest', () => {
   const plan = stands('GB168', 'dinner', 3, start({ guests: [guest] })), ref = { batch: 'GB168-dinner', id: 'me-1' }, after = ate(plan, ref, { day: sunday, meal: 'dinner' })
   assert.deepEqual(after.batches![0].boxes.filter(({ gone }) => gone).map(({ id }) => id), ['me-1', 'g1-1'])
@@ -84,9 +147,9 @@ test('two phones: what one ate and the other moved are both true', () => {
 
 test('the whole pot is bought once, on the day it is cooked', () => {
   const made = pot(find('GB168'), 'dinner', 4, { plan: start({ guests: [guest] }), facts: facts(), book }, cooking), plan = { ...start({ guests: [guest] }), batches: [batchOf('b', made, 'dinner', on(1), 4)] }
-  const need = (from: string, days: number) => Object.fromEntries(shoppingList(withBoxes(plan, sunday, facts(), book), from, days, book).map(({ food, need }) => [food, need]))
+  const need = (from: string, days: number, now = plan) => Object.fromEntries(shoppingList(withBoxes(now, sunday, facts(), book), from, days, book).map(({ food, need }) => [food, need]))
   for (const [food, grams] of made.foods) if (food !== 'salt') assert.ok(Math.abs(need(sunday, 7)[food] - grams) <= 5, `${food}: ${need(sunday, 7)[food]} for ${grams}`)
-  assert.deepEqual(need(on(2), 5), {}, 'nothing more on the days that only take a box')
+  assert.deepEqual(need(on(2), 5, cooked(plan, 'b', on(1), facts(), book)), {}, 'nothing more on the days that only take a box')
 })
 
 test('a big pot takes longer to cut and no longer to simmer', () => {

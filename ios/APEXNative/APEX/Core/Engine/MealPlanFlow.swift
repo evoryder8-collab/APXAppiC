@@ -31,8 +31,11 @@ enum MealPlanFlow {
     /// Brings the plan up to today: the next days when few are left, new grams when the target or lunch was another one, and
     /// nothing the person leaves out by now. Twice in a row changes nothing more. A break ends on its own day, not earlier.
     static func tended(_ before: MealPlan, today: String, _ facts: PlanFacts, _ book: Cookbook) -> Tended {
-        let plan = MealPrep.tidied(before, today: today)
-        let ahead = daysAhead(plan, today: today), start = fillsFrom(plan, today: today, facts, book)
+        let all = MealPrep.tidied(before, today: today), plan = MealPrep.withoutWrongPots(all, book)
+        // Where a pot stood until now the days are empty, which is no break: its boxes count once more.
+        var stood = all
+        if plan != all { (stood.answers.diet, stood.answers.leaveOut) = (.everything, []) }
+        let ahead = daysAhead(plan, today: today), start = fillsFrom(stood, today: today, facts, book)
         let left = ahead.last.map { PlanNumbers.daysBetween(today, $0) } ?? 0, goesOn = left < daysInFront
         let count = goesOn ? max(1, week - PlanNumbers.daysBetween(today, start)) : PlanNumbers.daysBetween(start, ahead.last ?? start) + 1
         let settled = settled(plan, from: start, days: count, today: today, facts, book), next = settled.plan
@@ -53,10 +56,12 @@ enum MealPlanFlow {
 
     /// Whether these days are empty only because each of their meals has a box, was eaten or is always the same.
     private static func isBoxed(_ plan: MealPlan, from: String, before: String, _ facts: PlanFacts, _ book: Cookbook) -> Bool {
-        guard plan.batches?.isEmpty == false else { return false }
-        var known = facts
-        known.now = nil
-        let all = MealPrep.withBoxes(plan, from: from, known, book), usual = MealPrep.besideBoxes(plan, facts.eaten)
+        guard var batches = plan.batches, !batches.isEmpty else { return false }
+        // A pot nobody cooked on its day holds no meals any more, but the days it was for are still empty.
+        for i in batches.indices { for k in batches[i].boxes.indices where batches[i].boxes[k].place == "pot" { batches[i].boxes[k].place = "freezer" } }
+        var stood = plan, known = facts
+        (stood.batches, known.now) = (batches, nil)
+        let all = MealPrep.withBoxes(stood, from: from, known, book), usual = MealPrep.besideBoxes(plan, facts.eaten)
         return (0..<max(0, PlanNumbers.daysBetween(from, before))).map { PlanNumbers.addDays(from, $0) }.allSatisfy { day in
             facts.enabled.allSatisfy { meal in
                 all.days[day]?[meal] != nil || facts.eaten.contains { $0.day == day && $0.meal == meal } || PlanLearn.habit(usual, meal) != nil
@@ -89,7 +94,7 @@ enum MealPlanFlow {
     private static func refilled(
         _ plan: MealPlan, _ next: MealPlan, today: String, _ facts: PlanFacts, _ book: Cookbook, isStricter: Bool = false
     ) -> PlanWeek.Filled {
-        var next = next
+        var next = MealPrep.withoutWrongPots(next, book)
         let kept = PlanWeek.clearPlan(plan, from: today)
         for (spot, planned) in toCome(plan, today: today, facts)
         where isUnknown(planned, plan, book) ? isStricter : kept.days[spot.day]?[spot.meal] == nil {
@@ -109,9 +114,22 @@ enum MealPlanFlow {
         return answered(before, merged.answers, today: today, facts, book)
     }
 
+    /// What is crossed off was bought before this pot was planned, so its foods are open again. A pot after the end of the running
+    /// list needs a new one.
+    private static func list(for batch: MealPlan.Batch, _ plan: MealPlan, today: String, _ book: Cookbook) -> [String: [String]] {
+        let list = listStart(plan, today: today)
+        if PlanNumbers.daysBetween(list, batch.day) >= week { return newList(plan, today: today).bought }
+        let foods = Set(batch.portions.values.joined().map { book.foods[$0.food]?.buyAs ?? $0.food })
+        let left = (plan.bought[list] ?? []).filter { !foods.contains($0) }
+        var bought = plan.bought
+        bought[list] = left.isEmpty ? nil : left
+        return bought
+    }
+
     /// A big pot joins the plan. The other meals stay, unless a limit of the week breaks next to the boxes.
     static func withPot(_ plan: MealPlan, _ batch: MealPlan.Batch, today: String, _ facts: PlanFacts, _ book: Cookbook) -> MealPlan {
         var next = plan
+        next.bought = list(for: batch, plan, today: today, book)
         next.batches = (plan.batches ?? []) + [batch]
         let stays = tended(next, today: today, facts, book)
         if stays.gaveWay.isEmpty { return stays.plan }
@@ -203,9 +221,13 @@ enum MealPlanFlow {
         PlanGoal.inTime(facts).map(\.meal).filter { plan.days[day]?[$0] != nil }.map { Spot(day: day, meal: $0) }
     }
 
-    /// Hands-on minutes of one meal with the tools at home. Nil for a recipe of the person, whose minutes nobody knows.
+    /// Hands-on minutes of one meal with the tools at home. A box is only warmed, but the meal of the day its pot is cooked on takes
+    /// the whole pot. Nil for a recipe of the person, whose minutes nobody knows.
     static func minutes(_ planned: MealPlan.Dish, _ plan: MealPlan, _ book: Cookbook) -> Int? {
-        planned.from != nil ? 2 : PlanTools.cooked(planned.dish, plan, book)?.work
+        guard planned.from != nil else { return PlanTools.cooked(planned.dish, plan, book)?.work }
+        guard let at = planned.box.flatMap({ MealPrep.find($0, in: plan) }), at.batch.isWaiting,
+              plan.days[at.batch.day]?.values.contains(where: { $0.box == planned.box }) == true, let cooking = Cooking.shared else { return 2 }
+        return MealPrep.onStove(at.batch, plan, book, cooking)?.dish.work
     }
 
     /// The meal that finishes the pot of this one, a day or two later.
@@ -398,7 +420,7 @@ enum MealPlanFlow {
     /// What tomorrow's dishes and pots need tonight.
     static func aheadOf(_ plan: MealPlan, today: String, _ facts: PlanFacts, _ book: Cookbook) -> [Ahead] {
         let tomorrow = PlanNumbers.addDays(today, 1)
-        let pots = (plan.batches ?? []).filter { $0.day == tomorrow && $0.boxes.contains { $0.place == "pot" } }.map {
+        let pots = MealPrep.allowed(plan, book).filter { $0.day == tomorrow && $0.isWaiting }.map {
             MealPlan.Dish(dish: $0.dish, foods: $0.portions["me"] ?? [], way: plan.answers.way, instead: $0.instead)
         }
         return (meals(plan, tomorrow, facts).compactMap { plan.days[tomorrow]?[$0.meal] }.filter { $0.from == nil } + pots).compactMap { planned in

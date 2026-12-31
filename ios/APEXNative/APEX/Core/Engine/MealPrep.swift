@@ -224,7 +224,7 @@ enum MealPrep {
     private static let places = ["fridge", "freezer", "pot"]
 
     /// The batches this person may eat from by now.
-    private static func allowed(_ plan: MealPlan, _ book: Cookbook) -> [Batch] { (plan.batches ?? []).filter { notFor($0, plan, book).isEmpty } }
+    static func allowed(_ plan: MealPlan, _ book: Cookbook) -> [Batch] { (plan.batches ?? []).filter { notFor($0, plan, book).isEmpty } }
 
     /// The boxes of the person that they can still eat on this day. The one to take first comes first: the fridge before the
     /// freezer, and the one with the fewest days left.
@@ -427,7 +427,7 @@ enum MealPrep {
 
     /// "I ate one": the logged meal takes the box along, and at dinner those of the guests.
     static func ate(_ plan: MealPlan, _ ref: MealPlan.BoxRef, on day: String, as meal: String) -> MealPlan {
-        changed(plan, withGuests(plan, ref)) { box, batch in
+        changed(plan, withGuests(plan, ref).filter { meal == "dinner" || $0 == ref }) { box, batch in
             if box.gone == nil { box.gone = .init(day: day, how: "eaten", meal: meal == batch.meal ? nil : meal) }
         }
     }
@@ -441,6 +441,14 @@ enum MealPrep {
         return prepDays(plan, from: today, facts, book).first { $0.day == today && $0.at.ref == at.ref }?.meal ?? at.batch.meal
     }
 
+    /// The day a box counts for when it is only marked as eaten. Long before today's mealtime it was yesterday's, and the meal of
+    /// today keeps its box.
+    static func eatenOn(_ batch: Batch, today: String, _ facts: PlanFacts) -> String {
+        guard batch.day < today, let now = facts.now, let time = facts.meals.first(where: { $0.meal == batch.meal })?.time,
+              PlanNumbers.minuteOfDay(now) < PlanNumbers.minuteOfDay(time) - atTable else { return today }
+        return PlanNumbers.addDays(today, -1)
+    }
+
     /// Undo, or a tap on a mark: the box is there again.
     static func putBack(_ plan: MealPlan, _ ref: MealPlan.BoxRef) -> MealPlan { changed(plan, withGuests(plan, ref)) { box, _ in box.gone = nil } }
 
@@ -448,6 +456,14 @@ enum MealPrep {
     static func tidied(_ plan: MealPlan, today: String) -> MealPlan {
         var next = plan
         next.batches?.removeAll { batch in batch.boxes.contains { $0.place == "pot" } && PlanNumbers.daysBetween(batch.day, today) > forgotten }
+        return next
+    }
+
+    /// Without the pots that still wait and hold something the person leaves out by now, so that nobody buys or cooks for them. The
+    /// answer may come from another device. Boxes that are cooked stay: somebody else can eat them.
+    static func withoutWrongPots(_ plan: MealPlan, _ book: Cookbook) -> MealPlan {
+        var next = plan
+        next.batches?.removeAll { batch in batch.boxes.allSatisfy { $0.place == "pot" } && !notFor(batch, plan, book).isEmpty }
         return next
     }
 

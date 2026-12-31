@@ -28,26 +28,29 @@ enum PlanShopping {
     }
 
     /// Every food that is taken out of a cupboard, in the order it happens. A pot that is eaten twice is cooked once.
-    private static func used(_ plan: MealPlan, _ from: String, before: String) -> [(day: String, food: String, grams: Double)] {
-        Set(Array(plan.days.keys) + (plan.batches ?? []).map(\.day)).filter { $0 >= from && $0 < before }.sorted(by: PlanNumbers.inOrder).flatMap { day in
+    private static func used(_ plan: MealPlan, _ from: String, before: String, today: String) -> [(day: String, food: String, grams: Double)] {
+        Set(Array(plan.days.keys) + (plan.batches ?? []).map { takenOn($0, today) }).filter { $0 >= from && $0 < before }.sorted(by: PlanNumbers.inOrder).flatMap { day in
             var cooked = meals.compactMap { plan.days[day]?[$0] }.filter { $0.from == nil }
             for later in 0...2 {
                 let next = plan.days[PlanNumbers.addDays(day, later)]
                 cooked += meals.compactMap { next?[$0] }.filter { $0.from == day && $0.box == nil }
             }
-            return (cooked.flatMap(\.foods) + potted(plan, day)).map { (day, $0.food, $0.grams) }
+            return (cooked.flatMap(\.foods) + potted(plan, day, today: today)).map { (day, $0.food, $0.grams) }
         }
     }
 
+    /// The day a pot takes its foods. One that still waits after its day takes them today.
+    private static func takenOn(_ batch: MealPlan.Batch, _ today: String) -> String { batch.day < today && batch.isWaiting ? today : batch.day }
+
     /// What the pots of a day take, box by box.
-    static func potted(_ plan: MealPlan, _ day: String) -> [MealPlan.Portion] {
-        (plan.batches ?? []).filter { $0.day == day }.flatMap { batch in batch.boxes.flatMap { batch.portions[$0.of] ?? [] } }
+    static func potted(_ plan: MealPlan, _ day: String, today: String = "") -> [MealPlan.Portion] {
+        (plan.batches ?? []).filter { takenOn($0, today) == day }.flatMap { batch in batch.boxes.flatMap { batch.portions[$0.of] ?? [] } }
     }
 
     /// What is left of the packs opened before this day, while it keeps. "Half a tin of chickpeas."
     static func openPacks(_ plan: MealPlan, _ day: String, _ book: Cookbook) -> [OpenPack] {
         var stock: Stock = [:]
-        for each in used(plan, PlanNumbers.addDays(day, -30), before: day) {
+        for each in used(plan, PlanNumbers.addDays(day, -30), before: day, today: day) {
             if let pack = book.foods[each.food]?.pack { takeFrom(&stock, each.food, each.grams, each.day, pack) }
         }
         return stock.values.filter { open in
@@ -65,7 +68,7 @@ enum PlanShopping {
     /// Those of them that should still stand in the kitchen: the month before this day used some, but not a whole bottle or jar.
     static func cupboard(_ plan: MealPlan, _ day: String, _ book: Cookbook) -> Set<String> {
         var gone: [String: Double] = [:]
-        for each in used(plan, PlanNumbers.addDays(day, -30), before: day) where lasts(book.foods[each.food]) { gone[each.food, default: 0] += each.grams }
+        for each in used(plan, PlanNumbers.addDays(day, -30), before: day, today: day) where lasts(book.foods[each.food]) { gone[each.food, default: 0] += each.grams }
         return Set(gone.filter { key, grams in
             let food = book.foods[key]
             return grams < (food?.kind == .fat ? 450 : food?.state == "dry" ? 30 : 200)
@@ -104,7 +107,7 @@ enum PlanShopping {
     /// Every food once, summed, by aisle. What is still open at home is not bought again.
     static func shoppingList(_ plan: MealPlan, from: String, days: Int, _ book: Cookbook) -> [Item] {
         var need: [String: Double] = [:]
-        for each in used(plan, from, before: PlanNumbers.addDays(from, days)) {
+        for each in used(plan, from, before: PlanNumbers.addDays(from, days), today: from) {
             need[book.foods[each.food]?.buyAs ?? each.food, default: 0] += each.grams
         }
         var home = Dictionary(uniqueKeysWithValues: openPacks(plan, from, book).map { ($0.food, $0.grams) })

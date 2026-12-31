@@ -203,7 +203,7 @@ export type BoxAt = { batch: Batch; box: Box }
 const PLACES: readonly Box['place'][] = ['fridge', 'freezer', 'pot']
 
 /** The batches this person may eat from by now. */
-const allowed = (plan: MealPlan, book: Cookbook): Batch[] => (plan.batches ?? []).filter((batch) => !notFor(batch, plan, book).length)
+export const allowed = (plan: MealPlan, book: Cookbook): Batch[] => (plan.batches ?? []).filter((batch) => !notFor(batch, plan, book).length)
 
 /** The boxes of the person that they can still eat on this day. The one to take first comes first: the fridge before the freezer, and
  * the one with the fewest days left. */
@@ -348,7 +348,7 @@ export const cookDay = (plan: MealPlan, meal: PrepMeal, today: string, facts: Pl
 
 /** "I ate one": the logged meal takes the box along, and at dinner those of the guests. */
 export const ate = (plan: MealPlan, ref: BoxRef, { day, meal }: { day: string; meal: PlanMeal }): MealPlan => {
-  const all = withGuests(plan, ref)
+  const all = withGuests(plan, ref).filter(({ id }) => meal === 'dinner' || id === ref.id)
   return changed(plan, (box, batch) => all.includes(box) && !box.gone ? { ...box, gone: { day, how: 'eaten', ...(meal !== batch.meal && { meal }) } } : box)
 }
 
@@ -357,6 +357,13 @@ export function eatenAs({ batch, box }: BoxAt, plan: MealPlan, today: string, fa
   const { now, meals, eaten } = facts, near = now && batch.meal !== 'breakfast' && meals.find(({ meal, time }) => (meal === 'lunch' || meal === 'dinner')
     && Math.abs(minuteOfDay(time) - minuteOfDay(now)) <= NEAR && !eaten?.some((each) => each.day === today && each.meal === meal))
   return near ? near.meal : prepDays(plan, today, facts, book).find((each) => each.day === today && each.batch.id === batch.id && each.box.id === box.id)?.meal ?? batch.meal
+}
+
+/** The day a box counts for when it is only marked as eaten. Long before today's mealtime it was yesterday's, and the meal of today
+ * keeps its box. */
+export function eatenOn({ meal, day }: Pick<Batch, 'meal' | 'day'>, today: string, { now, meals }: Pick<PlanFacts, 'now' | 'meals'>): string {
+  const time = meals.find((each) => each.meal === meal)?.time
+  return now && time && day < today && minuteOfDay(now) < minuteOfDay(time) - NEAR ? addDays(today, -1) : today
 }
 
 /** Undo, or a tap on a mark: the box is there again. */
@@ -369,6 +376,13 @@ export const putBack = (plan: MealPlan, ref: BoxRef): MealPlan => {
 export function tidied(plan: MealPlan, today: string): MealPlan {
   const isForgotten = ({ boxes, day }: Batch) => boxes.some(({ place }) => place === 'pot') && daysBetween(day, today) > FORGOTTEN
   return plan.batches?.some(isForgotten) ? { ...plan, batches: plan.batches.filter((batch) => !isForgotten(batch)) } : plan
+}
+
+/** Without the pots that still wait and hold something the person leaves out by now, so that nobody buys or cooks for them. The answer
+ * may come from another device. Boxes that are cooked stay: somebody else can eat them. */
+export function withoutWrongPots(plan: MealPlan, book: Cookbook): MealPlan {
+  const isWrong = (batch: Batch) => batch.boxes.every(({ place }) => place === 'pot') && notFor(batch, plan, book).length > 0
+  return plan.batches?.some(isWrong) ? { ...plan, batches: plan.batches.filter((batch) => !isWrong(batch)) } : plan
 }
 
 /** What was eaten without the boxes. Five days from one pot are no habit. */

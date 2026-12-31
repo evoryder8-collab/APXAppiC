@@ -85,6 +85,13 @@ final class MealPrepTests: XCTestCase {
                 facts.now = now
                 return try meals.map { try MealPrep.eatenAs(XCTUnwrap(MealPrep.next(plan, today, book, meal: $0)), plan, today: today, facts, book) }
             })
+        case "eatenOn":
+            let batches: [MealPlan.Batch] = try given.read("batches"), today: String = try given.read("today")
+            return try json(given.read("times", [String?].self).map { now in
+                var facts = try given.facts()
+                facts.now = now
+                return batches.map { MealPrep.eatenOn($0, today: today, facts) }
+            })
         case "prepDays":
             return try json(MealPrep.prepDays(given.read("plan"), from: given.read("from"), given.facts(), book).map { "\($0.day) \($0.meal) \(name($0.at))" })
         case "withBoxes": return try json(MealPrep.withBoxes(given.read("plan"), from: given.read("from"), given.facts(), book).days)
@@ -118,6 +125,21 @@ final class MealPrepTests: XCTestCase {
         case "withPot":
             let next = try MealPlanFlow.withPot(given.read("plan"), given.read("batch"), today: given.read("today"), given.facts(), book)
             return try .object(["days": json(next.days), "batches": places(next)])
+        case "leavesOut":
+            let plan: MealPlan = try given.read("plan"), today: String = try given.read("today"), facts = try given.facts()
+            var there = plan
+            there.answers.leaveOut = try given.read("leaveOut")
+            let here = MealPlanFlow.answered(plan, there.answers, today: today, facts, book).plan
+            return try .array([here, MealPlanFlow.tended(there, today: today, facts, book).plan].map { next in
+                try .object(["pots": json(next.batches?.map(\.id)), "dishes": json(next.days.mapValues { $0.mapValues(\.dish) }),
+                             "isSettled": json(MealPlanFlow.tended(next, today: today, facts, book).plan == next)])
+            })
+        case "listAfterPot":
+            let today: String = try given.read("today"), next = try MealPlanFlow.withPot(given.read("plan"), given.read("batch"), today: today, given.facts(), book)
+            return try .object(["bought": json(next.bought), "from": json(MealPlanFlow.listStart(next, today: today))])
+        case "minutesOf":
+            let shown = try MealPrep.withBoxes(given.read("plan"), from: given.read("from"), given.facts(), book)
+            return try json(given.read("days", [String].self).map { day in shown.days[day]?.mapValues { MealPlanFlow.minutes($0, shown, book) } })
         case "boxedWeek":
             let facts = try given.facts(), all = try MealPrep.withBoxes(given.read("plan"), from: given.read("from"), facts, book)
             return try .array(PlanLimits.brokenWeek(all, given.read("last"), facts, book).map(Cases.json))
