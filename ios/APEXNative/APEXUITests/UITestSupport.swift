@@ -140,13 +140,13 @@ extension XCTestCase {
      * plain flick with a drag along the left gutter, which on every screen is
      * label space rather than anything interactive.
      */
-    func scrollUntilVisible(_ element: XCUIElement, in app: XCUIApplication, attempts: Int = 60) -> Bool {
+    func scrollUntilVisible(_ element: XCUIElement, in app: XCUIApplication, attempts: Int = 60, rest: TimeInterval = 0.05) -> Bool {
         if isReachable(element) { return true }
         for _ in 0..<attempts {
             let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.14, dy: 0.68))
             let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.14, dy: 0.48))
             start.press(
-                forDuration: 0.05,
+                forDuration: rest,
                 thenDragTo: end,
                 withVelocity: 200,
                 thenHoldForDuration: 0
@@ -287,6 +287,25 @@ extension XCTestCase {
     func cookCall(in app: XCUIApplication) -> XCUIElement {
         let page = app.descendants(matching: .any)["cook-tray"].firstMatch
         return page.exists ? page : app.descendants(matching: .any)["cooking-card"].firstMatch
+    }
+
+    /// The clock somebody turned to is still in front of them after a look into the guide, so the page did not start afresh.
+    func guideLeavesTheCookingAlone(in app: XCUIApplication) {
+        let guide = app.buttons["plate-reason-cook_along"], tray = app.descendants(matching: .any)["cook-tray"].firstMatch, done = app.buttons["guide-done"]
+        sleep(1) // the page goes on by itself after a start
+        let strip = app.buttons["cook-close"].frame.maxY
+        for _ in 0..<12 where guide.frame.minY < strip { app.scrollViews["cook-page"].swipeDown(velocity: .fast) }
+        XCTAssertTrue(guide.isHittable && guide.frame.minY > strip, "Clear of the photos above the steps")
+        tray.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'cook-clock-'")).firstMatch.tap()
+        XCTAssertTrue(tray.buttons["cook-back"].waitForExistence(timeout: 4))
+        guide.tap()
+        XCTAssertTrue(done.waitForExistence(timeout: 6))
+        sleep(2)
+        XCTAssertTrue(done.exists, "The guide stays open")
+        done.tap()
+        XCTAssertTrue(done.waitForNonExistence(timeout: 4))
+        XCTAssertTrue(tray.buttons["cook-back"].exists, "The page is as it was")
+        tray.buttons["cook-back"].tap()
     }
 
     /// A run that starts asks for the location in the background, and that question covers the screen.

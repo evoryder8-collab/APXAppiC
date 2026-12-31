@@ -30,6 +30,7 @@ struct IngredientPage: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.openURL) private var openURL
+    @Environment(\.plateCook) private var cooks
     @State private var language = LanguageState.shared
     @State private var now: PlateServing
     @State private var isFitted = false
@@ -39,7 +40,6 @@ struct IngredientPage: View {
     @State private var isTakenAnyway = false
     /// On its way into the day. Nothing moves until it is there.
     @State private var isAdding = false
-    @State private var cooks: CookDinner?
     /// Foods from the search or a scan, by the key they have on this plate.
     @State private var others: [String: Food] = [:]
 
@@ -212,13 +212,10 @@ struct IngredientPage: View {
             }
             // What finishes an earlier pot only has to get warm.
             if now.planned.from == nil {
-                Button { cooks = dinner } label: { Label(say.words.cook["now"] ?? "", systemImage: "flame") }
+                Button { cooks.wrappedValue = PlateCook(dinner: dinner) { eaten(now) } } label: { Label(say.words.cook["now"] ?? "", systemImage: "flame") }
                     .buttonStyle(PlateButton(isMain: false, isWide: true))
                     .padding(.vertical, 8)
                     .accessibilityIdentifier("ingredients-cook")
-                    .fullScreenCover(isPresented: Binding { cooks != nil } set: { if !$0 { cooks = nil } }) {
-                        CookAlong(cooks) { eaten(now) }
-                    }
             }
             ForEach(Array(steps.enumerated()), id: \.offset) { index, step in IngredientStep(number: index + 1, line: say.step(step, name)) }
         } else if let how = say.words.how[dish.id] {

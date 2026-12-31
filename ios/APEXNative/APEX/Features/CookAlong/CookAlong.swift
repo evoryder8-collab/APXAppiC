@@ -146,7 +146,7 @@ private struct CookScroll: View {
             }
             .scrollIndicators(.hidden)
             .accessibilityIdentifier("cook-page")
-            .onGeometryChange(for: CGFloat.self) { $0.size.height - $0.safeAreaInsets.top - $0.safeAreaInsets.bottom } action: { room = $0 }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { room = $0 }
             .plateFade(below: -4)
             .safeAreaInset(edge: .top, spacing: 0) { header { go(to: $0, page) } }
             .safeAreaInset(edge: .bottom, spacing: 0) { tray }

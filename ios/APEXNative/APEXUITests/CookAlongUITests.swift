@@ -20,7 +20,8 @@ final class CookAlongUITests: XCTestCase {
     private func tap(_ names: String..., in app: XCUIApplication) {
         for name in names {
             let button = app.buttons[name].firstMatch
-            XCTAssertTrue(scrollUntilVisible(button, in: app), name)
+            // In a sheet of iOS 26.5 a finger that rests on a food before it scrolls slowly also opens that food.
+            XCTAssertTrue(scrollUntilVisible(button, in: app, rest: 0), name)
             XCTAssertTrue(becomes(button, "isHittable == true"), name)
             button.tap()
         }
@@ -108,6 +109,10 @@ final class CookAlongUITests: XCTestCase {
         XCTAssertTrue(cookCall(in: app).buttons["cook-yes"].waitForNonExistence(timeout: 4))
         XCTAssertTrue(app.buttons["cook-clock-4"].waitForExistence(timeout: 4), "Not yet means a little later")
         capture("cook-again")
+        cookCall(in: app).buttons["plate-reason-stove_learns"].tap()
+        sleep(8)
+        XCTAssertTrue(app.buttons["guide-done"].isHittable, "Its page of the guide outlasts the line that led there")
+        app.buttons["guide-done"].tap()
         app.terminate()
 
         app = open(minutes: 60)
@@ -162,6 +167,14 @@ final class CookAlongUITests: XCTestCase {
         XCTAssertEqual(eat(in: app).label, "It was in your day already.")
     }
 
+    private func tapACall(in app: XCUIApplication) {
+        // Not `app.open`, which starts the app again.
+        XCUIDevice.shared.system.open(URL(string: "apex://cook")!)
+        let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Open"]
+        if ask.waitForExistence(timeout: 3) { ask.tap() }
+        XCTAssertTrue(app.buttons["cook-tile-0"].waitForExistence(timeout: 8))
+    }
+
     func testATappedCallOpensOverWhateverIsOpen() {
         let app = open()
         cookTonight(in: app)
@@ -169,11 +182,7 @@ final class CookAlongUITests: XCTestCase {
         app.buttons["cook-close"].tap()
         XCTAssertTrue(app.buttons["cook-tile-0"].waitForNonExistence(timeout: 4))
         XCTAssertTrue(app.buttons["plate-close"].exists, "The page of the dish is still open")
-        // Not `app.open`, which starts the app again.
-        XCUIDevice.shared.system.open(URL(string: "apex://cook")!)
-        let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Open"]
-        if ask.waitForExistence(timeout: 3) { ask.tap() }
-        XCTAssertTrue(app.buttons["cook-tile-0"].waitForExistence(timeout: 8))
+        tapACall(in: app)
         XCTAssertTrue(app.buttons["cook-clock-4"].exists)
         app.buttons["cook-close"].tap()
         XCTAssertTrue(app.buttons["cook-tile-0"].waitForNonExistence(timeout: 4))
@@ -239,26 +248,57 @@ final class CookAlongUITests: XCTestCase {
 
         app = open("BR151")
         cookTonight(in: app)
-        XCTAssertTrue(app.buttons["cook-clock-4"].waitForExistence(timeout: 4), "The first dish still calls here")
-        let first = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'cook-start-'")).firstMatch, id = first.identifier
-        func ask() {
-            go(to: id.replacingOccurrences(of: "cook-start-", with: ""), in: app)
-            tap(id, in: app)
-        }
-        ask()
-        let back = app.buttons["Back to what is cooking"], stop = app.buttons["Stop those clocks and start this"]
-        XCTAssertTrue(back.waitForExistence(timeout: 4))
+        ask(in: app)
         capture("cook-second")
-        back.tap()
+        app.buttons["Back to what is cooking"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["cook-on-4"].firstMatch.waitForExistence(timeout: 6), "The first dish is there again")
         app.buttons["cook-close"].tap()
 
         tap("ingredients-cook", in: app)
-        XCTAssertTrue(first.waitForExistence(timeout: 6))
-        ask()
-        XCTAssertTrue(stop.waitForExistence(timeout: 4))
-        stop.tap()
-        XCTAssertTrue(app.descendants(matching: .any)[id.replacingOccurrences(of: "start", with: "on")].firstMatch.waitForExistence(timeout: 4))
+        XCTAssertTrue(app.buttons["cook-tile-0"].waitForExistence(timeout: 8))
+        let card = ask(in: app)
+        app.buttons["Stop those clocks and start this"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["cook-on-\(card)"].firstMatch.waitForExistence(timeout: 4))
         XCTAssertFalse(app.buttons["cook-clock-4"].exists)
+    }
+
+    /// Wants the stove for a card of this dish further down while the oven of the first one is on. Not for card 4, which is that oven's number.
+    @discardableResult
+    private func ask(in app: XCUIApplication) -> String {
+        XCTAssertTrue(app.buttons["cook-clock-4"].waitForExistence(timeout: 4), "The first dish still calls here")
+        let starts = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'cook-start-' AND identifier != 'cook-start-4'")).allElementsBoundByIndex
+        let card = starts.last?.identifier.replacingOccurrences(of: "cook-start-", with: "") ?? "0"
+        XCTAssertNotEqual(card, "0", "The top would not show whether the page moved")
+        go(to: card, in: app)
+        tap("cook-start-\(card)", in: app)
+        XCTAssertTrue(app.buttons["Back to what is cooking"].waitForExistence(timeout: 4))
+        sleep(2)
+        XCTAssertTrue(app.buttons["Stop those clocks and start this"].exists, "The question waits for its answer")
+        XCTAssertTrue(app.buttons["cook-tile-\(card)"].isSelected, "The page stays where it was under its question")
+        return card
+    }
+
+    /// From the dish, from the Simple page, from a tapped call and from the plate.
+    func testThePageStaysAsItIsUnderWhatItOpens() {
+        var app = open()
+        cookTonight(in: app)
+        start(4, in: app)
+        guideLeavesTheCookingAlone(in: app)
+        app.terminate()
+
+        app = open("BR151")
+        openCooking(in: app)
+        guideLeavesTheCookingAlone(in: app)
+        app.buttons["cook-close"].tap()
+        XCTAssertTrue(app.buttons["cook-tile-0"].waitForNonExistence(timeout: 4))
+        tapACall(in: app)
+        guideLeavesTheCookingAlone(in: app)
+        app.buttons["cook-close"].tap()
+        XCTAssertTrue(app.buttons["cook-tile-0"].waitForNonExistence(timeout: 4))
+
+        tap("meal-plan-next", "meal-plan-simpler", "plate-ingredients", "ingredients-cook", in: app)
+        XCTAssertTrue(app.buttons["cook-tile-0"].waitForExistence(timeout: 8))
+        guideLeavesTheCookingAlone(in: app)
+        ask(in: app)
     }
 }
