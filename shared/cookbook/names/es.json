@@ -4257,6 +4257,7 @@
 "kettle_on": "Hervir agua en el hervidor"
 },
 "cook": {
+"now": "Cocinar ahora",
 "ahead": "El día antes",
 "scroll": "Solo desliza",
 "scroll_why": "Solo necesito un toque cuando algo va al fuego o al horno.",
@@ -4291,6 +4292,7 @@
 "look_tender": "El tenedor entra fácilmente en la carne.",
 "turn_look": "Dorado por debajo, y se suelta solo.",
 "again": "{n} minutos más. Te vuelvo a llamar.",
+"learned": "Un poco más que en la receta, porque tu cocina lo necesitó la última vez.",
 "call_turn": "Dar la vuelta",
 "yes_turn": "Vuelta dada",
 "no_turn": "Aún pálido",

@@ -4257,6 +4257,7 @@
 "kettle_on": "Boil water in the kettle"
 },
 "cook": {
+"now": "Cook it now",
 "ahead": "The day before",
 "scroll": "Just scroll",
 "scroll_why": "I only need a tap when something goes on the stove or into the oven.",
@@ -4291,6 +4292,7 @@
 "look_tender": "A fork slides into the meat easily.",
 "turn_look": "Golden underneath, and it lets go by itself.",
 "again": "{n} more minutes. I call you again.",
+"learned": "A little longer than in the recipe, because your stove needed it last time.",
 "call_turn": "Turn it over",
 "yes_turn": "Turned it",
 "no_turn": "Still pale",

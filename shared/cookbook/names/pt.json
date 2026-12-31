@@ -4257,6 +4257,7 @@
 "kettle_on": "Ferver água no jarro elétrico"
 },
 "cook": {
+"now": "Cozinhar agora",
 "ahead": "No dia anterior",
 "scroll": "Basta deslizar",
 "scroll_why": "Só preciso de um toque quando algo vai ao lume ou ao forno.",
@@ -4291,6 +4292,7 @@
 "look_tender": "O garfo entra facilmente na carne.",
 "turn_look": "Dourado por baixo, e solta-se sozinho.",
 "again": "Mais {n} minutos. Volto a chamar-te.",
+"learned": "Um pouco mais do que na receita, porque da última vez o teu fogão precisou.",
 "call_turn": "Virar",
 "yes_turn": "Já virei",
 "no_turn": "Ainda pálido",
