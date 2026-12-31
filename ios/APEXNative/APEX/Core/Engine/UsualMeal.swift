@@ -20,6 +20,8 @@ enum UsualMeal {
         let name: String
         let items: [MealComposerItem]
         let basis: Basis
+        /// Where the box of a planned dish stands: `fridge`, `freezer`, or `pot` until it is cooked.
+        var place: String?
 
         var kcal: Double { items.reduce(0) { $0 + $1.nutrients.kcal } }
 
@@ -32,7 +34,7 @@ enum UsualMeal {
         /// Why this meal is offered on `day`, the same words on the Next card and on the meal page.
         @MainActor
         func reason(on day: String, language: LanguageState) -> String {
-            if planned != nil { return language.text("From your plan") }
+            if planned != nil { return language.text(place == "freezer" ? "From the freezer" : place == "fridge" ? "From the fridge" : "From your plan") }
             guard case .last(let eaten) = basis, let date = APEXDateMath.date(from: eaten) else { return language.text("Your usual") }
             if eaten == APEXDateMath.adding(days: -1, to: day) { return language.text("Same as yesterday") }
             return language.format("Last time, %@", date.formatted(

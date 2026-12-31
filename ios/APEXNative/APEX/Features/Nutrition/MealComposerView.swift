@@ -44,6 +44,8 @@ struct MealComposerRequest: Identifiable, Hashable {
     let suggestedFinishedAt: Date?
     /// Foods a new meal opens with. Nothing is logged until the person saves.
     var startingItems: [MealComposerItem] = []
+    /// The box of the plan those foods come out of.
+    var box: MealPlan.BoxRef?
 
     static func create(
         date: Date,
@@ -64,7 +66,9 @@ struct MealComposerRequest: Identifiable, Hashable {
 
     /// A meal the person usually eats, to change before it is logged.
     static func usual(_ suggestion: UsualMeal.Suggestion, date: Date) -> MealComposerRequest {
-        create(date: date, slot: suggestion.blockKind, name: suggestion.name, startingItems: suggestion.items)
+        var request = create(date: date, slot: suggestion.blockKind, name: suggestion.name, startingItems: suggestion.items)
+        request.box = suggestion.planned?.box
+        return request
     }
 
     static func edit(_ meal: LoggedMeal) -> MealComposerRequest {
@@ -207,6 +211,8 @@ struct MealComposerView: View {
     /// The middle of the save button on the screen.
     @State private var saveCentre = CGPoint.zero
     @State private var usedReadyRow = false
+    /// The foods that came out of a box of the plan, and which one.
+    @State private var boxed: (ref: MealPlan.BoxRef, items: Set<UUID>)?
     /// The meal whose ready row carries the hint, decided as the page opens.
     @State private var hintedMeal: UUID?
     @State private var errorMessage: String?
@@ -447,7 +453,7 @@ struct MealComposerView: View {
                 ForEach(Array(suggestions.enumerated()), id: \.element.id) { index, suggestion in
                     usualMealRow(
                         suggestion.items, reason: suggestion.reason(on: draft.localDate, language: language), identifier: "usual-meal-\(index)",
-                        name: suggestion.name, isPlanned: suggestion.planned != nil
+                        name: suggestion.name, isPlanned: suggestion.planned != nil, box: suggestion.planned?.box
                     )
                     if suggestion.id == hintedMeal {
                         TipRow(text: language.text("You built this one by hand last time. Tap it and every food is filled in."),
@@ -471,7 +477,7 @@ struct MealComposerView: View {
     }
 
     private func usualMealRow(
-        _ items: [MealComposerItem], reason: String, identifier: String, name: String? = nil, isPlanned: Bool = false
+        _ items: [MealComposerItem], reason: String, identifier: String, name: String? = nil, isPlanned: Bool = false, box: MealPlan.BoxRef? = nil
     ) -> some View {
         let foods = items.foodNames(in: session.data.foods, language: language.language).joined(separator: ", ")
         let kcal = Int(items.reduce(0) { $0 + $1.nutrients.kcal }.rounded())
@@ -479,6 +485,7 @@ struct MealComposerView: View {
             guard draft.items.isEmpty else { return }
             draft.items = items
             usedReadyRow = true
+            boxed = box.map { ($0, Set(items.map(\.id))) }
             closeHint()
             if let name, draft.displayName == request.displayName, !isBlockName(name) { draft.displayName = name }
         } label: {
@@ -1349,6 +1356,10 @@ struct MealComposerView: View {
         do {
             try await session.countingTheDay {
                 try await session.saveStructuredMeal(draft, operation: operation)
+                // Something of it is still on the plate, so the box was opened.
+                if let boxed = boxed ?? request.box.map({ ($0, Set(request.startingItems.map(\.id))) }), draft.items.contains(where: { boxed.items.contains($0.id) }) {
+                    await session.takeBox(boxed.ref, on: draft.localDate, as: draft.mealSlot)
+                }
                 if let started = draft.startedAt ?? savedStart {
                     try await session.keepEatingTime(
                         of: draft.id, minutes: EatingTime.minutesEating(from: started, to: draft.finishedAt), operation: operation

@@ -1,9 +1,10 @@
 import Foundation
 
 extension MealPlan {
-    /// The foods that came from a search or a scan, also those inside the person's own recipes. The cookbook has words for its own.
+    /// The foods that came from a search or a scan, also those inside the person's own recipes and boxes. The cookbook has words for its own.
     var foreignFoods: Set<UUID> {
-        Set((recipes.flatMap(\.foods) + days.values.flatMap { $0.values.flatMap(\.foods) }).compactMap { UUID(uuidString: $0.food) })
+        let boxed = (batches ?? []).flatMap { $0.portions.values.joined() }
+        return Set((recipes.flatMap(\.foods) + boxed + days.values.flatMap { $0.values.flatMap(\.foods) }).compactMap { UUID(uuidString: $0.food) })
     }
 }
 
@@ -41,7 +42,8 @@ struct PlanMenu: Sendable {
               items.allSatisfy({ $0.isLoggablePortion && $0.foodID.map(deleted.contains) != true }) else { return nil }
         return UsualMeal.Suggestion(
             id: APEXStableID.scopedUUID(namespace: ["planned", kind, dish.dish].joined(separator: "-"), date: day, userID: ownerID),
-            blockKind: kind, name: name, items: items, basis: .plan(.init(dish: dish.dish, foods: dish.foods, way: dish.way))
+            blockKind: kind, name: name, items: items, basis: .plan(.init(dish: dish.dish, foods: dish.foods, way: dish.way, box: dish.box)),
+            place: dish.box.flatMap { MealPrep.find($0, in: plan)?.box.place }
         )
     }
 
