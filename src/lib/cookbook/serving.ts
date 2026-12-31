@@ -4,7 +4,7 @@ import { goalOf, type PlanFacts } from './goal.ts'
 import { guestDay } from './guest.ts'
 import { inOrder } from './numbers.ts'
 import { miss, replaceFood, servePlate, sharePlate, totals, verdict, type Amount, type OtherFood } from './plate.ts'
-import { chickenWhy, intoPlan, kindOf, kitchensAround, putInstead, setTable, suits, takeOff, weighAgain, type Table } from './table.ts'
+import { intoPlan, kindOf, kitchensAround, putInstead, setTable, suits, takeOff, weighAgain, type Table } from './table.ts'
 import { lacks } from './tools.ts'
 import type { Cookbook, CookbookDish, CookbookFood, Goal, Guest, Hit, PlanMeal, PlannedDish, PlanReason, Stop, Way } from './types.ts'
 
@@ -72,59 +72,44 @@ export type Serving = {
   /** The cookbook, and the foods a search or a scan added to it. */
   book: Cookbook
   goal: Goal
-  way: Way
-  foods: Amount[]
-  sides: string[]
+  /** The way it goes into a plan, with everything a hand and the app changed on it. The whole pot when it is for two: `goal` and
+   * `totals` then belong to the person themselves. */
+  planned: PlannedDish
   totals: Goal
   hit: Hit
-  /** Foods whose grams the person set. One that is missing from `foods` was taken off. */
-  hand: string[]
-  /** Old food to new food, for the steps too. */
-  instead: Record<string, string>
-  /** What the app did to the plate, in reasons of the plan: the person's usual amounts, less of a salty sauce, plain chicken. */
-  why: PlanReason[]
-  /** Foods that follow the person's usual amount. */
-  learned: string[]
-  /** One pot for two: `foods` is the whole pot, and `goal`, `totals` belong to the first one. */
+  /** One pot for two, in the shares they take from it. */
   pot?: { mine: Amount[]; theirs: Amount[] }
 }
 
-/** A dish of a plan, as it stands on the plate. */
-function onPlate(planned: PlannedDish, dish: CookbookDish, goal: Goal, book: Cookbook): Serving {
-  const { foods, sides = [], way, hand = [], instead = {}, why = [] } = planned, sum = totals(foods, book)
-  const learned = why.flatMap((each) => each.kind === 'your_hand' ? [each.food] : [])
-  return { dish, book, goal, way, foods, sides, totals: sum, hit: verdict(sum, goal), hand, instead, why, learned }
+function onPlate(planned: PlannedDish, { dish, book, goal }: Pick<Serving, 'dish' | 'book' | 'goal'>): Serving {
+  const sum = totals(planned.foods, book)
+  return { dish, book, goal, planned, totals: sum, hit: verdict(sum, goal) }
 }
-
-const planned = ({ dish, foods, sides, way, hand, instead, why }: Serving): PlannedDish => ({
-  dish: dish.id, foods, ...(sides.length && { sides }), way, ...(hand.length && { hand }), ...(Object.keys(instead).length && { instead }), ...(why.length && { why }),
-})
 
 /** Weighs a dish for whoever `table` is set for, or for that person and `guest` from one pot. */
 export function serve(table: Table, dish: CookbookDish, day: string, meal: PlanMeal, guest?: PlanFacts): Serving {
   const { book, plan: { answers: { way } }, facts } = table, goal = goalOf(day, meal, facts)
   if (!guest) {
     const plate = table.serve(dish, goal)
-    return onPlate(intoPlan(dish, plate, way, plate.learned.map((food) => ({ kind: 'your_hand', food })), table), dish, goal, book)
+    return onPlate(intoPlan(dish, plate, way, plate.learned.map((food) => ({ kind: 'your_hand', food })), table), { dish, goal, book })
   }
-  const { shares, foods, sides } = sharePlate(dish, [goal, goalOf(day, meal, guest)], { way, sides: besides(table, dish), book })
-  const hit = Math.max(...shares.map((share) => share.hit)) as Hit
+  const pot = sharePlate(dish, [goal, goalOf(day, meal, guest)], { way, sides: besides(table, dish), book }), [mine, theirs] = pot.shares
   return {
-    dish, book, goal, way, foods, sides, totals: shares[0].totals, hit, hand: [], instead: dish.instead ?? {}, why: chickenWhy(dish.id, foods, table), learned: [],
-    pot: { mine: shares[0].foods, theirs: shares[1].foods },
+    dish, book, goal, planned: intoPlan(dish, pot, way, [], table), totals: mine.totals, hit: Math.max(mine.hit, theirs.hit) as Hit,
+    pot: { mine: mine.foods, theirs: theirs.foods },
   }
 }
 
 /** A dish of the plan with the grams it has there. For someone else `serve` weighs its `changedDish`. */
 export function servePlanned(table: Table, dish: CookbookDish, planned: PlannedDish, day: string, meal: PlanMeal): Serving {
-  return onPlate(planned, dish, goalOf(day, meal, table.facts), table.book)
+  return onPlate(planned, { dish, goal: goalOf(day, meal, table.facts), book: table.book })
 }
 
 const OF_THE_PLATE: readonly PlanReason['kind'][] = ['plain_chicken', 'your_hand', 'less_salt']
 /** For this one meal of the plan. "Only for tonight" would be wrong under Thursday's lunch. */
-export const forTonight = (serving: Serving, isTonight = true): PlannedDish => {
-  const why = serving.why.filter(({ kind }) => OF_THE_PLATE.includes(kind))
-  return { ...planned({ ...serving, why: isTonight ? [{ kind: 'tonight_only' }, ...why] : why }), mine: true }
+export const forTonight = ({ planned: { from: _, why = [], ...planned } }: Serving, isTonight = true): PlannedDish => {
+  const now: PlanReason[] = [...(isTonight ? [{ kind: 'tonight_only' } as const] : []), ...why.filter(({ kind }) => OF_THE_PLATE.includes(kind))]
+  return { ...planned, mine: true, ...(now.length && { why: now }) }
 }
 
 export const besides = (table: Table, dish: CookbookDish): string[] =>
@@ -134,32 +119,32 @@ const stepOf = (food: CookbookFood, grams: number) => food.whole && food.unitGra
 
 /** One step more or less of one food. Nothing else moves until "Fit the rest". Null when there is no step left. */
 export function setByHand(serving: Serving, key: string, direction: 1 | -1): Serving | null {
-  const food = serving.book.foods[key], was = serving.foods.find(([each]) => each === key)?.[1] ?? 0, step = stepOf(food, was)
-  const grams = Math.min(food.max, Math.max(step, Math.round(was / step + direction) * step))
+  const { planned: { foods, hand = [], why = [], ...planned }, book } = serving, food = book.foods[key], was = foods.find(([each]) => each === key)?.[1]
+  if (!food || was === undefined) return null
+  const step = stepOf(food, was), grams = Math.min(food.max, Math.max(step, Math.round(was / step + direction) * step))
   if (grams === was) return null
-  return changed({
-    ...serving, foods: serving.foods.map(([each, now]): Amount => [each, each === key ? grams : now]), hand: [...new Set([...serving.hand, key])],
-    why: serving.why.filter((why) => why.kind !== 'your_hand' || why.food !== key),
-  })
+  const still = why.filter((each) => each.kind !== 'your_hand' || each.food !== key)
+  return onPlate({
+    ...planned, foods: foods.map(([each, now]) => [each, each === key ? grams : now]), hand: [...new Set([...hand, key])], ...(still.length && { why: still }),
+  }, serving)
 }
 
-const changed = (serving: Serving, now = planned(serving)): Serving => onPlate(now, serving.dish, serving.goal, serving.book)
 /** A scanned food is not in the cookbook the table was set with. */
 const tableFor = ({ book }: Serving, table: Table): Table => book === table.book ? table : setTable(table.plan, table.facts, book)
 
 /** "Fit the rest", and the same dish worked out the other way. What the person set stays. */
 export const fitAgain = (serving: Serving, table: Table, way: Way = 'tailored'): Serving =>
-  changed(serving, weighAgain({ ...planned(serving), way }, serving.goal, null, tableFor(serving, table)))
+  onPlate(weighAgain({ ...serving.planned, way }, serving.goal, null, tableFor(serving, table)), serving)
 
 /** "I don't have this" and nothing takes its place. */
 export const leaveOut = (serving: Serving, key: string, table: Table): Serving =>
-  changed(serving, takeOff(planned(serving), key, serving.goal, tableFor(serving, table)))
+  onPlate(takeOff(serving.planned, key, serving.goal, tableFor(serving, table)), serving)
 
 /** "I don't have this" and another food takes its place, one of the cookbook or one from the search or a scan. */
 export function takeInstead(serving: Serving, key: string, other: string | OtherFood, table: Table): Serving {
   const { foods } = replaceFood(serving.dish, key, other, serving.book)
   const next = foods === serving.book.foods ? serving : { ...serving, book: { ...serving.book, foods } }
-  return changed(next, putInstead(planned(next), key, typeof other === 'string' ? other : other.key, next.goal, tableFor(next, table)))
+  return onPlate(putInstead(next.planned, key, typeof other === 'string' ? other : other.key, next.goal, tableFor(next, table)), next)
 }
 
 const SORTS = ['fish', 'crustacean', 'mollusc', 'beef', 'pork', 'meat', 'egg', 'milk', 'soy', 'nuts', 'fruit']
@@ -170,7 +155,7 @@ export const mayHold = (key: string, { plan, book }: Table, hidden: ReadonlySet<
   mayEat({ id: 'own:', kitchen: 'own', stop: 0, score: 0, work: 0, wait: 0, serves: 1, meal: 'dinner', foods: [[key, 1]], contains: [] }, plan.answers, hidden, book)
 
 /** Foods that do the same work, the ones most dishes use first: fish for fish, rice for rice, and a ready one where nothing is cooked. */
-export function standIns({ dish, book, foods }: Pick<Serving, 'dish' | 'book' | 'foods'>, key: string, table: Table): string[] {
+export function standIns({ dish, book, planned: { foods } }: Serving, key: string, table: Table): string[] {
   const old = book.foods[key]
   if (!old) return []
   const light = (each: CookbookDish) => each.meal === 'breakfast' || each.meal === 'snack'
@@ -210,7 +195,9 @@ export function foodRow(key: string, food: CookbookFood, name: string): FoodReco
 export function otherFood(row: FoodRecord): OtherFood | null {
   const { kcal_100: kcal, protein_100: protein, carbs_100: carbs, fat_100: fat } = row
   if (row.nutrition_basis !== 'per_100g' || kcal == null || protein == null || carbs == null || fat == null) return null
-  return { key: row.id.toLowerCase(), food: { id: row.id, kcal, protein, carbs, fat, salt: row.salt_100 ?? 0, fibre: row.fibre_100 ?? 0, source: row.source } }
+  return { key: row.id.toLowerCase(), food: {
+    id: row.id, kcal, protein, carbs, fat, salt: row.salt_100 ?? 0, fibre: row.fibre_100 ?? 0, sugar: row.sugar_100 ?? undefined, saturated: row.saturated_fat_100 ?? undefined, source: row.source,
+  } }
 }
 
 export const mealItems = (foods: readonly Amount[], rowOf: (key: string) => FoodRecord): ComposerFoodItem[] =>

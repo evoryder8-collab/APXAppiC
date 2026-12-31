@@ -31,7 +31,7 @@ import {
   type SyncOp,
 } from '../lib/local'
 import { changePlan, endPlan, NO_PLAN, planServer, storedPlan, syncPlan, type PlanRecord, type StoredPlan } from '../lib/cookbook/planStore'
-import type { Cookbook, MealPlan } from '../lib/cookbook/types'
+import type { MealPlan } from '../lib/cookbook/types'
 import type {
   AccountAccessResolution,
   AppData,
@@ -427,12 +427,6 @@ function recordsEqual(a: object, b: object): boolean {
     }
     return false
   })
-}
-
-/** Only a merge needs the whole cookbook, so it is not part of the first download. */
-async function loadCookbook(): Promise<Pick<Cookbook, 'foods' | 'dishes'>> {
-  const [foods, dishes] = await Promise.all([import('../../shared/cookbook/foods.json'), import('../../shared/cookbook/dishes.json')])
-  return { foods: foods.default, dishes: dishes.default } as unknown as Pick<Cookbook, 'foods' | 'dishes'>
 }
 
 async function fetchAllOwnedRows(
@@ -1174,7 +1168,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     planSync.current = { running: true, again: false }
     try {
       const store = (record: PlanRecord) => storePlanRecord(record, scope, isCalled && !loadPlanRecord(scope).unsent)
-      await syncPlan({ load: () => loadPlanRecord(scope), store, active }, planServer(client), loadCookbook)
+      await syncPlan({ load: () => loadPlanRecord(scope), store, active },
+        // Only a merge needs the cookbook, so not even its loader is part of the first download.
+        planServer(client), async () => (await import('../lib/cookbook/load')).loadCookbook())
     } catch {
       /* What waits stays on this device and goes out with the next sync. */
     } finally {

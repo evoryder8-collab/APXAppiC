@@ -46,7 +46,7 @@ export function PlanWeek({ desk, plan }: { desk: PlanDesk; plan: MealPlan }) {
   const first = next && days.includes(next.day) ? next : null, open = chosen === undefined || (chosen && !plan.days[chosen.day]?.[chosen.meal]) ? first : chosen
   const [sheet, setSheet] = useState<Sheet>(null), [guide, onReason] = useReason()
   const [read, setRead] = useState(false), last = ahead.at(-1), wentTo = !read && planMark('goes-on', owner) === last ? last : null
-  const start = listStart(plan, today), [pack] = openPacks(forTheShop(plan, facts), today, book), back = startsAgain(plan, today, facts), tonight = aheadOf(plan, today, facts, book)
+  const start = listStart(plan, today), [pack] = openPacks(forTheShop(plan, facts, book), today, book), back = startsAgain(plan, today, facts), tonight = aheadOf(plan, today, facts, book)
   const meal = open && shownMeal(desk, plan, open)
   // The other phone took a break, or put a dish there that this page cannot show.
   if (sheet && 'spot' in sheet && !shownMeal(desk, plan, sheet.spot)) setSheet(null)

@@ -227,6 +227,20 @@ describe('the meal plan keeps what a person did', () => {
     await a.context().close()
   })
 
+  it('keeps what the phone left out while this page did not know of it', async () => {
+    const { backend, saved } = planBackend(week), page = await open(backend)
+    await page.getByRole('heading', { name: words.week }).waitFor()
+    await page.waitForTimeout(2500) // the week is saved for this person's own target
+    const [row] = backend.rows('meal_plans') as unknown as { revision: number; plan: MealPlan }[]
+    Object.assign(row, { revision: row.revision + 1, plan: { ...row.plan, answers: { ...row.plan.answers, leaveOut: ['egg'] } } })
+    await leavesOut(page, milk)
+    await done(page)
+    await until(() => saved.at(-1)?.answers.leaveOut.join() === 'egg,milk')
+    await until(async () => (await page.record()).answers.leaveOut.join() === 'egg,milk')
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
   it('keeps a tick when the person leaves with the browser\'s way back, or reloads at once', async () => {
     const { backend, saved } = planBackend(week), page = await open(backend, '/')
     await prepared(page, slowly)

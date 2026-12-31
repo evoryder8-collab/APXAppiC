@@ -121,12 +121,12 @@ export function Plate({ kit, plan, facts, wants, day, meal, onAnswers, diary, pl
   const kitchen = answers.kitchens[0], [warm, deep] = book.kitchens.find((each) => each.id === (dish?.kitchen ?? kitchen))?.light ?? ['#4fd0ff', '#4f7dff']
   const title = dish ? names.dishes[dish.id] ?? dish.own ?? dish.id : words.plate, native = dish?.latin ?? dish?.own
   const tips = names.tips[kitchen] ?? [], advantage = kit.advantage[advantageAt % Math.max(1, kit.advantage.length)]
-  const lines = serving ? (serving.pot?.mine ?? serving.foods).filter(([key]) => serving.book.foods[key]?.kind !== 'taste').map(([key, grams]) =>
+  const lines = serving ? (serving.pot?.mine ?? serving.planned.foods).filter(([key]) => serving.book.foods[key]?.kind !== 'taste').map(([key, grams]) =>
     ({ key, name: serving.others?.[key] ? displayFoodName(serving.others[key], language) : names.foods[key] ?? key, amount: `${amount(grams, language)} ${words.gram}` })).slice(0, 7) : []
   const [before, who, after] = words.eats[eats]
   const reasons = [
     ...(picked?.because ?? []), ...(!picked && usual?.from ? [{ kind: 'second_kitchen', kitchen: usual.from } as const] : []),
-    ...(planned && dish?.id === planned.dish.dish ? planned.dish.why ?? [] : serving?.why.filter(({ kind }) => kind === 'plain_chicken') ?? []),
+    ...(planned && dish?.id === planned.dish.dish ? planned.dish.why ?? [] : serving?.planned.why?.filter(({ kind }) => kind === 'plain_chicken') ?? []),
   ].flatMap((reason) => kit.reason(reason) ?? [])
   if (picked && picked.dish.stop !== stop) reasons.push({ topic: 'recommend_me', text: words.otherStop(words.stops[stop], words.stops[picked.dish.stop]) })
 
@@ -159,7 +159,7 @@ export function Plate({ kit, plan, facts, wants, day, meal, onAnswers, diary, pl
               {native && native.toLocaleLowerCase() !== title.toLocaleLowerCase() && <p className="native">{native}</p>}
               {dish && serving && <p className="dish-facts">{factsLine(dish, serving.totals, words)}</p>}
               {dish && <ToolLine dish={dish} words={words} sign={!dish.photo} onOpen={onReason} />}
-              {serving && <Cautions keys={table.cautions(serving.foods)} names={names} />}
+              {serving && <Cautions keys={table.cautions(serving.planned.foods)} names={names} />}
               {reasons.map((reason) => <ReasonLine key={reason.topic} {...reason} onOpen={onReason} />)}
             </motion.div>
           </AnimatePresence>

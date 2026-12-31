@@ -85,7 +85,7 @@ struct MealPlanWeek: View {
     // MARK: - What the plan did by itself
 
     @ViewBuilder private var notes: some View {
-        let ahead = MealPlanFlow.ahead(plan, today: today, table.facts, table.book)
+        let ahead = MealPlanFlow.aheadOf(plan, today: today, table.facts, table.book)
         if let back = MealPlanFlow.startsAgain(plan, today: today, table.facts) {
             VStack(alignment: .leading, spacing: 12) {
                 MealPlanLine(symbol: "pause.circle", text: language.format("Your plan takes a break. It goes on by itself: %@.", MealPlanNames.day(back, today: today)))

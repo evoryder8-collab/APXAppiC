@@ -7,16 +7,18 @@ import { fileURLToPath } from 'node:url'
 import { alternatives, bend, recommend, tonight } from '../../src/lib/cookbook/day.ts'
 import { dishFor, isPure, keeps, mayEat, sidesFor } from '../../src/lib/cookbook/eater.ts'
 import { foodFinder } from '../../src/lib/cookbook/finder.ts'
-import { knowing, lineInTheWay, withRecipe } from '../../src/lib/cookbook/flow.ts'
+import { aheadOf, answered, daysAhead, forTheShop, halfADay, isUnknown, knowing, lineInTheWay, paused, placeFor, resumed, startsAgain, tended, wentOn, withoutRecipe, withRecipe } from '../../src/lib/cookbook/flow.ts'
 import { goalOf, mealGoal, stillToCome } from '../../src/lib/cookbook/goal.ts'
 import { eatAlong } from '../../src/lib/cookbook/guest.ts'
 import { habit, learnHand, learnSwaps } from '../../src/lib/cookbook/learn.ts'
 import { brokenWeek, countPlate, helpsFor } from '../../src/lib/cookbook/limits.ts'
+import { sameJSON } from '../../src/lib/cookbook/mergePlan.ts'
 import { addDays, daysBetween, dice, inOrder, round } from '../../src/lib/cookbook/numbers.ts'
 import { measure, replaceFood, servePlate, sharePlate, totals, verdict } from '../../src/lib/cookbook/plate.ts'
+import { dishAt, fitAgain, forTonight, guestFacts, leaveOut, mayHold, moreAt, otherFood, serve, servePlanned, setByHand, standIns, takeInstead } from '../../src/lib/cookbook/serving.ts'
 import { openPacks, shoppingList } from '../../src/lib/cookbook/shopping.ts'
 import { ownDish, putInstead, setTable, swappedAway, takeOff, weighAgain } from '../../src/lib/cookbook/table.ts'
-import { inKitchen, keepsDishes, lacks } from '../../src/lib/cookbook/tools.ts'
+import { inKitchen, isOvernight, keepsDishes, lacks, stepsFor } from '../../src/lib/cookbook/tools.ts'
 import { ALLERGENS } from '../../src/lib/cookbook/types.ts'
 import { clearPlan, dayMinutes, fillPlan } from '../../src/lib/cookbook/week.ts'
 import { mealsOf, newPlan } from './people.mjs'
@@ -68,6 +70,14 @@ export const CALLS = {
       minutes: sum(({ steps = [] }) => steps.reduce((total, [, , minutes, degrees]) => total + (minutes ?? 0) + (degrees ?? 0), 0)),
     }
   },
+  stepsFor: ({ dish, plates }, { book, find }) => plates.map((planned) => stepsFor(find(dish), planned, book)),
+  /** The steps of the whole cookbook with every plate `by` times the recipe and some foods replaced. */
+  allSteps: ({ by, instead }, { book }) => {
+    const all = book.dishes.map((dish) => stepsFor(dish, { foods: dish.foods.map(([food, grams]) => [instead[food] ?? food, grams * by]), instead }, book)), lines = all.flat(), actions = {}
+    for (const [action] of lines) actions[action] = (actions[action] ?? 0) + 1
+    return { actions, foods: lines.reduce((sum, [, foods]) => sum + foods.length, 0), water: lines.reduce((sum, [action, , ml]) => sum + (action === 'add_water' ? ml : 0), 0), nights: all.filter(isOvernight).length }
+  },
+  aheadOf: ({ plan, today, facts }, { book }) => aheadOf(plan, today, facts, book),
   keepsDishes: ({ before, after }) => after.map((each) => keepsDishes(before, each)),
   eatAlong: ({ guests }) => eatAlong(guests).map(({ name }) => name),
   sidesFor: ({ dish, answers, hidden }, { book, find }) => sidesFor(dishFor(find(dish), answers, book), answers, new Set(hidden), book),
@@ -110,6 +120,54 @@ export const CALLS = {
     return people.map((each) => ({ may: mayEat(ownDish(recipe), who(each), new Set(), known), line: lineInTheWay(recipe, who(each), known) }))
   },
   withRecipe: ({ plan, recipe, today, facts }, { book }) => withRecipe(plan, recipe, today, facts, book).days,
+  withoutRecipe: ({ plan, recipe }) => { const next = withoutRecipe(plan, recipe); return { days: next.days, recipes: next.recipes.map(({ id }) => id) } },
+  placeFor: ({ plan, recipes, today, facts }) => recipes.map((recipe) => placeFor(recipe, plan, today, facts)),
+  isUnknown: ({ plan, meals }, { book }) => meals.map((planned) => isUnknown(planned, plan, book)),
+  /** What 100 g of a scanned food are, once the plan brought it in. */
+  knowing: ({ plan, rows }, { book }) => { const mine = knowing({ book, names: { foods: {} }, language: 'en' }, plan, rows).book; return rows.map(({ id }) => mine.foods[id.toLowerCase()] ? totals([[id.toLowerCase(), 100]], mine) : null) },
+  /** The plan of a morning, and whether the next morning leaves it as it is. */
+  tended: ({ plan, today, facts }, { book }) => {
+    const { plan: next, gaveWay } = tended(plan, today, facts, book), again = tended(next, today, facts, book).plan
+    return { days: next.days, gaveWay, goesOnUntil: wentOn(plan, next, today) ? daysAhead(next, today).at(-1) : null, isSettled: sameJSON(again, next) }
+  },
+  answered: ({ plan, answers, today, facts }, { book }) => answered(plan, answers, today, facts, book).days,
+  paused: ({ plan, today, days, facts }, { book }) => paused(plan, today, days, facts, book).days,
+  resumed: ({ plan, today, facts }, { book }) => resumed(plan, today, facts, book).days,
+  startsAgain: ({ plans, today, facts }) => plans.map((plan) => startsAgain(plan, today, facts)),
+  halfADay: ({ meals }) => meals.map((each) => halfADay({ goal: MAN, lowest: 1500, meals: mealsOf(...each) }) ?? null),
+  /** What the shop is asked for, and what the cupboard then holds. */
+  forTheShop: ({ plan, facts, list, day }, { book }) => { const shop = forTheShop(plan, facts, book, list); return { list: shoppingList(shop, list ?? D[0], 7, book), open: openPacks(shop, day, book) } },
+  dishAt: ({ plan, facts, day, meal, kitchens }, { book }) => (kitchens ?? [plan.answers.kitchens]).map((mine) => {
+    const table = setTable({ ...plan, answers: { ...plan.answers, kitchens: mine } }, facts, book)
+    return [0, 1, 2, 3].map((stop) => { const shown = dishAt(table, day, meal, stop); return shown && shown.dish.id + (shown.from ? ` from ${shown.from}` : '') })
+  }),
+  moreAt: ({ plan, facts, stop, not }, { book }) => moreAt(setTable(plan, facts, book), stop, not).map(({ dish }) => dish.id),
+  /** One plate, step by step: weighed or as planned, then what a hand does to it, and the way it goes into the plan in the end. */
+  serve: ({ plan, facts, day, meal, dish, guest, steps = [] }, { book }) => {
+    const table = setTable(plan, facts, book), planned = plan.days[day]?.[meal], say = ({ planned, totals, hit, pot }) => ({ planned, kcal: totals.kcal, salt: totals.salt, hit, pot })
+    let now = planned && !dish ? servePlanned(table, table.dish(planned.dish), planned, day, meal) : serve(table, table.dish(dish), day, meal, guest && guestFacts(guest, facts))
+    const all = [now, ...steps.map(({ hand, instead, off, way }) => {
+      const next = hand ? setByHand(now, ...hand) : instead ? takeInstead(now, instead[0], typeof instead[1] === 'string' ? instead[1] : otherFood(instead[1]), table)
+        : off ? leaveOut(now, off, table) : fitAgain(now, table, way)
+      now = next ?? now
+      return next
+    })]
+    return { goal: now.goal, plates: all.map((each) => each && say(each)), taken: [forTonight(now), forTonight(now, false)] }
+  },
+  /** One step more and one less of every food of the cookbook, from each of these grams. */
+  allByHand: ({ grams }, { book }) => {
+    const table = setTable(newPlan(MAN), facts(MAN), book), dish = table.dish('ME06')
+    return grams.map((each) => [1, -1].map((by) => Object.keys(book.foods).reduce(({ sum, none }, key) => {
+      const now = setByHand(servePlanned(table, dish, plate('ME06', [[key, each]]), D[0], 'dinner'), key, by)
+      return now ? { sum: sum + now.planned.foods[0][1], none } : { sum, none: none + 1 }
+    }, { sum: 0, none: 0 })))
+  },
+  standIns: ({ plan, facts, dish, foods }, { book }) => { const table = setTable(plan, facts, book), now = serve(table, table.dish(dish), D[0], 'dinner'); return foods.map((key) => standIns(now, key, table)) },
+  /** How many foods of the cookbook a person may have on the plate, and which of these. */
+  mayHold: ({ people, hidden, foods }, { book }) => people.map((each) => {
+    const table = setTable({ ...newPlan(MAN), answers: { ...newPlan(MAN).answers, ...each } }, facts(MAN), book), may = (key) => mayHold(key, table, new Set(hidden))
+    return { all: Object.keys(book.foods).filter(may).length, these: foods.filter(may) }
+  }),
   readRecipe: ({ language, text, serves }) => finder(language).read(text, serves),
   /** What every line of recipe-lines.json is read as, with a question mark where a person has to look. */
   readLines: ({ language }) => read('recipe-lines')[language].map(([line]) => finder(language).read(line, 2).lines.map(({ food = '', isUnsure }) => food + (isUnsure ? '?' : '')).join(' + ')),
@@ -205,6 +263,26 @@ function questions() {
   kitchen('whoever lacks the stove is not told to get a kettle', ['JP01', 'PU072', 'IT20'])
   for (const [name, ...appliances] of [['no microwave', 'blender', 'hob', 'kettle', 'oven'], ['no oven', 'air_fryer', 'blender', 'hob', 'kettle', 'microwave'],
     ['no stove', 'grill', 'kettle', 'microwave', 'rice_cooker'], ['nothing but an oven', 'oven'], ['nothing at all']]) ask(`the whole cookbook with ${name}`, 'allInKitchen', { appliances })
+  const foodsOf = (id) => shared.dishes.find((dish) => dish.id === id).foods, sized = (foods, by) => foods.map(([key, grams]) => [key, grams * by])
+  /** The plate of a dish with other foods in the place of some, or with nothing there. */
+  const other = (id, instead) => ({ foods: foodsOf(id).flatMap(([key, grams]) => instead[key] === null ? [] : [[instead[key] ?? key, grams]]), instead: Object.fromEntries(Object.entries(instead).filter(([, now]) => now)) })
+  const plates = (name, dish, ...all) => ask(name, 'stepsFor', { dish, plates: all })
+  plates('the water follows the plate, and an apple next to it takes none', 'US166', { foods: foodsOf('US166') }, { foods: sized(foodsOf('US166'), 0.45) }, { foods: [...sized(foodsOf('US166'), 2), ['apple', 150]] },
+    { foods: [...foodsOf('US166').filter(([key]) => key !== 'apple'), ['banana', 120]], sides: ['banana'] }, { foods: [['white_beans_dry', 1]] })
+  plates('no tin is soaked, other dry beans are, and none at all need no line', 'AR164', other('AR164', { chickpea_dry: 'chickpeas_tin' }), other('AR164', { chickpea_dry: 'black_beans_dry' }), other('AR164', { chickpea_dry: null }), other('AR164', { chickpea_dry: '00000000-0000-4000-8000-0000000000aa' }))
+  plates('beans from a tin get warm, and dry ones cook', 'FR19', other('FR19', { chickpea_dry: 'chickpeas_tin' }), other('FR19', { chickpea_dry: 'black_beans_dry' }))
+  plates('one kind from a tin does not cook the other', 'LB142', other('LB142', { chickpea_dry: 'chickpeas_tin' }), other('LB142', { white_beans_dry: 'chickpeas_tin', chickpea_dry: 'chickpeas_tin' }))
+  plates('bread soaks in the place of bread, and one food in the place of two is named once', 'FR04', other('FR04', { bread: 'roll' }), other('FR04', { milk: 'coconut_milk', egg: 'coconut_milk' }), other('FR04', { bread: null, egg: null, milk: null }))
+  plates('fresh mushrooms do not lie in water overnight', 'CN105', other('CN105', { wood_ear_c: 'mushroom' }), other('CN105', { yuba_dry: 'tofu' }), other('CN105', { yuba_dry: 'tofu', wood_ear_c: 'mushroom' }))
+  ask('the steps of the whole cookbook', 'allSteps', { by: 1, instead: {} })
+  ask('the steps of the whole cookbook for a small plate, with tins and other beans', 'allSteps', { by: 0.37, instead: { chickpea_dry: 'chickpeas_tin', white_beans_dry: 'black_beans_dry', bread: 'roll', rice_dry: 'rice_cooked', milk: 'coconut_milk' } })
+  const evening = (name, dish, planned, over) => ask(name, 'aheadOf', { plan: { ...newPlan(MAN, over), days: { [D[1]]: { lunch: plate('ME06', COUSCOUS), dinner: plate(dish, foodsOf(dish), planned) } } }, today: D[0], facts: facts(MAN) })
+  evening('beans go into water tonight', 'AR164')
+  evening('a tin does not', 'AR164', other('AR164', { chickpea_dry: 'chickpeas_tin' }))
+  evening('nor does the second half of a pot', 'AR164', { from: D[0] })
+  evening('meat goes into its marinade, whatever meat it is', 'BA148', other('BA148', { beef_ragout_raw: 'pork_shoulder_raw' }))
+  evening('six hours in the fridge start tonight', 'AR155')
+  evening('and nothing does once the chicken is off the plate', 'AR155', other('AR155', { chicken_breast_raw: null }))
   const before = newPlan(MAN, { kitchens: ['italian'], appliances: ['microwave', 'hob'] }).answers
   ask('which answers leave the week as it is', 'keepsDishes', { before, after: [
     before, { ...before, appliances: ['oven', 'hob', 'microwave'] }, { ...before, way: 'original' }, { ...before, appliances: ['hob'] }, { ...before, appliances: ['hob', 'oven', 'air_fryer'] },
@@ -293,6 +371,89 @@ function questions() {
   cook('the recipe gets tomatoes, and tofu still stands for its chicken', [...pasta, ['tomato', 300]], tofu)
   cook('the chicken leaves the recipe, and the tofu that stood for it goes too', [pasta[0], ...beans], tofu)
   cook('the recipe takes the tofu itself, so its grams stay', [pasta[0], ['tofu', 300]], tofu)
+  const SCANNED = { id: SCAN, owner_user_id: null, name: 'Scanned', names_i18n: {}, source: 'open_food_facts', nutrition_basis: 'per_100g', preparation_state: 'as_sold', confidence: 'complete',
+    kcal_100: 200, protein_100: 24, carbs_100: 8, fat_100: 8, fibre_100: 2, sugar_100: 6, saturated_fat_100: 3, salt_100: 1.2 }
+  books.few = { only: [...books.pot.only, 'ME06'] }
+  const DINNERS = { ...facts(MAN), meals: mealsOf('dinner') }, mealsAt = (at, over) => ({ ...newPlan(MAN, { stop: 1, ...over }), days: Object.fromEntries(at) })
+  const pan = (over) => plate('ME06', COUSCOUS, over), wrap = (over) => plate('ME28', foodsOf('ME28'), over)
+  const bean = own(beans), week = { ...mealsAt([[D[0], { lunch: pan(), dinner: plate('own:r', [['chickpeas_tin', 120], ['tomato', 150]]) }], [D[1], { dinner: plate('own:r', [['tomato', 150]], { mine: true }) }], [D[2], { lunch: plate('own:r', [['tomato', 150]]), dinner: pan() }]]), recipes: [bean, own(pasta, { id: 's' })] }
+  ask('a deleted recipe leaves its days as they are', 'withoutRecipe', { plan: week, recipe: 'r' })
+  ask('where a recipe goes: the next meal of its kind that is still to come', 'placeFor', { plan: week, recipes: [bean, own(beans, { meal: 'lunch' }), own(beans, { meal: 'breakfast' })], today: D[0], facts: facts(MAN, { now: '14:00' }) })
+  ask('the dinner of today is over', 'placeFor', { plan: week, recipes: [bean], today: D[0], facts: facts(MAN, { now: '22:30' }) })
+  ask('a dish or a food of a newer app, and a recipe that was deleted', 'isUnknown', { plan: week, meals: [pan(), plate('no-longer-there', COUSCOUS), plate('ME06', [[SCAN, 40]]), week.days[D[0]].dinner, plate('own:r', [[SCAN, 40]]), plate('own:gone', [[SCAN, 40]])] })
+  ask('a scanned food keeps the sugar and the saturated fat of its label', 'knowing', { plan: { ...newPlan(MAN), recipes: [own([[SCAN, 100]])] }, rows: [SCANNED, { ...SCANNED, id: '00000000-0000-4000-8000-0000000000bb' }] })
+  ask('nor is it known without its fat', 'knowing', { plan: { ...newPlan(MAN), recipes: [own([[SCAN, 100]])] }, rows: [{ ...SCANNED, fat_100: null }] })
+
+  const tend = (name, plan, given, book, today = D[0]) => ask(name, 'tended', { plan, today, facts: given }, book)
+  const days = (count, meals) => Array.from({ length: count }, (_, i) => [addDays(D[0], i), meals(i)])
+  tend('few days are left, so the plan goes on', mealsAt(days(2, () => ({ dinner: wrap() }))), DINNERS, 'few')
+  tend('four days are enough', mealsAt(days(5, () => ({ dinner: wrap() }))), DINNERS, 'few')
+  tend('a day in the middle is filled, and nobody says that the plan went on', mealsAt(days(5, () => ({ dinner: wrap() })).filter((_, i) => i !== 1)), DINNERS, 'few')
+  tend('a break ends on its own day', mealsAt(days(5, () => ({ dinner: wrap() })).slice(3)), DINNERS, 'few')
+  tend('a day that only holds what the person chose ends no break', mealsAt(days(5, () => ({ dinner: wrap({ mine: true }) })).slice(3, 4)), DINNERS, 'few')
+  const gone = mealsAt(days(5, (i) => ({ dinner: i < 2 ? plate('own:gone', [['tomato', 150]], { mine: true }) : wrap() })))
+  tend('another dish takes the place of a deleted recipe, tonight too', gone, DINNERS, 'few')
+  tend('not where it was eaten', gone, { ...DINNERS, now: '20:00', eaten: [ate(D[0], 'dinner', [['tomato', 150]], { kcal: 674, protein: 49, carbs: 77, fat: 19 })] }, 'few')
+  const TWO = { ...facts(MAN), meals: mealsOf('lunch', 'dinner') }
+  tend('a dinner this version does not know is never cooked twice', mealsAt([[D[0], { dinner: plate('no-longer-there', COUSCOUS, { mine: true }) }], [D[1], { dinner: plate('no-longer-there', COUSCOUS, { mine: true }) }]]), TWO, 'few')
+  tend('a scanned food stays for whoever eats everything', mealsAt([[D[0], { dinner: pan({ foods: [...COUSCOUS, [SCAN, 40]] }) }], [D[1], { dinner: wrap() }]]), DINNERS, 'few')
+  tend('and goes when milk is left out', mealsAt([[D[0], { dinner: wrap({ foods: [...foodsOf('ME28'), [SCAN, 40]] }) }], [D[1], { dinner: wrap() }]], { leaveOut: ['milk'] }), DINNERS, 'few')
+  const ate15 = (day, by, meal = 'lunch') => ate(day, meal, [], { kcal: 674 * by, protein: 49 * by, carbs: 77 * by, fat: 19 * by })
+  const large = mealsAt(days(4, () => ({ lunch: pan({ foods: sized(COUSCOUS, 1.35), mine: true }), dinner: pan({ foods: sized(COUSCOUS, 1.35), mine: true }) })))
+  tend('days with less than the goal', large, TWO, 'few')
+  tend('dinner makes room for a big lunch, and nobody blames the plan for its calories', large, { ...TWO, now: '15:00', eaten: [ate15(D[0], 2.2)] }, 'few')
+
+  const reply = (name, plan, change, given, book) => ask(name, 'answered', { plan, answers: { ...plan.answers, ...change }, today: D[0], facts: given }, book)
+  const had = { ...TWO, now: '15:00', eaten: [ate15(D[0], 1)] }, mixed = mealsAt([[D[0], { lunch: pan(), dinner: wrap() }], [D[1], { lunch: pan({ hand: ['tomato'] }), dinner: plate('no-longer-there', COUSCOUS, { mine: true }) }], [D[2], { lunch: pan({ mine: true }), dinner: wrap() }]])
+  reply('the other way to weigh keeps every dish, and what was eaten', mixed, { way: 'original' }, had, 'few')
+  reply('someone else at dinner changes no dish', mixed, { guests: [guest] }, TWO, 'few')
+  reply('no fish from now on: what was chosen goes too, what was eaten stays', mixed, { leaveOut: ['fish'] }, had, 'few')
+  reply('another stop: what was chosen stays, and so does what this version does not know', mixed, { stop: 2 }, TWO, 'few')
+  reply('an answer during a break does not end it', mealsAt(days(5, () => ({ dinner: wrap() })).slice(3)), { stop: 2 }, DINNERS, 'few')
+
+  const four = mealsAt(days(4, (i) => ({ lunch: pan(i === 3 ? { mine: true } : {}), dinner: wrap() })))
+  ask('a break of three days', 'paused', { plan: four, today: D[0], days: 3, facts: { ...TWO, now: '15:00' } }, 'few')
+  ask('the break ends today, and the days after it stay', 'resumed', { plan: { ...four, days: { [D[2]]: four.days[D[2]] } }, today: D[0], facts: { ...TWO, now: '15:00' } }, 'few')
+  ask('no break, nothing to end', 'resumed', { plan: { ...four, days: { [D[0]]: four.days[D[0]] } }, today: D[0], facts: TWO }, 'few')
+  const later = { ...four, days: { [D[2]]: four.days[D[2]] } }, rest = [later, four, { ...four, days: {} }, { ...four, days: { [D[0]]: {}, ...later.days } }]
+  ask('when the plan starts again', 'startsAgain', { plans: rest, today: D[0], facts: TWO })
+  ask('late in the evening there is nothing left to miss', 'startsAgain', { plans: rest, today: D[0], facts: { ...TWO, now: '23:30' } })
+  ask('the same breakfast every day is no break', 'startsAgain', { plans: rest, today: addDays(D[0], 5), facts: { ...facts(MAN), meals: mealsOf('breakfast'), eaten: oats } })
+  ask('a meal that is half the day or more', 'halfADay', { meals: [['dinner'], ['lunch', 'dinner'], ['breakfast', 'dinner'], ['breakfast', 'lunch'], ['snack', 'dinner'], ['breakfast', 'snack'], ['lunch', 'post_workout'], ['breakfast', 'post_workout'], ['post_workout'], ['breakfast', 'snack', 'post_workout'], FOUR, [...FOUR, 'post_workout']] })
+
+  const shopped = (name, given, { over, list, day = D[2] } = {}) => ask(name, 'forTheShop', { plan: { ...shop, answers: { ...shop.answers, ...over } }, facts: facts(MAN, given), ...(list && { list }), day }, 'packs')
+  const instead = [ate(D[0], 'dinner', [['chickpeas_tin', 30], ['banana', 100]]), ate(D[0], 'dinner', [['tomato', 80]]), ate(D[1], 'lunch', []), ate(D[1], null, [['greek2', 100]]), ate(D[1], 'snack', [['apple', 100]])]
+  shopped('what was eaten in its place opened no tin', { eaten: instead })
+  shopped('what nobody had planned is not bought afterwards', { eaten: instead }, { list: D[0] })
+  shopped('a food nobody knows opens nothing', { eaten: [ate(D[0], 'breakfast', [[SCAN, 200]]), ate(D[0], 'dinner', [[SCAN, 200], ['chickpeas_tin', 100]])] })
+  shopped('and stands on no list', { eaten: [ate(D[0], 'dinner', [[SCAN, 200], ['chickpeas_tin', 100]])] }, { list: D[0] })
+  shopped('two eat dinner, a third was only here once', {}, { over: { guests: [guest, { ...guest, id: 'B6B1C1D0-0000-4000-8000-000000000002', name: 'Leo', onPlate: true }] } })
+  shopped('two eat what was cooked in its place', { eaten: instead, training: { [D[0]]: '17:30' } }, { over: { guests: [guest] }, list: D[0] })
+
+  const KITCHENS = shared.kitchens.map(({ id }) => [id]), shown = (name, given, meal, over, kitchens) => ask(name, 'dishAt', { plan: newPlan(MAN, over), facts: given, day: D[0], meal, ...(kitchens && { kitchens }) })
+  shown('the dinner of every kitchen at every stop', facts(MAN), 'dinner', {}, KITCHENS)
+  shown('for a vegan with a stove and a kettle', facts(MAN), 'dinner', { diet: 'vegan', appliances: ['hob', 'kettle'] }, KITCHENS)
+  shown('breakfast from two kitchens, without egg and milk', facts(WOMAN), 'breakfast', { kitchens: ['thai', 'british'], leaveOut: ['egg', 'milk'] })
+  shown('a hidden food is on none of them', facts(MAN, { hidden: ['chicken_breast_raw', 'salmon_raw', 'egg'] }), 'lunch', { kitchens: ['japanese'] })
+  ask('every other dish of two kitchens at a stop, with a stove only', 'moreAt', { plan: newPlan(MAN, { kitchens: ['thai', 'italian'], appliances: ['hob'] }), facts: { ...facts(MAN), meals: mealsOf('lunch', 'dinner') }, stop: 1, not: 'TH08' })
+  ask('breakfasts and snacks only while they are on', 'moreAt', { plan: newPlan(MAN, { kitchens: ['british'], diet: 'vegetarian' }), facts: { ...facts(MAN), meals: mealsOf('breakfast', 'dinner') }, stop: 0, not: '' })
+
+  const handed = (name, given, steps, over, goals = facts(MAN)) => ask(name, 'serve', { plan: { ...newPlan(MAN, over), days: {} }, facts: goals, day: D[0], meal: 'dinner', ...given, steps })
+  const onDay = (planned) => ({ plan: { ...newPlan(MAN), days: { [D[0]]: { dinner: planned } } } })
+  handed('more couscous, the rest fitted, then the recipe as it stands', { dish: 'ME06' }, [{ hand: ['couscous_dry', 1] }, { hand: ['couscous_dry', 1] }, {}, { way: 'original' }, { hand: ['banana', 1] }])
+  handed('no sardines: tuna, then none, and what is not there can not be moved', { dish: 'ME06' }, [{ instead: ['sardine_oil', 'tuna'] }, { off: 'tuna' }, { hand: ['tuna', 1] }, {}])
+  handed('a scanned food with its label, and more of it', { dish: 'ME06' }, [{ instead: ['sardine_oil', SCANNED] }, { hand: [SCAN, 1] }, {}, { instead: [SCAN, 'tofu'] }])
+  handed('a dish of the plan keeps its day and its reasons until it is taken for one meal', onDay(pan({ from: '2027-01-03', why: [{ kind: 'cook_twice', day: '2027-01-03' }, { kind: 'your_hand', food: 'tomato' }] })), [{ hand: ['tomato', 1] }, { hand: ['tomato', -1] }, {}])
+  handed('a person\'s usual amount goes once they set it themselves', onDay(pan({ why: [{ kind: 'your_hand', food: 'tomato' }] })), [{ hand: ['tomato', -1] }])
+  handed('plain chicken without milk, and its reason goes with it', { dish: 'RO103' }, [{ off: 'chicken_breast_cooked' }], { leaveOut: ['milk'] })
+  handed('one pot for two', { dish: 'ME06', guest }, [])
+  handed('one pot for two, plain chicken in it, with something next to it', { dish: 'RO103', guest: { ...guest, sex: 'male', kg: 95, goal: 'bulk', level: 'very' } }, [], { leaveOut: ['milk'], way: 'original' }, facts(BUILDER))
+  ask('one step more and one less of every food', 'allByHand', { grams: [0.3, 7, 55, 130, 999] })
+  const old = ['chickpeas_tin', 'sardine_oil', 'couscous_dry', 'tomato', 'olive_oil', 'nothing-known']
+  ask('what stands in, for a dinner', 'standIns', { plan: newPlan(MAN), facts: facts(MAN), dish: 'ME06', foods: old })
+  ask('for a vegan who hides tofu', 'standIns', { plan: newPlan(MAN, { diet: 'vegan', leaveOut: ['soy'] }), facts: facts(MAN, { hidden: ['tomato', 'lentils_tin'] }), dish: 'VB05', foods: ['chickpeas_tin', 'couscous_dry'] })
+  ask('for a breakfast', 'standIns', { plan: newPlan(MAN), facts: facts(MAN), dish: 'AR178', foods: foodsOf('AR178').map(([key]) => key) })
+  ask('who may have which food on the plate', 'mayHold', { people: [...people, { kitchens: ['pure'] }], hidden: ['tomato'], foods: ['turkey_breast_raw', 'milk', 'tofu', 'lupin', 'tomato', 'egg', 'honey', 'tuna'] })
   const paste = (name, language, text) => ask(name, 'readRecipe', { language, text, serves: 2 })
   paste('a recipe in English', 'en', 'Satay noodles\n\nServes 2\nIngredients:\n- 200 g rice noodles\n- 6 tbsp satay sauce\n- 2 peppers, sliced\n1 tsp pepper\nSalt, pepper and paprika\n1 pinch of cinnamon\n200 ml water\n2 tbsp cashew butter\nSalt to taste\n\nMethod:\nBoil the noodles and mix everything well.')
   paste('a recipe in Romanian', 'ro', 'Supă de casă\n2 cepe\n1 lingură ulei\n500 g piept de pui\nsare după gust\n1 l apă\n3 linguri sos secret')

@@ -73,8 +73,8 @@ final class PlateScreenTests: XCTestCase {
     func testTonightOnlyChangesOneMealAndNoAnswer() async throws {
         let table = PlanTable(MealPlan(answers: .init(stop: 2, kitchens: ["mediterranean"]), madeFor: Self.facts.goal, seed: 1), Self.facts, book)
         var plan = table.plan
-        let dish = try XCTUnwrap(table.dish(at: 2, Self.day, "dinner")).dish
-        plan.days = [Self.day: ["dinner": table.serving(dish, Self.day, "dinner").chosen()], "2026-12-31": ["dinner": table.serving(dish, "2026-12-31", "dinner").chosen()]]
+        let dish = try XCTUnwrap(table.dishAt(2, Self.day, "dinner")).dish
+        plan.days = [Self.day: ["dinner": table.serve(dish, Self.day, "dinner").chosen()], "2026-12-31": ["dinner": table.serve(dish, "2026-12-31", "dinner").chosen()]]
         let model = await model(.single(day: Self.day, meal: "dinner"), plan)
         XCTAssertEqual(model.shown?.serving.dish.id, dish.id)
         model.move(to: 0)
@@ -148,7 +148,7 @@ final class PlateScreenTests: XCTestCase {
 
     func testALoggedDishKeepsItsGrams() async throws {
         let model = await model(), shown = try XCTUnwrap(model.shown?.serving), key = try XCTUnwrap(shown.foods.first?.food)
-        let more = try XCTUnwrap(shown.moved(key, by: 1))
+        let more = try XCTUnwrap(shown.setByHand(key, by: 1))
         model.added(more, as: shown.dish.id)
         XCTAssertEqual(model.serving(shown.dish)?.foods, more.foods)
     }
@@ -216,14 +216,16 @@ final class PlateScreenTests: XCTestCase {
         XCTAssertEqual(try say(.english).time(251), "4 h 30 min")
     }
 
-    func testEverySwitchedStepStillNamesWhatIsOnThePlate() throws {
+    func testEveryStepNamesWhatIsOnThePlate() throws {
         let say = try say(.english)
         for dish in book.dishes where dish.photo != nil {
-            for step in book.steps[dish.id] ?? [] where !step.foods.isEmpty {
-                XCTAssertNil(say.step(step, size: 1) { _ in nil }, "A step without its foods is left out")
-                XCTAssertNotNil(say.step(step, size: 1) { say.words.foods[$0] }, dish.id)
+            for step in book.steps[dish.id] ?? [] {
+                let line = say.step(step) { say.words.foods[$0] ?? "?" }
+                XCTAssertFalse(line.isEmpty || line.contains("?") || line.contains("_"), "\(dish.id): \(line)")
             }
         }
+        let water = Cookbook.Step(action: "add_water", foods: [], minutes: 240)
+        XCTAssertTrue(say.step(water) { $0 }.hasSuffix("240\u{A0}ml"), "Water is an amount, not minutes")
     }
 
     func testAnotherToolHasWordsForItsStepsAndNoNoteAboutTheOven() throws {
@@ -233,12 +235,10 @@ final class PlateScreenTests: XCTestCase {
         }
         let poor = table(["air_fryer", "hob"]), rich = table(Cookbook.appliances), other = poor.offered.filter { $0.madeWith != nil }
         XCTAssertGreaterThan(other.count, 100)
-        for step in other.flatMap({ PlanTools.steps(of: $0, book) }) {
-            XCTAssertNotNil(say.step(step, size: 1) { say.words.foods[$0] }, step.action)
-        }
+        for step in other.flatMap({ $0.steps ?? [] }) { XCTAssertNotNil(say.words.actions[step.action], step.action) }
         let baked = try XCTUnwrap(other.first { $0.madeWith?["oven"] != nil && $0.note?.lowercased().contains("oven") == true })
-        XCTAssertFalse(poor.serving(baked, Self.day, "dinner").isAsWritten(book))
-        XCTAssertTrue(rich.serving(try XCTUnwrap(rich.dish(baked.id)), Self.day, "dinner").isAsWritten(book))
+        XCTAssertFalse(poor.serve(baked, Self.day, "dinner").isAsWritten(book))
+        XCTAssertTrue(rich.serve(try XCTUnwrap(rich.dish(baked.id)), Self.day, "dinner").isAsWritten(book))
     }
 
     // MARK: - Messages
@@ -282,29 +282,29 @@ final class PlateScreenTests: XCTestCase {
 
     func testAChangeInTheWeekIsKeptAndTwoSwapsAreRemembered() throws {
         let table = PlanTable(MealPlan(answers: .init(kitchens: ["mediterranean"]), madeFor: Self.facts.goal, seed: 1), Self.facts, book)
-        let planned = table.serving(try XCTUnwrap(table.dish(at: 0, Self.day, "dinner")).dish, Self.day, "dinner").chosen()
-        let serving = try XCTUnwrap(table.serving(planned, Self.day, "dinner")), key = try XCTUnwrap(serving.foods.first?.food)
+        let planned = table.serve(try XCTUnwrap(table.dishAt(0, Self.day, "dinner")).dish, Self.day, "dinner").chosen()
+        let serving = try XCTUnwrap(table.servePlanned(planned, Self.day, "dinner")), key = try XCTUnwrap(serving.foods.first?.food)
         var plan = table.plan
         plan.days[Self.day] = ["dinner": planned]
 
-        let more = try XCTUnwrap(serving.moved(key, by: 1))
+        let more = try XCTUnwrap(serving.setByHand(key, by: 1))
         IngredientSheet.put(more, Self.day, "dinner", into: &plan, Self.facts, book)
         XCTAssertEqual(plan.days[Self.day]?["dinner"]?.foods, more.foods)
         XCTAssertEqual(plan.days[Self.day]?["dinner"]?.hand, [key])
         XCTAssertEqual(plan.days[Self.day]?["dinner"]?.mine, true)
         XCTAssertTrue(plan.swaps.isEmpty)
 
-        IngredientSheet.put(serving.without(key, table), Self.day, "dinner", into: &plan, Self.facts, book)
+        IngredientSheet.put(serving.leaveOut(key, table), Self.day, "dinner", into: &plan, Self.facts, book)
         XCTAssertEqual(plan.swaps.map(\.food), [key])
 
         // A scanned food is in no cookbook, and a plan with it could not be read on another phone.
         let label = PlanPlate.OtherFood(kcal: 350, protein: 12, carbs: 70, fat: 2, salt: 0, fibre: 0, source: "open_food_facts"), kept = plan
-        let scanned = serving.taking("4000000000000", label: label, for: key, table)
+        let scanned = serving.takeInstead("4000000000000", label: label, for: key, table)
         XCTAssertNotNil(scanned.grams("4000000000000"))
         IngredientSheet.put(scanned, Self.day, "dinner", into: &plan, Self.facts, book)
         XCTAssertEqual(plan, kept)
         XCTAssertFalse(scanned.isPlannable(book))
-        let gone = scanned.without("4000000000000", table)
+        let gone = scanned.leaveOut("4000000000000", table)
         XCTAssertFalse(gone.isPlannable(book), "Taken off again it is still named as what stood in for the other one")
         IngredientSheet.put(gone, Self.day, "dinner", into: &plan, Self.facts, book)
         XCTAssertEqual(plan, kept)
@@ -316,7 +316,7 @@ final class PlateScreenTests: XCTestCase {
         var plan = PlanWeek.fillPlan(table.plan, from: Self.day, days: 7, Self.facts, book).plan
         let planned = try XCTUnwrap(plan.days[Self.day]?[meal]), before = plan
         XCTAssertEqual(planned.way, .tailored)
-        let written = try XCTUnwrap(table.serving(planned, Self.day, meal)).fitted(table, way: .original)
+        let written = try XCTUnwrap(table.servePlanned(planned, Self.day, meal)).fitAgain(table, way: .original)
         IngredientSheet.put(written, Self.day, meal, into: &plan, Self.facts, book)
         XCTAssertEqual(plan.answers, before.answers)
         XCTAssertEqual(plan.days[Self.day]?[meal]?.foods, written.foods)
@@ -336,10 +336,10 @@ final class PlateScreenTests: XCTestCase {
         }
         let words = try XCTUnwrap(Cookbook.words(.english)), finder = MealPlanFoodFinder(book, words), eatsAll = table(.everything)
         var plan = PlanWeek.fillPlan(eatsAll.plan, from: Self.day, days: 3, Self.facts, book).plan
-        let planned = try XCTUnwrap(plan.days[Self.day]?["dinner"]), serving = try XCTUnwrap(eatsAll.serving(planned, Self.day, "dinner"))
+        let planned = try XCTUnwrap(plan.days[Self.day]?["dinner"]), serving = try XCTUnwrap(eatsAll.servePlanned(planned, Self.day, "dinner"))
         let old = try XCTUnwrap(serving.foods.first { book.foods[$0.food]?.kind == .protein }).food
         let found = try XCTUnwrap(finder.search("turkey").first { eatsAll.mayHold($0) && serving.grams($0) == nil })
-        IngredientSheet.put(serving.taking(found, for: old, eatsAll), Self.day, "dinner", into: &plan, Self.facts, book)
+        IngredientSheet.put(serving.takeInstead(found, for: old, eatsAll), Self.day, "dinner", into: &plan, Self.facts, book)
         let tended = MealPlanFlow.tended(plan, today: Self.day, Self.facts, book).plan
         XCTAssertTrue(tended.days[Self.day]?["dinner"]?.foods.contains { $0.food == found } == true)
         XCTAssertFalse(table(.vegan).mayHold(found))
@@ -401,10 +401,10 @@ final class PlateScreenTests: XCTestCase {
         let table = PlanTable(MealPlan(answers: .init(kitchens: ["mediterranean"]), madeFor: Self.facts.goal, seed: 1), Self.facts, book)
         func isBean(_ food: String) -> Bool { book.foods[food]?.caution == "broad_beans" }
         let dish = try XCTUnwrap(book.dishes.first { $0.foods.filter { isBean($0.food) }.count == 1 }), bean = try XCTUnwrap(dish.foods.first { isBean($0.food) }).food
-        let with = table.serving(dish, Self.day, "dinner"), without = with.taking("chickpeas_tin", for: bean, table)
+        let with = table.serve(dish, Self.day, "dinner"), without = with.takeInstead("chickpeas_tin", for: bean, table)
         XCTAssertEqual(say.cautions(with), ["Not with favism."])
         XCTAssertEqual(say.cautions(without), [], "Swapped out, it takes its caution away")
-        XCTAssertEqual(say.cautions(without.taking(bean, for: "chickpeas_tin", table)), ["Not with favism."], "Swapped in, it brings it")
+        XCTAssertEqual(say.cautions(without.takeInstead(bean, for: "chickpeas_tin", table)), ["Not with favism."], "Swapped in, it brings it")
     }
 
     func testANoteAboutBoughtChickenGoesWithTheChicken() throws {
@@ -412,9 +412,9 @@ final class PlateScreenTests: XCTestCase {
             PlanTable(MealPlan(answers: .init(leaveOut: leaveOut, kitchens: ["mediterranean"]), madeFor: Self.facts.goal, seed: 1), Self.facts, book)
         }
         let bought = try XCTUnwrap(book.dishes.first { $0.note != nil && $0.foods.contains { $0.food == "rot_breast" } && $0.contains.contains("celery") })
-        let written = table([]).serving(try XCTUnwrap(table([]).dish(bought.id)), Self.day, "dinner")
+        let written = table([]).serve(try XCTUnwrap(table([]).dish(bought.id)), Self.day, "dinner")
         XCTAssertTrue(written.isAsWritten(book))
-        let plain = table(["celery"]).serving(try XCTUnwrap(table(["celery"]).dish(bought.id)), Self.day, "dinner")
+        let plain = table(["celery"]).serve(try XCTUnwrap(table(["celery"]).dish(bought.id)), Self.day, "dinner")
         XCTAssertNil(plain.grams("rot_breast"))
         XCTAssertFalse(plain.isAsWritten(book))
         XCTAssertEqual(plain.why("chicken_breast_cooked")?.kind, .plainChicken)

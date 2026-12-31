@@ -1,7 +1,7 @@
 import { useRef, useState, type CSSProperties } from 'react'
 import { displayFoodName, type FoodRecord } from '../../lib/food'
 import type { PlanFacts } from '../../lib/cookbook/goal'
-import { stepsOf } from '../../lib/cookbook/tools'
+import { isOvernight, stepsFor } from '../../lib/cookbook/tools'
 import { APPLIANCES, type Appliance, type PlanMeal, type PlannedDish, type Way } from '../../lib/cookbook/types'
 import { fitAgain, foodRow, forTonight, leaveOut, mayHold, otherFood, serve, setByHand, standIns, takeInstead, type Serving } from '../../lib/cookbook/serving'
 import type { Table } from '../../lib/cookbook/table'
@@ -35,14 +35,15 @@ export function IngredientsSheet({ kit, words, table, start, day, meal, eats, gu
   const [others, setOthers] = useState(start.others ?? {})
   const [busy, setBusy] = useState(false), [failed, setFailed] = useState(false)
   /** The plan keeps to the foods of the cookbook, so another device can read it. */
-  const isNew = [...now.foods.map(([key]) => key), ...now.hand, ...Object.values(now.instead)].some((key) => others[key])
+  const { foods: all, sides = [], way: chosen, hand = [], instead = {}, why: reasons = [] } = now.planned
+  const isNew = [...all.map(([key]) => key), ...hand, ...Object.values(instead)].some((key) => others[key])
   const isFixed = isAdded || !!now.pot // what is in the day already shows the grams it has there
   const nameOf = (key: string) => others[key] ? displayFoodName(others[key], language) : names.foods[key] ?? key
   const title = names.dishes[dish.id] ?? dish.own ?? dish.id
 
   const change = (next: Serving, isFitted = false) => {
-    const before = new Map(now.foods)
-    setMoved(next.foods.filter(([key, grams]) => before.get(key) !== grams).map(([key]) => key))
+    const before = new Map(all)
+    setMoved(next.planned.foods.filter(([key, grams]) => before.get(key) !== grams).map(([key]) => key))
     setNow(next)
     setFitted(isFitted)
   }
@@ -53,7 +54,7 @@ export function IngredientsSheet({ kit, words, table, start, day, meal, eats, gu
     change(next)
   }
   const pickWay = (way: Way) => {
-    if (way === now.way) return
+    if (way === chosen) return
     onWay?.(way)
     if (now.pot) return change(serve({ ...table, plan: { ...table.plan, answers: { ...table.plan.answers, way } } }, dish, day, meal, guest))
     change(fitAgain(now, table, way))
@@ -72,19 +73,19 @@ export function IngredientsSheet({ kit, words, table, start, day, meal, eats, gu
     setBusy(false)
   }
   const add = () => save(async () => {
-    const foods = now.pot?.mine ?? now.foods
+    const foods = now.pot?.mine ?? all
     await onAdd({ name: title, meal, foods: foods.map(([key, grams]) => ({ row: others[key] ?? foodRow(key, now.book.foods[key], nameOf(key)), grams })) }, { ...now, others })
     navigator.vibrate?.([10, 40, 14])
   })
 
   const row = ([key, grams]: [string, number]) => {
-    const food = now.book.foods[key], name = nameOf(key), learned = now.learned.includes(key) && kit.reason({ kind: 'your_hand', food: key })
+    const food = now.book.foods[key], name = nameOf(key), why = reasons.find((each) => each.kind === 'your_hand' && each.food === key), learned = why && kit.reason(why)
     return (
       <li key={key} className="food">
         {isFixed ? <b>{name}</b> : <button type="button" className="food-name" aria-label={`${name}. ${words.missing}`} onClick={() => setMissing(key)}>{name}</button>}
         <span>{describe(food, grams, names, words)}</span>
         {isFixed ? <output>{amount(grams, language)} {words.gram}</output> : (
-          <div className="stepper" data-set={now.hand.includes(key) || undefined}>
+          <div className="stepper" data-set={hand.includes(key) || undefined}>
             <button type="button" aria-label={words.less(name)} onClick={() => step(key, -1)}>−</button>
             <output key={moved.includes(key) ? `${key}${grams}` : key} data-moved={moved.includes(key) || undefined}>{amount(grams, language)} {words.gram}</output>
             <button type="button" aria-label={words.plus(name)} onClick={() => step(key, 1)}>+</button>
@@ -94,16 +95,12 @@ export function IngredientsSheet({ kit, words, table, start, day, meal, eats, gu
       </li>
     )
   }
-  const beside = now.foods.filter(([key]) => now.sides.includes(key)), own = now.foods.filter(([key]) => !now.sides.includes(key))
+  const beside = all.filter(([key]) => sides.includes(key)), own = all.filter(([key]) => !sides.includes(key))
   const plain = own.filter(([key]) => now.book.foods[key]?.kind === 'taste'), foods = own.filter(([key]) => now.book.foods[key] && now.book.foods[key].kind !== 'taste')
-  const total = (all: [string, number][]) => all.reduce((sum, [, grams]) => sum + grams, 0), size = total(own) / Math.max(1, total(cooked.foods))
-  const cooking = stepsOf(cooked, table.book).map((each) => stepLine(each, size, (key) => {
-    const at = now.instead[key] ?? key
-    return now.foods.some(([on]) => on === at) ? nameOf(at) : null
-  }, names, words)).filter((line) => line !== null)
+  const steps = stepsFor(cooked, now.planned, table.book), cooking = steps.map((each) => stepLine(each, nameOf, names, words))
   const host = sourceHost(dish.source), how = names.how[dish.id]
   // A note may speak of the bought chicken that this person does not get.
-  const isPlain = start.why.some(({ kind }) => kind === 'plain_chicken')
+  const isPlain = start.planned.why?.some(({ kind }) => kind === 'plain_chicken')
   // Or of the oven that another tool stands in for.
   const isElsewhere = Object.keys(cooked.madeWith ?? {}).some((tool) => dish.note?.toLowerCase().includes(tool))
 
@@ -115,7 +112,7 @@ export function IngredientsSheet({ kit, words, table, start, day, meal, eats, gu
           {failed && <p className="failed" role="alert">{words.notSaved}</p>}
           {eats !== 'guest' && (
             <button ref={adds} type="button" className={isAdded ? 'main-button quiet' : 'main-button'} disabled={busy} onClick={() => isAdded ? void save(onTakeOut) : void add()}>
-              {isAdded ? words.takeOut[meal] : now.pot ? words.addShare(meal) : words.add(now.foods.length, meal)}
+              {isAdded ? words.takeOut[meal] : now.pot ? words.addShare(meal) : words.add(all.length, meal)}
             </button>
           )}
           {onTake && !isAdded && (isNew ? <p className="hint" role="status">{words.onlyDay}</p>
@@ -127,7 +124,7 @@ export function IngredientsSheet({ kit, words, table, start, day, meal, eats, gu
           onAnyway={() => onTake && !isNew ? onTake(forTonight(now, isTonight)) : (setFine(true), adds.current?.focus())} />
       ) : <ToolLine dish={cooked} words={words} sign onOpen={onReason} />}
       <div className="choice" role="group" aria-label={words.waysLabel}>
-        {(['original', 'tailored'] as const).map((way) => <button key={way} type="button" aria-pressed={now.way === way} disabled={isAdded} onClick={() => pickWay(way)}>{words.ways[way]}</button>)}
+        {(['original', 'tailored'] as const).map((way) => <button key={way} type="button" aria-pressed={chosen === way} disabled={isAdded} onClick={() => pickWay(way)}>{words.ways[way]}</button>)}
       </div>
       <dl className="goals">
         {GOALS.map((each) => (
@@ -140,7 +137,7 @@ export function IngredientsSheet({ kit, words, table, start, day, meal, eats, gu
       </dl>
       <div className="verdict" role="status">
         <p>{verdictLine(now, eats, fitted, words)}</p>
-        {now.hand.length > 0 && now.hit > 0 && !fitted && !isAdded && <button type="button" onClick={() => change(fitAgain(now, table), true)}>{words.fit}</button>}
+        {hand.length > 0 && now.hit > 0 && !fitted && !isAdded && <button type="button" onClick={() => change(fitAgain(now, table), true)}>{words.fit}</button>}
       </div>
       {now.pot && <ReasonLine topic="both_of_us" onOpen={onReason} text={words.shares(...parts(now))} />}
       {now.pot && <h3>{words.pot}</h3>}
@@ -159,10 +156,10 @@ export function IngredientsSheet({ kit, words, table, start, day, meal, eats, gu
           <p className="tastes">{plain.map(([key, grams]) => `${nameOf(key)} ${amount(grams, language)}\u00a0${words.gram}`).join(', ')}</p>
         </>
       )}
-      <div role="status"><Cautions keys={table.cautions(now.foods)} names={names} /></div>
+      <div role="status"><Cautions keys={table.cautions(all)} names={names} /></div>
       {(cooking.length > 0 || how) && <h3>{words.cooking}</h3>}
       {cooking.length > 0 ? <ol className="steps">{cooking.map((line) => <li key={line}>{line}</li>)}</ol> : how && <p className="how-text">{how}</p>}
-      {dish.ahead && <p className="note">{words.ahead}</p>}
+      {isOvernight(steps) && <p className="note">{words.ahead}</p>}
       {dish.raw && <p className="note">{words.eatenRaw}</p>}
       {language === 'en' && dish.note && !isPlain && !isElsewhere && <p className="note">{dish.note}</p>}
       {host && <a className="source" href={dish.source} target="_blank" rel="noopener noreferrer">{words.source(host)}</a>}
@@ -176,7 +173,7 @@ export function IngredientsSheet({ kit, words, table, start, day, meal, eats, gu
 }
 
 /** Shares of a pot in percent that add up to 100. */
-const parts = ({ pot, foods }: Serving): [mine: number, theirs: number] => {
+const parts = ({ pot, planned: { foods } }: Serving): [mine: number, theirs: number] => {
   const [key, all] = foods[0] ?? ['', 1], mine = Math.round(100 * (pot!.mine.find(([each]) => each === key)?.[1] ?? 0) / all)
   return [mine, 100 - mine]
 }

@@ -160,12 +160,15 @@ test('new answers leave no day empty and no old dish, also with one dish chosen 
   assert.ok(mayStay(rest))
 })
 
-test('a recipe that is taken away leaves the days that are over, and its later meals become free', () => {
+test('a recipe that is taken away stays on the days that are over, and another dish takes its place, tonight too', () => {
   const recipe = { id: 'r', name: 'Moussaka', serves: 2, meal: 'dinner' as const, foods: [['aubergine', 300]] as [string, number][] }, day = addDays(today, 1)
   const own: PlannedDish = { dish: 'own:r', foods: recipe.foods, way: 'tailored', mine: true }
-  const next = flow.withoutRecipe({ ...plan, recipes: [recipe], days: { ...plan.days, [today]: { dinner: own }, [day]: { ...plan.days[day], dinner: own } } }, 'r', day)
-  assert.deepEqual([next.recipes, next.days[today].dinner, next.days[day].dinner], [[], own, undefined])
-  assert.ok(flow.tended(next, day, facts, book).plan.days[day].dinner)
+  const next = flow.withoutRecipe({ ...plan, recipes: [recipe], days: { ...plan.days, [today]: { dinner: own }, [day]: { dinner: own } } }, 'r')
+  assert.deepEqual(next.recipes, [])
+  assert.equal(flow.startsAgain(next, day, facts), null, 'the only meal of a day was the recipe, and that is no break')
+  const { days } = flow.tended(next, day, facts, book).plan
+  assert.deepEqual(days[today].dinner, own)
+  assert.ok(book.dishes.some(({ id }) => id === days[day].dinner?.dish))
 })
 
 test('a swap is remembered, a food that was taken off counts by itself, and both can come back', () => {
@@ -220,14 +223,14 @@ test('the list stays the same list for a week, and what was eaten instead opened
   const day = addDays(today, 1), [food, grams] = plan.days[day].dinner!.foods[0]
   const need = (from: MealPlan) => shoppingList(from, day, 1, book).find((each) => each.food === food)?.need ?? 0
   const pizza: PlanFacts = { ...facts, eaten: [eaten(day, 'dinner', [['pizza', 400]])] }
-  assert.ok(need(plan) - need(flow.forTheShop(plan, pizza)) >= grams - 1e-6)
+  assert.ok(need(plan) - need(flow.forTheShop(plan, pizza, book)) >= grams - 1e-6)
   // What was eaten instead is gone from the cupboard, but nobody buys it afterwards.
   const salmon: PlanFacts = { ...facts, eaten: [eaten(today, 'dinner', [['salmon_raw', 200], [plan.days[today].dinner!.foods[0][0], 70]])] }, dinner = plan.days[today].dinner!.foods[0][0]
   const only = { ...plan, days: { [today]: { dinner: plan.days[today].dinner! } } }
-  assert.deepEqual(shoppingList(flow.forTheShop(only, salmon, today), today, 1, book).map((each) => [each.food, each.need]), [[book.foods[dinner].buyAs ?? dinner, 70]])
-  assert.deepEqual(flow.forTheShop(only, salmon, day).days[today].dinner!.foods.map(([key]) => key), ['salmon_raw', dinner], 'a list from tomorrow counts what today opened')
+  assert.deepEqual(shoppingList(flow.forTheShop(only, salmon, book, today), today, 1, book).map((each) => [each.food, each.need]), [[book.foods[dinner].buyAs ?? dinner, 70]])
+  assert.deepEqual(flow.forTheShop(only, salmon, book, day).days[today].dinner!.foods.map(([key]) => key), ['salmon_raw', dinner], 'a list from tomorrow counts what today opened')
   const guest = { id: 'g', name: '', sex: 'male' as const, kg: 80, goal: 'maintain' as const, level: 'light' }
-  const shop = (...guests: Guest[]) => need(flow.forTheShop({ ...plan, answers: { ...plan.answers, guests } }, facts))
+  const shop = (...guests: Guest[]) => need(flow.forTheShop({ ...plan, answers: { ...plan.answers, guests } }, facts, book))
   assert.ok(shop(guest) > need(plan) + grams * .6)
   assert.equal(shop({ ...guest, onPlate: true }), need(plan), 'picked on a plate once, nobody eats along every evening')
 })

@@ -43,7 +43,7 @@ struct MealPlanRecipes: View {
         .confirmationDialog(language.text("Delete this recipe?"), isPresented: Binding(get: { leaving != nil }, set: { if !$0 { leaving = nil } }),
                             titleVisibility: .visible, presenting: leaving) { recipe in
             Button(language.text("Delete"), role: .destructive) {
-                Task { await desk.change(session) { MealPlanFlow.without($0, recipe: recipe.id) } }
+                Task { await desk.change(session) { MealPlanFlow.withoutRecipe($0, recipe.id) } }
             }
             Button(language.text("Keep it"), role: .cancel) {}
         } message: { _ in Text(language.text("Another dish takes its place in your week.")) }
@@ -63,7 +63,7 @@ struct MealPlanRecipes: View {
         let (plan, today, facts, book) = (plan, session.data.accountDay(), table.facts, table.book)
         Task {
             let found = await Task.detached(priority: .userInitiated) { () -> (MealPlanFlow.Spot, PlanDay.Offer)? in
-                guard let spot = MealPlanFlow.spot(for: recipe, in: plan, today: today, facts),
+                guard let spot = MealPlanFlow.placeFor(recipe, in: plan, today: today, facts),
                       let offer = PlanDay.alternatives(plan, spot.day, spot.meal, facts, book).first(where: { $0.planned.dish == "own:\(recipe.id)" })
                 else { return nil }
                 return (spot, offer)
@@ -367,7 +367,7 @@ struct MealPlanRecipeEditor: View {
         for food in added where next.foods.contains(where: { $0.food == food.id.lowercased() }) { session.keepPlanFood(food) }
         let (today, facts, book) = (session.data.accountDay(), table.facts, added.reduce(table.book) { $0.adding($1) })
         Task {
-            if await desk.change(session, { MealPlanFlow.with($0, recipe: next, today: today, facts, book) }) { dismiss() }
+            if await desk.change(session, { MealPlanFlow.withRecipe($0, next, today: today, facts, book) }) { dismiss() }
             isSaving = false
         }
     }

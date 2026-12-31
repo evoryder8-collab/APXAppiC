@@ -117,7 +117,7 @@ struct IngredientPage: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("ingredients-verdict")
             if !now.hand.isEmpty, now.hit != .onGoal, !isFitted, !isAdded {
-                Button(language.text("Fit the rest")) { change(now.fitted(table), isFitted: true) }
+                Button(language.text("Fit the rest")) { change(now.fitAgain(table), isFitted: true) }
                     .buttonStyle(PlateChip(isChosen: true))
                     .accessibilityIdentifier("ingredients-fit")
                     .transition(.opacity)
@@ -183,22 +183,15 @@ struct IngredientPage: View {
 
     @ViewBuilder
     private var cooking: some View {
-        let on = Set(now.foods.map(\.food))
-        let recipe = dish.foods.reduce(0) { $0 + $1.grams }, size = now.foods.filter { !now.sides.contains($0.food) }.reduce(0) { $0 + $1.grams } / max(1, recipe)
-        let steps = PlanTools.steps(of: dish, table.book).compactMap { step in
-            say.step(step, size: size) { key in
-                let at = now.planned.instead?[key] ?? key
-                return on.contains(at) ? name(at) : nil
-            }
-        }
+        let steps = PlanTools.stepsFor(dish, now.planned, table.book)
         if !steps.isEmpty {
             PlateHeading(text: "How to cook it")
-            ForEach(Array(steps.enumerated()), id: \.offset) { index, line in IngredientStep(number: index + 1, line: line) }
+            ForEach(Array(steps.enumerated()), id: \.offset) { index, step in IngredientStep(number: index + 1, line: say.step(step, name)) }
         } else if let how = say.words.how[dish.id] {
             PlateHeading(text: "How to cook it")
             note(how)
         }
-        if dish.ahead == true { note(language.text("Something soaks or rests overnight. Start the evening before.")) }
+        if PlanTools.isOvernight(steps) { note(language.text("Something soaks or rests overnight. Start the evening before.")) }
         if dish.raw == true { note(language.text("This one is eaten raw. Buy it very fresh, and made for that.")) }
         // The notes of the cookbook are English only.
         if language.language == .english, let text = dish.note, now.isAsWritten(table.book) { note(text) }
@@ -264,24 +257,24 @@ struct IngredientPage: View {
     }
 
     private func step(_ key: String, _ direction: Double) {
-        if let next = now.moved(key, by: direction) { change(next) }
+        if let next = now.setByHand(key, by: direction) { change(next) }
     }
 
     private func choose(_ way: MealPlan.Way) {
         guard way != now.way else { return }
         changeWay?(way)
-        guard now.pot != nil, let guest else { return change(now.fitted(table, way: way)) }
-        change(table.with(way).serving(start.dish, day, meal, with: guest))
+        guard now.pot != nil, let guest else { return change(now.fitAgain(table, way: way)) }
+        change(table.with(way).serve(start.dish, day, meal, with: guest))
     }
 
     private func replace(_ key: String, with found: IngredientMissing.Found) {
         switch found {
-        case .nothing: change(now.without(key, table), isFitted: true)
-        case .food(let other): change(now.taking(other, for: key, table), isFitted: true)
+        case .nothing: change(now.leaveOut(key, table), isFitted: true)
+        case .food(let other): change(now.takeInstead(other, for: key, table), isFitted: true)
         case .label(let food, let label):
             let other = food.id.lowercased()
             others[other] = food
-            change(now.taking(other, label: label, for: key, table), isFitted: true)
+            change(now.takeInstead(other, label: label, for: key, table), isFitted: true)
         }
     }
 }

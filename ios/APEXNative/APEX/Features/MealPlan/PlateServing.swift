@@ -66,7 +66,7 @@ extension PlateServing {
     // MARK: - Changing it
 
     /// One step more or less of one food. Nothing else moves until "Fit the rest". Nil when there is no step left.
-    func moved(_ key: String, by direction: Double) -> PlateServing? {
+    func setByHand(_ key: String, by direction: Double) -> PlateServing? {
         guard let food = book.foods[key], let was = grams(key) else { return nil }
         let step = food.whole == true && was >= (food.unitGrams ?? .infinity) * 0.7 ? food.unitGrams ?? food.step : food.step
         let grams = min(food.max, max(step, PlanNumbers.round(was / step + direction) * step))
@@ -75,23 +75,24 @@ extension PlateServing {
         next.foods = foods.map { $0.food == key ? .init(key, grams) : $0 }
         if !hand.contains(key) { next.hand = hand + [key] }
         next.why?.removeAll { $0.kind == .yourHand && $0.food == key }
+        if next.why?.isEmpty == true { next.why = nil }
         return PlateServing(dish, next, goal, book)
     }
 
     /// "Fit the rest", and the same dish worked out the other way. What the person set stays.
-    func fitted(_ table: PlanTable, way: MealPlan.Way = .tailored) -> PlateServing {
+    func fitAgain(_ table: PlanTable, way: MealPlan.Way = .tailored) -> PlateServing {
         var next = planned
         next.way = way
         return PlateServing(dish, table.knowing(book).weighAgain(next, goal, nil), goal, book)
     }
 
     /// "I don't have this", and nothing takes its place.
-    func without(_ key: String, _ table: PlanTable) -> PlateServing {
+    func leaveOut(_ key: String, _ table: PlanTable) -> PlateServing {
         PlateServing(dish, table.knowing(book).takeOff(planned, key, goal), goal, book)
     }
 
     /// `label` is for a food from the search or a scan, which the cookbook does not have.
-    func taking(_ other: String, label: PlanPlate.OtherFood? = nil, for key: String, _ table: PlanTable) -> PlateServing {
+    func takeInstead(_ other: String, label: PlanPlate.OtherFood? = nil, for key: String, _ table: PlanTable) -> PlateServing {
         let book = PlanPlate.replaceFood(dish, key, with: other, label: label, book: book).book
         return PlateServing(dish, table.knowing(book).putInstead(planned, key, other, goal), goal, book)
     }
@@ -106,7 +107,7 @@ extension PlanTable {
 
     /// The dish of this stop, from the first kitchen that has one. Its main dinner comes first, then its second one for those who cannot
     /// eat that, then any other dish with a photo, then the rest. One that lacks a tool comes only when nobody has one that can be cooked.
-    func dish(at stop: Int, _ day: String, _ meal: String) -> Shown? {
+    func dishAt(_ stop: Int, _ day: String, _ meal: String) -> Shown? {
         let goal = PlanGoal.goalOf(day, meal, facts), kind = kind(of: meal), around = Self.kitchensAround(plan.answers, book)
         let all = listed.filter { $0.stop == stop && Self.suits($0, kind) }
         for lacks in Set(all.map(\.lacks)).sorted() {
@@ -140,7 +141,7 @@ extension PlanTable {
 
     /// Every other dish of the chosen kitchens at this stop. What the tools at home can cook comes first. Breakfasts and snacks only
     /// while those meals are switched on.
-    func more(at stop: Int, not shown: String?) -> [Cookbook.Dish] {
+    func moreAt(_ stop: Int, not shown: String?) -> [Cookbook.Dish] {
         let chosen = Self.kitchensAround(plan.answers, book).chosen
         return listed.compactMap { dish -> (dish: Cookbook.Dish, place: Int)? in
             guard dish.stop == stop, dish.id != shown, dish.kitchen != "own", ["lunch", "dinner"].contains(dish.meal) || facts.enabled.contains(dish.meal),
@@ -162,7 +163,7 @@ extension PlanTable {
     fileprivate func knowing(_ book: Cookbook) -> PlanTable { book.foods.count == self.book.foods.count ? self : PlanTable(plan, facts, book) }
 
     /// Weighs a dish for whoever this table is set for, or for that person and `guest` from one pot.
-    func serving(_ dish: Cookbook.Dish, _ day: String, _ meal: String, with guest: PlanFacts? = nil) -> PlateServing {
+    func serve(_ dish: Cookbook.Dish, _ day: String, _ meal: String, with guest: PlanFacts? = nil) -> PlateServing {
         let goal = PlanGoal.goalOf(day, meal, facts), way = plan.answers.way
         guard let guest else {
             let plate = serve(dish, goal)
@@ -175,7 +176,7 @@ extension PlanTable {
     }
 
     /// A dish of the plan with the grams it has there.
-    func serving(_ planned: MealPlan.Dish, _ day: String, _ meal: String) -> PlateServing? {
+    func servePlanned(_ planned: MealPlan.Dish, _ day: String, _ meal: String) -> PlateServing? {
         dish(planned.dish).map { PlateServing($0, planned, PlanGoal.goalOf(day, meal, facts), book) }
     }
 
