@@ -99,8 +99,9 @@ final class MealPrepUITests: XCTestCase {
         app = cook(minutes: 240)
         capture("prep-fill")
         let each = any("prep-in-each", in: app).label
-        tap("prep-weight", in: app)
-        app.textFields["prep-weight"].typeText("3000")
+        let weight = app.textFields["prep-weight"]
+        weight.tap()
+        weight.typeText("3000")
         capture("prep-weighing")
         app.buttons["prep-weighed"].tap()
         XCTAssertTrue(becomes(any("prep-in-each", in: app), "label != %@", each), "What each box gets comes from the scale")
