@@ -107,6 +107,7 @@
 		1BE4BAAFBF290CE5F184761A /* HolographicBodyView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88FC672B13DFB786889784E8 /* HolographicBodyView.swift */; };
 		1EDB0BA3C3FE40F5B256B247 /* APEXModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86D28E97F232A4D446A7C4EF /* APEXModels.swift */; };
 		1EDD5879AA2D530AA5356283 /* SyncRepairTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08E9E5DC16B951C102E971DA /* SyncRepairTests.swift */; };
+		F117F9212B6D46A2E02A09A1 /* LiveUpdateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 66D7B01D4A2836BC8A29168E /* LiveUpdateTests.swift */; };
 		C03E2E8E1FA657091631947E /* PopUpTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 873A9C54634C003E063B8BCD /* PopUpTests.swift */; };
 		A36D0C545905FA5CCB798B41 /* PlanRevealTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CEC4109648B4B596E1AA9F1 /* PlanRevealTests.swift */; };
 		399D8882A63448E87556F880 /* SignUpSaveTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A746CA4D78DC9C6ED059BBBE /* SignUpSaveTests.swift */; };
@@ -205,6 +206,7 @@
 		49C8297010B46B13F4B61BF4 /* FitnessBrainShadowValidation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03EC1EBFE33EF1D7617D0E29 /* FitnessBrainShadowValidation.swift */; };
 		4B26E17DE5159985B2B6FC55 /* ProfileIntegrityPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F318D18BF638C81579A0B60 /* ProfileIntegrityPolicy.swift */; };
 		4C3430D0B040A751B27CA88D /* SupabaseService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 23AEEB8E0AD3A0C9528B48E5 /* SupabaseService.swift */; };
+		76BD92C7CABF566933A7938C /* LiveUpdates.swift in Sources */ = {isa = PBXBuildFile; fileRef = 548BF54274B3BA99B1536BDC /* LiveUpdates.swift */; };
 		4E73F537EFBF6F169A25C937 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 0231113A04D8D73931BA0FB5 /* Localizable.strings */; };
 		4E8109D8E62DD0784BBFDF3A /* SimpleHomeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1932164D18C5CDF33CF3FEDD /* SimpleHomeView.swift */; };
 		48622402B3EE23FB01493A6F /* NextStepCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1836C2299F39CCCE98FF86FA /* NextStepCard.swift */; };
@@ -679,6 +681,7 @@
 		06A527BACE95DC1F98A6D69D /* ManualWorkoutLoggerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManualWorkoutLoggerView.swift; sourceTree = "<group>"; };
 		08B4C8EC48F6819E0F9551D6 /* FitnessBrainService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FitnessBrainService.swift; sourceTree = "<group>"; };
 		08E9E5DC16B951C102E971DA /* SyncRepairTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncRepairTests.swift; sourceTree = "<group>"; };
+		66D7B01D4A2836BC8A29168E /* LiveUpdateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveUpdateTests.swift; sourceTree = "<group>"; };
 		873A9C54634C003E063B8BCD /* PopUpTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PopUpTests.swift; sourceTree = "<group>"; };
 		9CEC4109648B4B596E1AA9F1 /* PlanRevealTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanRevealTests.swift; sourceTree = "<group>"; };
 		A746CA4D78DC9C6ED059BBBE /* SignUpSaveTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignUpSaveTests.swift; sourceTree = "<group>"; };
@@ -733,6 +736,7 @@
 		20D9ABA6AE517DC03269E042 /* SimpleHomeLogicTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SimpleHomeLogicTests.swift; sourceTree = "<group>"; };
 		232CFC9E1E17A94C643AFF66 /* CoachWorkspaceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoachWorkspaceView.swift; sourceTree = "<group>"; };
 		23AEEB8E0AD3A0C9528B48E5 /* SupabaseService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupabaseService.swift; sourceTree = "<group>"; };
+		548BF54274B3BA99B1536BDC /* LiveUpdates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveUpdates.swift; sourceTree = "<group>"; };
 		2402484CFB9ECDD04C1C9FF5 /* APEXStableID.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APEXStableID.swift; sourceTree = "<group>"; };
 		2428945213C3F7C72886DD07 /* HealthWaterAccess.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HealthWaterAccess.swift; sourceTree = "<group>"; };
 		252E0E04673312EB99F4C7EE /* DeveloperSandboxTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeveloperSandboxTests.swift; sourceTree = "<group>"; };
@@ -1374,6 +1378,7 @@
 				5C5DD87DC31AEF8E5A0A6905 /* APEXConfiguration.swift */,
 				829848A43F8C9C9C0ACAEECF /* FoodLibraryHydration.swift */,
 				23AEEB8E0AD3A0C9528B48E5 /* SupabaseService.swift */,
+				548BF54274B3BA99B1536BDC /* LiveUpdates.swift */,
 			);
 			path = Networking;
 			sourceTree = "<group>";
@@ -1569,6 +1574,7 @@
 				C29E01BAA89A058D41612F93 /* SupabasePayloadContractTests.swift */,
 				9A9708E377D642AF828B1A7D /* SupplementCatalogueTests.swift */,
 				08E9E5DC16B951C102E971DA /* SyncRepairTests.swift */,
+				66D7B01D4A2836BC8A29168E /* LiveUpdateTests.swift */,
 				873A9C54634C003E063B8BCD /* PopUpTests.swift */,
 				9CEC4109648B4B596E1AA9F1 /* PlanRevealTests.swift */,
 				A746CA4D78DC9C6ED059BBBE /* SignUpSaveTests.swift */,
@@ -2702,6 +2708,7 @@
 				8F8F28A4C1D48840624E3517 /* StrengthProgress.swift in Sources */,
 				14407EBDAB20261108000007 /* LiftedMassComparison.swift in Sources */,
 				4C3430D0B040A751B27CA88D /* SupabaseService.swift in Sources */,
+				76BD92C7CABF566933A7938C /* LiveUpdates.swift in Sources */,
 				2C0C4EFB8089AF18E47CC813 /* SupplementCatalogue.swift in Sources */,
 				8187549599BA32E091859557 /* SupplementMutationQueue.swift in Sources */,
 				0982ED571F7852F158375B39 /* SyncIssuesSheet.swift in Sources */,
@@ -2843,6 +2850,7 @@
 				0A11739BA9BFC77C48770A25 /* SupabasePayloadContractTests.swift in Sources */,
 				9CCF8511C8FDFDC743B74FCE /* SupplementCatalogueTests.swift in Sources */,
 				1EDD5879AA2D530AA5356283 /* SyncRepairTests.swift in Sources */,
+				F117F9212B6D46A2E02A09A1 /* LiveUpdateTests.swift in Sources */,
 				C03E2E8E1FA657091631947E /* PopUpTests.swift in Sources */,
 				A36D0C545905FA5CCB798B41 /* PlanRevealTests.swift in Sources */,
 				399D8882A63448E87556F880 /* SignUpSaveTests.swift in Sources */,

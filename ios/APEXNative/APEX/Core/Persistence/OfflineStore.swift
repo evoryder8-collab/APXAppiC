@@ -1287,12 +1287,16 @@ struct DashboardRefreshWrites {
     let owner: UUID
     var staged: [OfflineOperation] = []
 
-    func overlay(atStart: [OfflineOperation], now: [OfflineOperation], failed: [FailedOfflineOperation]) -> [OfflineOperation] {
+    /// `accepted` also has a save that was on its way to the disk when the read began, and at the server before it ended.
+    func overlay(
+        atStart: [OfflineOperation], accepted: [OfflineOperation] = [], now: [OfflineOperation], failed: [FailedOfflineOperation]
+    ) -> [OfflineOperation] {
         let waiting = Set(now.map(\.id))
         let newIDs = Set(staged.map(\.id))
         let rejected = Set(failed.map(\.id)).subtracting(waiting)
         // Keep the queue's order for retries. Changes staged during this read always follow older edits.
-        let sent = atStart.filter { !waiting.contains($0.id) && !newIDs.contains($0.id) }
+        let startIDs = Set(atStart.map(\.id))
+        let sent = (atStart + accepted.filter { !startIDs.contains($0.id) }).filter { !waiting.contains($0.id) && !newIDs.contains($0.id) }
         return (sent + now.filter { !newIDs.contains($0.id) } + staged).filter { !rejected.contains($0.id) }
     }
 }

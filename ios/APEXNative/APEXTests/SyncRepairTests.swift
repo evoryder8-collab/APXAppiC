@@ -662,7 +662,8 @@ final class SyncRepairTests: XCTestCase {
             ("orbit_posters", "orbit_runs", "run_id"), ("orbit_campaigns", "orbit_inductions", "induction_id"),
             ("orbit_campaign_sessions", "orbit_campaigns", "campaign_id"), ("orbit_campaign_sessions", "orbit_runs", "completion_run_id")
         ]
-        let tables = Set(SupabaseService.realtimeSubscriptions(userID: UUID()).map(\.table))
+        // Saved, but not heard live.
+        let tables = Set(LiveTable.allCases.map(\.rawValue)).union(["rpg_snapshots", "orbit_shoes", "orbit_segments", "orbit_posters", "orbit_inductions"])
         XCTAssertEqual(tables, independent.union(links.map { $0.0 }), "Review parent dependencies when adding a synced table")
         for (child, parent, column) in links {
             let id = UUID()

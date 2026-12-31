@@ -81,6 +81,7 @@ extension AppSession {
     func changeMealPlan(_ edit: @escaping @MainActor @Sendable (MealPlan?) -> MealPlan?) async throws {
         let today = data.accountDay()
         try await updateAndSend { $0.changed(today: today, edit) }
+        isPlanHeard = false
     }
 
     func endMealPlan() async throws {
@@ -103,6 +104,7 @@ extension AppSession {
 
     /// The plan comes and goes with the rest of the account's data.
     func openMealPlan() {
+        planTendedWith = nil
         guard let owner = data.profile?.userID else { return mealPlanMemory = nil }
         mealPlanMemory = MealPlanMemory(owner: owner, record: nil)
         guard let operation = accountOperationLease(), operation.ownerID == owner else { return }
@@ -138,7 +140,11 @@ extension AppSession {
 
     func adoptMealPlan(_ found: FoundMealPlan, before: PlanRow?, ownerID: UUID) async {
         guard let operation = accountOperationLease(), operation.ownerID == ownerID else { return }
-        try? await updateMealPlan(operation) { $0.adopting(found, before: before) }
+        try? await updateMealPlan(operation) { now in
+            let next = now.adopting(found, before: before)
+            if next.row != now.row { self.isPlanHeard = true }
+            return next
+        }
     }
 
     /// Runs at the end of every drain, so one at a time and whenever the queue is sent. An error leaves everything waiting for the next one.

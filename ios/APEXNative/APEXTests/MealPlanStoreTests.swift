@@ -413,6 +413,42 @@ final class MealPlanStoreTests: XCTestCase {
         await app.signOut()
     }
 
+    /// Both keep the plan up to today by themselves. With different meals in mind they would correct each other without end.
+    func testAPlanTheWebsiteBroughtUpToTodayIsNotCorrectedUntilThisPhoneLearnsSomething() async throws {
+        let theirs = plan("AR136"), id = UUID(), book = try XCTUnwrap(Cookbook.shared)
+        plans.state.withLock { $0.row = PlanRow(id: id, revision: 5, plan: PlanRecord.json(theirs)!) }
+        let phone = try await StubPhone(signInAge: 600)
+        try connect(phone)
+        let app = try await start(phone)
+        let arrived = await eventually { app.mealPlan?.plan == theirs && !app.isRefreshing }
+        XCTAssertTrue(arrived)
+        var facts = PlanFacts(goal: theirs.madeFor, lowest: 1200, meals: [.init(meal: "dinner", time: "19:00")], now: "09:00")
+
+        let first = try await app.tendMealPlan(facts, book)
+        XCTAssertNotEqual(first?.plan, theirs, "Without a difference this test proves nothing.")
+        XCTAssertEqual(app.mealPlan?.plan, first?.plan)
+        let sent = await eventually { app.mealPlan?.waiting == false && self.plans.state.withLock(\.saves) == 1 }
+        XCTAssertTrue(sent)
+
+        // The website answers with its own view of the week.
+        let answer = plan("AR136", seed: 8)
+        try plans.state.withLock { $0.row = PlanRow(id: id, revision: 7, plan: try XCTUnwrap(PlanRecord.json(answer))) }
+        try await app.refreshDashboard(expectedUserID: phone.owner)
+        XCTAssertEqual(app.mealPlan?.plan, answer)
+        facts.now = "09:01"
+        let looked = try await app.tendMealPlan(facts, book)
+        XCTAssertEqual(app.mealPlan?.plan, answer)
+        if let looked { XCTAssertEqual(looked.plan, answer, "What made room in a plan nobody sees must not be told.") }
+        XCTAssertEqual(app.mealPlan?.waiting, false)
+
+        // A new target is something the website may not know yet.
+        facts.goal.kcal += 300
+        let last = try await app.tendMealPlan(facts, book)
+        XCTAssertNotEqual(app.mealPlan?.plan, answer)
+        XCTAssertEqual(app.mealPlan?.plan, last?.plan)
+        await app.signOut()
+    }
+
     func testAServerThatDoesNotKnowMealPlansTakesNothingAway() async throws {
         let kept = plan("AR136"), phone = try await StubPhone(signInAge: 600)
         try await phone.store.saveMealPlan(

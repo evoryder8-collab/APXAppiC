@@ -313,8 +313,9 @@ card is not shown, no place offers the plan, and while the plan is closed for an
 
 `meal_plans` is a live table: an open app reads the plan again when another device saved it. The website leaves what it
 reads that way alone until its next look, a minute later at most. Otherwise two devices that know different things would
-answer each other without end. The iPhone listens to all its tables on one channel, and the server refuses the whole
-channel for one table that is not live. So the migration runs before the build that listens.
+answer each other without end. The iPhone listens to the whole schema on one channel, as the website does, and hears whatever
+the server publishes. So the migration can run before or after the build that listens. An app that is open while it runs hears
+the plan from the next time it joins. Builds up to 484 ask for their tables by name, are refused as a whole and hear nothing.
 
 Look: dark frosted glass, luminous gradient in the light of the chosen kitchen, thin crisp edges, never flat, never
 jelly. No halo rings. The light behind the plate gets warmer the more is cooked. Each stop gives one small tap in the hand.
