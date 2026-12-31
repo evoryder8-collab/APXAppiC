@@ -317,13 +317,12 @@ final class CookStoveTests: XCTestCase {
 
     // MARK: The lock screen
 
-    /// iOS takes 4 KB and cuts at 160 points. Every call of every dish in every language, with as much on as can be on at once.
+    /// iOS takes 4 KB and cuts at 160 points. No word of any call may be lost there, in any language, and no clock that runs.
     func testEveryCallFitsOnTheLockScreen() throws {
-        let book = try XCTUnwrap(Cookbook.shared), now = Date.now, clock = ContinuousClock()
-        var largest = 0, highest: CGFloat = 0, most = 0, slowest = Duration.zero
+        let book = try XCTUnwrap(Cookbook.shared), now = Date.now, began = ContinuousClock.now
+        var bytes = 0, most = 0, rows: CGFloat = 0, words: CGFloat = 0, large: CGFloat = 0, seen: Set<String> = []
         for language in AppLanguage.allCases {
-            let words = try XCTUnwrap(Cookbook.words(language))
-            var seen: Set<String> = []
+            let table = try XCTUnwrap(Cookbook.words(language))
             for dish in book.dishes {
                 let pot = CookPageTests.pot(dish)
                 let meal = CookStove.Meal(day: "2026-12-31", meal: "dinner", pot: pot, appliances: Cookbook.appliances, learned: [:], touched: now)
@@ -331,31 +330,37 @@ final class CookStoveTests: XCTestCase {
                 var run = CookRun()
                 for card in page.cards.indices where page.cards[card].start != nil { run.start(card, Int(now.timeIntervalSince1970 * 1000)) }
                 let photos = CookPhotos.shared?.of(page, PlanTools.inKitchen(dish, Cookbook.appliances, book), book) ?? []
-                let all = run.openCalls(page).map { CookSign.Call($0, page, photos, pot, book, words) }
+                let all = run.openCalls(page).map { CookSign.Call($0, page, photos, pot, book, table) }
                 guard !all.isEmpty else { continue }
-                let sign = CookSign(owner: owner, dish: words.dishes[dish.id] ?? "", calls: all)
+                let sign = CookSign(owner: owner, dish: table.dishes[dish.id] ?? "", calls: all), clocks = sign.onLockScreen.calls
                 most = max(most, Set(all.map(\.card)).count)
-                largest = max(largest, try JSONEncoder().encode(sign.onLockScreen).count)
-                // Laying out takes a while, and the same words need the same room.
-                for call in all where seen.insert(call.title + call.look + call.food + call.yes).inserted && seen.count % 4 == 0 {
-                    let began = clock.now
-                    for (isLate, size) in [(false, DynamicTypeSize.large), (true, .large), (false, .accessibility5), (true, .accessibility5)] {
-                        var due = CookSign(owner: owner, dish: "", calls: [call.due(isLate ? 70 : 1)])
-                        due.calls += sign.calls.prefix(2)
-                        highest = max(highest, height(due, size))
-                    }
-                    slowest = max(slowest, clock.now - began)
+                bytes = max(bytes, try JSONEncoder().encode(sign.onLockScreen).count)
+                if seen.insert(clocks.map { $0.food + $0.title }.joined()).inserted {
+                    let view = CookRows(calls: clocks, now: now, side: clocks.count > 2 ? 36 : 54)
+                    rows = max(rows, height(view.rows(clocks[...], hasWhat: false), .large))
                 }
-                if seen.count % 40 == 0 { highest = max(highest, height(sign.onLockScreen, .accessibility5)) }
+                for call in all where seen.insert(call.food + call.title + call.look).inserted {
+                    for isLate in [false, true] {
+                        words = max(words, height(CallWords(call: call, isLate: isLate, title: .headline, look: .footnote), .large))
+                        // What is left for the largest letters.
+                        large = max(large, height(CallWords(call: call, isLate: isLate, title: .headline, look: nil), .xLarge))
+                    }
+                }
             }
         }
-        print("COOK LOCK SCREEN: \(largest) bytes, \(highest) points, at most \(most) at once, \(slowest) for four")
-        XCTAssertLessThan(largest, 4_000)
-        XCTAssertLessThanOrEqual(highest, 160)
+        print("COOK LOCK SCREEN: \(bytes) bytes, at most \(most) at once, rows \(rows), words \(words) and \(large) points, took \(ContinuousClock.now - began)")
+        XCTAssertLessThan(bytes, 4_000)
+        XCTAssertLessThanOrEqual(rows, 160 - 2 * CookLockFace.edge)
+        XCTAssertLessThanOrEqual(max(words, large), CookLockFace.wordsHeight)
+        let due = CookLockFace(sign: sign([call(0, at: now)]), isStale: false)
+        XCTAssertLessThanOrEqual(UIHostingController(rootView: due).sizeThatFits(in: CGSize(width: 353, height: 1_000)).height, 160)
     }
 
-    private func height(_ sign: CookSign, _ size: DynamicTypeSize) -> CGFloat {
-        UIHostingController(rootView: CookLockFace(sign: sign, isStale: false).dynamicTypeSize(size)).sizeThatFits(in: CGSize(width: 361, height: 160)).height
+    /// How much room something needs whole on the narrowest iPhone, which has 375 points. Apple names 22 less for the lock screen.
+    private func height(_ view: some View, _ size: DynamicTypeSize) -> CGFloat {
+        let width = 353 - 2 * CookLockFace.margin
+        return UIHostingController(rootView: view.dynamicTypeSize(size).fixedSize(horizontal: false, vertical: true).frame(width: width))
+            .sizeThatFits(in: CGSize(width: width, height: 4_000)).height
     }
 
     /// For the eye: how it runs and how it calls, in every language.

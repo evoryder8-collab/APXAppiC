@@ -24,7 +24,14 @@ struct CookLiveActivity: Widget {
                     if let next { FoodPhoto(name: next.photo, side: 48).padding(.leading, 4) }
                 }
                 DynamicIslandExpandedRegion(.center) {
-                    if let next { CallWords(call: next, isLate: next.isLate(now), look: call != nil).frame(maxWidth: .infinity, alignment: .leading) }
+                    if let next {
+                        ViewThatFits(in: .vertical) {
+                            if call != nil { CallWords(call: next, isLate: next.isLate(now), title: .headline, look: .footnote) }
+                            CallWords(call: next, isLate: next.isLate(now), title: .headline, look: nil)
+                            CallWords(call: next, isLate: next.isLate(now), title: .subheadline, look: nil)
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                 }
                 DynamicIslandExpandedRegion(.trailing) {
                     if call == nil, let next { TimeLeft(call: next, now: now).font(.rounded(.title2, .bold)).foregroundStyle(Self.calm) }
@@ -67,19 +74,25 @@ struct CookLockFace: View {
         Group {
             if let call {
                 VStack(spacing: 8) {
-                    HStack(spacing: 12) {
-                        CallWords(call: call, isLate: call.isLate(now), look: true).frame(maxWidth: .infinity, alignment: .leading)
-                        FoodPhoto(name: call.photo, side: 66)
+                    // How the food should look is what a beginner needs most. Before that goes, the photo steps aside.
+                    ViewThatFits(in: .vertical) {
+                        words(call, now, .title3, .subheadline, photo: 66)
+                        words(call, now, .headline, .footnote, photo: 66)
+                        words(call, now, .headline, .footnote)
+                        words(call, now, .headline, nil, photo: 66)
+                        words(call, now, .headline, nil)
+                        words(call, now, .subheadline, nil)
+                        words(call, now, .headline, nil).dynamicTypeSize(...DynamicTypeSize.xLarge)
                     }
-                    .frame(height: 66)
+                    .frame(height: Self.wordsHeight)
                     Answers(call: call, owner: sign.owner)
                 }
-                .padding(.vertical, 14)
             } else {
-                CookRows(calls: sign.calls, now: now, side: sign.calls.count > 2 ? 36 : 54).padding(.vertical, 14)
+                CookRows(calls: sign.calls, now: now, side: sign.calls.count > 2 ? 36 : 54)
             }
         }
-        .padding(.horizontal, 14)
+        .padding(.horizontal, Self.margin)
+        .padding(.vertical, Self.edge)
         .foregroundStyle(.white)
         .background {
             if !isDimmed {
@@ -88,41 +101,60 @@ struct CookLockFace: View {
             }
         }
         .environment(\.colorScheme, .dark)
-        // iOS cuts at 160 points.
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        // iOS cuts at 160 points. Larger letters than these would cost words.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
+    }
+
+    static let wordsHeight: CGFloat = 76, margin: CGFloat = 14, edge: CGFloat = 10
+
+    private func words(_ call: CookSign.Call, _ now: Date, _ title: Font.TextStyle, _ look: Font.TextStyle?, photo: CGFloat? = nil) -> some View {
+        HStack(spacing: 12) {
+            CallWords(call: call, isLate: call.isLate(now), title: title, look: look).frame(maxWidth: .infinity, alignment: .leading)
+            if let photo { FoodPhoto(name: call.photo, side: photo) }
+        }
     }
 }
 
 /// The running clocks, the soonest first.
-private struct CookRows: View {
+struct CookRows: View {
     @Environment(\.dynamicTypeSize) private var size
     let calls: [CookSign.Call]
     let now: Date
     let side: CGFloat
 
     var body: some View {
-        // Three rows of the largest letters would be cut off, and then the soonest ones count.
+        // A clock matters more than what comes after it. The soonest ones stay in any case.
         ViewThatFits(in: .vertical) {
-            ForEach(Array((1...max(1, calls.count)).reversed()), id: \.self) { rows(calls.prefix($0)) }
+            ForEach(Array((1...max(1, calls.count)).reversed()), id: \.self) { count in
+                rows(calls.prefix(count), hasWhat: true)
+                rows(calls.prefix(count), hasWhat: false)
+            }
         }
     }
 
-    private func rows(_ calls: ArraySlice<CookSign.Call>) -> some View {
+    func rows(_ calls: ArraySlice<CookSign.Call>, hasWhat: Bool) -> some View {
         VStack(spacing: 8) {
             ForEach(calls) { call in
                 HStack(spacing: 11) {
                     FoodPhoto(name: call.photo, side: side)
                     VStack(spacing: side > 36 ? 7 : 3) {
                         HStack(spacing: 8) {
-                            ViewThatFits(in: .horizontal) {
-                                HStack(alignment: .firstTextBaseline, spacing: 6) { food(call); what(call) }.lineLimit(1)
-                                VStack(alignment: .leading, spacing: 0) { food(call); what(call) }.lineLimit(1)
+                            Group {
+                                if hasWhat {
+                                    ViewThatFits(in: .horizontal) {
+                                        HStack(alignment: .firstTextBaseline, spacing: 6) { food(call); what(call) }.lineLimit(1)
+                                        VStack(alignment: .leading, spacing: 0) { food(call); what(call) }
+                                    }
+                                } else {
+                                    food(call)
+                                }
                             }
                             .frame(maxWidth: .infinity, alignment: .leading)
                             TimeLeft(call: call, now: now).font(.rounded(side > 36 ? .title2 : .headline, .bold)).foregroundStyle(CookLiveActivity.calm)
                         }
                         ProgressView(timerInterval: call.from...max(call.from, call.at), countsDown: false, label: { EmptyView() }, currentValueLabel: { EmptyView() })
                             .tint(CookLiveActivity.calm)
+                            .frame(height: 4)
                             .accessibilityHidden(true)
                     }
                 }
@@ -132,7 +164,7 @@ private struct CookRows: View {
     }
 
     private func food(_ call: CookSign.Call) -> some View {
-        Text(call.food.isEmpty ? call.title : call.food).font(.rounded(.subheadline, .bold))
+        Text(call.food.isEmpty ? call.title : call.food).font(.rounded(side > 36 ? .subheadline : .footnote, .bold))
     }
 
     @ViewBuilder private func what(_ call: CookSign.Call) -> some View {
@@ -140,44 +172,20 @@ private struct CookRows: View {
     }
 }
 
-/// What it is about, what to do and how it should look. The longest words that fit whole.
-private struct CallWords: View {
+/// What it is about, what to do and how it should look.
+struct CallWords: View {
     let call: CookSign.Call
     let isLate: Bool
-    let look: Bool
+    let title: Font.TextStyle
+    let look: Font.TextStyle?
 
     var body: some View {
-        if look {
-            ViewThatFits(in: .vertical) {
-                words(.title3, .subheadline)
-                words(.headline, .subheadline)
-                words(.headline, .footnote)
-                words(.subheadline, .footnote)
-                words(.subheadline, .caption)
-                words(.headline, nil)
-                words(.subheadline, nil)
-            }
-        } else {
-            words(.headline, nil)
-        }
-    }
-
-    private func words(_ title: Font.TextStyle, _ look: Font.TextStyle?) -> some View {
         VStack(alignment: .leading, spacing: 1) {
+            if !call.food.isEmpty { Text(call.food).font(.rounded(.footnote, .heavy)).foregroundStyle(APEXColor.amber) }
             // Late words say what to do by themselves.
-            if isLate, look != nil {
-                heading.font(.rounded(.footnote, .heavy))
-                Text(call.late).font(.rounded(title, .bold))
-            } else {
-                if !call.food.isEmpty { Text(call.food).font(.rounded(.footnote, .heavy)).foregroundStyle(APEXColor.amber) }
-                Text(call.title).font(.rounded(title, .bold))
-                if let look { Text(call.look).font(.rounded(look, .medium)).foregroundStyle(.white.opacity(0.8)) }
-            }
+            Text(isLate ? call.late : call.title).font(.rounded(title, .bold))
+            if !isLate, let look { Text(call.look).font(.rounded(look, .medium)).foregroundStyle(.white.opacity(0.8)) }
         }
-    }
-
-    private var heading: some View {
-        Text(call.food.isEmpty ? call.title : call.food).foregroundStyle(APEXColor.amber)
     }
 }
 

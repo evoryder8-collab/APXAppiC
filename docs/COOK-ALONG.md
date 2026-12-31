@@ -64,7 +64,9 @@ and answer through it. `CookSign` is what goes out to places without a cookbook,
 After every change it tells everybody anew (`renew`): `CookRing.plan` makes at most two rings of each call, at least twenty seconds apart,
 `CookCalls` takes away what is not in that plan and sets what is missing, and the lock screen gets the same sign. An answer from outside
 (`answer(_:of:isDone:at:)`) names its call and the moment of the tap. It is kept before anything else happens, so a closed app loses none.
-`isPageOpen` belongs to the page: while it is on the screen a bell rings there, and only once that is heard is the alarm taken away.
+A first ring never waits for another call's second one. `isPageOpen` belongs to the page: while someone looks at it a bell rings there,
+and only once that is heard is the alarm taken away. With the phone locked the alarm rings, page or not.
+The lock screen has 160 points. There the photo steps aside before the words do, and the last clock before the first.
 One dish at a time: before a second one takes the stove, the page asks whether the clocks of the first may stop.
 A stove nobody touched for twelve hours is forgotten. It is kept per account, on this device only.
 
