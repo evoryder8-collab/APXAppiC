@@ -8,9 +8,10 @@ extension CookSign.Call {
             let grams = foods.map { food in pot.foods.first { $0.food == food }?.grams ?? 0 }
             return grams.max().flatMap { most in grams.firstIndex(of: most) }.map { foods[$0] }
         }
-        // Chicken that only simmers on is not named on the card, and still it is the one to cut open.
-        let meat = what == .check ? pot.foods.map(\.food).filter { book.foods[$0]?.state == "raw" && book.foods[$0]?.tags.contains("meat") == true } : []
-        let parts = page.cards[about].parts, food = heaviest(meat) ?? heaviest(parts.flatMap(\.foods).map(\.food)), cook = words.cook
+        // Chicken that only simmers on is not named on the card, and still it is the one to cut open. And the fish flakes, not the potato below it.
+        let asked = what == .check ? "meat" : (what == .off || what == .out) && page.cards[open.card].start?.look == "flakes" ? "fish" : nil
+        let named = asked.map { tag in pot.foods.map(\.food).filter { book.foods[$0]?.state == "raw" && book.foods[$0]?.tags.contains(tag) == true } } ?? []
+        let parts = page.cards[about].parts, food = heaviest(named) ?? heaviest(parts.flatMap(\.foods).map(\.food)), cook = words.cook
         let done = what == .turn || isNext || !photos.indices.contains(open.card) ? nil : photos[open.card].done
         card = open.card
         call = open.call
@@ -25,6 +26,7 @@ extension CookSign.Call {
         yes = cook["yes_\(what)"] ?? ""
         no = isNext ? nil : cook["no_\(what)"]
         photo = done ?? (photos.indices.contains(about) ? photos[about].card.first : nil)
+        more = page.cards[open.card].start?.more ?? 2
     }
 
     /// "Rice, dry" is no longer dry in the pot.

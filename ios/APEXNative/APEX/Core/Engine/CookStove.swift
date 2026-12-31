@@ -197,6 +197,9 @@ final class CookStove {
         return work
     }
 
+    /// Returns once `sign` is what is on.
+    func settled() async { await renewing?.value }
+
     private func tellEverybody() async {
         if isForgotten { finish() }
         let all = cooking == nil ? nil : await Cookbook.open(in: LanguageState.shared.language)

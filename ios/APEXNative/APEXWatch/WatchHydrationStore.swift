@@ -65,6 +65,9 @@ private enum ReminderCentre {
 
 @MainActor
 final class WatchHydrationStore: ObservableObject {
+    /// One for the app, there from its start: a tap on a notification or news of the phone can start it without a window.
+    static let shared = WatchHydrationStore()
+
     @Published private(set) var liters = 0.0
     @Published private(set) var isAuthorized = false
     @Published private(set) var isSaving = false
@@ -80,6 +83,10 @@ final class WatchHydrationStore: ObservableObject {
     private var supplementOwnerID: UUID?
     /// Meals share this store's connection and account, nothing else.
     private(set) lazy var meals = WatchMealStore(
+        defaults: defaults, connectivity: connectivity, ownerID: activeOwnerID ?? supplementOwnerID,
+        haptics: { [weak self] in self?.preferences.confirmationHaptics ?? true }
+    )
+    private(set) lazy var cook = WatchCookStore(
         defaults: defaults, connectivity: connectivity, ownerID: activeOwnerID ?? supplementOwnerID,
         haptics: { [weak self] in self?.preferences.confirmationHaptics ?? true }
     )
@@ -205,6 +212,7 @@ final class WatchHydrationStore: ObservableObject {
         connectivity.readyHandler = { [weak self] in
             self?.synchronizeSupplements()
             self?.meals.replayPending()
+            self?.cook.replayPending()
         }
         connectivity.mealSnapshotHandler = { [weak self] snapshot in
             // Like the checklist: only for the account the hydration snapshot just connected.
@@ -217,6 +225,11 @@ final class WatchHydrationStore: ObservableObject {
             self.nextSteps = days
             self.defaults.set(WatchNextStep.encoded(days), forKey: WatchNextStep.state(ownerID: ownerID))
         }
+        connectivity.cookNewsHandler = { [weak self] news in
+            guard let self, self.activeOwnerID == news.ownerID else { return }
+            self.cook.accept(news)
+        }
+        connectivity.cookPhotoHandler = { [weak self] in self?.cook.photoArrived() }
         connectivity.snapshotHandler = { [weak self] snapshot in
             self?.apply(snapshot)
         }
@@ -233,6 +246,12 @@ final class WatchHydrationStore: ObservableObject {
             activeOwnerID,
             revision: latestWidgetRevision
         )
+    }
+
+    /// For a closed app that news of the phone has started: it can be stopped again once this returns.
+    func finishReceiving() async {
+        await connectivity.finishReceiving()
+        await cook.finishPlanning()
     }
 
     func takesGoalOfToday() -> Bool {
@@ -901,6 +920,8 @@ final class WatchHydrationStore: ObservableObject {
         activeOwnerID = snapshot.ownerID
         restoreSupplements(ownerID: snapshot.ownerID)
         meals.follow(snapshot.ownerID)
+        cook.follow(snapshot.ownerID)
+        cook.replayPending()
         WatchWorkoutSessionController.shared.updateActiveOwner(
             snapshot.ownerID,
             revision: snapshot.revision
@@ -942,6 +963,7 @@ final class WatchHydrationStore: ObservableObject {
         nextSteps = []
         if let disconnectedOwnerID { defaults.removeObject(forKey: WatchNextStep.state(ownerID: disconnectedOwnerID)) }
         meals.disconnect()
+        cook.follow(nil)
         defaults.removeObject(forKey: WatchSupplementKeys.activeOwner)
         WatchWorkoutSessionController.shared.disconnect(
             ownerID: disconnectedOwnerID,
