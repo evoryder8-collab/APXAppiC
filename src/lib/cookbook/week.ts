@@ -101,7 +101,7 @@ function likePot(planned: PlannedDish, first: PlannedDish, dish: CookbookDish, g
 
 /** Takes out what must not stay: a dish the cookbook no longer has, one that holds something the person now leaves out, one
  * nobody touched with a food that was hidden since, and the second half of a pot that is no longer cooked. A food nobody knows
- * stays only while the person eats everything. */
+ * stays only while the person eats everything. A dish they chose stays when only what lies next to it is wrong. */
 function withoutLost(plan: MealPlan, from: string, facts: PlanFacts, book: Cookbook): MealPlan {
   const table = setTable(plan, facts, book), days = { ...plan.days }, none = new Set<string>()
   const eatsAll = plan.answers.diet === 'everything' && !plan.answers.leaveOut.length
@@ -112,10 +112,18 @@ function withoutLost(plan: MealPlan, from: string, facts: PlanFacts, book: Cookb
       if (!planned || !dish) continue
       const pot = planned.from ? MEALS.map((each) => days[planned.from!]?.[each]).find((each) => each?.dish === planned.dish) : undefined
       if (planned.from && !pot) continue
-      const foods = eatsAll ? planned.foods.filter(([key]) => book.foods[key]) : planned.foods
-      if (!mayEat({ ...dish, foods }, plan.answers, planned.mine || planned.hand ? none : table.hidden, book)) continue
+      const isChosen = planned.mine || planned.hand
+      const eats = (foods: PlannedDish['foods']) =>
+        mayEat({ ...dish, foods: eatsAll ? foods.filter(([key]) => book.foods[key]) : foods }, plan.answers, isChosen ? none : table.hidden, book)
+      let stays = planned
+      if (!eats(planned.foods)) {
+        const { sides = [] } = planned, foods = planned.foods.filter(([key]) => !sides.includes(key))
+        if (!isChosen || !eats(foods)) continue
+        stays = weighAgain({ ...planned, foods }, goalOf(day, meal, facts), null, table)
+        if (!eats(stays.foods)) continue
+      }
       const follows = pot && !planned.mine && (day > from || stillToCome(day, meal, facts))
-      kept[meal] = follows ? likePot(planned, pot, dish, goalOf(day, meal, facts), table) : planned
+      kept[meal] = follows ? likePot(stays, pot, dish, goalOf(day, meal, facts), table) : stays
     }
     days[day] = kept
   }

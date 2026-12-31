@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
+import { alternatives } from '../src/lib/cookbook/day.ts'
 import { dishFor, isPure, keeps, mayEat } from '../src/lib/cookbook/eater.ts'
 import type { EatenMeal, PlanFacts } from '../src/lib/cookbook/goal.ts'
 import { brokenWeek, countDay } from '../src/lib/cookbook/limits.ts'
@@ -190,6 +191,20 @@ test('what is planned stays, and only the empty meals are filled', () => {
   const cleared = clearPlan(holes, '2027-01-05')
   assert.deepEqual(Object.keys(cleared.days), [first, '2027-01-06'])
   assert.deepEqual(cleared.days['2027-01-06'], { dinner: mine })
+})
+
+test('a dish someone chose stays when only what the app laid next to it is left out now', () => {
+  const { plan, facts } = week(man, { stop: 2, kitchens: ['romanian'] }), day = '2027-01-06', isMilk = (key: string) => book.foods[key].tags.includes('milk')
+  const offers = MEALS.flatMap((meal) => alternatives(plan, day, meal, facts, book).map(({ planned }) => ({ meal, planned })))
+  const { meal, planned: offer } = offers.find(({ planned: { dish: id, foods, sides = [] } }) =>
+    sides.some(isMilk) && !dish(id).contains.includes('milk') && foods.every(([key]) => sides.includes(key) || !isMilk(key)))!
+  const without = (planned: PlannedDish) => fillPlan({ ...plan, answers: { ...plan.answers, leaveOut: ['milk'] },
+    days: { ...plan.days, [day]: { ...plan.days[day], [meal]: { ...planned, mine: true } } } }, first, 7, facts, book).plan.days[day][meal]!
+  const kept = without(offer)
+  assert.equal(kept.dish, offer.dish)
+  assert.ok(!kept.foods.some(([key]) => isMilk(key)))
+  assert.ok(Math.abs(totals(kept.foods, book).kcal - totals(offer.foods, book).kcal) < totals(offer.foods, book).kcal * .25, 'and it is weighed again')
+  assert.ok(!without({ ...offer, foods: [...offer.foods, ['milk', 200]] }).mine, 'with milk in the dish itself, another one comes')
 })
 
 test('a dish that is gone, or that holds what the person now leaves out, is replaced', () => {

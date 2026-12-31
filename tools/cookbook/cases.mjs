@@ -373,7 +373,7 @@ function questions() {
   cook('the recipe takes the tofu itself, so its grams stay', [pasta[0], ['tofu', 300]], tofu)
   const SCANNED = { id: SCAN, owner_user_id: null, name: 'Scanned', names_i18n: {}, source: 'open_food_facts', nutrition_basis: 'per_100g', preparation_state: 'as_sold', confidence: 'complete',
     kcal_100: 200, protein_100: 24, carbs_100: 8, fat_100: 8, fibre_100: 2, sugar_100: 6, saturated_fat_100: 3, salt_100: 1.2 }
-  books.few = { only: [...books.pot.only, 'ME06'] }
+  books.few = { only: [...books.pot.only, 'ME06', 'RO122'] }
   const DINNERS = { ...facts(MAN), meals: mealsOf('dinner') }, mealsAt = (at, over) => ({ ...newPlan(MAN, { stop: 1, ...over }), days: Object.fromEntries(at) })
   const pan = (over) => plate('ME06', COUSCOUS, over), wrap = (over) => plate('ME28', foodsOf('ME28'), over)
   const bean = own(beans), week = { ...mealsAt([[D[0], { lunch: pan(), dinner: plate('own:r', [['chickpeas_tin', 120], ['tomato', 150]]) }], [D[1], { dinner: plate('own:r', [['tomato', 150]], { mine: true }) }], [D[2], { lunch: plate('own:r', [['tomato', 150]]), dinner: pan() }]]), recipes: [bean, own(pasta, { id: 's' })] }
@@ -397,6 +397,9 @@ function questions() {
   const TWO = { ...facts(MAN), meals: mealsOf('lunch', 'dinner') }
   tend('a dinner this version does not know is never cooked twice', mealsAt([[D[0], { dinner: plate('no-longer-there', COUSCOUS, { mine: true }) }], [D[1], { dinner: plate('no-longer-there', COUSCOUS, { mine: true }) }]]), TWO, 'few')
   tend('a scanned food stays for whoever eats everything', mealsAt([[D[0], { dinner: pan({ foods: [...COUSCOUS, [SCAN, 40]] }) }], [D[1], { dinner: wrap() }]]), DINNERS, 'few')
+  const yoghurt = (foods) => mealsAt([[D[0], { dinner: plate('RO122', [...foodsOf('RO122'), ['greek2', 150], ...foods], { mine: true, sides: ['greek2'] }) }], [D[1], { dinner: wrap() }]], { leaveOut: ['milk'] })
+  tend('a chosen dish stays, only the yoghurt next to it goes with the milk', yoghurt([]), DINNERS, 'few')
+  tend('it goes when there is milk in the dish itself', yoghurt([['milk', 100]]), DINNERS, 'few')
   tend('and goes when milk is left out', mealsAt([[D[0], { dinner: wrap({ foods: [...foodsOf('ME28'), [SCAN, 40]] }) }], [D[1], { dinner: wrap() }]], { leaveOut: ['milk'] }), DINNERS, 'few')
   const ate15 = (day, by, meal = 'lunch') => ate(day, meal, [], { kcal: 674 * by, protein: 49 * by, carbs: 77 * by, fat: 19 * by })
   const large = mealsAt(days(4, () => ({ lunch: pan({ foods: sized(COUSCOUS, 1.35), mine: true }), dinner: pan({ foods: sized(COUSCOUS, 1.35), mine: true }) })))
