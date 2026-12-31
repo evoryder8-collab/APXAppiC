@@ -133,7 +133,7 @@ describe('server database', { skip: !postgresAvailable }, () => {
     const live = () => db.sql(`select string_agg(tablename, ' ' order by tablename) from pg_publication_tables where pubname = 'supabase_realtime'
       and tablename in ('hydration_events', 'hydration_presets', 'hydration_preferences', 'fitness_evidence', 'orbit_shoes', 'orbit_segments', 'orbit_posters', 'orbit_inductions')`)
     assert.equal(live(), 'fitness_evidence hydration_events hydration_preferences hydration_presets')
-    db.apply([fileURLToPath(new URL('../supabase/migrations/20261231120000_live_drinks_and_fitness.sql', import.meta.url))])
+    db.apply([fileURLToPath(new URL('../supabase/migrations/20261231235256_live_drinks_and_fitness.sql', import.meta.url))])
     assert.equal(live(), 'fitness_evidence hydration_events hydration_preferences hydration_presets')
   })
 
