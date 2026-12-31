@@ -73,7 +73,7 @@ struct PrepChoose: View {
     }
 
     /// The whole choice is in sight on a small phone too, so there the plate gives way.
-    private func size(_ room: CGSize) -> CGFloat { min(room.width * 0.62, max(120, room.height * 0.3), 300) }
+    private func size(_ room: CGSize) -> CGFloat { min(room.width * 0.62, room.height * 0.3, max(96, room.height - 418)) }
 
     private func title(_ offer: PrepOffer) -> some View {
         let name = plate.dish(offer.dish, recipes: model.plan.recipes)
@@ -175,6 +175,7 @@ struct PrepChoose: View {
                         .background(.white.opacity(0.1), in: Circle())
                         .overlay { PlateEdge(shape: Circle(), top: 0.42) }
                 }
+                .buttonStyle(.plain) // the footer makes every button a wide main one, a menu too
                 .accessibilityLabel(language.text("Cook it on another day"))
                 .accessibilityIdentifier("prep-day")
             }

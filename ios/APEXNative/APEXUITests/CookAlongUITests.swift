@@ -22,7 +22,17 @@ final class CookAlongUITests: XCTestCase {
             let button = app.buttons[name].firstMatch
             XCTAssertTrue(scrollUntilVisible(button, in: app), name)
             XCTAssertTrue(becomes(button, "isHittable == true"), name)
+            if name == "ingredients-cook" { lift(button, in: app) }
             button.tap()
+        }
+    }
+
+    /// iOS 27 also calls a button hittable that stands behind the footer, and the tap lands on the footer.
+    private func lift(_ button: XCUIElement, in app: XCUIApplication) {
+        let footer = app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN {'ingredients-add', 'ingredients-added'}")).firstMatch
+        for _ in 0..<4 where footer.exists && button.frame.maxY > footer.frame.minY {
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.14, dy: 0.5))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -90)), withVelocity: 200, thenHoldForDuration: 0.1)
         }
     }
 

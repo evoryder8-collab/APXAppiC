@@ -50,6 +50,9 @@ final class MealPrepUITests: XCTestCase {
     private func slide(to count: Int, in app: XCUIApplication) {
         let slider = any("prep-slider", in: app), inset: CGFloat = 27
         XCTAssertTrue(slider.exists)
+        let main = app.buttons["prep-cook"].frame, day = app.buttons["prep-day"].frame
+        XCTAssertLessThanOrEqual(slider.frame.maxY, main.minY, "The whole choice is in sight above the button")
+        XCTAssertLessThan(day.width, main.width / 2, "One button leads on, the day is beside it")
         slider.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 1))
             .withOffset(CGVector(dx: inset + (slider.frame.width - 2 * inset) * CGFloat(count - 2) / 5, dy: -22)).tap()
         XCTAssertTrue(becomes(slider, "value == %@", "\(count)"), "\(count)")
