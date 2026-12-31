@@ -136,9 +136,13 @@ struct PlateFooter<Content: View>: View {
             .padding(.bottom, 8)
             .frame(maxWidth: .infinity)
             .background {
-                LinearGradient(colors: [PlateColor.night.opacity(0), PlateColor.night], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.45))
-                    .ignoresSafeArea()
-                    .allowsHitTesting(false)
+                // a fixed height: a share of it would grow with the keyboard and leave the buttons see-through
+                VStack(spacing: 0) {
+                    LinearGradient(colors: [PlateColor.night.opacity(0), PlateColor.night], startPoint: .top, endPoint: .bottom).frame(height: 30)
+                    PlateColor.night
+                }
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
             }
     }
 }
