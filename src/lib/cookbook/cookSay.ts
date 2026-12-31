@@ -19,9 +19,10 @@ export function sayCall({ card, what }: OpenCall, page: CookPage, photos: readon
   const { cook, actions } = words, grams = new Map(pot.foods), isNext = what.do === 'next', about = isNext ? what.card! : card
   const heaviest = (all: readonly string[]) => all.reduce<string | undefined>((top, food) => top === undefined || (grams.get(food) ?? 0) > (grams.get(top) ?? 0) ? food : top, undefined)
   const { parts } = page.cards[about], here = parts.flatMap(({ foods }) => foods.map(([food]) => food)), start = page.cards[card].start!
-  // Chicken that only simmers on is not named on the card, and still it is the one to cut open.
-  const meat = what.do === 'check' ? [...grams.keys()].filter((food) => book.foods[food]?.state === 'raw' && book.foods[food].tags.includes('meat')) : []
-  const food = heaviest(meat) ?? heaviest(here), photo = (what.do === 'turn' || isNext ? undefined : photos[card]?.done) ?? photos[about]?.card[0]
+  // Chicken that only simmers on is not named on the card, and still it is the one to cut open. And the fish flakes, not the potato below it.
+  const asked = what.do === 'check' ? 'meat' : (what.do === 'off' || what.do === 'out') && start.look === 'flakes' ? 'fish' : undefined
+  const named = asked ? [...grams.keys()].filter((food) => book.foods[food]?.state === 'raw' && book.foods[food].tags.includes(asked)) : []
+  const food = heaviest(named) ?? heaviest(here), photo = (what.do === 'turn' || isNext ? undefined : photos[card]?.done) ?? photos[about]?.card[0]
   return {
     food: food ? shortName(words.foods[food] ?? food) : '', title: cook[`call_${what.do}`],
     look: isNext ? actions[parts[0].action] : what.do === 'turn' ? cook.turn_look : cook[`look_${start.look}`] ?? '',

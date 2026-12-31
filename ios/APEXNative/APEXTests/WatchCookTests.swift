@@ -166,6 +166,18 @@ final class WatchCookTests: XCTestCase {
         XCTAssertGreaterThan(asked, 500)
     }
 
+    /// Few words fit on a wrist, so they have to belong together: the fish flakes, not the heavier potato in the same oven.
+    func testWordsAboutFishStandBesideTheFish() async throws {
+        let opened = await Cookbook.open(in: .english)
+        let (book, words) = try XCTUnwrap(opened), meal = meal(try XCTUnwrap(book.dishes.first { $0.id == "BA121" }))
+        let page = try XCTUnwrap(CookStove.page(meal, book)), card = try XCTUnwrap(page.cards.firstIndex { $0.start?.look == "flakes" })
+        var run = CookRun()
+        run.start(card, 0)
+        let call = CookSign.Call(try XCTUnwrap(run.openCalls(page).last), page, [], meal.pot, book, words)
+        let fish = meal.pot.foods.map(\.food).filter { book.foods[$0]?.tags.contains("fish") == true }.compactMap { words.foods[$0] }
+        XCTAssertTrue(fish.contains { $0.hasPrefix(call.food) }, call.food)
+    }
+
     private static func short(_ call: CookSign.Call) -> String {
         "\(call.card).\(call.call) \(Int(call.from.timeIntervalSince1970.rounded()))-\(Int(call.at.timeIntervalSince1970.rounded()))"
     }
