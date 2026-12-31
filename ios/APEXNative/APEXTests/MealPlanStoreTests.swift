@@ -203,7 +203,7 @@ final class PlanRecordTests: XCTestCase {
 }
 
 /// Answers like save_meal_plan and end_meal_plan. tests/meal-plans-db-integration.sql holds the real ones to the same rules.
-private final class StubPlans: Sendable {
+final class StubPlans: Sendable {
     struct State { var row: PlanRow?; var tools: [String]?; var ended: Set<UUID> = []; var closed = false; var saves = 0 }
     let state = OSAllocatedUnfairLock(initialState: State())
     var row: PlanRow? { state.withLock { $0.row } }

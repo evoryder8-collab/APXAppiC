@@ -49,6 +49,9 @@ struct LiveChange: Sendable {
     /// Of a removed row only the key, and everybody hears of it, because the server no longer knows whose it was.
     let row: JSONObject
 
+    /// Several changes of one row have the same. Only the last of them says how the row is now.
+    var place: String { "\(table.rawValue) \((row["id"] ?? row["user_id"])?.stringValue ?? "")" }
+
     /// Whether the phone would show something else after a read. What it just saved itself comes back as a change too.
     func isNews(for owner: UUID, in data: DashboardData, plan: PlanRow?) -> Bool {
         // A coach also hears of the clients' rows.
@@ -59,9 +62,10 @@ struct LiveChange: Sendable {
         case .settings: !isRemoval && differs(from: data.settings)
         case .hydrationPreferences: !isRemoval && differs(from: data.hydrationPreferences)
         case .mealPlans:
+            // An older save of this phone, or a plan it ended itself, comes back as well.
             uuid("id") == plan?.id
-                ? isRemoval || row["revision"]?.intValue != plan?.revision || row["ended_at"]?.stringValue != nil
-                : !isRemoval
+                ? isRemoval || (row["revision"]?.intValue ?? .max) > (plan?.revision ?? 0) || row["ended_at"]?.stringValue != nil
+                : !isRemoval && row["ended_at"]?.stringValue == nil
         case .meals: isNews(among: data.meals)
         case .supplements: isNews(among: data.supplements)
         case .programs: isNews(among: data.programs)
@@ -74,14 +78,19 @@ struct LiveChange: Sendable {
         case .workoutLogs: isNews(among: data.workoutLogs)
         case .deloadMarks: isNews(among: data.deloadMarks)
         case .activityLogs: isNews(among: data.activityLogs)
-        case .dailyLogs: isNews(among: data.dailyLogs)
+        case .dailyLogs: isNewDay(among: data.dailyLogs)
         case .hydrationEvents: isNews(among: data.hydrationEvents)
         case .hydrationPresets: isNews(among: data.hydrationPresets)
         case .foodPreferences: isNews(among: data.foodPreferences)
         case .mealPresets: isNews(among: data.mealPresets)
         case .mealPresetItems: isNews(among: data.mealPresetItems)
-        case .loggedMeals: isNews(among: data.loggedMeals)
-        case .loggedFoodEntries: isNews(among: data.loggedFoodEntries)
+        // The server adds up and rounds a meal its own way, so the numbers of an own meal differ. It never changes one in place:
+        // an edited meal has a new key and new entries.
+        case .loggedMeals:
+            data.loggedMeals.contains {
+                $0.id == uuid("id") && (isRemoval || $0.clientIdempotencyKey == row["client_idempotency_key"]?.stringValue)
+            } == isRemoval
+        case .loggedFoodEntries: data.loggedFoodEntries.contains { $0.id == uuid("id") } == isRemoval
         case .healthMetrics: isNews(among: data.healthMetrics)
         case .fitnessEvidence: isNews(among: data.fitnessEvidence)
         case .importedActivities: isNews(among: data.importedActivities)
@@ -98,12 +107,20 @@ struct LiveChange: Sendable {
         return isRemoval ? held != nil : differs(from: held)
     }
 
+    /// The server begins a day under an id of its own, and it adds up the meals its own way. Those meals are heard themselves.
+    private func isNewDay(among days: [DailyLog]) -> Bool {
+        if isRemoval { return isNews(among: days) }
+        let held = days.first { $0.date == row["date"]?.stringValue }
+        let isSum = held?.nutritionSource == "structured" && row["nutrition_source"]?.stringValue == "structured"
+        return differs(from: held, except: isSum ? ["id", "kcal", "protein_g", "fat_g", "carbs_g"] : ["id"])
+    }
+
     /// Compared as the phone reads it. When in doubt it differs: a read too many costs little, a change nobody sees costs more.
-    private func differs<Row: Codable>(from held: Row?) -> Bool {
+    private func differs<Row: Codable>(from held: Row?, except own: Set<String> = []) -> Bool {
         guard let held, let new = try? row.decode(as: Row.self) else { return true }
         // The phone writes a time as "…Z", the server answers with "…+00:00".
         func fields(_ row: Row) -> [String: JSONValue]? {
-            (try? JSONDecoder().decode([String: JSONValue].self, from: JSONEncoder().encode(row)))?.mapValues { value in
+            (try? JSONDecoder().decode([String: JSONValue].self, from: JSONEncoder().encode(row)))?.filter { !own.contains($0.key) }.mapValues { value in
                 MealTimingEngine.instant(value.stringValue).map { .number($0.timeIntervalSince1970) } ?? value
             }
         }

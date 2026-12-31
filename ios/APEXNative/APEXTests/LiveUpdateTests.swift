@@ -92,6 +92,51 @@ final class LiveChangeTests: XCTestCase {
         XCTAssertTrue(try isNews("UPDATE", "meal_plans", mine.merging(["revision": 5]) { $1 }, plan: held))
         XCTAssertTrue(try isNews("UPDATE", "meal_plans", mine.merging(["ended_at": "2026-12-31T09:00:00+00:00"]) { $1 }, plan: held))
         XCTAssertTrue(try isNews("INSERT", "meal_plans", mine, plan: nil))
+        // Its save before the last one, and a plan it ended itself.
+        XCTAssertFalse(try isNews("UPDATE", "meal_plans", mine.merging(["revision": 3]) { $1 }, plan: held))
+        XCTAssertFalse(try isNews("UPDATE", "meal_plans", mine.merging(["ended_at": "2026-12-31T09:00:00+00:00"]) { $1 }, plan: nil))
+    }
+
+    /// 136.2 g of rice twice. The phone adds up 356.84 kcal, the server rounds each food first and begins the day under an id of its own.
+    func testAnOwnMealInTheNumbersOfTheServerIsNoNewsAndAnyOtherIs() throws {
+        let me = AnyJSON.string(owner.uuidString.lowercased())
+        func id(_ id: UUID) -> AnyJSON { .string(id.uuidString.lowercased()) }
+        let meal = LoggedMeal(id: UUID(), userID: owner, localDate: "2026-12-31", mealSlot: "lunch", displayName: "Rice", sourcePresetID: nil,
+                              sourcePlannedMealID: nil, loggedAt: "2026-12-31T12:00:00Z", clientIdempotencyKey: "mine", loggedAs: "custom",
+                              totalKcal: 357, totalProteinG: 7.32756, totalCarbsG: 76.73508, totalFatG: 0.76272)
+        let entry = LoggedFoodEntry(id: UUID(), mealID: meal.id, userID: owner, foodID: nil, sortOrder: 0, snapshotName: "Rice", snapshotBrand: nil,
+                                    snapshotPreparationState: "cooked", snapshotNutritionBasis: "per_100g", snapshotKcal100: 131, snapshotProtein100: 2.69,
+                                    snapshotCarbs100: 28.17, snapshotFat100: 0.28, quantity: 136.2, unit: "g", equivalentAmount: 136.2,
+                                    kcal: 178, proteinG: 3.66378, carbsG: 38.36754, fatG: 0.38136)
+        let day = DailyLog(id: UUID(), userID: owner, date: "2026-12-31", kcal: 357, proteinG: 7, fatG: 1, carbsG: 77, waterL: 0,
+                           activityMode: "quick", nutritionSource: "structured")
+        var data = DashboardData.empty
+        (data.loggedMeals, data.loggedFoodEntries, data.dailyLogs) = ([meal], [entry], [day])
+
+        var row = try JSONObject(meal)
+        for total in ["total_kcal", "total_protein_g", "total_carbs_g", "total_fat_g"] { row[total] = 0 }
+        XCTAssertFalse(try isNews("INSERT", "logged_meals", row, in: data))
+        row.merge(["total_kcal": 356, "total_protein_g": 7.32, "total_carbs_g": 76.74, "total_fat_g": 0.76]) { $1 }
+        XCTAssertFalse(try isNews("UPDATE", "logged_meals", row, in: data))
+        XCTAssertTrue(try isNews("UPDATE", "logged_meals", row.merging(["client_idempotency_key": "website"]) { $1 }, in: data))
+        XCTAssertTrue(try isNews("INSERT", "logged_meals", row.merging(["id": id(UUID())]) { $1 }, in: data))
+        XCTAssertTrue(try isNews("DELETE", "logged_meals", ["id": id(meal.id)], in: data))
+
+        let food = try JSONObject(entry).merging(["protein_g": 3.66, "carbs_g": 38.37, "fat_g": 0.38]) { $1 }
+        XCTAssertFalse(try isNews("INSERT", "logged_food_entries", food, in: data))
+        XCTAssertTrue(try isNews("INSERT", "logged_food_entries", food.merging(["id": id(UUID())]) { $1 }, in: data))
+        XCTAssertTrue(try isNews("DELETE", "logged_food_entries", ["id": id(entry.id)], in: data))
+
+        let sum = try JSONObject(day).merging(["id": id(UUID()), "user_id": me, "kcal": 356]) { $1 }
+        XCTAssertFalse(try isNews("INSERT", "daily_logs", sum, in: data))
+        for change: JSONObject in [["water_l": 0.5], ["weight_kg": 71.5], ["nutrition_source": "manual"], ["date": "2026-12-30"]] {
+            XCTAssertTrue(try isNews("UPDATE", "daily_logs", sum.merging(change) { $1 }, in: data), "\(change)")
+        }
+        // Typed by hand, the numbers of a day are the person's own.
+        data.dailyLogs[0].nutritionSource = "manual"
+        let typed = sum.merging(["nutrition_source": "manual", "kcal": 357]) { $1 }
+        XCTAssertFalse(try isNews("UPDATE", "daily_logs", typed, in: data))
+        XCTAssertTrue(try isNews("UPDATE", "daily_logs", typed.merging(["kcal": 2_100]) { $1 }, in: data))
     }
 
     func testARefusalIsToldApartFromAnAnswer() {
@@ -138,13 +183,15 @@ final class LiveUpdateTests: XCTestCase {
     /// The app of this phone with the fake channel, before its start.
     private func app(on phone: StubPhone) async -> AppSession {
         let app = phone.app()
+        // A plan in these tests does not go on by itself.
+        app.planTending = Task {}
         await app.service.debugUseLiveChannel(isJoining: { [channel] in channel.isJoining.withLock { $0 } }) { [channel] in channel.open($0) }
         return app
     }
 
     /// The app, open, with everything read and the channel listening.
-    private func open(_ phone: StubPhone, _ rows: DashboardData) async throws -> AppSession {
-        try phone.serverAnswers(rows)
+    private func open(_ phone: StubPhone, _ rows: DashboardData, first: @escaping StubServer.Answer = { _, _ in nil }) async throws -> AppSession {
+        try phone.serverAnswers(rows, first: first)
         let app = await app(on: phone)
         await app.bootstrap()
         let isOpen = await eventually { channel.timesOpened == 1 && !app.isRefreshing }
@@ -179,7 +226,8 @@ final class LiveUpdateTests: XCTestCase {
         XCTAssertTrue(arrived)
         XCTAssertEqual(reads(phone), before + 1)
 
-        // The same row again, and a removal of somebody else's: the phone has nothing to read.
+        // An older save, the row as it is now, and a removal of somebody else's: the phone has nothing to read.
+        try channel.changed("supplements", rows.supplements[0])
         try channel.changed("supplements", theirs.supplements[0])
         try channel.changed("supplements", ["id": UUID()], type: "DELETE")
         try await Task.sleep(for: .seconds(6))
@@ -204,6 +252,98 @@ final class LiveUpdateTests: XCTestCase {
         let hasSecond = await eventually { app.data.supplements.contains { $0.name == "Second" } }
         XCTAssertTrue(hasSecond)
         XCTAssertEqual(reads(phone), before + 2)
+        await app.signOut()
+    }
+
+    func testAnOwnMealIsNotReadAgainAndOneFromTheWebsiteIs() async throws {
+        let phone = try await StubPhone(signInAge: 600), rows = APEXDebugFixture.dashboard(userID: phone.owner)
+        let app = try await open(phone, rows), before = reads(phone)
+        // Out of the wider search, so this phone does not have it yet, and twice on the plate.
+        let food = try XCTUnwrap(rows.foods.first { UUID(uuidString: $0.id) != nil })
+        XCTAssertFalse(app.data.foods.contains { $0.id == food.id })
+        let draft = MealComposerDraft(
+            id: UUID(), localDate: Date().apexDateKey, mealSlot: "lunch", displayName: "Lunch", finishedAt: .now, sourcePresetID: nil,
+            sourcePlannedMealID: nil, replaceMealID: nil, loggedAs: "custom",
+            items: [37.3, 62.9].map { MealComposerItem(food: food, quantity: $0, unit: "g") })
+        try await app.saveStructuredMeal(draft, operation: XCTUnwrap(app.accountOperationLease()))
+        XCTAssertEqual(app.data.foods.count { $0.id == food.id }, 1)
+        let isCounted = await eventually { phone.server.seen.contains { $0.hasPrefix("POST /rest/v1/food_preferences") } }
+        XCTAssertTrue(isCounted, "How often a food is used is sent without a read.")
+
+        // It comes back the way the server counts: nothing first, then the sum of the rounded foods, and a day under an id of its own.
+        let meal = try XCTUnwrap(app.data.loggedMeals.first { $0.id == draft.id })
+        var row = try JSONObject(meal), day = try JSONObject(XCTUnwrap(app.data.dailyLogs.first { $0.date == draft.localDate }))
+        row["total_kcal"] = 0
+        try channel.changed("logged_meals", row, type: "INSERT")
+        for entry in app.data.loggedFoodEntries where entry.mealID == draft.id {
+            let rounded = AnyJSON.double((entry.carbsG * 10).rounded() / 10)
+            try channel.changed("logged_food_entries", JSONObject(entry).merging(["carbs_g": rounded]) { $1 }, type: "INSERT")
+        }
+        row["total_kcal"] = .double(meal.totalKcal + 1)
+        try channel.changed("logged_meals", row)
+        day.merge(["id": .string(UUID().uuidString.lowercased()), "kcal": .integer(Int(meal.totalKcal) + 1)]) { $1 }
+        try channel.changed("daily_logs", day, type: "INSERT")
+        for preference in app.data.foodPreferences { try channel.changed("food_preferences", preference) }
+        try await Task.sleep(for: .seconds(6.5))
+        XCTAssertEqual(reads(phone), before)
+
+        row.merge(["id": .string(UUID().uuidString.lowercased()), "client_idempotency_key": "website"]) { $1 }
+        try channel.changed("logged_meals", row, type: "INSERT")
+        let isRead = await eventually { reads(phone) == before + 1 }
+        XCTAssertTrue(isRead)
+        await app.signOut()
+    }
+
+    /// Eaten and typed a moment ago, and the line is gone. The server knows neither while the phone reads what the website saved.
+    func testABoxJustEatenAndATypedStartStayAndAreNoNewsWhenTheyComeBack() async throws {
+        let phone = try await StubPhone(signInAge: 600), rows = APEXDebugFixture.dashboard(userID: phone.owner)
+        let plans = StubPlans(), today = Date().apexDateKey
+        var plan = MealPlan(madeFor: .init(kcal: 2_000, protein: 130, carbs: 210, fat: 65), seed: 7)
+        plan.batches = [.init(id: "pot", dish: "RO103", meal: "dinner", day: today, portions: [:],
+                              boxes: ["one", "two"].map { .init(id: $0, of: "me", place: "fridge") })]
+        let saved = PlanRow(id: UUID(), revision: 1, plan: try XCTUnwrap(PlanRecord.json(plan)))
+        plans.state.withLock { $0.row = saved }
+        let asked: StubServer.Answer = { [server = phone.server] path, _ in plans.reply(path, on: server) }
+        let app = try await open(phone, rows, first: asked), theirs = renamed(rows, "From the website")
+        XCTAssertEqual(app.mealPlan?.plan, plan)
+
+        try phone.serverAnswers(theirs) { path, method in
+            method == "POST" && (path.hasSuffix("/save_meal_plan") || path.hasSuffix("/settings")) ? .noNetwork : asked(path, method)
+        }
+        let lunch = LoggedMeal(id: UUID(), userID: phone.owner, localDate: today, mealSlot: "lunch", displayName: "Lunch", sourcePresetID: nil,
+                               sourcePlannedMealID: nil, loggedAt: Date().ISO8601Format(), clientIdempotencyKey: "a", loggedAs: "custom",
+                               totalKcal: 500, totalProteinG: 30, totalCarbsG: 50, totalFatG: 15)
+        try await app.changeBoxes { MealPrep.ate($0, .init(batch: "pot", id: "one"), on: today, as: "dinner") }
+        try await app.keepEatingTime(of: lunch, minutes: 27, operation: XCTUnwrap(app.accountOperationLease()))
+        func isKept() -> Bool {
+            let starts = EatingTime.readEatingTimes(app.data.settings?.addons[EatingTime.key])
+            return app.mealPlan?.plan?.batches?.first?.boxes.map { $0.gone?.how } == ["eaten", nil]
+                && starts[lunch.id.uuidString.lowercased()]?.minutes == 27
+        }
+        XCTAssertTrue(isKept())
+        try channel.changed("supplements", theirs.supplements[0])
+        let arrived = await eventually { hasName("From the website", app) && !app.isRefreshing }
+        XCTAssertTrue(arrived)
+        XCTAssertTrue(isKept())
+        XCTAssertEqual(app.mealPlan?.waiting, true)
+
+        // The line is back, and the channel is faster than the answer to the save.
+        try phone.serverAnswers(theirs) { path, method in
+            let reply = asked(path, method)
+            return path.hasSuffix("/save_meal_plan") ? reply.map { StubServer.Reply.late(0.6, $0) } : reply
+        }
+        let before = reads(phone)
+        Task { await app.sendWaitingChanges(for: phone.owner) }
+        let isSaved = await eventually { plans.row?.revision == 2 }
+        XCTAssertTrue(isSaved)
+        let echo: JSONObject = ["id": .string(saved.id.uuidString.lowercased()), "user_id": .string(phone.owner.uuidString.lowercased()), "revision": 2]
+        try channel.changed("meal_plans", echo)
+        try channel.changed("settings", XCTUnwrap(app.data.settings))
+        let isAnswered = await eventually { app.mealPlan?.waiting == false }
+        XCTAssertTrue(isAnswered)
+        try await Task.sleep(for: .seconds(6.5))
+        XCTAssertEqual(reads(phone), before)
+        XCTAssertTrue(isKept())
         await app.signOut()
     }
 

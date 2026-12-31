@@ -533,9 +533,9 @@ final class AppSession {
     @ObservationIgnored var liveRetryWaits: [Duration] = [.seconds(30), .seconds(60), .seconds(300)]
     /// What another device saved is being read. Nobody asked for it, so nothing turns on the home page.
     private(set) var isReadingLive = false
-    /// Heard, and not yet compared with what the phone holds.
-    @ObservationIgnored private var liveChanges: [LiveChange] = []
-    /// When the newest thing the phone does not hold was heard. A read that begins later has it.
+    /// Heard, and not yet compared with what the phone holds. The last change of each row.
+    @ObservationIgnored private var liveChanges: [String: LiveChange] = [:]
+    /// When the phone last found something in there that it does not hold. A read that begins later has it.
     @ObservationIgnored private var liveNewsAt: ContinuousClock.Instant?
     /// When the last read of the dashboard began, and the one on screen.
     @ObservationIgnored private var dashboardReadAt: ContinuousClock.Instant?
@@ -666,7 +666,7 @@ final class AppSession {
         realtimeDebounceTask?.cancel()
         realtimeDebounceTask = nil
         endLiveRetries()
-        (liveChanges, liveNewsAt, dashboardReadAt, dashboardShownAt) = ([], nil, nil, nil)
+        (liveChanges, liveNewsAt, dashboardReadAt, dashboardShownAt) = ([:], nil, nil, nil)
         workoutSyncTask?.cancel()
         workoutSyncTask = nil
         writesDuringRefresh.removeAll()
@@ -3490,7 +3490,6 @@ final class AppSession {
         if localOnly { lastSyncAt = .now; return }
         await syncStagedWrites(for: operation.ownerID, expectedAccountToken: operation.generation)
         try requireCurrentAccountOperation(operation)
-        scheduleRealtimeRefresh(operation: operation)
     }
 
     func toggleSupplement(
@@ -6149,6 +6148,12 @@ final class AppSession {
             $0.userID == operation.ownerID && updatedFoodIDs.contains($0.foodID)
         }
         data.foodPreferences.append(contentsOf: preferenceUpdates)
+        // Nothing about an own meal is new to this phone, except a food from the wider search or the cookbook. So no read follows.
+        var foods = data.foods
+        for item in validItems where item.foodID != nil && !foods.contains(where: { UUID(uuidString: $0.id) == item.foodID }) {
+            if let food = item.resolvedFood(in: []) { foods.append(FoodHydration.resolved(food)) }
+        }
+        if foods.count > data.foods.count { data.foods = foods }
         try await recalculateLocalStructuredDay(draft.localDate, operation: operation)
         try await saveLocalSnapshot(operation: operation)
 
@@ -6173,8 +6178,9 @@ final class AppSession {
         if let first = usage.first {
             try? await stageWrite(first, for: ownerID, dependents: Array(usage.dropFirst()))
             try requireCurrentAccountOperation(operation)
+            // No read follows that would send it, and the screen does not wait for it.
+            Task { await flushPendingChanges(for: ownerID) }
         }
-        scheduleRealtimeRefresh(operation: operation)
     }
 
     /// Logs a usual meal in one step. The saved meal comes back so the person can undo it.
@@ -10199,8 +10205,8 @@ final class AppSession {
         if liveSyncWaiting {
             // Stopping the library while it joins again would only make it slower.
             if isJoining { tryLiveAgainLater(operation: operation) } else { await startRealtimeSync(operation: operation) }
-        } else if nextLiveRead(operation: operation) != nil {
-            scheduleRealtimeRefresh(operation: operation)
+        } else {
+            readLiveNewsSoon(operation: operation)
         }
     }
 
@@ -10219,24 +10225,29 @@ final class AppSession {
             // Nobody repeats what changed before the channel stood, not even what changed since the read of this start or return.
             scheduleRealtimeRefresh(operation: operation)
         case let .change(change):
-            liveChanges.append(change)
-            if !isRefreshing { weighLiveChanges() }
+            liveChanges[change.place] = change
+            readLiveNewsSoon(operation: operation)
         }
     }
 
-    /// What was heard during a read is compared with what the read found. It can be too old even for something saved on this phone.
+    /// Not at once: the server can speak of an own save before it has answered it. And what was heard during a read is compared
+    /// with what the read found. It can be too old even for something saved on this phone.
     private func weighLiveChanges() {
-        let heard = liveChanges
-        liveChanges = []
+        let heard = liveChanges.values
+        liveChanges = [:]
         guard !heard.isEmpty, let operation = accountOperationLease() else { return }
         let plan = mealPlanMemory?.record?.row
         if heard.contains(where: { $0.isNews(for: operation.ownerID, in: data, plan: plan) }) { scheduleRealtimeRefresh(operation: operation) }
     }
 
-    /// One read at a time. Whatever is heard while it runs makes one more afterwards, and never stops it.
     private func scheduleRealtimeRefresh(operation: AccountOperationLease) {
         guard accountOperationIsCurrent(operation) else { return }
         liveNewsAt = .now
+        readLiveNewsSoon(operation: operation)
+    }
+
+    /// One read at a time. Whatever is heard while it runs makes one more afterwards, and never stops it.
+    private func readLiveNewsSoon(operation: AccountOperationLease) {
         // The return to the app reads everything, so a phone in the pocket does nothing.
         guard !isOffScreen, realtimeDebounceTask == nil else { return }
         realtimeDebounceTask = Task { [weak self] in
@@ -10254,10 +10265,13 @@ final class AppSession {
     /// Nothing moves under someone who trains, a read that is under way comes first, and a training plan is saved in several writes.
     private var holdsLiveRead: Bool { isTraining || isRefreshing || serverSettings.savesPlan }
 
-    /// Nil when nothing is left to read. Only a read that came to its end counts.
+    /// Nil when nothing is left to weigh or to read. Only a read that came to its end counts.
     private func nextLiveRead(operation: AccountOperationLease) -> Duration? {
-        guard accountOperationIsCurrent(operation), !isOffScreen, let liveNewsAt else { return nil }
-        if let dashboardShownAt, dashboardShownAt > liveNewsAt { return nil }
+        guard accountOperationIsCurrent(operation), !isOffScreen else { return nil }
+        if liveChanges.isEmpty {
+            guard let liveNewsAt else { return nil }
+            if let dashboardShownAt, dashboardShownAt > liveNewsAt { return nil }
+        }
         if holdsLiveRead { return .seconds(3) }
         guard let dashboardReadAt else { return .milliseconds(900) }
         // Several changes in a row are one read, and two devices that answer each other cannot keep this one busy.
@@ -10267,6 +10281,8 @@ final class AppSession {
     /// False when the read failed. What was heard stays noted, and another try follows.
     private func readLiveNews(operation: AccountOperationLease) async -> Bool {
         // Much can have changed during the wait. The next round looks again.
+        guard accountOperationIsCurrent(operation) else { return true }
+        if !isRefreshing { weighLiveChanges() }
         guard nextLiveRead(operation: operation) != nil, !holdsLiveRead else { return true }
         let news = liveNewsAt
         await flushPendingChanges(for: operation.ownerID)
