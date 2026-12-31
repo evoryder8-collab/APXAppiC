@@ -441,7 +441,8 @@ export function MealComposer({
   )
   const totals = useMemo(() => mealTotals(items), [items])
   const eaten: EatenMeal = { kind: mealKind, kcal: totals.kcal,
-    drink: isDrink(items.map(({ food }) => ({ basis: food.nutrition_basis, protein: food.protein_100 }))) }
+    drink: isDrink(items.map(({ food }) => ({ name: food.name, basis: food.nutrition_basis, protein: food.protein_100,
+      carbs: food.carbs_100, sugar: food.sugar_100, salt: food.salt_100 }))) }
   const undoSecondsRemaining = mealUndoSecondsRemaining(undoRemoval, undoClock)
   const selectedPresetItems = useMemo(
     () => items.filter((item) => selectedItemIds.includes(item.id)),

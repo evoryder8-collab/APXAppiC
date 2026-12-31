@@ -86,6 +86,9 @@ enum FoodHydration {
         }
     }
 
+    /// Yoghurt in a food's name, as part of a longer word too.
+    static let yoghurt = "yoghurt|yogurt|joghurt|iaurt|โยเกิร์ต"
+
     /* Whole foods whose water content is stable enough to key off the name, in
        every language the app ships. Swiss FSVO V7.1 unless noted. */
     private static let namedWater: [(water: Double, pattern: String)] = [
@@ -102,7 +105,7 @@ enum FoodHydration {
         (87.9, "papaya|papaye|มะละกอ"),
         (87.4, "milk|milch|lait|latte|lapte|นม"),
         (85.6, "apple|apfel|äpfel|pomme|mela|măr|mar|แอปเปิล"),
-        (85.5, "yoghurt|yogurt|joghurt|iaurt|โยเกิร์ต"),
+        (85.5, yoghurt),
         (84.2, "carrot|karotte|möhre|carotte|carota|morcov|แครอท"),
         (75.0, "banana|banane|banană|กล้วย"),
     ]

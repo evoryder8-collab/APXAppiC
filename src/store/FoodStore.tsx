@@ -284,9 +284,11 @@ export function FoodStoreProvider({ children }: { children: ReactNode }) {
     if (settings?.user_id !== meal.user_id) return
     const now = new Date(), clock = zonedClock(now, timeZoneFromSettings(settings))
     const times = readEatingTimes(settings.addons.eating_times)
-    const next = savingEatingTime(times, meal, saved, { previousId, minutes,
-      at: `${clock.date}T${clock.time}:${String(now.getUTCSeconds()).padStart(2, '0')}` })
-    if (next !== times) setSettings({ addons: { ...settings.addons, eating_times: next } })
+    const next = savingEatingTime(times, meal, saved, { previousId, minutes, at: now.toISOString(), since: `${clock.date}T${clock.time}` })
+    if (next === times) return
+    // The next meal of a cleared day may be deleted before this page draws again.
+    settingsRef.current = { ...settings, addons: { ...settings.addons, eating_times: next } }
+    setSettings({ addons: settingsRef.current.addons })
   }, [setSettings])
   const [ready, setReady] = useState(false)
   const [hydrationRetry, setHydrationRetry] = useState(0)
@@ -1017,9 +1019,10 @@ export function FoodStoreProvider({ children }: { children: ReactNode }) {
     mealsRef.current = nextMeals
     setMeals(nextMeals)
     applyDayAggregate(removed.local_date, nextMeals)
+    keepEatingTime(removed, [], mealId, null)
     setEntries((current) => current.filter((entry) => entry.meal_id !== mealId))
     if (!isLocalMode && navigator.onLine) await flushAfterSave()
-  }, [applyDayAggregate, flushAfterSave, userId])
+  }, [applyDayAggregate, flushAfterSave, keepEatingTime, userId])
 
   const savePreset = useCallback(async (input: SavePresetInput): Promise<MealPreset> => {
     if (!userId || !foodMutationBelongsToActiveUser(userId, userIdRef.current)) {

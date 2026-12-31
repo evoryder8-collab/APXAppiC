@@ -52,6 +52,9 @@ export function waterDisclosure(basis?: string | null): WaterDisclosure {
     : { isEstimated: true, prefix: '≈', label: 'Estimated water' }
 }
 
+/** Yoghurt in a food's name, as part of a longer word too. */
+export const YOGHURT = 'yoghurt|yogurt|joghurt|iaurt|โยเกิร์ต'
+
 /* Whole foods whose water content is stable enough to key off the name, in
    every language the app ships. Values are Swiss FSVO V7.1 unless noted. */
 const NAMED_WATER: Array<{ water: number; pattern: RegExp }> = [
@@ -68,7 +71,7 @@ const NAMED_WATER: Array<{ water: number; pattern: RegExp }> = [
   { water: 87.9, pattern: /(^|[^a-z])(papaya|papaye|มะละกอ)([^a-z]|$)/i },
   { water: 87.4, pattern: /(^|[^a-z])(milk|milch|lait|latte|lapte|นม)([^a-z]|$)/i },
   { water: 85.6, pattern: /(^|[^a-z])(apple|apfel|äpfel|pomme|mela|măr|mar|แอปเปิล)([^a-z]|$)/i },
-  { water: 85.5, pattern: /(^|[^a-z])(yoghurt|yogurt|joghurt|iaurt|โยเกิร์ต)([^a-z]|$)/i },
+  { water: 85.5, pattern: new RegExp(`(^|[^a-z])(${YOGHURT})([^a-z]|$)`, 'i') },
   { water: 84.2, pattern: /(^|[^a-z])(carrot|karotte|möhre|carotte|carota|morcov|แครอท)([^a-z]|$)/i },
   { water: 75.0, pattern: /(^|[^a-z])(banana|banane|banana|banană|กล้วย)([^a-z]|$)/i },
 ]
