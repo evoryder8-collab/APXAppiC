@@ -25,10 +25,11 @@ final class PrepScreenTests: XCTestCase {
     }
 
     /// Whoever only plans dinner, at the last minute of the day, so that it is still to come whenever this test runs.
+    private var zone = "Europe/Zurich"
     private func account(dinner: String = "23:59", supplements: [Supplement] = []) -> DashboardData {
         var data = APEXDebugFixture.dashboard(userID: owner)
         APEXDebugFixture.nextCard("plan", in: &data)
-        data.settings?.addons["time_zone"] = .string("Europe/Zurich")
+        data.settings?.addons["time_zone"] = .string(zone)
         data.settings?.addons["meal_blocks"] = .object(["blocks": .array(["breakfast", "lunch", "snack", "post_workout", "dinner"].map {
             .object(["id": .string($0), "time": .string(dinner), "enabled": .bool($0 == "dinner")])
         })])
@@ -107,11 +108,14 @@ final class PrepScreenTests: XCTestCase {
     }
 
     func testBoxesFilledAfterMidnightCountFromTheEveningAtTheStove() async throws {
+        // Somewhere it is between one and two at night. A dinner of twelve hours ago is forgotten, so it has to be the evening before.
+        let utc = Calendar(identifier: .gregorian).dateComponents(in: .gmt, from: .now).hour ?? 0, east = utc > 13 ? 25 - utc : 1 - utc
+        zone = "Etc/GMT\(east > 0 ? "-" : "+")\(abs(east))"
         let day = today, yesterday = PlanNumbers.addDays(day, -1), (session, _) = try await cooked(waitsSince: yesterday)
         let book = try XCTUnwrap(session.planBook?.book), waiting = try batch(session)
         let meal = CookStove.Meal(day: yesterday, meal: "dinner", pot: .init(dish: chili, foods: try XCTUnwrap(waiting.portions["me"]), way: .original), appliances: [],
                                   learned: [:], touched: .now)
-        CookStove.shared.start(0, of: meal, now: try noon(yesterday))
+        CookStove.shared.start(0, of: meal, now: .now - 3 * 3_600)
         try await session.fillBoxes(of: .init(meal: meal, mine: [], plates: 6, batch: "pot"), book)
         let batch = try batch(session)
         XCTAssertEqual(batch.day, yesterday)
@@ -230,7 +234,7 @@ final class PrepScreenTests: XCTestCase {
         let after = try XCTUnwrap(count(session))
         XCTAssertEqual([after.left, after.marks.count], [5, 6])
         XCTAssertEqual(after.marks.first?.look, .eaten)
-        XCTAssertNil(session.shownPlan(book.book)?.days[session.data.accountDay()]?["dinner"], "one dinner is enough for today")
+        XCTAssertEqual(session.shownPlan(book.book)?.days[session.data.accountDay()]?["dinner"]?.box, .init(batch: "pot", id: "me-1"), "the eaten one, and no second dinner")
 
         try await session.deleteLoggedMeal(meal, operation: operation)
         XCTAssertTrue(dinners(session).isEmpty)
@@ -254,7 +258,7 @@ final class PrepScreenTests: XCTestCase {
     func testTheNextCardSaysWhereItIsAndItsTapTakesTheBox() async throws {
         let (session, operation) = try await cooked(), day = session.data.accountDay()
         guard case .step(let step) = NextStep.current(try XCTUnwrap(session.nextStepInput())) else { return XCTFail("no step") }
-        XCTAssertEqual(session.words(for: step, on: day, workout: nil).eyebrow, "Dinner · From the fridge")
+        XCTAssertEqual(session.words(for: step, on: day, workout: nil).eyebrow, "Next at 23:59 · Dinner · From the fridge")
         let topic = ReminderTopic(ownerID: owner, subject: try XCTUnwrap(session.offer(of: step, on: day)))
         let saved = try await session.saveReminderAnswer(topic, with: .log, body: "", operation: operation)
         XCTAssertEqual(try count(session)?.left, 5)

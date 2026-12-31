@@ -8,7 +8,7 @@ import { FLOW_WORDS } from '../src/components/plan/flowWords.ts'
 import { PLATE_WORDS } from '../src/components/plan/words.ts'
 import { APPLIANCES, type MealPlan, type PlannedDish } from '../src/lib/cookbook/types.ts'
 import { book, email, ME, planBackend, plannedWeek, read } from './fixtures/mealPlan.ts'
-import { startWebsite, TODAY, type Backend, type Website } from './fixtures/website.ts'
+import { startWebsite, stopTime, TODAY, type Backend, type Website } from './fixtures/website.ts'
 
 // Jerk chicken: 0 blend, 1 marinate 20 min, 2 oven on, 3 cut, 4 potatoes 30 min in the oven, 5 salad, 6 chicken on the grill, turned after 12 and
 // checked after 25 min, 7 potatoes onto the plate, 8 eat. Feijoada: black beans soaked the evening before, then beans, meat and rice on the stove.
@@ -46,11 +46,16 @@ describe('cooking along', () => {
     await page.addInitScript(listen, isAble)
     await page.evaluate(listen, isAble)
     page.setDefaultTimeout(20_000)
-    page.on('pageerror', (error) => errors.push(error.message))
+    // WebKit calls a request that a reload cuts off an error of the page.
+    page.on('pageerror', ({ message }) => { if (!/due to access control checks/.test(message)) errors.push(message) })
     const card = (at: number) => page.locator(`#cook-${at}`), bar = page.locator('.cook-bar')
     return Object.assign(page, {
       errors, card, bar,
-      press: (name: string) => page.getByRole('button', { name, exact: true }).first().click(),
+      /** While the bar jumps in, Playwright tries again and again, and scrolls the page to another step in between. A finger does not. */
+      async press(name: string) {
+        const button = page.getByRole('button', { name, exact: true }).first()
+        await button.click({ force: await button.evaluate((it) => it.closest('.cook-bar') !== null) })
+      },
       /** From the week over the dish page to the stove. */
       async cookDinner(dish: string) {
         await page.getByRole('button', { name: dishes[dish] }).first().click()
@@ -60,7 +65,9 @@ describe('cooking along', () => {
       },
       /** Only now, because this clock also takes the frames that a change of pages needs. */
       async pass(minutes: number) { await page.clock.fastForward(minutes * 60_000 + 1000) },
-      async stopTime() { await page.clock.install({ time: await page.evaluate(() => Date.now()) }) },
+      stopTime: () => stopTime(page),
+      /** The title of the tab and the bell come a moment after the call is drawn. */
+      async isTitled(name: string) { await page.waitForFunction((name) => document.title.includes(name), name) },
       /** The card at the top of the window. */
       async isAt(at: number) { await page.waitForFunction((at) => document.querySelector('.cook-card[data-state=now]')?.id === `cook-${at}`, at) },
     })
@@ -92,7 +99,7 @@ describe('cooking along', () => {
 
     await page.pass(20)
     await page.bar.getByRole('heading', { name: cook.call_next }).waitFor()
-    assert.match(await page.title(), new RegExp(cook.call_next))
+    await page.isTitled(cook.call_next)
     assert.equal(await page.evaluate(() => rung.length), 1, 'the taps before made no sound')
     assert.equal(await page.bar.getByRole('button').count(), 1)
     await page.press(cook.yes_next)
@@ -224,7 +231,7 @@ describe('cooking along', () => {
     await page.pass(12)
     await away.getByRole('alert').getByRole('heading', { name: cook.call_turn }).waitFor()
     await page.locator('.plan-row-time').getByText(cook.call_turn, { exact: true }).waitFor()
-    assert.match(await page.title(), new RegExp(cook.call_turn))
+    await page.isTitled(cook.call_turn)
     assert.equal(await page.evaluate(() => rung.length), 1)
     await page.pass(1)
     await page.waitForFunction(() => rung.length === 2)
@@ -296,12 +303,39 @@ describe('cooking along', () => {
     const page = await open(planBackend(withDinner(JERK)).backend, '/meal-plan', { storage: cooking(FEIJOADA, { 4: { from: NOON, shift: 0, answered: [] } }, NOON) })
     await page.cookDinner(JERK)
     await page.press(cook.eat_off)
-    await page.getByRole('heading', { name: words.enjoy }).waitFor()
+    await page.locator('.cook-eaten').waitFor()
     await page.bar.locator('.cook-row').first().click()
     await page.waitForFunction(() => document.activeElement?.className === 'cook-bar')
     await page.bar.getByRole('button', { name: dishes[FEIJOADA], exact: true }).click()
     await page.getByRole('heading', { level: 1, name: dishes[FEIJOADA] }).waitFor()
     await page.locator('.cook-card').first().waitFor()
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
+  it('keeps the call that was opened while the dinner was still being saved', async () => {
+    const page = await open(planBackend(withDinner(JERK)).backend, '/meal-plan', { storage: cooking(FEIJOADA, { 4: { from: NOON, shift: 0, answered: [] } }, NOON) })
+    await page.route(/log_structured_meal/, async (route) => { await new Promise((resolve) => setTimeout(resolve, 1200)); await route.fallback() })
+    await page.cookDinner(JERK)
+    await page.press(cook.eat_off)
+    await page.bar.locator('.cook-row').first().click()
+    await page.locator('.cook-eaten').waitFor()
+    assert.equal(await page.bar.getByRole('button', { name: FLOW_WORDS.en.back, exact: true }).count(), 1, 'the call that was opened stays open')
+    assert.equal(await page.evaluate(() => document.activeElement?.className), 'cook-bar')
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
+  it('stays with the other dish somebody went to while the dinner was still being saved', async () => {
+    const page = await open(planBackend(withDinner(JERK)).backend, '/meal-plan', { storage: cooking(FEIJOADA, { 4: { from: NOON, shift: 0, answered: [] } }, NOON) })
+    await page.route(/log_structured_meal/, async (route) => { await new Promise((resolve) => setTimeout(resolve, 1200)); await route.fallback() })
+    await page.cookDinner(JERK)
+    await page.press(cook.eat_off)
+    await page.bar.getByRole('button', { name: dishes[FEIJOADA], exact: true }).click()
+    await page.getByRole('heading', { level: 1, name: dishes[FEIJOADA] }).waitFor()
+    await page.locator('.cook-end .cook-go:enabled').waitFor()
+    await page.getByRole('heading', { level: 1, name: dishes[FEIJOADA] }).waitFor()
+    assert.equal(await page.locator('.cook-eaten').count(), 0)
     assert.deepEqual(page.errors, [])
     await page.context().close()
   })
@@ -363,8 +397,9 @@ describe('cooking along', () => {
         const wide = document.documentElement.scrollWidth > innerWidth, boxes = (what: string) => [...document.querySelectorAll<HTMLElement>(what)].map((each) => [each, each.getBoundingClientRect()] as const)
         return {
           wide,
-          small: boxes('.cook :is(button, a)').filter(([, { width, height }]) => width < 44 || height < 44).map(([each]) => each.outerHTML.slice(0, 120)),
-          low: boxes('.call-two button').filter(([, { height }]) => height < 56).length,
+          // WebKit says 43.999996 while a page glides in.
+          small: boxes('.cook :is(button, a)').filter(([, { width, height }]) => width < 43.99 || height < 43.99).map(([each]) => each.outerHTML.slice(0, 120)),
+          low: boxes('.call-two button').filter(([, { height }]) => height < 55.99).length,
           cut: boxes('.cook :is(button, h1, h2, p, li, b)').filter(([each]) => !each.closest('.cook-map') && each.scrollWidth > each.clientWidth + 1 && getComputedStyle(each).display !== 'inline').map(([each]) => each.outerHTML.slice(0, 120)),
           room: innerHeight - document.querySelector('.cook-bar')!.getBoundingClientRect().height,
         }

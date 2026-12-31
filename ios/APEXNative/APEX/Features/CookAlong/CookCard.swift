@@ -190,19 +190,22 @@ struct CookPicture: View {
     var width: CGFloat = 340
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        Color.white.opacity(0.05)
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous), isPlate = name.hasPrefix("meal-photos/")
+        // A round plate in a wide frame would leave both of its sides empty.
+        let isBare = isPlate && ratio != 1
+        Color.white.opacity(isBare ? 0 : 0.05)
             .aspectRatio(ratio, contentMode: .fit)
             .overlay {
                 if let picture {
                     // A dish stands on its plate with nothing around it, and a plate is never cut.
                     Image(decorative: picture, scale: scale).resizable()
-                        .aspectRatio(contentMode: picture.width == picture.height ? .fit : .fill)
+                        .aspectRatio(contentMode: isPlate ? .fit : .fill)
                         .transition(.opacity)
                 }
             }
             .clipShape(shape)
-            .overlay { PlateEdge(shape: shape, top: 0.3) }
+            .overlay { if !isBare { PlateEdge(shape: shape, top: 0.3) } }
+            .shadow(color: .black.opacity(isBare ? 0.55 : 0), radius: 12, y: 9)
             .task(id: name) {
                 let found = await PlatePhotos.shared.photo(name, pixels: Int(width * scale))
                 withAnimation(APEXMotion.calm) { picture = found }

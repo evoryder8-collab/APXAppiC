@@ -173,6 +173,28 @@ export interface Website {
   close: () => Promise<void>
 }
 
+/** From here on the test moves the time. Playwright starts the steady clock at zero again, and for a moment the wall clock too. No
+ * browser does that, and an access with an end is refused when a clock runs backwards. So both go on from where they were. */
+export async function stopTime(page: Page): Promise<void> {
+  const time = await page.evaluate(() => {
+    const time = Date.now()
+    let wall = Date, steady = performance
+    Date.now = () => time
+    Object.defineProperties(window, {
+      Date: { configurable: true, get: () => wall, set: (next: DateConstructor) => {
+        const now = next.now
+        wall = Object.assign(next, { now: () => Math.max(time, now()) })
+      } },
+      performance: { configurable: true, get: () => steady, set: (next: Performance) => {
+        const now = next.now, passed = steady.now()
+        steady = Object.assign(next, { now: () => now() + passed })
+      } },
+    })
+    return time
+  })
+  await page.clock.install({ time })
+}
+
 export async function startWebsite(): Promise<Website> {
   // All test files share one process, and a Vite dev server in another file leaves it in development mode.
   process.env.NODE_ENV = 'production'

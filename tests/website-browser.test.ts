@@ -11,7 +11,7 @@ import { composerItemFromSelection, snapshotEntry } from '../src/lib/food.ts'
 import { createCampaign, EMPTY_INDUCTION_ANSWERS, generateCampaignSessions } from '../src/orbit/domain/campaign.ts'
 import { calculateRunMetrics } from '../src/orbit/domain/geo.ts'
 import type { MarathonInduction } from '../src/orbit/domain/types.ts'
-import { Backend, newAccount, NOW, PASSWORD, startWebsite, TODAY, type Row, type Website } from './fixtures/website.ts'
+import { Backend, newAccount, NOW, PASSWORD, startWebsite, stopTime, TODAY, type Row, type Website } from './fixtures/website.ts'
 
 const FIRST = '00000000-0000-4000-8000-000000000001'
 const SECOND = '00000000-0000-4000-8000-000000000002'
@@ -68,6 +68,17 @@ describe('the website for a stranger', () => {
     page.on('pageerror', error => errors.push(error.message))
     return Object.assign(page, { errors })
   }
+
+  it('a test that stops the time takes nobody their access', async () => {
+    const page = await open(new Backend({ [first]: newAccount(FIRST) }), { email: first })
+    const settings = page.getByRole('link', { name: 'Settings' })
+    await settings.waitFor()
+    await stopTime(page)
+    await settings.click()
+    await page.getByRole('heading', { level: 1 }).filter({ hasText: 'Settings' }).waitFor()
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
 
   it('a tracked session keeps typed sets until it is saved', async () => {
     const backend = new Backend({ [first]: newAccount(FIRST), [second]: newAccount(SECOND) })

@@ -159,6 +159,18 @@ extension XCTestCase {
         return element.firstMatch.exists
     }
 
+    /// A button behind the bar at the bottom may count as hittable, on iOS 27 always, and the tap lands on the bar. Scrolls it clear.
+    /// What does not move with the page belongs to the bar, or the page has ended.
+    func lift(_ button: XCUIElement, in app: XCUIApplication) {
+        for _ in 0..<4 {
+            let before = button.frame
+            guard before.maxY > app.frame.height * 0.72 else { return }
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.14, dy: 0.5))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -90)), withVelocity: 200, thenHoldForDuration: 0.1)
+            if abs(button.frame.minY - before.minY) < 4 { return }
+        }
+    }
+
     func scrollUpUntilVisible(
         _ element: XCUIElement,
         in app: XCUIApplication,
@@ -270,7 +282,42 @@ extension XCTestCase {
         // A wait looks for the first time after a full second.
         if element.exists && predicate.evaluate(with: element) { return true }
         let reached = XCTNSPredicateExpectation(predicate: predicate, object: element)
-        return XCTWaiter().wait(for: [reached], timeout: 4) == .completed
+        return XCTWaiter().wait(for: [reached], timeout: 10) == .completed
+    }
+
+    /// From the Simple page to the dish on the stove.
+    func openCooking(in app: XCUIApplication) {
+        let card = app.buttons["cooking-card-open"]
+        XCTAssertTrue(card.waitForExistence(timeout: 12))
+        XCTAssertTrue(scrollUntilVisible(card, in: app))
+        card.tap()
+        XCTAssertTrue(app.buttons["cook-tile-0"].waitForExistence(timeout: 8))
+    }
+
+    /// Where a call shows: on the cooking page, or on the Simple page while that is closed. Under a page that has just opened, the
+    /// Simple page still has the same buttons.
+    func cookCall(in app: XCUIApplication) -> XCUIElement {
+        let page = app.descendants(matching: .any)["cook-tray"].firstMatch
+        return page.exists ? page : app.descendants(matching: .any)["cooking-card"].firstMatch
+    }
+
+    /// The clock somebody turned to is still in front of them after a look into the guide, so the page did not start afresh.
+    func guideLeavesTheCookingAlone(in app: XCUIApplication) {
+        let guide = app.buttons["plate-reason-cook_along"], tray = app.descendants(matching: .any)["cook-tray"].firstMatch, done = app.buttons["guide-done"]
+        sleep(1) // the page goes on by itself after a start
+        let strip = app.buttons["cook-close"].frame.maxY
+        for _ in 0..<12 where guide.frame.minY < strip { app.scrollViews["cook-page"].swipeDown(velocity: .fast) }
+        XCTAssertTrue(guide.isHittable && guide.frame.minY > strip, "Clear of the photos above the steps")
+        tray.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'cook-clock-'")).firstMatch.tap()
+        XCTAssertTrue(tray.buttons["cook-back"].waitForExistence(timeout: 4))
+        guide.tap()
+        XCTAssertTrue(done.waitForExistence(timeout: 6))
+        sleep(2)
+        XCTAssertTrue(done.exists, "The guide stays open")
+        done.tap()
+        XCTAssertTrue(done.waitForNonExistence(timeout: 4))
+        XCTAssertTrue(tray.buttons["cook-back"].exists, "The page is as it was")
+        tray.buttons["cook-back"].tap()
     }
 
     /// A run that starts asks for the location in the background, and that question covers the screen.

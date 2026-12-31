@@ -168,20 +168,21 @@ test('the food search leaves the cookbook rows out and is otherwise the one befo
   const body = (file: string) => readFileSync(new URL(`../supabase/migrations/${file}`, import.meta.url), 'utf8')
     .match(/create or replace function public\.search_food_catalog[\s\S]*?\$function\$;/)![0]
   const condition = "      and coalesce(f.provider_product_id, '') not like 'fitr-kitchen:%'\n"
-  const now = body('20261230131000_search_leaves_out_kitchen_rows.sql')
+  const now = body('20261231101912_search_leaves_out_kitchen_rows.sql')
   assert.ok(now.includes(condition))
   assert.equal(now.replace(condition, ''), body('20261108181100_spicy_pork_leg_soup.sql'))
 })
 
-test('every photo belongs to one dish: a dinner of its place, the meat-free second one, the dish it is named after, or a simple plate', () => {
-  const shown = dishes.filter(dish => dish.photo), files = shown.map(dish => `${dish.photo}.avif`), tools = APPLIANCES.map(tool => `tool-${tool}.avif`)
+test('every dish has a photo, and every photo belongs to one dish: a dinner of its place, the meat-free second one, the dish it is named after, or a simple plate', () => {
+  assert.deepEqual(wrongDishes(({ photo }) => !photo), [])
+  const files = dishes.map(dish => `${dish.photo}.avif`), tools = APPLIANCES.map(tool => `tool-${tool}.avif`)
   assert.deepEqual(wrongDishes(({ id, photo, kitchen, stop, diet }) => !!photo && photo !== `${kitchen}-${stop}` && !(photo === `${kitchen}-${stop}v` && diet) && photo !== id.toLowerCase()), [])
   assert.equal(new Set(files).size, files.length)
   const there = readdirSync(new URL('../public/meal-photos/', import.meta.url))
   const { proteins, sides, greens, kitchens } = simple, of = (parts: object) => Object.keys(parts)
   const plates = of(proteins).flatMap(protein => of(sides).flatMap(side => of(greens).flatMap(green => of(kitchens).flatMap(kitchen => [0, 1, 2, 3].map(stop =>
     simpleDish(simpleId({ protein, side, green, kitchen, stop } as Parameters<typeof simpleId>[0]), { dishes, foods, actions, simple })!.photo)))))
-  const simpler = [...new Set(plates)].flatMap(photo => photo ? [`${photo}.avif`] : [])
+  const simpler = [...new Set(plates)].map(photo => `${photo}.avif`)
   assert.deepEqual(there.filter(name => name.endsWith('.avif')).sort(), [...files, ...tools, ...simpler].sort())
   assert.deepEqual(there.filter(name => /-\d+\.webp$|^layers/.test(name)), [], 'no cut piece of a photo is ever shown')
 })

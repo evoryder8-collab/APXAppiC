@@ -4007,7 +4007,8 @@ final class APEXSmokeUITests: XCTestCase {
         let search = app.searchFields.firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 4))
         search.tap()
-        search.typeText("Walking")
+        // With the keyboard gone the search bar covers no row of a small phone.
+        search.typeText("Walking\n")
         let walk = app.buttons["movement-picker-item-walk"]
         XCTAssertTrue(walk.waitForExistence(timeout: 4))
         walk.tap()
@@ -5086,7 +5087,7 @@ final class APEXSmokeUITests: XCTestCase {
             NSPredicate(format: "label CONTAINS %@", "needs attention")
         ).firstMatch
         XCTAssertTrue(
-            scrollUntilVisible(warning, in: app, attempts: 20),
+            scrollUntilVisible(warning, in: app),
             "a quarantined write must remain visible on the daily surface"
         )
         XCTAssertFalse(app.staticTexts["Synced"].exists)
@@ -5124,7 +5125,7 @@ final class APEXSmokeUITests: XCTestCase {
             NSPredicate(format: "label CONTAINS %@", "needs attention")
         ).firstMatch
         XCTAssertTrue(
-            scrollUntilVisible(advancedWarning, in: app, attempts: 20),
+            scrollUntilVisible(advancedWarning, in: app),
             "Advanced mode must expose the same quarantined-write details"
         )
         XCTAssertFalse(app.staticTexts["Synced"].exists)

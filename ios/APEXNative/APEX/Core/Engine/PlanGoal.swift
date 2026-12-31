@@ -34,6 +34,12 @@ struct PlanFacts: Equatable, Sendable {
 
     var enabled: [String] { meals.map(\.meal) }
     var withoutTime: PlanFacts { var facts = self; facts.now = nil; return facts }
+
+    /// Whether this meal is in the day already, with all of these foods.
+    func hasEaten(_ foods: [MealPlan.Portion], _ day: String, _ meal: String) -> Bool {
+        let keys = Set(foods.map(\.food))
+        return !keys.isEmpty && eaten.contains { $0.day == day && $0.meal == meal && keys.isSubset(of: $0.foods.map(\.food)) }
+    }
 }
 
 /// What one meal should bring. The same as src/lib/cookbook/goal.ts.

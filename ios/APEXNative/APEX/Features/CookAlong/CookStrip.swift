@@ -22,6 +22,8 @@ struct CookStrip: View {
                 .padding(.vertical, 6)
             }
             .scrollIndicators(.hidden)
+            // The photos thin out before the button beside them. As wide as the space behind the last photo, so that one stays whole.
+            .mask { HStack(spacing: 0) { Color.black; LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 18) } }
             .onChange(of: place, initial: true) { _, now in
                 withAnimation(reduceMotion ? nil : .snappy) { row.scrollTo(now, anchor: .center) }
             }
@@ -67,6 +69,7 @@ struct CookStrip: View {
         .buttonStyle(.plain)
         .id(card)
         .accessibilityLabel(language.text("Enjoy your meal"))
+        .accessibilityAddTraits(card == place ? .isSelected : [])
         .accessibilityIdentifier("cook-tile-end")
     }
 }
@@ -97,6 +100,7 @@ private struct CookTile<Sign: View>: View {
             }
             sign
                 .font(APEXFont.display(18, cap: 20))
+                .accessibilityHidden(true) // the button says it, and a checkmark would call every finished step "Selected"
                 .monospacedDigit()
                 .foregroundStyle(stand == .calls ? PlateColor.onLight : stand == .done ? PlateColor.good : PlateColor.text)
                 .shadow(color: .black.opacity(stand == .calls ? 0 : 0.7), radius: 3)

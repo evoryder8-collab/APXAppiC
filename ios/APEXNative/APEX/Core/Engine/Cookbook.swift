@@ -157,7 +157,7 @@ struct Cookbook: Sendable {
             let work: Int
             let wait: Int
             let head: Int
-            var shown: Bool?
+            var look: String?
             var raw: Bool?
             var box: Box?
         }

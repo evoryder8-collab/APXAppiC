@@ -185,7 +185,7 @@ boxes treat a simple plate like every other dish. It stands in no list of dishes
 
 ### Photos of the simple plate
 
-`photo` is a file stem, as for every dish. 95 are needed and all of them are taken. They still have to be copied into `public/meal-photos/` and into the app.
+`photo` is a file stem, as for every dish. 183 are needed, and all of them are taken and stand in `public/meal-photos/`. A simple plate always has a photo.
 
 | Stem | Photo |
 |---|---|
@@ -193,5 +193,6 @@ boxes treat a simple plate like every other dish. It stands in no list of dishes
 | `simple-<protein>-<side>-<green>`, 64 | `<protein>_<side>_<green>-1` |
 
 - The photo of a kitchen stands for chicken, rice and salad when all of that seasoning is on the plate. Every other mix has the one without a seasoning.
-- A part that looks different at a stop has no photo there: tinned salmon, cold roast beef, tofu that was only warmed, potatoes and sweet potato from the
-  microwave, peppers from a jar. No photo is better than a wrong one.
+- A part that looks different at a stop has its own word there, `look` in `simple.json`, and 88 photos carry one: `tinned_salmon`, `cold_beef`, `soft_tofu` (only
+  warmed), `jacket_potato` and `jacket_sweet` (from the microwave), `jar_peppers`. So the photo of tinned salmon with rice and salad is
+  `simple-tinned_salmon-rice-salad`.

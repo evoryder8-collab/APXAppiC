@@ -146,7 +146,7 @@ private struct CookScroll: View {
             }
             .scrollIndicators(.hidden)
             .accessibilityIdentifier("cook-page")
-            .onGeometryChange(for: CGFloat.self) { $0.size.height - $0.safeAreaInsets.top - $0.safeAreaInsets.bottom } action: { room = $0 }
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { room = $0 }
             .plateFade(below: -4)
             .safeAreaInset(edge: .top, spacing: 0) { header { go(to: $0, page) } }
             .safeAreaInset(edge: .bottom, spacing: 0) { tray }
@@ -157,7 +157,7 @@ private struct CookScroll: View {
                 do { try await Task.sleep(for: .seconds(max(0, 60 - CookClock.now.timeIntervalSince(touched)))) } catch { return }
                 withAnimation(APEXMotion.calm) { mayTakeBack = false }
             }
-            .task { if !run.clocks.isEmpty { page.scrollTo(run.place(table.page), anchor: .top) } }
+            .task { if !run.clocks.isEmpty { page.scrollTo(Passing.name(run.place(table.page)), anchor: .top) } }
         }
         .confirmationDialog(language.text("Something is still cooking"), isPresented: Binding { asking != nil } set: { if !$0 { asking = nil } },
                             titleVisibility: .visible, presenting: asking) { card in
@@ -312,7 +312,7 @@ private struct CookScroll: View {
     }
 
     private func go(to card: Int, _ page: ScrollViewProxy) {
-        withAnimation(reduceMotion ? nil : .smooth(duration: 0.7)) { page.scrollTo(card, anchor: .top) }
+        withAnimation(reduceMotion ? nil : .smooth(duration: 0.7)) { page.scrollTo(Passing.name(card), anchor: .top) }
         heard = card
     }
 
@@ -350,8 +350,11 @@ private struct Passing: ViewModifier {
     let id: Int
     @Binding var passed: Set<Int>
 
+    /// Not the bare number, which the photos above the steps have as well: the page would go to those, which is its top.
+    static func name(_ card: Int) -> String { "card-\(card)" }
+
     func body(content: Content) -> some View {
-        content.id(id).onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).minY < 190 } action: { isBy in
+        content.id(Self.name(id)).onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).minY < 190 } action: { isBy in
             if isBy { passed.insert(id) } else { passed.remove(id) }
         }
     }

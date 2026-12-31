@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { accountAccessHasSponsoredAccess, clientPolicyForAccount } from '../../lib/coachAccess'
 import { planFacts, type KnownFacts } from '../../lib/cookbook/facts'
 import { answered, daysAhead, knowing, leavesAlone, wentOn, type Tending } from '../../lib/cookbook/flow'
@@ -21,6 +22,7 @@ import type { Finder } from './MissingFood'
 import { savePlanMark } from './planMarks'
 import { isWaiting } from './prepView'
 import { think } from './think'
+import { untouched } from './untouched'
 
 /** What the app knows about the person, in the form the plan needs. Null until it is read, and without a daily target. */
 export function useFacts(foods: Cookbook['foods'] | undefined): KnownFacts | null {
@@ -85,19 +87,23 @@ export function usePlan() {
   useEffect(() => {
     if (!running || !known || !book) return
     let active = true
-    void think(book, 'tended', running, known.today, known.facts).then((news) => {
+    void think(book, 'tended', running, known.today, known.facts).then(async (news) => {
+      // What it says stands above the days and moves them down. Drawn later than now, it could still come under a finger.
+      await untouched()
       if (!active) return
       const isSame = sameJSON(news.plan, running)
       if (mealPlan.isHeard && tending && tending.owner === owner && leavesAlone(tending, known, Date.now())) {
         // What made room in a plan nobody sees must not be told.
-        if (isSame) setGaveWay(news.gaveWay)
+        if (isSame) flushSync(() => setGaveWay(news.gaveWay))
         return
       }
       tending = { owner, at: Date.now(), known }
-      setGaveWay(news.gaveWay)
       if (owner && wentOn(running, news.plan, known.today)) savePlanMark('goes-on', owner, daysAhead(news.plan, known.today).at(-1)!)
-      // Changed or ended meanwhile: then this runs again, or there is nothing to keep up.
-      if (!isSame) changeMealPlan((plan) => plan && sameJSON(plan, running) ? news.plan : plan)
+      flushSync(() => {
+        setGaveWay(news.gaveWay)
+        // Changed or ended meanwhile: then this runs again, or there is nothing to keep up.
+        if (!isSame) changeMealPlan((plan) => plan && sameJSON(plan, running) ? news.plan : plan)
+      })
     })
     return () => { active = false }
   }, [running, known, book, changeMealPlan, owner, mealPlan.isHeard])

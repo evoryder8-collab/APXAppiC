@@ -84,7 +84,8 @@ function Kitchen({ desk, kit, tables, owner }: { desk: PlanDesk; kit: PlateKit; 
       undo={tapped && { ...tapped, onUndo: undo, onReason }} onAnswer={reply} onDish={toStove} />
   ) : idle ? <section className="cook-bar" aria-label={words.stove}>{idle}</section> : null
 
-  if (eaten) return <Eaten desk={desk} eaten={eaten} onReason={onReason} footer={isOn ? bar() : undefined}>{guide}</Eaten>
+  // The same room as while it cooked, so the bar at its bottom keeps the call somebody opened before the dinner was saved.
+  if (eaten) return <Room desk={desk} kitchen={eaten.view.dish.kitchen} className="cook cook-eaten" footer={isOn ? bar() : undefined}><Eaten desk={desk} eaten={eaten} onReason={onReason} />{guide}</Room>
   if (!shown || !view) return <Navigate to="/meal-plan" replace />
   const prep = PREP_WORDS[language], { page, dish, names } = view, { cook } = names, { cards } = page, screen = screenOf(view, shown), last = cards.length
 
@@ -112,7 +113,7 @@ function Kitchen({ desk, kit, tables, owner }: { desk: PlanDesk; kit: PlateKit; 
       const sum = (what: 'kcal_100' | 'protein_100') => Math.round((logged?.foods ?? []).reduce((all, { row, grams }) => all + (row[what] ?? 0) * grams / 100, 0))
       // What was learned on the way counts from the next time on, so the difference is what this evening taught.
       const more = isOther ? 0 : Object.entries(learned).reduce((all, [key, minutes]) => all + minutes - (shown.learned[key] ?? 0), 0)
-      setEaten({ view, line: wasIn ? words.wasIn : logged ? words.eaten(sum('kcal_100'), sum('protein_100')) : '', more })
+      if (isHere()) setEaten({ view, line: wasIn ? words.wasIn : logged ? words.eaten(sum('kcal_100'), sum('protein_100')) : '', more })
       if (!isOther) stove.finish()
       if (isHere()) navigate(COOK_PAGE, { replace: true })
     } catch { setFailed(true) }
@@ -175,21 +176,23 @@ function Kitchen({ desk, kit, tables, owner }: { desk: PlanDesk; kit: PlateKit; 
 }
 
 /** After "Let's eat": what is in the day now, and what the stove taught. */
-function Eaten({ desk, eaten: { view: { dish }, line, more }, footer, onReason, children }: {
-  desk: PlanDesk; eaten: { view: CookView; line: string; more: number }; footer: ReactNode; onReason: (topic: string) => void; children: ReactNode
+function Eaten({ desk, eaten: { view: { dish }, line, more }, onReason }: {
+  desk: PlanDesk; eaten: { view: CookView; line: string; more: number }; onReason: (topic: string) => void
 }) {
   const words = COOK_WORDS[desk.language], flow = FLOW_WORDS[desk.language], heading = useRef<HTMLHeadingElement>(null)
-  useLayoutEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }); heading.current!.focus({ preventScroll: true }) }, [])
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'instant' })
+    if (!document.activeElement?.closest('.cook-bar')) heading.current!.focus({ preventScroll: true })
+  }, [])
   return (
-    <Room desk={desk} kitchen={dish.kitchen} className="cook cook-eaten" footer={footer}>
+    <>
       {dish.photo && <img className="cook-plate" src={cookPhoto(`meal-photos/${dish.photo}`)} alt="" draggable={false} onError={stayAway} />}
       <h1 ref={heading} tabIndex={-1}>{words.enjoy}</h1>
       {line && <p className="lead">{line}</p>}
       {more > 0 && <ReasonLine topic="stove_learns" text={words.taught(more)} onOpen={onReason} />}
       <Link to="/" className="main-button">{flow.toMyDay}</Link>
       <Link to="/meal-plan" className="quiet-link">{flow.toWeek}</Link>
-      {children}
-    </Room>
+    </>
   )
 }
 

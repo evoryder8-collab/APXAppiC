@@ -125,7 +125,7 @@ describe('server database', { skip: !postgresAvailable }, () => {
   test('an open app hears of a changed meal plan, and the migration can run twice', () => {
     const live = () => db.sql(`select count(*) from pg_publication_tables where pubname = 'supabase_realtime' and tablename = 'meal_plans'`)
     assert.equal(live(), '1')
-    db.apply([fileURLToPath(new URL('../supabase/migrations/20261230120000_meal_plans.sql', import.meta.url))])
+    db.apply([fileURLToPath(new URL('../supabase/migrations/20261231101859_meal_plans.sql', import.meta.url))])
     assert.equal(live(), '1')
   })
 

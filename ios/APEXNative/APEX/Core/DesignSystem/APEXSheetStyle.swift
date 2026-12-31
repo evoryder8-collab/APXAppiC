@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit.UIGestureRecognizerSubclass
 
 /*
  * How a sheet should feel.
@@ -31,5 +32,45 @@ extension View {
             .presentationDetents([.large])
             .presentationDragIndicator(.visible)
             .presentationCornerRadius(30)
+    }
+}
+
+/*
+ * A finger that rests a tenth of a second before it scrolls has pressed the button under it. On a page iOS takes that press back when the scroll
+ * begins. In a sheet, since iOS 18, the pan of the sheet begins in the same moment, the press is forgotten, and the button opens when the finger
+ * lifts (reported to Apple as FB18927179). iOS looks at the press again as soon as any other recognizer gives up, so this one does, right after a
+ * pan has begun. A tap recognizer does it too, but it runs out by itself after a second. This one goes by the pan and never by a clock.
+ * It stands on the window, so it holds for every sheet, and it recognizes nothing itself.
+ */
+struct ScrollPressesNothing: UIViewRepresentable {
+    func makeUIView(context: Context) -> Anchor { Anchor() }
+    func updateUIView(_ view: Anchor, context: Context) {}
+
+    final class Anchor: UIView {
+        private let recognizer = GivesUpAfterAPan()
+
+        override func didMoveToWindow() {
+            super.didMoveToWindow()
+            if #available(iOS 18, *) { window?.addGestureRecognizer(recognizer) }
+        }
+    }
+
+    private final class GivesUpAfterAPan: UIGestureRecognizer {
+        init() {
+            super.init(target: nil, action: nil)
+            cancelsTouchesInView = false
+            delaysTouchesEnded = false
+        }
+
+        override func canPrevent(_ other: UIGestureRecognizer) -> Bool { false }
+        override func canBePrevented(by other: UIGestureRecognizer) -> Bool { false }
+
+        // Not at `.began`: then the other pan may still be to come in the same event, and nothing is settled yet.
+        override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent) {
+            if touches.contains(where: { $0.gestureRecognizers?.contains { $0 is UIPanGestureRecognizer && $0.state == .changed } == true }) { state = .failed }
+        }
+
+        override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent) { if touches.count == numberOfTouches { state = .failed } }
+        override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent) { state = .failed }
     }
 }

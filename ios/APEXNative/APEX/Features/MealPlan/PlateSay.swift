@@ -198,12 +198,14 @@ struct PlateSay {
     func step(_ step: Cookbook.Step, _ name: (String) -> String) -> String {
         let here = step.foods.map(name), does = words.actions[step.action] ?? step.action
         let isWater = step.action == "add_water"
+        // In German these begin with a noun, which keeps its capital.
+        let isNoun = [.german, .swissGerman].contains(language.language) && ["fill", "add_water", "pour_over_pot", "pour_over_cup"].contains(step.action)
         return listed([
             // A label says "Chickpeas, cooked". At the stove "chickpeas" is enough.
             here.isEmpty ? does : language.format("%1$@: %2$@", list(here.enumerated().map { index, label in
                 let name = label.prefix { !",(、（".contains($0) }.trimmingCharacters(in: .whitespaces)
                 return index == 0 ? name : inside(name)
-            }), does.prefix(1).lowercased(with: language.language.locale) + does.dropFirst()),
+            }), isNoun ? does : does.prefix(1).lowercased(with: language.language.locale) + does.dropFirst()),
             step.minutes.map { (isWater ? language.format("%d ml", $0) : time($0)).unbroken },
             step.degrees.map { "\($0) °C".unbroken },
         ], breaking: true)

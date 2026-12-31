@@ -113,7 +113,7 @@ private struct WatchCookCall: View {
             if textSize.isAccessibilitySize {
                 ScrollView {
                     VStack(spacing: 8) {
-                        words
+                        words()
                         answer(call.yes, isDone: true)
                         if let no = call.no { answer(no, isDone: false) }
                         photo
@@ -123,20 +123,11 @@ private struct WatchCookCall: View {
             } else {
                 VStack(spacing: 6) {
                     ViewThatFits(in: .vertical) {
-                        VStack(spacing: 0) {
-                            Color.clear.frame(minHeight: image == nil ? 0 : 14)
-                            // Calm ground for the first lines, which can lie on the photo.
-                            words.background {
-                                if image != nil {
-                                    LinearGradient(colors: [.clear, .black.opacity(0.7), .black.opacity(0.7), .clear], startPoint: .top, endPoint: .bottom)
-                                        .padding(.top, -28).padding(.horizontal, -4)
-                                }
-                            }
-                        }
-                        .background(alignment: .top) { backdrop }
+                        onPhoto()
+                        onPhoto(isTight: true)
                         ScrollView {
                             VStack(spacing: 8) {
-                                words
+                                words(isTight: true)
                                 photo
                             }
                             .padding(.bottom, 10)
@@ -156,6 +147,21 @@ private struct WatchCookCall: View {
         }
         .padding(.horizontal, 4)
         .onAppear { AccessibilityNotification.Announcement("\(call.food). \(call.title)").post() }
+    }
+
+    private func onPhoto(isTight: Bool = false) -> some View {
+        let room: CGFloat = image == nil || isTight ? 0 : 14
+        return VStack(spacing: 0) {
+            Color.clear.frame(minHeight: room, idealHeight: room)
+            // Calm ground for the first lines, which can lie on the photo.
+            words(isTight: isTight).background {
+                if image != nil {
+                    LinearGradient(colors: [.clear, .black.opacity(0.7), .black.opacity(0.7), .clear], startPoint: .top, endPoint: .bottom)
+                        .padding(.top, -28).padding(.horizontal, -8)
+                }
+            }
+        }
+        .background(alignment: .top) { backdrop }
     }
 
     private var image: UIImage? {
@@ -182,17 +188,19 @@ private struct WatchCookCall: View {
                 .mask(LinearGradient(stops: [.init(color: .black, location: 0.35), .init(color: .clear, location: 0.95)], startPoint: .top, endPoint: .bottom))
                 // The clock of the Watch stands on it.
                 .overlay(alignment: .top) { LinearGradient(colors: [.black.opacity(0.55), .clear], startPoint: .top, endPoint: .bottom).frame(height: 34) }
-                .padding(.horizontal, -4)
+                // The page's own margin, and the one that large Watches add to it.
+                .padding(.horizontal, -8)
                 .ignoresSafeArea()
                 .accessibilityHidden(true)
         }
     }
 
-    private var words: some View {
+    /// Tight on a small Watch, so that what to do stands there whole without a turn of the Digital Crown.
+    private func words(isTight: Bool = false) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            WatchCookFood(call: call)
+            WatchCookFood(call: call).lineLimit(isTight ? 1 : nil)
             Text(verbatim: call.title)
-                .font(.system(size: 20 * scale, weight: .bold, design: .rounded))
+                .font(.system(size: (isTight ? 17 : 20) * scale, weight: .bold, design: .rounded))
             Text(verbatim: isLate ? call.late : call.look)
                 .font(.system(size: 14 * scale, weight: isLate ? .bold : .medium, design: .rounded))
                 .foregroundStyle(isLate ? WatchTint.gold : .white.opacity(0.85))

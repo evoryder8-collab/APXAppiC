@@ -70,6 +70,7 @@ struct PlateSheet<Content: View>: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.plateLight) private var light
     @State private var language = LanguageState.shared
+    @State private var cooks: PlateCook?
     @ViewBuilder let content: Content
 
     var body: some View {
@@ -81,9 +82,23 @@ struct PlateSheet<Content: View>: View {
                     }
                 }
         }
+        .environment(\.plateCook, $cooks)
+        // Not from a page inside the stack: iOS 26 starts what opens there afresh as soon as that opens something itself.
+        .fullScreenCover(item: $cooks) { CookAlong($0.dinner, eaten: $0.eaten) }
         .foregroundStyle(PlateColor.text)
         .presentationBackground { PlateBackdrop(light: light, stop: 0) }
     }
+}
+
+/// What somebody cooks along from a page of a `PlateSheet`. The sheet opens it.
+struct PlateCook: Identifiable {
+    let dinner: CookDinner
+    let eaten: () -> Void
+    var id: String { dinner.id }
+}
+
+extension EnvironmentValues {
+    @Entry var plateCook: Binding<PlateCook?> = .constant(nil)
 }
 
 struct PlateHead: View {
@@ -121,9 +136,13 @@ struct PlateFooter<Content: View>: View {
             .padding(.bottom, 8)
             .frame(maxWidth: .infinity)
             .background {
-                LinearGradient(colors: [PlateColor.night.opacity(0), PlateColor.night], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.45))
-                    .ignoresSafeArea()
-                    .allowsHitTesting(false)
+                // a fixed height: a share of it would grow with the keyboard and leave the buttons see-through
+                VStack(spacing: 0) {
+                    LinearGradient(colors: [PlateColor.night.opacity(0), PlateColor.night], startPoint: .top, endPoint: .bottom).frame(height: 30)
+                    PlateColor.night
+                }
+                .ignoresSafeArea()
+                .allowsHitTesting(false)
             }
     }
 }
@@ -161,6 +180,8 @@ struct PlateLine: View {
     var symbol: String?
     let text: String
     var topic: String?
+    /// For a line that goes away by itself. It would take the open page with it.
+    var isRead: Binding<Bool>?
 
     var body: some View {
         if let topic {
@@ -169,6 +190,8 @@ struct PlateLine: View {
                 .accessibilityHint(language.text("Shows why"))
                 .accessibilityIdentifier("plate-reason-\(topic)")
                 .sheet(isPresented: $isOpen) { GuideView(topic: topic) }
+                .onChange(of: isOpen) { isRead?.wrappedValue = $1 }
+                .onDisappear { isRead?.wrappedValue = false }
         } else {
             line
         }

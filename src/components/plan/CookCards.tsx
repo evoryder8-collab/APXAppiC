@@ -16,7 +16,7 @@ import type { PlateWords } from './words'
 const NINE = [1, 2, 3, 4, 5, 6, 7, 8, 9]
 export const cookPhoto = (photo: string) => `${import.meta.env.BASE_URL}${photo}.avif`
 /** A dinner stands on the table as a whole plate, everything else is a picture of the kitchen. */
-const isPlate = (photo: string) => photo.startsWith('meal-photos/') && !photo.includes('/tool-')
+const isPlate = (photo: string) => photo.startsWith('meal-photos/')
 
 /** What every part of the page reads. */
 export type CookScreen = CookView & { run: CookRun; now: number; pot: PlannedDish; language: IntroLanguage; words: CookPageWords; plate: PlateWords }

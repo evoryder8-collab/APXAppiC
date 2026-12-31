@@ -43,6 +43,7 @@ struct IngredientSheet: View {
                 let table = PlanTable(plan, facts, book)
                 return table.servePlanned(planned, day, meal).map { (table, $0) }
             }.value
+            isAdded = opened.map { facts.hasEaten($0.serving.mine, day, meal) } ?? false
         }
     }
 

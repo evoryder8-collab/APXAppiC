@@ -36,10 +36,11 @@ export async function startPot(desk: PlanDesk, made: Pot, meal: PrepMeal, day: s
   return prepPage({ batch: batch.id })
 }
 
-/** Saving can take seconds, and somebody may have gone to another page meanwhile. Then nothing may pull them back. */
+/** Saving can take seconds, and somebody may have gone to another page meanwhile. Then nothing may pull them back. Two dishes that
+ * are cooked have the same address, but each its own place in the browser's history. */
 export const staying = () => {
-  const from = window.location.hash
-  return () => window.location.hash === from
+  const place = () => `${window.location.hash} ${window.history.state?.key}`, from = place()
+  return () => place() === from
 }
 
 /** "Same again": the last pot once more, on the shopping list with one tap. When the dish no longer fits, the page to choose opens. */

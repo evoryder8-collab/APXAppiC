@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { existsSync, readdirSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync } from 'node:fs'
 import test from 'node:test'
 import { cookPage, type CookPage } from '../src/lib/cookbook/cook.ts'
 import { cookPhotos } from '../src/lib/cookbook/cookPhotos.ts'
@@ -9,7 +9,7 @@ import { book, cooking, KITCHENS, photos as table } from '../tools/cookbook/cook
 
 const pageOf = (dish: CookbookDish) => cookPage(dish, dish, book, cooking)
 const photosOf = (dish: CookbookDish, page = pageOf(dish)) => cookPhotos(page, dish, book, table)
-const made = Object.values(KITCHENS).flatMap((appliances) => book.dishes.map((each) => {
+const made = [...Object.values(KITCHENS), ['kettle', 'microwave', 'rice_cooker']].flatMap((appliances) => book.dishes.map((each) => {
   const dish = inKitchen(each, { appliances }, book), page = pageOf(dish)
   return { dish, page, photos: photosOf(dish, page) }
 }))
@@ -28,6 +28,16 @@ test('every card of every dish has a photo that exists, and every photo has a ca
   }
   for (const photo of used) assert.ok(existsSync(new URL(`../public/${photo}.avif`, import.meta.url)), photo)
   assert.deepEqual(readdirSync(new URL('../public/cook-photos/', import.meta.url)).filter((file) => !used.has(`cook-photos/${file.slice(0, -5)}`)), [])
+})
+
+test('a photo fills its card: all are as wide as the card, only the finished dish stands there as a whole plate', () => {
+  for (const file of readdirSync(new URL('../public/cook-photos/', import.meta.url))) {
+    const bytes = readFileSync(new URL(`../public/cook-photos/${file}`, import.meta.url)), size = bytes.indexOf('ispe') + 8
+    assert.deepEqual([bytes.readUInt32BE(size), bytes.readUInt32BE(size + 4)], [1000, 667], file)
+  }
+  for (const { dish, photos } of made) for (const { card, done } of photos) for (const photo of [...card, ...(done ? [done] : [])]) {
+    if (!photo.startsWith('cook-photos/')) assert.equal(photo, `meal-photos/${dish.photo}`, dish.id)
+  }
 })
 
 // Written down by looking at the photos, not taken from the table.

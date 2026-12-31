@@ -186,7 +186,7 @@ struct PlateSimpleParts: View {
     private func name(_ part: String) -> String { first(say.words.simple?.parts["\(part):\(model.stop)"] ?? say.words.simple?.parts[part] ?? part) }
     private func first(_ text: String) -> String { text.prefix(1).uppercased(with: language.language.locale) + text.dropFirst() }
 
-    /// The whole plate with this part. Tinned salmon has no photo, so there the tile shows the salmon someone fries.
+    /// The whole plate with this part. What is not made at this stop is shown as another stop makes it.
     private func photographed(_ choice: SimplePlate.Choice, _ part: WritableKeyPath<SimplePlate.Choice, String>, _ each: String) -> String? {
         [model.stop, 2, 1, 3].lazy.map { stop in
             var other = choice

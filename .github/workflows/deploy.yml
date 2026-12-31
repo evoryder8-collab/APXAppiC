@@ -48,6 +48,11 @@ jobs:
         env:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+      - name: Shrink the exercise pictures to the size they are shown
+        run: |
+          python3 -m venv "$RUNNER_TEMP/pillow"
+          "$RUNNER_TEMP/pillow/bin/pip" install --quiet pillow==12.0.0
+          "$RUNNER_TEMP/pillow/bin/python" tools/shrink_site_images.py dist
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

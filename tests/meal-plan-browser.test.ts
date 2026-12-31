@@ -67,6 +67,8 @@ describe('the plate of the meal plan', () => {
     await page.route('**/meal-photos/*', (route) => route.fulfill({ path: `public${new URL(route.request().url()).pathname}` }))
     await page.reload()
     await title(page, photoOf('mediterranean-0'))
+    // Safari calls every request that the reload cut off an error.
+    page.errors.length = 0
     const onPlate = () => page.evaluate(() => [...document.querySelectorAll<HTMLImageElement>('.plate-place :not(div)')].map((each) => {
       const { width, height } = each.getBoundingClientRect(), plate = document.querySelector('.plate')!.getBoundingClientRect()
       return `${each.src?.split('/').pop()} ${width === plate.width && height === plate.height ? 'whole' : 'cut'}`

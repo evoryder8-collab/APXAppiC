@@ -1094,7 +1094,7 @@ final class HealthAccountBoundarySourceTests: XCTestCase {
         ))
         // Connecting Health on purpose saves the link before any Health is read.
         XCTAssertTrue(session.contains("defaults.set(true,forKey:Self.healthImportOptInKey(ownerID:operation.ownerID))awaitlinkHealthDevice(operation:operation)"))
-        XCTAssertTrue(session.contains("guardhealthLinkQuestion!=ownerID,!defaults.bool(forKey:HealthDeviceLink.declinedKey(ownerID:ownerID))else{hydrationConnectivity?.publishDisconnected()return}"))
+        XCTAssertTrue(session.contains("guardhealthLinkQuestion!=ownerID,!defaults.bool(forKey:HealthDeviceLink.declinedKey(ownerID:ownerID))else{hydrationConnectivity?.publishDisconnected()returnnil}"))
         XCTAssertTrue(session.contains("ifmoment!=.foreground,declined{defaults.removeObject(forKey:declinedKey)}"))
         // Email, Apple and email-link sign-ins all ask, and hold the Watch out while the account loads.
         XCTAssertEqual(session.components(separatedBy: "askHealthLinkIfNeeded(ownerID:userID,moment:.signIn)").count - 1, 3)
@@ -1139,7 +1139,7 @@ final class HealthAccountBoundarySourceTests: XCTestCase {
         let centre = "UNUserNotificationCenter.current()"
         let phone = withoutWhitespace(try source("APEX/Core/Engine/NudgeCenter.swift")).components(separatedBy: centre)
         XCTAssertEqual(phone.count, 8)
-        for before in phone.dropLast() { XCTAssertTrue(before.hasSuffix("queue.async{"), String(before.suffix(80))) }
+        for before in phone.dropLast() { XCTAssertTrue(before.hasSuffix("queue.async{") || before.hasSuffix("queue.async{letcenter="), String(before.suffix(80))) }
 
         // On the Watch every call stands in a function that no actor holds.
         let watch = try source("APEXWatch/WatchHydrationStore.swift").components(separatedBy: "@MainActor\nfinal class WatchHydrationStore")

@@ -372,8 +372,9 @@ enum APEXDebugFixture {
             .object(["id": .string(id), "time": .string(time), "enabled": .bool(enabled)])
         }
         // Breakfast lasts all day, so no other meal can end it. Only the coming lunch follows it.
+        // The dinner of a plan is due since this hour. Two hours later the plan counts it as over.
         data.settings?.addons["meal_blocks"] = .object(["blocks": .array(kind == "plan" ? [
-            block("dinner", "00:00", true), block("breakfast", "23:58", true), block("lunch", "23:59", true),
+            block("dinner", hour, true), block("breakfast", "23:58", true), block("lunch", "23:59", true),
             block("snack", "16:00", false), block("post_workout", "21:00", false),
         ] : [
             block("breakfast", "00:00", true), block("lunch", "23:59", ["coming", "evening"].contains(kind)),
@@ -461,13 +462,13 @@ enum APEXDebugFixture {
         facts.now = nil
         let today = session.data.accountDay()
         var week = MealPlanFlow.tended(.draft(for: facts.goal, in: .english, seed: 1), today: today, facts, book).plan
-        // Launch with `-fitr-ui-test-dinner PU072` to have that one tonight.
-        if let dish = UserDefaults.standard.string(forKey: "fitr-ui-test-dinner").flatMap({ book.findDish($0) }) {
+        let days = UserDefaults.standard.integer(forKey: "fitr-ui-test-boxes")
+        // Launch with `-fitr-ui-test-dinner PU072` to have that one tonight. With boxes one of those is tonight's.
+        if days == 0, let dish = UserDefaults.standard.string(forKey: "fitr-ui-test-dinner").flatMap({ book.findDish($0) }) {
             let tonight = PlanTable(week, facts, book).serve(dish, today, "dinner").chosen()
             week.days[today]?["dinner"] = tonight
         }
         // Launch with `-fitr-ui-test-boxes 2` for six dinners cooked two days ago, with one eaten on each evening since.
-        let days = UserDefaults.standard.integer(forKey: "fitr-ui-test-boxes")
         if days > 0, let dish = book.findDish("TX136"), let cooking = Cooking.shared {
             let day = APEXDateMath.adding(days: -days, to: today)
             let pot = MealPrep.batch("pot", MealPrep.pot(dish, "dinner", 6, week, facts, book, cooking), "dinner", on: day, count: 6)
