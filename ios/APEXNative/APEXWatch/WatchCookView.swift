@@ -99,7 +99,8 @@ private struct WatchCookClocks: View {
     }
 }
 
-/// One thing to do, now.
+/// One thing to do, now. The photo lies behind the words. Where they need its room it comes below them, one turn of the Digital Crown
+/// away. The answers stay on the screen, except at the largest text sizes.
 private struct WatchCookCall: View {
     let call: CookSign.Call
     let isLate: Bool
@@ -108,30 +109,83 @@ private struct WatchCookCall: View {
     @ScaledMetric(relativeTo: .body) private var scale = 1.0
 
     var body: some View {
-        VStack(spacing: 6) {
-            ViewThatFits(in: .vertical) {
-                VStack(spacing: 4) {
-                    if let photo { WatchCookPhoto(image: photo).frame(minHeight: 54, maxHeight: .infinity) }
-                    words.frame(maxHeight: photo == nil ? .infinity : nil)
-                }
+        Group {
+            if textSize.isAccessibilitySize {
                 ScrollView {
-                    VStack(spacing: 4) {
-                        if let photo { WatchCookPhoto(image: photo).frame(height: 70) }
+                    VStack(spacing: 8) {
                         words
+                        answer(call.yes, isDone: true)
+                        if let no = call.no { answer(no, isDone: false) }
+                        photo
                     }
                     .padding(.bottom, 14)
                 }
+            } else {
+                VStack(spacing: 6) {
+                    ViewThatFits(in: .vertical) {
+                        VStack(spacing: 0) {
+                            Color.clear.frame(minHeight: image == nil ? 0 : 14)
+                            // Calm ground for the first lines, which can lie on the photo.
+                            words.background {
+                                if image != nil {
+                                    LinearGradient(colors: [.clear, .black.opacity(0.7), .black.opacity(0.7), .clear], startPoint: .top, endPoint: .bottom)
+                                        .padding(.top, -28).padding(.horizontal, -4)
+                                }
+                            }
+                        }
+                        .background(alignment: .top) { backdrop }
+                        ScrollView {
+                            VStack(spacing: 8) {
+                                words
+                                photo
+                            }
+                            .padding(.bottom, 10)
+                        }
+                    }
+                    HStack(spacing: 6) {
+                        if let no = call.no {
+                            // Half of the screen without the margin: a little wider, because its words are the longer ones.
+                            answer(call.yes, isDone: true).containerRelativeFrame(.horizontal, count: 2, spacing: 0)
+                            answer(no, isDone: false)
+                        } else {
+                            answer(call.yes, isDone: true)
+                        }
+                    }
+                }
             }
-            answers
         }
-        .padding(.bottom, -10)
-        .ignoresSafeArea(edges: photo == nil ? [] : .top)
+        .padding(.horizontal, 4)
         .onAppear { AccessibilityNotification.Announcement("\(call.food). \(call.title)").post() }
     }
 
-    private var photo: UIImage? {
+    private var image: UIImage? {
         _ = cook.photoCount
         return call.photo.flatMap(WatchCookPhotos.image)
+    }
+
+    /// Always the whole photograph.
+    @ViewBuilder
+    private var photo: some View {
+        if let image {
+            Image(uiImage: image).resizable().scaledToFit()
+                .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .accessibilityHidden(true)
+        }
+    }
+
+    /// Across the screen, thinning out towards the words.
+    @ViewBuilder
+    private var backdrop: some View {
+        if let image {
+            Image(uiImage: image).resizable().scaledToFit()
+                .fixedSize(horizontal: false, vertical: true)
+                .mask(LinearGradient(stops: [.init(color: .black, location: 0.35), .init(color: .clear, location: 0.95)], startPoint: .top, endPoint: .bottom))
+                // The clock of the Watch stands on it.
+                .overlay(alignment: .top) { LinearGradient(colors: [.black.opacity(0.55), .clear], startPoint: .top, endPoint: .bottom).frame(height: 34) }
+                .padding(.horizontal, -4)
+                .ignoresSafeArea()
+                .accessibilityHidden(true)
+        }
     }
 
     private var words: some View {
@@ -141,48 +195,32 @@ private struct WatchCookCall: View {
                 .font(.system(size: 20 * scale, weight: .bold, design: .rounded))
             Text(verbatim: isLate ? call.late : call.look)
                 .font(.system(size: 14 * scale, weight: isLate ? .bold : .medium, design: .rounded))
-                .foregroundStyle(isLate ? WatchTint.gold : .white.opacity(0.82))
+                .foregroundStyle(isLate ? WatchTint.gold : .white.opacity(0.85))
         }
         .fixedSize(horizontal: false, vertical: true)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.horizontal, 8)
+        .padding(.horizontal, 2)
         .accessibilityElement(children: .combine)
     }
 
-    private var answers: some View {
-        let layout = textSize.isAccessibilitySize ? AnyLayout(VStackLayout(spacing: 6)) : AnyLayout(HStackLayout(spacing: 6))
-        return layout {
-            button(call.yes, isDone: true).handGestureAnswer()
-            if let no = call.no { button(no, isDone: false) }
-        }
-        .padding(.horizontal, 6)
-    }
-
-    private func button(_ words: String, isDone: Bool) -> some View {
+    private func answer(_ words: String, isDone: Bool) -> some View {
         Button { cook.answer(call.id, isDone: isDone) } label: {
             Text(verbatim: words)
-                .font(.system(size: 16 * scale, weight: .bold, design: .rounded))
+                .font(.system(size: 15 * scale, weight: .bold, design: .rounded))
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 6)
+                .foregroundStyle(isDone ? .black : .white)
+                .padding(.horizontal, 2)
                 .frame(maxWidth: .infinity, minHeight: 58)
+                .background {
+                    if isDone {
+                        RoundedRectangle(cornerRadius: 26, style: .continuous)
+                            .fill(LinearGradient(colors: [WatchTint.gold, WatchTint.ember], startPoint: .topLeading, endPoint: .bottomTrailing))
+                    }
+                }
         }
         .buttonStyle(WatchGlassButtonStyle(tint: isDone ? WatchTint.ember : .white, cornerRadius: 26, isLit: isDone))
-    }
-}
-
-/// A whole photograph, thinning out towards the words below it.
-private struct WatchCookPhoto: View {
-    let image: UIImage
-
-    var body: some View {
-        Color.clear
-            .overlay { Image(uiImage: image).resizable().scaledToFill() }
-            .clipped()
-            .mask(LinearGradient(stops: [.init(color: .black, location: 0.6), .init(color: .clear, location: 1)], startPoint: .top, endPoint: .bottom))
-            // The clock of the Watch stands on it.
-            .overlay(alignment: .top) { LinearGradient(colors: [.black.opacity(0.55), .clear], startPoint: .top, endPoint: .bottom).frame(height: 34) }
-            .accessibilityHidden(true)
+        .handGestureAnswer(isDone)
     }
 }
 
@@ -192,18 +230,17 @@ private struct WatchCookFood: View {
     @ScaledMetric(relativeTo: .body) private var scale = 1.0
 
     var body: some View {
-        (Text(Image(systemName: "flame.fill")) + Text(verbatim: " " + call.food))
+        Text(verbatim: call.food)
             .font(.system(size: 13 * scale, weight: .semibold, design: .rounded))
             .foregroundStyle(WatchTint.ember)
-            .accessibilityLabel(Text(verbatim: call.food))
     }
 }
 
 private extension View {
     /// Two taps of finger and thumb press this button, so nobody has to touch the Watch with wet hands.
     @ViewBuilder
-    func handGestureAnswer() -> some View {
-        if #available(watchOS 11, *) { handGestureShortcut(.primaryAction) } else { self }
+    func handGestureAnswer(_ isFirst: Bool) -> some View {
+        if #available(watchOS 11, *) { handGestureShortcut(.primaryAction, isEnabled: isFirst) } else { self }
     }
 }
 
