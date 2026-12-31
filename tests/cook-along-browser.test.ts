@@ -8,7 +8,7 @@ import { FLOW_WORDS } from '../src/components/plan/flowWords.ts'
 import { PLATE_WORDS } from '../src/components/plan/words.ts'
 import { APPLIANCES, type MealPlan, type PlannedDish } from '../src/lib/cookbook/types.ts'
 import { book, email, ME, planBackend, plannedWeek, read } from './fixtures/mealPlan.ts'
-import { startWebsite, TODAY, type Backend, type Website } from './fixtures/website.ts'
+import { startWebsite, stopTime, TODAY, type Backend, type Website } from './fixtures/website.ts'
 
 // Jerk chicken: 0 blend, 1 marinate 20 min, 2 oven on, 3 cut, 4 potatoes 30 min in the oven, 5 salad, 6 chicken on the grill, turned after 12 and
 // checked after 25 min, 7 potatoes onto the plate, 8 eat. Feijoada: black beans soaked the evening before, then beans, meat and rice on the stove.
@@ -60,7 +60,7 @@ describe('cooking along', () => {
       },
       /** Only now, because this clock also takes the frames that a change of pages needs. */
       async pass(minutes: number) { await page.clock.fastForward(minutes * 60_000 + 1000) },
-      async stopTime() { await page.clock.install({ time: await page.evaluate(() => Date.now()) }) },
+      stopTime: () => stopTime(page),
       /** The card at the top of the window. */
       async isAt(at: number) { await page.waitForFunction((at) => document.querySelector('.cook-card[data-state=now]')?.id === `cook-${at}`, at) },
     })

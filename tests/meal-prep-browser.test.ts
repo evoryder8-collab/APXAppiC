@@ -10,7 +10,7 @@ import { addDays } from '../src/lib/cookbook/numbers.ts'
 import { cooling } from '../src/lib/cookbook/prep.ts'
 import type { MealPlan } from '../src/lib/cookbook/types.ts'
 import { book, email, planBackend, plannedWeek, read } from './fixtures/mealPlan.ts'
-import { startWebsite, TODAY, type Backend, type Website } from './fixtures/website.ts'
+import { startWebsite, stopTime, TODAY, type Backend, type Website } from './fixtures/website.ts'
 
 // Six dinners from one pot, from the choice to the count on the Simple page, and the simple plate that follows into every kitchen.
 const words = PREP_WORDS.en, flow = FLOW_WORDS.en, whole = { ...book, keeping: read('keeping'), simple: read('simple') }
@@ -98,7 +98,7 @@ describe('meal prep and the simple plate', () => {
     // Whatever page is open, it calls when the boxes have to go into the cold.
     const call = page.getByRole('alert').filter({ hasText: words.cold })
     assert.equal(await call.count(), 0)
-    await page.clock.install({ time: await page.evaluate(() => Date.now()) })
+    await stopTime(page)
     await page.clock.fastForward((cooling(saved.at(-1)!.batches![0], whole) + 1) * 60_000)
     await call.getByRole('button', { name: words.away(5), exact: true }).click()
     await call.waitFor({ state: 'detached' })
