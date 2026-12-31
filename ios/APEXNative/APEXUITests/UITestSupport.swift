@@ -159,6 +159,18 @@ extension XCTestCase {
         return element.firstMatch.exists
     }
 
+    /// A button behind the bar at the bottom may count as hittable, on iOS 27 always, and the tap lands on the bar. Scrolls it clear.
+    /// What does not move with the page belongs to the bar, or the page has ended.
+    func lift(_ button: XCUIElement, in app: XCUIApplication) {
+        for _ in 0..<4 {
+            let before = button.frame
+            guard before.maxY > app.frame.height * 0.72 else { return }
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.14, dy: 0.5))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -90)), withVelocity: 200, thenHoldForDuration: 0.1)
+            if abs(button.frame.minY - before.minY) < 4 { return }
+        }
+    }
+
     func scrollUpUntilVisible(
         _ element: XCUIElement,
         in app: XCUIApplication,

@@ -23,6 +23,7 @@ final class MealPrepUITests: XCTestCase {
             XCTAssertTrue(button.waitForExistence(timeout: 12), name)
             XCTAssertTrue(scrollUntilVisible(button, in: app), name)
             XCTAssertTrue(becomes(button, "isHittable == true"), name)
+            lift(button, in: app)
             button.tap()
         }
     }
@@ -51,7 +52,7 @@ final class MealPrepUITests: XCTestCase {
         let slider = any("prep-slider", in: app), inset: CGFloat = 27
         XCTAssertTrue(slider.exists)
         let main = app.buttons["prep-cook"].frame, day = app.buttons["prep-day"].frame
-        XCTAssertLessThanOrEqual(slider.frame.maxY, main.minY, "The whole choice is in sight above the button")
+        XCTAssertLessThanOrEqual(slider.frame.maxY, main.minY - 8, "The whole choice is in sight above the button")
         XCTAssertLessThan(day.width, main.width / 2, "One button leads on, the day is beside it")
         slider.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 1))
             .withOffset(CGVector(dx: inset + (slider.frame.width - 2 * inset) * CGFloat(count - 2) / 5, dy: -22)).tap()

@@ -73,7 +73,7 @@ struct PrepChoose: View {
     }
 
     /// The whole choice is in sight on a small phone too, so there the plate gives way.
-    private func size(_ room: CGSize) -> CGFloat { min(room.width * 0.62, room.height * 0.3, max(96, room.height - 418)) }
+    private func size(_ room: CGSize) -> CGFloat { min(room.width * 0.62, room.height * 0.3, max(78, room.height - 426)) }
 
     private func title(_ offer: PrepOffer) -> some View {
         let name = plate.dish(offer.dish, recipes: model.plan.recipes)
