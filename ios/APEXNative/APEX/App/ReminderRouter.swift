@@ -153,14 +153,15 @@ extension AppSession {
             let ticked = try await setSupplements(ids, taken: true, on: day, operation: operation)
             guard !ticked.isEmpty else { return (language.text("Already logged. Nothing was added."), topic.subject) }
             return (language.format("Taken: %@", body), .takenSupplements(day: day, slot: slot, ids: ticked))
-        case (.done, .boxes(_, let thaw, let freeze)):
-            let today = data.accountDay(at: answered)
+        case (.done, .boxes(let day, let thaw, let freeze)):
+            // Answered the next morning it still speaks of last night, and a box counts from the day it left the freezer.
+            let moved = min(day, data.accountDay(at: answered))
             try await changeBoxes { plan in
                 // Eaten, thrown away or moved since, on any device: then it stays as it is.
                 func still(_ boxes: [MealPlan.BoxRef], in place: String) -> [MealPrep.BoxAt] {
                     boxes.compactMap { MealPrep.find($0, in: plan) }.filter { $0.box.gone == nil && $0.box.place == place }
                 }
-                return MealPrep.moved(MealPrep.moved(plan, still(thaw, in: "freezer"), to: "fridge", today: today), still(freeze, in: "fridge"), to: "freezer", today: today)
+                return MealPrep.moved(MealPrep.moved(plan, still(thaw, in: "freezer"), to: "fridge", today: moved), still(freeze, in: "fridge"), to: "freezer", today: moved)
             }
             return nil
         case (.log, .plannedMeal(let day, let kind, let id)):

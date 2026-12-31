@@ -41,8 +41,8 @@ final class CookStove {
         /// The day the pot was planned for, when it was not cooked yet after all.
         let day: String
         /// How many boxes go where, for the call.
-        let fridge: Int
-        let freezer: Int
+        var fridge: Int
+        var freezer: Int
         let from: Date
         var at: Date
         /// The grams of the cooked pot, from whoever has a scale.
@@ -171,6 +171,17 @@ final class CookStove {
     /// All boxes are away.
     func cooled() {
         cooling = nil
+        write(cooling, "cooling")
+        renew()
+    }
+
+    /// A box was eaten or put back meanwhile, here or on another device. The call only speaks of those that are left.
+    func recount(_ batches: [MealPlan.Batch]) {
+        guard var next = cooling, let batch = batches.first(where: { $0.id == next.batch }), !batch.isWaiting else { return }
+        (next.fridge, next.freezer) = (batch.left(in: "fridge"), batch.left(in: "freezer"))
+        guard next != cooling else { return }
+        guard next.fridge + next.freezer > 0 else { return cooled() }
+        cooling = next
         write(cooling, "cooling")
         renew()
     }

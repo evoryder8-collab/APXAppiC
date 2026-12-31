@@ -261,6 +261,31 @@ final class CookStoveTests: XCTestCase {
         XCTAssertTrue(quiet.isEmpty)
     }
 
+    func testTheCallForTheBoxesSpeaksOfThoseThatAreLeft() async throws {
+        let (stove, alarms, _, _) = stove(), day = "2026-12-31", from = Date.now
+        func pot(eaten: Int, in place: String? = nil) -> MealPlan.Batch {
+            let boxes = (1...5).map { number in
+                MealPlan.Batch.Box(id: "me-\(number)", of: "me", place: place ?? (number > 3 ? "freezer" : "fridge"),
+                                   gone: number <= eaten ? MealPlan.Batch.Box.Gone(day: day, how: "eaten") : nil)
+            }
+            return MealPlan.Batch(id: "b1", dish: "TX136", meal: "dinner", day: day, portions: [:], boxes: boxes)
+        }
+        stove.open(owner)
+        stove.cool(.init(batch: "b1", dish: "TX136", day: day, fridge: 3, freezer: 2, from: from, at: from + 5_400))
+        stove.recount([pot(eaten: 1)])
+        await stove.renew().value
+        let looks = await alarms.rings.values.map(\.call.look)
+        XCTAssertEqual(Set(looks), ["Lids on. " + PrepSay.places(fridge: 2, freezer: 2)], "no alarm is left with the old numbers")
+        stove.recount([])
+        stove.recount([pot(eaten: 0, in: "pot")])
+        XCTAssertEqual(stove.cooling?.fridge, 2, "whoever cannot find the boxes does not stop their clock")
+        stove.recount([pot(eaten: 5)])
+        await stove.renew().value
+        let quiet = await alarms.rings
+        XCTAssertNil(stove.cooling)
+        XCTAssertTrue(quiet.isEmpty)
+    }
+
     func testStillPaleCallsAgain() async throws {
         let (stove, alarms, _, _) = stove(), meal = try meal()
         stove.open(owner)

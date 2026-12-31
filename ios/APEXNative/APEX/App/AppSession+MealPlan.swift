@@ -46,6 +46,7 @@ extension AppSession {
     }
 
     func mealPlanChanged() {
+        CookStove.shared.recount(mealPlan?.plan?.batches ?? [])
         showPlanOutside()
         Task { await readCookbook() }
     }

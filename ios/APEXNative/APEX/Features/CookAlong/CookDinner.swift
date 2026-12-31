@@ -57,7 +57,9 @@ extension AppSession {
     /// The pot is off the stove and goes into its boxes.
     func fillBoxes(of dinner: CookDinner, _ book: Cookbook) async throws {
         guard let batch = dinner.batch else { return }
-        try await cookedPot(batch, book)
+        let cooking = CookStove.shared.cooking.flatMap { $0.isSame(dinner.meal) ? $0 : nil }
+        // The last tap at the stove may have been before midnight.
+        try await cookedPot(batch, book, on: cooking.map { data.accountDay(at: $0.touched) })
         if CookStove.shared.cooking?.isSame(dinner.meal) == true {
             CookStove.shared.finish()
             setPlanMark(.cooking, nil)

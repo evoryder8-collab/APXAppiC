@@ -37,18 +37,32 @@ extension AppSession {
         refreshNudges()
     }
 
-    /// "It's cooked": every box gets its place, and the clock until they have to be in the cold runs.
-    func cookedPot(_ id: String, _ book: Cookbook) async throws {
-        let today = data.accountDay()
-        guard let facts = PlanFacts(boxesOf: data), let pot = mealPlan?.plan?.batches?.first(where: { $0.id == id }),
+    /// "It's cooked": every box gets its place, and the clock until they have to be in the cold runs. `day` is the one it left the
+    /// stove on, when that was before midnight.
+    func cookedPot(_ id: String, _ book: Cookbook, on day: String? = nil) async throws {
+        let today = data.accountDay(), day = min(day ?? today, today)
+        guard var facts = PlanFacts(boxesOf: data), let pot = mealPlan?.plan?.batches?.first(where: { $0.id == id }),
               pot.isWaiting else { return }
-        try await changeBoxes { MealPrep.cooked($0, id, today: today, facts, book) }
-        guard let batch = mealPlan?.plan?.batches?.first(where: { $0.id == id }) else { return }
+        // Nobody eats on a day that is over.
+        if day < today { facts.eaten = facts.meals.map { .init(day: day, meal: $0.meal, sum: facts.goal, foods: []) } }
+        try await changeBoxes { [facts] in MealPrep.cooked($0, id, today: day, facts, book) }
+        coolBoxes(of: pot, book)
+    }
+
+    /// The clock for the boxes of a pot that was cooked just now, wherever somebody said so. `pot` is how it stood in the plan before.
+    private func coolBoxes(of pot: MealPlan.Batch, _ book: Cookbook) {
+        guard let batch = mealPlan?.plan?.batches?.first(where: { $0.id == pot.id }), !batch.isWaiting, batch.boxes.contains(where: { $0.gone == nil }) else { return }
         let now = CookClock.now
         CookStove.shared.cool(.init(
-            batch: id, dish: batch.dish, day: pot.day, fridge: batch.boxes.count { $0.place == "fridge" }, freezer: batch.boxes.count { $0.place == "freezer" },
+            batch: batch.id, dish: batch.dish, day: pot.day, fridge: batch.left(in: "fridge"), freezer: batch.left(in: "freezer"),
             from: now, at: now.addingTimeInterval(Double(MealPrep.cooling(batch, book) * 60))
         ))
+    }
+
+    /// "Not cooked yet": the boxes are a pot again, and only then nothing has to go into the cold.
+    func uncookPot(_ cooling: CookStove.Cooling) async throws {
+        try await changeBoxes { MealPrep.uncooked($0, cooling.batch, on: cooling.day) }
+        CookStove.shared.cooled()
     }
 
     /// "I ate one": logs the box as the meal it is eaten as and takes it off the count. Answers with the logged meal, for undo.
@@ -60,16 +74,21 @@ extension AppSession {
         return logged
     }
 
-    /// The meal was logged, so its box is gone. Whoever logs a meal of a pot nobody called cooked has cooked it.
+    /// The meal was logged, so its box is gone. Whoever logs a meal of a pot nobody called cooked has cooked it, on the day of the meal.
     func takeBox(_ ref: MealPlan.BoxRef?, on day: String, as meal: String) async {
-        guard let ref, let planBook, let facts = PlanFacts(boxesOf: data) else { return }
-        let today = data.accountDay()
-        // The log has it already. When this phone cannot keep the change, a tap on the mark still can.
-        try? await changeBoxes { plan in
-            guard let at = MealPrep.find(ref, in: plan) else { return plan }
-            let cooked = at.box.place == "pot" ? MealPrep.cooked(plan, ref.batch, today: today, facts, planBook.book) : plan
-            return MealPrep.ate(cooked, ref, on: day, as: meal)
-        }
+        guard let ref, let planBook, var facts = PlanFacts(boxesOf: data) else { return }
+        // The log has this meal already. Without it the boxes go where "It's cooked" would have put them before the first bite.
+        (facts.now, facts.eaten) = (nil, [])
+        let today = data.accountDay(), cookedOn = min(day, today), before = mealPlan?.plan.flatMap { MealPrep.find(ref, in: $0) }
+        do {
+            try await changeBoxes { [facts] plan in
+                guard let at = MealPrep.find(ref, in: plan) else { return plan }
+                let cooked = at.box.place == "pot" ? MealPrep.cooked(plan, ref.batch, today: cookedOn, facts, planBook.book) : plan
+                return MealPrep.ate(cooked, ref, on: day, as: meal)
+            }
+        } catch { return } // The log has it. A tap on the mark can still change the count.
+        // For a pot of an earlier day a call would come too late.
+        if let before, before.box.place == "pot", cookedOn == today { coolBoxes(of: before.batch, planBook.book) }
     }
 
     /// The meal is out of the log again, and with it goes back the box it came from.
@@ -80,11 +99,17 @@ extension AppSession {
                 .map { MealPrep.BoxAt(batch: batch, box: $0) }
         }
         let left = data.loggedMeals.count { $0.id != meal.id && $0.userID == meal.userID && $0.localDate == meal.localDate && PlanFacts.meal(of: $0) == kind }
-        // A snack next to the box is no box. It is told by its calories.
-        guard let at = eaten.first(where: { abs(PlanPlate.totals($0.batch.portions["me"] ?? [], planBook.book).kcal - meal.totalKcal) < 2 })
-            ?? (left < eaten.count ? eaten.first : nil) else { return }
+        func kcal(_ at: MealPrep.BoxAt) -> Double { PlanPlate.totals(at.batch.portions["me"] ?? [], planBook.book).kcal }
+        func off(_ at: MealPrep.BoxAt) -> Double { abs(kcal(at) - meal.totalKcal) }
+        // A snack next to the box is no box. It is told by its calories, a third more or less when an amount was changed before logging.
+        guard let at = eaten.min(by: { off($0) < off($1) }), off(at) < 2 || (left < eaten.count && off(at) <= kcal(at) / 3) else { return }
         try? await changeBoxes { MealPrep.putBack($0, at.ref) }
     }
+}
+
+extension MealPlan.Batch {
+    /// How many boxes are still in the fridge or in the freezer.
+    func left(in place: String) -> Int { boxes.count { $0.place == place && $0.gone == nil } }
 }
 
 extension UserSettings {
