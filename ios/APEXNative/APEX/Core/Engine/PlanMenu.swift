@@ -18,6 +18,10 @@ struct PlanMenu: Sendable {
     let others: [Food]
     /// What a planned recipe is called after the person deleted it.
     let nameless: String
+    /// While the plan is closed for this account, nobody is asked to cook another pot.
+    var mayCook = true
+    /// The pots the person does not want to cook again.
+    var notAgain: [String] = []
 
     /// The first day of the plan. It keeps the days that are over.
     var began: String? { plan.days.filter { !$0.value.isEmpty }.keys.min() }

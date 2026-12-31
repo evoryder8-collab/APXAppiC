@@ -27,6 +27,16 @@ extension AppSession {
         tendMealPlanSoon()
     }
 
+    /// The pots the person does not want to cook again, by their batch.
+    var potsNotAgain: [String] { planMark(.notAgain)?.split(separator: " ").map(String.init) ?? [] }
+
+    func neverAgain(_ batch: String) {
+        // Only the pots that are still there, so the mark never grows.
+        let known = potsNotAgain.filter { id in mealPlan?.plan?.batches?.contains { $0.id == id } == true }
+        setPlanMark(.notAgain, (known + [batch]).joined(separator: " "))
+        refreshNudges()
+    }
+
     /// "It's cooked": every box gets its place, and the clock until they have to be in the cold runs.
     func cookedPot(_ id: String, _ book: Cookbook) async throws {
         let today = data.accountDay()

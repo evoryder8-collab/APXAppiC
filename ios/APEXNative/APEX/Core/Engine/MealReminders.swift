@@ -88,7 +88,7 @@ enum MealReminders {
                 for each in MealPrep.prepDays(plan, from: day, facts, menu.book) where each.day == day { plan = MealPrep.ate(plan, each.at.ref, on: day, as: each.meal) }
                 (facts.now, facts.eaten) = (nil, [])
             }
-            let (thaw, freeze, again) = MealPrep.evening(plan, today: day, facts, menu.book)
+            let (thaw, freeze, low) = MealPrep.evening(plan, today: day, facts, menu.book), again = low.filter { menu.mayCook && !menu.notAgain.contains($0.batch.id) }
             guard !thaw.isEmpty || !freeze.isEmpty || !again.isEmpty else { return nil }
             let own = data.settings?.notificationsOn != true ? [] : MealBlocks.asked(on: day, ownerID: ownerID, data: data, plan: menu).compactMap { DayClock.minutes($0.time) }
                 + SupplementGroup.all(ownerID: ownerID, data: data, trains: trainsOn(day)).map(\.minute)

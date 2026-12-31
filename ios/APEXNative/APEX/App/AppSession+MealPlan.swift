@@ -24,7 +24,8 @@ extension AppSession {
         guard let stored = mealPlan, let planBook, var plan = shownPlan(planBook.book), coachClientPolicy.canUseNutrition,
               data.nutritionTargets(on: data.accountDay())?.isPublishable == true else { return nil }
         if !stored.allowed { plan.days = plan.days.filter { $0.key <= data.accountDay() } }
-        return PlanMenu(plan: plan, book: planBook.book, words: planBook.words, others: planFoods, nameless: LanguageState.shared.text("Your recipe"))
+        return PlanMenu(plan: plan, book: planBook.book, words: planBook.words, others: planFoods, nameless: LanguageState.shared.text("Your recipe"),
+                        mayCook: stored.allowed, notAgain: potsNotAgain)
     }
 
     /// Waits for the two files. An answer from outside may be what started the app.

@@ -60,7 +60,9 @@ struct PrepRoom: Sendable {
                 PlanDay.recommend(plan, day, meal, mood: mood, seen: seen, facts, MealPrep.forBoxes(meal, count, plan, facts, near), boxes: count).pick?.planned.dish
             }.first
         }
-        guard let dish = id.flatMap({ PlanTable(plan, facts, near).dish($0) }), MealPrep.suitsBoxes(dish, book) else { return nil }
+        // The dish of the last pot may hold what the person leaves out by now.
+        let table = PlanTable(plan, facts, near)
+        guard let dish = id.flatMap(table.dish), PlanEater.mayEat(dish, plan.answers, hidden: table.hidden, book), MealPrep.suitsBoxes(dish, book) else { return nil }
         let (most, why) = MealPrep.stopsAt(dish, meal, plan, facts, book)
         guard most >= 2 else { return nil }
         let fitting = fitting().filter { $0.dish.id != dish.id }.sorted {

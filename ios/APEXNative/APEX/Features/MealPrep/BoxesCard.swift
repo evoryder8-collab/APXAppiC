@@ -86,7 +86,7 @@ struct BoxesCard: View {
                 }
                 if let failure { Text(failure).font(APEXFont.body(15, weight: .semibold, cap: 30)).foregroundStyle(APEXColor.ink).fixedSize(horizontal: false, vertical: true) }
             }
-            .onAppear { notAgain = session.planMark(.notAgain)?.split(separator: " ").map(String.init) ?? [] }
+            .onAppear { notAgain = session.potsNotAgain }
             .sheet(item: $start) { PrepHome(desk: desk, table: table, start: $0).modifier(MealPlanMessage()) }
         }
     }
@@ -153,10 +153,8 @@ struct BoxesCard: View {
             HStack(alignment: .top, spacing: 8) {
                 title(PrepSay.again(on: low.cook, today: today)).frame(maxWidth: .infinity, alignment: .leading)
                 Button {
-                    // Only the pots that are still there, so the mark never grows.
-                    let away = notAgain.filter { id in plan.batches?.contains { $0.id == id } == true } + [low.batch.id]
-                    session.setPlanMark(.notAgain, away.joined(separator: " "))
-                    withAnimation(reduceMotion ? nil : .snappy) { notAgain = away }
+                    session.neverAgain(low.batch.id)
+                    withAnimation(reduceMotion ? nil : .snappy) { notAgain = session.potsNotAgain }
                 } label: {
                     Image(systemName: "xmark").font(.system(size: 13, weight: .bold)).foregroundStyle(PlateColor.soft).frame(width: 44, height: 44).contentShape(Rectangle())
                 }

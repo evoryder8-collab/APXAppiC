@@ -119,17 +119,12 @@ struct PrepFill: View {
                             .accessibilityLabel(language.text("How much food is in the pot?"))
                             .accessibilityIdentifier("prep-weight")
                         Text(verbatim: "g").font(APEXFont.body(16, weight: .semibold, cap: 30)).foregroundStyle(PlateColor.soft)
+                        if isWeighing { HideKeyboardButton { isWeighing = false }.accessibilityIdentifier("prep-weighed") }
                     }
                     .padding(.horizontal, 14)
                     .frame(minHeight: 48)
                     .background(.white.opacity(0.08), in: Capsule())
                     .overlay { PlateEdge(shape: Capsule(), top: 0.36) }
-                }
-                .toolbar {
-                    ToolbarItemGroup(placement: .keyboard) {
-                        Spacer()
-                        Button(language.text("Done")) { isWeighing = false }.accessibilityIdentifier("prep-weighed")
-                    }
                 }
                 .onChange(of: weight) { _, text in
                     let typed = Double(text.filter(\.isNumber)) ?? 0

@@ -234,6 +234,33 @@ final class CookStoveTests: XCTestCase {
         XCTAssertNil(last?.sign)
     }
 
+    func testFilledBoxesCallWhenTheyHaveToBeCold() async throws {
+        let (stove, alarms, _, defaults) = stove(), day = "2026-12-31", from = Date.now
+        stove.open(owner)
+        stove.cool(.init(batch: "b1", dish: "TX136", day: day, fridge: 3, freezer: 3, from: from, at: from + 5_400))
+        await stove.renew().value
+        let call = try XCTUnwrap(stove.sign?.calls.first), rings = await alarms.rings
+        XCTAssertEqual(stove.sign?.calls.count, 1)
+        XCTAssertEqual(call.title, "The boxes go into the cold now")
+        XCTAssertEqual(call.at.timeIntervalSince(from), 5_400, accuracy: 0.01)
+        XCTAssertTrue(rings.values.contains { $0.call.id == call.id })
+
+        await stove.answer(call.id, of: owner, isDone: false, at: from + 5_410)
+        let later = try XCTUnwrap(stove.sign?.calls.first)
+        XCTAssertEqual(later.at.timeIntervalSince(from), 5_710, accuracy: 0.01, "not yet means five minutes more")
+        XCTAssertNotEqual(later.id, call.id)
+
+        // The app is closed and opened again: the clock still runs.
+        let again = CookStove(defaults: defaults, calls: calls(alarms, defaults), show: { _, _ in })
+        again.open(owner)
+        XCTAssertEqual(again.cooling?.batch, "b1")
+        await again.answer(later.id, of: owner, isDone: true, at: from + 5_720)
+        let quiet = await alarms.rings
+        XCTAssertNil(again.cooling)
+        XCTAssertNil(again.sign)
+        XCTAssertTrue(quiet.isEmpty)
+    }
+
     func testStillPaleCallsAgain() async throws {
         let (stove, alarms, _, _) = stove(), meal = try meal()
         stove.open(owner)
