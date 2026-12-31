@@ -46,7 +46,8 @@ describe('cooking along', () => {
     await page.addInitScript(listen, isAble)
     await page.evaluate(listen, isAble)
     page.setDefaultTimeout(20_000)
-    page.on('pageerror', (error) => errors.push(error.message))
+    // WebKit calls a request that a reload cuts off an error of the page.
+    page.on('pageerror', ({ message }) => { if (!/due to access control checks/.test(message)) errors.push(message) })
     const card = (at: number) => page.locator(`#cook-${at}`), bar = page.locator('.cook-bar')
     return Object.assign(page, {
       errors, card, bar,
