@@ -18,7 +18,11 @@ enum PlanMerge {
             default: pick
             }
         }(base?["answers"], mine["answers"], theirs["answers"])
-        let recipes = unite(by: id)(base?["recipes"], mine["recipes"], theirs["recipes"])
+        // One device adds peanuts to a recipe while the other gives it a new name. Both stay, or nobody would know about the peanuts.
+        let recipe = eachField { key in
+            key == "foods" ? unite(by: { $0.arrayValue?.first ?? $0 }) : key == "unknown" ? unite() : pick
+        }
+        let recipes = unite(by: id, recipe)(base?["recipes"], mine["recipes"], theirs["recipes"])
         let (iAnswered, theyAnswered) = (mine["answers"] != base?["answers"], theirs["answers"] != base?["answers"])
         let meal: Rule = { before, mineMeal, theirMeal in
             let isTheirs = theirMeal != before && said(before, theirMeal, theyAnswered) > said(before, mineMeal, iAnswered)

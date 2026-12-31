@@ -45,6 +45,9 @@ const unite = (key: (entry: unknown) => unknown = (entry) => entry, rule: Rule =
 const id = (entry: unknown) => (entry as { id: string }).id.toLowerCase()
 const byId = unite(id)
 
+/** One device adds peanuts to a recipe while the other gives it a new name. Both stay, or nobody would know about the peanuts. */
+const recipe = eachField((key) => key === 'foods' ? unite((entry) => (entry as unknown[])[0]) : key === 'unknown' ? unite() : pick)
+
 /** When both sides changed a box, it is gone if either says so. */
 const box: Rule = (base, mine, theirs) =>
   !sameJSON(mine, base) && !sameJSON(theirs, base) && !(mine as Box).gone && (theirs as Box).gone ? theirs : pick(base, mine, theirs)
@@ -111,7 +114,7 @@ function said(before: PlannedDish | undefined, now: PlannedDish | undefined, isA
 /** `base` is the plan both sides started from. Fields this app does not know go through like every other. */
 export function mergePlan(base: MealPlan | null, mine: MealPlan, theirs: MealPlan, book: Book): MealPlan {
   const answers = mergeAnswers(base?.answers, mine.answers, theirs.answers) as PlanAnswers
-  const recipes = byId(base?.recipes, mine.recipes, theirs.recipes) as OwnRecipe[]
+  const recipes = unite(id, recipe)(base?.recipes, mine.recipes, theirs.recipes) as OwnRecipe[]
   const isAnswered = (side: MealPlan) => !sameJSON(side.answers, base?.answers)
   const [iAnswered, theyAnswered] = [isAnswered(mine), isAnswered(theirs)]
   const meal: Rule = (before, m, t) => {
