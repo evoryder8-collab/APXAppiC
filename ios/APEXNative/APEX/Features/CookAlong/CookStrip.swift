@@ -67,6 +67,7 @@ struct CookStrip: View {
         .buttonStyle(.plain)
         .id(card)
         .accessibilityLabel(language.text("Enjoy your meal"))
+        .accessibilityAddTraits(card == place ? .isSelected : [])
         .accessibilityIdentifier("cook-tile-end")
     }
 }
