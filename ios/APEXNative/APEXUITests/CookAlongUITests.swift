@@ -20,7 +20,8 @@ final class CookAlongUITests: XCTestCase {
     private func tap(_ names: String..., in app: XCUIApplication) {
         for name in names {
             let button = app.buttons[name].firstMatch
-            XCTAssertTrue(scrollUntilVisible(button, in: app), name)
+            // In a sheet of iOS 26.5 a finger that rests on a food before it scrolls slowly also opens that food.
+            XCTAssertTrue(scrollUntilVisible(button, in: app, rest: 0), name)
             XCTAssertTrue(becomes(button, "isHittable == true"), name)
             button.tap()
         }

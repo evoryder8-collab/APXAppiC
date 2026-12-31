@@ -140,13 +140,13 @@ extension XCTestCase {
      * plain flick with a drag along the left gutter, which on every screen is
      * label space rather than anything interactive.
      */
-    func scrollUntilVisible(_ element: XCUIElement, in app: XCUIApplication, attempts: Int = 60) -> Bool {
+    func scrollUntilVisible(_ element: XCUIElement, in app: XCUIApplication, attempts: Int = 60, rest: TimeInterval = 0.05) -> Bool {
         if isReachable(element) { return true }
         for _ in 0..<attempts {
             let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.14, dy: 0.68))
             let end = app.coordinate(withNormalizedOffset: CGVector(dx: 0.14, dy: 0.48))
             start.press(
-                forDuration: 0.05,
+                forDuration: rest,
                 thenDragTo: end,
                 withVelocity: 200,
                 thenHoldForDuration: 0
