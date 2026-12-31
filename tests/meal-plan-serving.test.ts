@@ -119,6 +119,18 @@ test('a food someone does not have is left out or replaced, and the dish is weig
   assert.deepEqual(standIns(serve(tableOf({ diet: 'vegan' }), dinner(), DAY, 'dinner'), fish, tableOf({ diet: 'vegan' })).filter((key) => book.foods[key].animal), [])
 })
 
+test('nobody is offered a food the dish would leave raw', () => {
+  const on = (id: string) => serve(table, book.dishes.find((dish) => dish.id === id)!, DAY, 'dinner')
+  const offers = (id: string, key: string) => { const all = standIns(on(id), key, table); assert.equal(all.length, 5, id); return all }
+  const isDry = (key: string) => book.foods[key].state === 'dry' && !book.foods[key].tags.includes('flour'), beans = ['white_beans_dry', 'kidney_dry', 'pinto_dry', 'borlotti_dry', 'black_beans_dry', 'chickpea_dry', 'blackeye_dry', 'brown_beans_dry']
+  assert.deepEqual(offers('GB172', 'red_lentils_dry').filter((key) => beans.includes(key)), [], 'a soup of 25 minutes soaks no beans')
+  assert.deepEqual(offers('AR153', 'soy_mince_dry').filter(isDry), [], 'ten minutes in hot water cook no lentils')
+  assert.deepEqual(offers('FR172', 'egg').filter((key) => book.foods[key].state === 'raw'), [], 'the egg is whisked in raw, so no mince')
+  const soup = on('IT142'), other = offers('IT142', 'white_beans_dry').find((key) => beans.includes(key))!
+  assert.ok(other, 'a dish that soaks its beans may have other dry ones')
+  assert.ok(standIns(takeInstead(soup, 'white_beans_dry', other, table), other, table).some((key) => beans.includes(key)), 'also when a food was replaced before')
+})
+
 test('nobody is offered a food the plan would take out again', () => {
   const holds = (answers: Partial<PlanAnswers>, key: string) => mayHold(key, tableOf(answers))
   assert.deepEqual(['turkey_breast_raw', 'chickpeas_tin', 'milk'].map((key) => [holds({}, key), holds({ diet: 'vegan' }, key), holds({ leaveOut: ['milk'] }, key)]),

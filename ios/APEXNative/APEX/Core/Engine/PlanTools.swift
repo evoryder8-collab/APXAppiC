@@ -95,6 +95,15 @@ enum PlanTools {
         }
     }
 
+    /// How long these steps cook a food through, and whether it lies in water overnight before. "Bake 40 min" without a food means all of it.
+    static func heat(of key: String, _ steps: [Cookbook.Step], _ book: Cookbook) -> (minutes: Int, isSoaked: Bool) {
+        let from = steps.firstIndex { $0.foods.contains(key) }
+        let cooked = steps.enumerated().filter { at, step in
+            book.actions[step.action]?.cooks == true && (step.foods.contains(key) || (step.foods.isEmpty && from.map { at > $0 } == true))
+        }
+        return (cooked.reduce(0) { $0 + ($1.element.minutes ?? 0) }, steps.contains { $0.action == "soak_overnight" && $0.foods.contains(key) })
+    }
+
     /// Whether one of these steps takes the night: something soaks, rests or cooks for five hours or more.
     static func isOvernight(_ steps: [Cookbook.Step]) -> Bool {
         steps.contains { $0.action.hasSuffix("_overnight") || ($0.action != "add_water" && ($0.minutes ?? 0) >= 300) }

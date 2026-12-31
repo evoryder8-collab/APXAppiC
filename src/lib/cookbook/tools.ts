@@ -89,6 +89,13 @@ export function stepsFor(dish: CookbookDish, { foods, sides = [], instead = {} }
   })
 }
 
+/** How long these steps cook a food through, and whether it lies in water overnight before. "Bake 40 min" without a food means all of it. */
+export function heatOf(key: string, steps: CookbookStep[], { actions }: Pick<Cookbook, 'actions'>): { minutes: number; isSoaked: boolean } {
+  const from = steps.findIndex(([, named]) => named.includes(key))
+  const cooked = steps.filter(([action, named], at) => actions[action]?.cooks && (named.includes(key) || (!named.length && from >= 0 && at > from)))
+  return { minutes: cooked.reduce((sum, [, , minutes]) => sum + (minutes ?? 0), 0), isSoaked: steps.some(([action, named]) => action === 'soak_overnight' && named.includes(key)) }
+}
+
 /** Whether one of these steps takes the night: something soaks, rests or cooks for five hours or more. */
 export const isOvernight = (steps: CookbookStep[]): boolean =>
   steps.some(([action, , minutes]) => action.endsWith('_overnight') || (action !== 'add_water' && (minutes ?? 0) >= 300))

@@ -187,6 +187,7 @@ extension PlanTable {
     }
 
     /// Foods that do the same work, the ones most dishes use first: fish for fish, rice for rice, and a ready one where nothing is cooked.
+    /// Never one the dish would leave raw: rice needs more than the hot water of couscous, and dry beans a night in water.
     func standIns(for key: String, in serving: PlateServing) -> [String] {
         guard let old = serving.book.foods[key] else { return [] }
         func isLight(_ dish: Cookbook.Dish) -> Bool { dish.meal == "breakfast" || dish.meal == "snack" }
@@ -197,14 +198,22 @@ extension PlanTable {
                 used[each.food] = (seen.often + (dish.kitchen == serving.dish.kitchen ? 6 : 1), seen.grams + each.grams, seen.dishes + 1)
             }
         }
-        let sorts = ["fish", "crustacean", "mollusc", "beef", "pork", "meat", "egg", "milk", "soy", "nuts", "fruit"]
+        let sorts = ["fish", "crustacean", "mollusc", "beef", "pork", "meat", "egg", "milk", "soy", "nuts", "fruit", "flour"]
         func sort(_ food: Cookbook.Ingredient) -> String? { sorts.first(where: food.tags.contains) }
         func isCold(_ food: Cookbook.Ingredient) -> Bool { food.state != "raw" && food.state != "dry" }
         func worth(_ food: Cookbook.Ingredient) -> Double { old.kind == .protein ? food.protein : food.kcal }
         func portion(_ key: String) -> Double { used[key].map { $0.grams / $0.dishes } ?? old.max / 2 }
         func apart(_ a: Double, _ b: Double) -> Double { abs(log((a + 1) / (b + 1))) }
+        let named = serving.planned.instead?.first { $0.value == key }?.key ?? key
+        let gets = (serving.dish.steps ?? book.steps[serving.dish.id]).map { PlanTools.heat(of: named, $0, book) }
+        func isDone(_ food: String) -> Bool {
+            guard let gets, ["raw", "dry"].contains(book.foods[food]?.state) else { return true }
+            let heats = book.dishes.filter { $0.foods.contains { $0.food == food } }.map { PlanTools.heat(of: food, book.steps[$0.id] ?? [], book) }
+            let least = heats.map(\.minutes).sorted()[heats.count / 4]
+            return gets.minutes >= least && (gets.isSoaked || heats.filter(\.isSoaked).count * 2 <= heats.count)
+        }
         let on = Set(serving.foods.map(\.food))
-        return book.foods.compactMap { each, food -> (key: String, away: Double)? in
+        let nearest = book.foods.compactMap { each, food -> (key: String, away: Double)? in
             guard each != key, !on.contains(each), food.kind == old.kind, let often = used[each]?.often, mayHold(each, hidden: hidden) else { return nil }
             var away = food.family != nil && food.family == old.family ? 0.0 : sort(food) == sort(old) ? 1 : 3
             away += food.state == old.state ? 0 : isCold(old) && !isCold(food) ? 4 : 1
@@ -212,7 +221,10 @@ extension PlanTable {
             away += 1.5 * apart(portion(each), portion(key))
             away -= min(1.5, often / 40)
             return (each, away)
-        }.sorted { $0.away == $1.away ? PlanNumbers.inOrder($0.key, $1.key) : $0.away < $1.away }.prefix(5).map(\.key)
+        }.sorted { $0.away == $1.away ? PlanNumbers.inOrder($0.key, $1.key) : $0.away < $1.away }
+        var offers: [String] = []
+        for each in nearest where offers.count < 5 && isDone(each.key) { offers.append(each.key) }
+        return offers
     }
 }
 

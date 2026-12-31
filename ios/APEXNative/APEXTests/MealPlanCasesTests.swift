@@ -254,7 +254,9 @@ final class MealPlanCasesTests: XCTestCase {
                 })
             })
         case "standIns":
-            let table = try PlanTable(given.read("plan"), given.facts(), book), now = try table.serve(XCTUnwrap(table.dish(given.read("dish"))), "2027-01-04", "dinner")
+            let table = try PlanTable(given.read("plan"), given.facts(), book)
+            var now = try table.serve(XCTUnwrap(table.dish(given.read("dish"))), "2027-01-04", "dinner")
+            if given.has("swap") { let swap: [String] = try given.read("swap"); now = now.takeInstead(swap[1], for: swap[0], table) }
             return try json(given.read("foods", [String].self).map { table.standIns(for: $0, in: now) })
         case "mayHold":
             let hidden = try Set(given.read("hidden", [String].self)), foods: [String] = try given.read("foods")

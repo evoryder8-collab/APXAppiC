@@ -5,7 +5,7 @@ import { guestDay } from './guest.ts'
 import { inOrder } from './numbers.ts'
 import { miss, replaceFood, servePlate, sharePlate, totals, verdict, type Amount, type OtherFood } from './plate.ts'
 import { intoPlan, kindOf, kitchensAround, putInstead, setTable, suits, takeOff, weighAgain, type Table } from './table.ts'
-import { lacks } from './tools.ts'
+import { heatOf, lacks } from './tools.ts'
 import type { Cookbook, CookbookDish, CookbookFood, Goal, Guest, Hit, PlanMeal, PlannedDish, PlanReason, Stop, Way } from './types.ts'
 
 /** What stands on the plate, for whom it is weighed, and what a hand may change on it. */
@@ -147,22 +147,30 @@ export function takeInstead(serving: Serving, key: string, other: string | Other
   return onPlate(putInstead(next.planned, key, typeof other === 'string' ? other : other.key, next.goal, tableFor(next, table)), next)
 }
 
-const SORTS = ['fish', 'crustacean', 'mollusc', 'beef', 'pork', 'meat', 'egg', 'milk', 'soy', 'nuts', 'fruit']
+const SORTS = ['fish', 'crustacean', 'mollusc', 'beef', 'pork', 'meat', 'egg', 'milk', 'soy', 'nuts', 'fruit', 'flour']
 const sortOf = (food: CookbookFood) => SORTS.find((tag) => food.tags.includes(tag))
 
 /** Whether this person eats a food. A meal with another one in it is taken out of the plan again. */
 export const mayHold = (key: string, { plan, book }: Table, hidden: ReadonlySet<string> = new Set()): boolean =>
   mayEat({ id: 'own:', kitchen: 'own', stop: 0, score: 0, work: 0, wait: 0, serves: 1, meal: 'dinner', foods: [[key, 1]], contains: [] }, plan.answers, hidden, book)
 
-/** Foods that do the same work, the ones most dishes use first: fish for fish, rice for rice, and a ready one where nothing is cooked. */
-export function standIns({ dish, book, planned: { foods } }: Serving, key: string, table: Table): string[] {
+/** Foods that do the same work, the ones most dishes use first: fish for fish, rice for rice, and a ready one where nothing is cooked.
+ * Never one the dish would leave raw: rice needs more than the hot water of couscous, and dry beans a night in water. */
+export function standIns({ dish, book, planned: { foods, instead = {} } }: Serving, key: string, table: Table): string[] {
   const old = book.foods[key]
   if (!old) return []
   const light = (each: CookbookDish) => each.meal === 'breakfast' || each.meal === 'snack'
-  const used = new Map<string, { often: number; grams: number; dishes: number }>()
+  const used = new Map<string, { often: number; grams: number; dishes: number }>(), steps = dish.steps ?? book.steps[dish.id]
   for (const each of table.book.dishes) if (light(each) === light(dish)) for (const [food, grams] of each.foods) {
     const seen = used.get(food) ?? { often: 0, grams: 0, dishes: 0 }
     used.set(food, { often: seen.often + (each.kitchen === dish.kitchen ? 6 : 1), grams: seen.grams + grams, dishes: seen.dishes + 1 })
+  }
+  const named = Object.keys(instead).find((each) => instead[each] === key) ?? key, gets = steps && heatOf(named, steps, book)
+  const isDone = (food: string) => {
+    if (!gets || !['raw', 'dry'].includes(book.foods[food].state)) return true
+    const heats = table.book.dishes.filter((each) => each.foods.some(([one]) => one === food)).map((each) => heatOf(food, book.steps[each.id] ?? [], book))
+    const least = heats.map(({ minutes }) => minutes).sort((a, b) => a - b)[heats.length >> 2]
+    return gets.minutes >= least && (gets.isSoaked || heats.filter(({ isSoaked }) => isSoaked).length * 2 <= heats.length)
   }
   const portion = (food: string) => { const seen = used.get(food); return seen ? seen.grams / seen.dishes : old.max / 2 }
   const cold = (food: CookbookFood) => food.state !== 'raw' && food.state !== 'dry', worth = (food: CookbookFood) => old.kind === 'protein' ? food.protein : food.kcal
@@ -171,9 +179,11 @@ export function standIns({ dish, book, planned: { foods } }: Serving, key: strin
     + (food.state === old.state ? 0 : cold(old) && !cold(food) ? 4 : 1) + apart(worth(food), worth(old)) + 1.5 * apart(portion(each), portion(key))
     - Math.min(1.5, used.get(each)!.often / 40)
   const on = new Set(foods.map(([each]) => each)), hidden = new Set([...table.facts.hidden ?? [], ...table.away])
-  return Object.entries(table.book.foods)
+  const offers: string[] = [], nearest = Object.entries(table.book.foods)
     .filter(([each, food]) => each !== key && !on.has(each) && food.kind === old.kind && used.has(each) && mayHold(each, table, hidden))
-    .map(([each, food]) => ({ each, away: away(each, food) })).sort((a, b) => a.away - b.away || inOrder(a.each, b.each)).slice(0, 5).map(({ each }) => each)
+    .map(([each, food]) => ({ each, away: away(each, food) })).sort((a, b) => a.away - b.away || inOrder(a.each, b.each))
+  for (const { each } of nearest) if (offers.length < 5 && isDone(each)) offers.push(each)
+  return offers
 }
 
 /** The state a shop's food is weighed in, as in the rows of the cookbook on the server. */

@@ -169,6 +169,8 @@ The names are the same in both languages; Swift puts them into enums `PlanPlate`
 - `isForFew(dish, book)`: a dish with a food tagged `offal`. It is never the first idea of "Recommend me", costs a week something, and stays in every list.
 - `mayEat(dish, answers, hidden, book)`: diet, allergens (food tags and the dish's `contains`), foods the person hid.
   Whoever leaves out peanut gets no lupin either, because many react to both.
+- `standIns(serving, key, table)`: five foods for "I don't have this". A raw or dry one is offered only when the dish cooks it as long
+  as most dishes of the book do (`heatOf`), and dry beans only where the recipe soaks beans overnight.
 - `dishFor(dish, answers, book)`: bought roast chicken becomes plain cooked breast for anyone who leaves out gluten, milk, soy,
   mustard or celery (`plain_chicken`), and Pure cooks in olive oil. Both stand in `instead` of the planned meal, so the steps
   name the food that is on the plate.

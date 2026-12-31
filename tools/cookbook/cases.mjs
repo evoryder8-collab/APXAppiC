@@ -162,7 +162,7 @@ export const CALLS = {
       return now ? { sum: sum + now.planned.foods[0][1], none } : { sum, none: none + 1 }
     }, { sum: 0, none: 0 })))
   },
-  standIns: ({ plan, facts, dish, foods }, { book }) => { const table = setTable(plan, facts, book), now = serve(table, table.dish(dish), D[0], 'dinner'); return foods.map((key) => standIns(now, key, table)) },
+  standIns: ({ plan, facts, dish, swap, foods }, { book }) => { const table = setTable(plan, facts, book), first = serve(table, table.dish(dish), D[0], 'dinner'), now = swap ? takeInstead(first, ...swap, table) : first; return foods.map((key) => standIns(now, key, table)) },
   /** How many foods of the cookbook a person may have on the plate, and which of these. */
   mayHold: ({ people, hidden, foods }, { book }) => people.map((each) => {
     const table = setTable({ ...newPlan(MAN), answers: { ...newPlan(MAN).answers, ...each } }, facts(MAN), book), may = (key) => mayHold(key, table, new Set(hidden))
@@ -453,6 +453,8 @@ function questions() {
   ask('what stands in, for a dinner', 'standIns', { plan: newPlan(MAN), facts: facts(MAN), dish: 'ME06', foods: old })
   ask('for a vegan who hides tofu', 'standIns', { plan: newPlan(MAN, { diet: 'vegan', leaveOut: ['soy'] }), facts: facts(MAN, { hidden: ['tomato', 'lentils_tin'] }), dish: 'VB05', foods: ['chickpeas_tin', 'couscous_dry'] })
   ask('for a breakfast', 'standIns', { plan: newPlan(MAN), facts: facts(MAN), dish: 'AR178', foods: foodsOf('AR178').map(([key]) => key) })
+  for (const [dish, key] of [['GB172', 'red_lentils_dry'], ['AR153', 'soy_mince_dry'], ['FR172', 'egg'], ['JP135', 'egg'], ['IT142', 'white_beans_dry'], ['BA139', 'white_beans_dry']]) ask(`nothing that stays raw in ${dish}`, 'standIns', { plan: newPlan(MAN), facts: facts(MAN), dish, foods: [key] })
+  ask('beans for the beans that stand in for beans', 'standIns', { plan: newPlan(MAN), facts: facts(MAN), dish: 'IT142', swap: ['white_beans_dry', 'borlotti_dry'], foods: ['borlotti_dry', 'pasta_dry'] })
   ask('who may have which food on the plate', 'mayHold', { people: [...people, { kitchens: ['pure'] }], hidden: ['tomato'], foods: ['turkey_breast_raw', 'milk', 'tofu', 'lupin', 'tomato', 'egg', 'honey', 'tuna'] })
   const paste = (name, language, text) => ask(name, 'readRecipe', { language, text, serves: 2 })
   paste('a recipe in English', 'en', 'Satay noodles\n\nServes 2\nIngredients:\n- 200 g rice noodles\n- 6 tbsp satay sauce\n- 2 peppers, sliced\n1 tsp pepper\nSalt, pepper and paprika\n1 pinch of cinnamon\n200 ml water\n2 tbsp cashew butter\nSalt to taste\n\nMethod:\nBoil the noodles and mix everything well.')
