@@ -157,7 +157,7 @@ private struct WatchCookCall: View {
             words(isTight: isTight).background {
                 if image != nil {
                     LinearGradient(colors: [.clear, .black.opacity(0.7), .black.opacity(0.7), .clear], startPoint: .top, endPoint: .bottom)
-                        .padding(.top, -28).padding(.horizontal, -4)
+                        .padding(.top, -28).padding(.horizontal, -8)
                 }
             }
         }
@@ -188,7 +188,8 @@ private struct WatchCookCall: View {
                 .mask(LinearGradient(stops: [.init(color: .black, location: 0.35), .init(color: .clear, location: 0.95)], startPoint: .top, endPoint: .bottom))
                 // The clock of the Watch stands on it.
                 .overlay(alignment: .top) { LinearGradient(colors: [.black.opacity(0.55), .clear], startPoint: .top, endPoint: .bottom).frame(height: 34) }
-                .padding(.horizontal, -4)
+                // The page's own margin, and the one that large Watches add to it.
+                .padding(.horizontal, -8)
                 .ignoresSafeArea()
                 .accessibilityHidden(true)
         }
