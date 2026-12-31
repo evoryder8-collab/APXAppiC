@@ -1639,7 +1639,8 @@ private struct TakesTheDay: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onGeometryChange(for: Bool.self) { hint in
-                hint.bounds(of: .scrollView)?.contains(CGPoint(x: hint.size.width / 2, y: hint.size.height / 2)) == true
+                // The middle of its words and its button. The line to the guide under them may still be covered.
+                hint.bounds(of: .scrollView)?.contains(CGPoint(x: hint.size.width / 2, y: (hint.size.height - 44) / 2)) == true
             } action: { isInView = $0 }
             .task(id: isInView) {
                 guard isInView, let ownerID = session.profile?.userID else { return }

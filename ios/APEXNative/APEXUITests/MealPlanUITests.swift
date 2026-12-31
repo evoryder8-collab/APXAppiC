@@ -70,7 +70,11 @@ final class MealPlanUITests: XCTestCase {
         capture("kitchen-question")
         oven.tap()
         XCTAssertTrue(becomes(oven, "isSelected == false"))
-        for name in ["meal-plan-next", "meal-plan-next", "meal-plan-none", "meal-plan-next"] { tap(name) }
+        // A tap while the pages still change places is lost.
+        for (name, page) in [("next", "What's in your kitchen?"), ("next", "What do you eat?"), ("none", "Does any of this apply to you?"), ("next", "Who else eats dinner?")] {
+            tap("meal-plan-\(name)")
+            XCTAssertTrue(app.staticTexts[page].waitForNonExistence(timeout: 8), page)
+        }
         // Normal cooking in the mixed kitchen has many dishes for an oven, and photos of them.
         let slider = app.otherElements["plate-slider"]
         XCTAssertTrue(slider.waitForExistence(timeout: 8))
