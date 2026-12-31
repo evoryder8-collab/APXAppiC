@@ -416,12 +416,12 @@
 		D6E3A2C4EC98342E02B5BBCC /* MealMemoryParityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 833B254C2F34F220EBBF200A /* MealMemoryParityTests.swift */; };
 		14F6266D2E8A4BE44760550D /* MealPlanCasesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 506A7FE6BC5D62B41D28A928 /* MealPlanCasesTests.swift */; };
 		C94D812120F445B62156DE4E /* CookPageTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCB38B40BEE45044A5D25AC2 /* CookPageTests.swift */; };
-		ADBBE857A909400B2CFFFED0 /* CookStoveTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCCE3498E45F81312F680351 /* CookStoveTests.swift */; };
 		2EE3DF0A17A1AA0C1656FC85 /* MealPlanFlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F8AAD20C0D4D112E95E2B5A6 /* MealPlanFlowTests.swift */; };
 		4365008465A81C98146178FC /* CookbookFoodsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FE0348BDE8A9943B328CF08 /* CookbookFoodsTests.swift */; };
 		490EC335E88B9800DF2A9853 /* PlanFactsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC15A8ED9CBC13E029871FC4 /* PlanFactsTests.swift */; };
 		64D3240B8E0EBC8CC19E9931 /* PlateServingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78B320C86596F7D90E6FE904 /* PlateServingTests.swift */; };
 		31CBFA0694A5632014329BC7 /* PlateToolsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CBC29C0CD77597DD8AF16E8 /* PlateToolsTests.swift */; };
+		ADBBE857A909400B2CFFFED0 /* CookStoveTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCCE3498E45F81312F680351 /* CookStoveTests.swift */; };
 		13705311796FC47A157159BF /* PlateScreenTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F07225C09E002E14C8CAC6D /* PlateScreenTests.swift */; };
 		D2ABA949DA5CA3349D93BD83 /* PlanGuestTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 903148F57AD31C4CAA68C830 /* PlanGuestTests.swift */; };
 		D70129BF2D88B35DF70F9382 /* ProgressPosterRenderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88F252794ED5E0B0DE25795D /* ProgressPosterRenderTests.swift */; };
@@ -876,12 +876,12 @@
 		833B254C2F34F220EBBF200A /* MealMemoryParityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealMemoryParityTests.swift; sourceTree = "<group>"; };
 		506A7FE6BC5D62B41D28A928 /* MealPlanCasesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealPlanCasesTests.swift; sourceTree = "<group>"; };
 		BCB38B40BEE45044A5D25AC2 /* CookPageTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookPageTests.swift; sourceTree = "<group>"; };
-		CCCE3498E45F81312F680351 /* CookStoveTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookStoveTests.swift; sourceTree = "<group>"; };
 		F8AAD20C0D4D112E95E2B5A6 /* MealPlanFlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealPlanFlowTests.swift; sourceTree = "<group>"; };
 		5FE0348BDE8A9943B328CF08 /* CookbookFoodsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookbookFoodsTests.swift; sourceTree = "<group>"; };
 		EC15A8ED9CBC13E029871FC4 /* PlanFactsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanFactsTests.swift; sourceTree = "<group>"; };
 		78B320C86596F7D90E6FE904 /* PlateServingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlateServingTests.swift; sourceTree = "<group>"; };
 		0CBC29C0CD77597DD8AF16E8 /* PlateToolsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlateToolsTests.swift; sourceTree = "<group>"; };
+		CCCE3498E45F81312F680351 /* CookStoveTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookStoveTests.swift; sourceTree = "<group>"; };
 		1F07225C09E002E14C8CAC6D /* PlateScreenTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlateScreenTests.swift; sourceTree = "<group>"; };
 		903148F57AD31C4CAA68C830 /* PlanGuestTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanGuestTests.swift; sourceTree = "<group>"; };
 		83C81170E47FE2EB52032F4E /* legs_bump.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = legs_bump.jpg; sourceTree = "<group>"; };
@@ -1462,12 +1462,12 @@
 				833B254C2F34F220EBBF200A /* MealMemoryParityTests.swift */,
 				506A7FE6BC5D62B41D28A928 /* MealPlanCasesTests.swift */,
 				BCB38B40BEE45044A5D25AC2 /* CookPageTests.swift */,
-				CCCE3498E45F81312F680351 /* CookStoveTests.swift */,
 				F8AAD20C0D4D112E95E2B5A6 /* MealPlanFlowTests.swift */,
 				5FE0348BDE8A9943B328CF08 /* CookbookFoodsTests.swift */,
 				EC15A8ED9CBC13E029871FC4 /* PlanFactsTests.swift */,
 				78B320C86596F7D90E6FE904 /* PlateServingTests.swift */,
 				0CBC29C0CD77597DD8AF16E8 /* PlateToolsTests.swift */,
+				CCCE3498E45F81312F680351 /* CookStoveTests.swift */,
 				1F07225C09E002E14C8CAC6D /* PlateScreenTests.swift */,
 				903148F57AD31C4CAA68C830 /* PlanGuestTests.swift */,
 				CB1B8829B779CC0DD5CA6D4C /* MealProtocolGuideTests.swift */,
@@ -2667,12 +2667,12 @@
 				D6E3A2C4EC98342E02B5BBCC /* MealMemoryParityTests.swift in Sources */,
 				14F6266D2E8A4BE44760550D /* MealPlanCasesTests.swift in Sources */,
 				C94D812120F445B62156DE4E /* CookPageTests.swift in Sources */,
-				ADBBE857A909400B2CFFFED0 /* CookStoveTests.swift in Sources */,
 				2EE3DF0A17A1AA0C1656FC85 /* MealPlanFlowTests.swift in Sources */,
 				4365008465A81C98146178FC /* CookbookFoodsTests.swift in Sources */,
 				490EC335E88B9800DF2A9853 /* PlanFactsTests.swift in Sources */,
 				64D3240B8E0EBC8CC19E9931 /* PlateServingTests.swift in Sources */,
 				31CBFA0694A5632014329BC7 /* PlateToolsTests.swift in Sources */,
+				ADBBE857A909400B2CFFFED0 /* CookStoveTests.swift in Sources */,
 				13705311796FC47A157159BF /* PlateScreenTests.swift in Sources */,
 				D2ABA949DA5CA3349D93BD83 /* PlanGuestTests.swift in Sources */,
 				8E2A71F45ACBC6FA812BA569 /* MealProtocolGuideTests.swift in Sources */,
