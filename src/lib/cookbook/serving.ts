@@ -107,7 +107,7 @@ export function servePlanned(table: Table, dish: CookbookDish, planned: PlannedD
 
 const OF_THE_PLATE: readonly PlanReason['kind'][] = ['plain_chicken', 'your_hand', 'less_salt']
 /** For this one meal of the plan. "Only for tonight" would be wrong under Thursday's lunch. */
-export const forTonight = ({ planned: { from: _, why = [], ...planned } }: Serving, isTonight = true): PlannedDish => {
+export const forTonight = ({ planned: { from: _, box: _box, why = [], ...planned } }: Serving, isTonight = true): PlannedDish => {
   const now: PlanReason[] = [...(isTonight ? [{ kind: 'tonight_only' } as const] : []), ...why.filter(({ kind }) => OF_THE_PLATE.includes(kind))]
   return { ...planned, mine: true, ...(now.length && { why: now }) }
 }

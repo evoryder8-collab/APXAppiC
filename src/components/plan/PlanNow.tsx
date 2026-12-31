@@ -14,9 +14,9 @@ import { usePlan } from './usePlan'
 
 /** The next meal of the plan that runs. A tap opens the week. On the Simple page the boxes stand above it. */
 export function PlanNow({ boxes }: { boxes: boolean }) {
-  const { data } = useStore(), desk = usePlan(), { running, kit, known, language } = desk, words = FLOW_WORDS[language]
-  const next = running && known && kit ? nextMeal(running, known.today, known.facts) : null, meal = next && shownMeal(desk, running!, next)
-  const again = running && known ? startsAgain(running, known.today, known.facts) : null
+  const { data } = useStore(), desk = usePlan(), { running, shown, kit, known, language } = desk, words = FLOW_WORDS[language]
+  const next = shown && known && kit ? nextMeal(shown, known.today, known.facts) : null, meal = next && shownMeal(desk, shown!, next)
+  const again = shown && known ? startsAgain(shown, known.today, known.facts) : null
   const [warm, deep] = kit?.book.kitchens.find(({ id }) => id === running?.answers.kitchens[0])?.light ?? DOOR[language].light
   return (
     <>

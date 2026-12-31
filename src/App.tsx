@@ -175,8 +175,10 @@ function Reminders() {
   const { language } = useLanguage()
   const food = {
     ...store,
-    fromPlan: (day: string, meal: MealBlockKind) => plan?.days[day]?.[meal]
-      ? import('./components/plan/plannedMeal').then(({ mealFromPlan }) => mealFromPlan(plan, { day, meal }, language, store.foods)) : null,
+    fromPlan: (day: string, meal: MealBlockKind) => plan?.batches?.length || plan?.days[day]?.[meal]
+      ? import('./components/plan/plannedMeal').then(({ mealFromPlan }) => mealFromPlan(plan, { day, meal }, language, { data, meals: store.meals, foods: store.foods })) : null,
+    evening: plan?.batches?.length && (data.settings?.addons.simple_show_boxes ?? true)
+      ? () => import('./components/plan/plannedMeal').then(({ eveningFromPlan }) => eveningFromPlan(plan, language, { data, meals: store.meals, foods: store.foods })) : undefined,
   }
   const latest = useRef({ data, food, language })
   latest.current = { data, food, language }

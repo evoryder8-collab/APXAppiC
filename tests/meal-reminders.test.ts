@@ -68,3 +68,20 @@ test('a planned dish is named, and a cookbook that cannot be read still asks', a
   assert.equal(await body(() => Promise.reject(new Error('offline'))), 'What are you having?')
   assert.equal(await body(() => null), 'What are you having?')
 })
+
+test('the boxes have one message an evening, with the last reminder of the day, answered or not', async () => {
+  const says = { title: "Take tomorrow's box out: Chili", text: 'Freezer to fridge now.' }, evening = () => Promise.resolve(says)
+  const boxes = (data: Partial<AppData> = {}, meals: LoggedMeal[] = [], wanted: ReminderFoods['evening'] = evening) => openReminders(
+    { ...EMPTY_DATA, profile: { user_id: 'sam', training_time: '18:00' } as AppData['profile'], ...data },
+    { entries: [], foods: [], preferences: [], meals, evening: wanted } as ReminderFoods, DAY, 'en', (text) => text,
+  ).filter(({ key }) => key === 'boxes')
+  const [one, ...more] = boxes()
+  assert.equal(more.length, 0)
+  assert.equal(one.minute, 1140, 'with dinner')
+  assert.deepEqual(await one.body(), says)
+  assert.equal(boxes({}, [logged('dinner')])[0].minute, 1140, 'a logged dinner does not move it')
+  assert.equal(boxes({ supplements: [dose('Zinc', { group_label: 'Evening' })] })[0].minute, 1230)
+  const blocks = { version: 1, blocks: [{ id: 'dinner', kind: 'dinner', time: '16:30', enabled: true }] }
+  assert.ok(boxes({ settings: { user_id: 'sam', addons: { meal_blocks: blocks } } as unknown as AppData['settings'] })[0].minute >= 1080, 'not before the evening')
+  assert.deepEqual(openReminders({ ...EMPTY_DATA }, { entries: [], foods: [], preferences: [], meals: [] } as ReminderFoods, DAY, 'en', (text) => text).filter(({ key }) => key === 'boxes'), [], 'without a pot nothing is said')
+})

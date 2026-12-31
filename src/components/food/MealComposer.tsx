@@ -316,7 +316,7 @@ export function MealComposer({
   onLogged,
 }: MealComposerProps) {
   const store = useFoodStore()
-  const { data, setSettings, mealPlan: { plan } } = useStore()
+  const { data, setSettings, mealPlan: { plan }, changeMealPlan } = useStore()
   const { language } = useLanguage()
   const t = (value: string): string => translateInterfaceText(value, language)
   const slotLabel = translateInterfaceText(`${slot[0].toUpperCase()}${slot.slice(1)}`, language)
@@ -989,6 +989,9 @@ export function MealComposer({
         idempotencyKey: mealBlockIdempotencyKey(crypto.randomUUID(), assignedBlock),
         eatenMinutes: startedTime === null ? undefined : minutesEating(startedTime, finishedTime),
       })
+      if (!replaceMealId && !planning && fromPlan?.takeBox && fromPlan.items.every(({ food }) => items.some((item) => item.food.id === food.id))) {
+        changeMealPlan((now) => now && fromPlan.takeBox!(now))
+      }
       onLogged?.()
       onClose()
     } catch (error) {
@@ -1006,7 +1009,7 @@ export function MealComposer({
     <section className={`space-y-2 ${founderMeal ? 'mt-4' : 'mb-4'}`} data-plan-list>
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-xs font-bold text-amber-800">{t('From your plan')}</p>
+          <p className="text-xs font-bold text-amber-800">{fromPlan.from ?? t('From your plan')}</p>
           <p className="mt-0.5 text-[15px] leading-snug font-bold text-ink">{fromPlan.name}</p>
         </div>
         <button type="button" onClick={() => { for (const item of fromPlan.items) void addAtOnce(item); nameAfter(fromPlan.name) }} disabled={fromPlan.items.every(({ food }) => items.some((item) => item.food.id === food.id))} className="min-h-11 shrink-0 rounded-full border border-amber-400/45 bg-white px-4 text-sm font-bold text-amber-800 disabled:opacity-50">{t('Add all')}</button>
@@ -1038,7 +1041,7 @@ export function MealComposer({
           {!replaceMealId && items.length === 0 && (
             <>
               {usualChoices.before.map(usualRow)}
-              {fromPlan && <UsualMealRow items={fromPlan.items} dish={fromPlan.name} reason={t('From your plan')} onPick={() => startWith(fromPlan.items, fromPlan.name)} />}
+              {fromPlan && <UsualMealRow items={fromPlan.items} dish={fromPlan.name} reason={fromPlan.from ?? t('From your plan')} onPick={() => startWith(fromPlan.items, fromPlan.name)} />}
               {usualChoices.after.map(usualRow)}
               {usualChoices.yesterday.length > 0 && (
                 <UsualMealRow items={usualChoices.yesterday} reason={t('Same as yesterday')} onPick={() => startWith(usualChoices.yesterday)} />

@@ -37,6 +37,18 @@ const goalFrom = (targets: Targets | null): Goal | null => {
   return day && { kcal: day.kcal, protein: day.protein_g, carbs: day.carbs_g, fat: day.fat_g }
 }
 
+const mealTimes = (settings: AppData['settings']): PlanFacts['meals'] =>
+  normalizeMealBlockSettings(settings?.addons.meal_blocks).blocks.filter((block) => block.enabled).map(({ kind, time }) => ({ meal: kind, time }))
+/** A moment of the person's own is none of the plan's meals. */
+const mealOf = (meal: LoggedMeal): EatenMeal['meal'] => mealMomentIdFromIdempotencyKey(meal.client_idempotency_key ?? '')?.startsWith('custom:') ? null : loggedKind(meal)
+
+/** Only what the days of the boxes ask for (prep.ts): the meals, the time and what is eaten today. For the places outside the plan. */
+export function boxFacts({ profile, settings }: Pick<AppData, 'profile' | 'settings'>, meals: readonly LoggedMeal[], now: Date): Omit<KnownFacts, 'wants'> {
+  const { date: today, time } = zonedClock(now, timeZoneFromSettings(settings)), goal: Goal = { kcal: 0, protein: 0, carbs: 0, fat: 0 }
+  return { today, facts: { goal, lowest: 0, meals: mealTimes(settings), now: time,
+    eaten: meals.filter((meal) => meal.user_id === profile?.user_id && meal.local_date === today).map((meal) => ({ day: today, meal: mealOf(meal), ...goal, foods: [] })) } }
+}
+
 /** Null while the app shows no daily target, because then there is nothing a plate could be fitted to. */
 export function planFacts({ data, meals, entries, preferences, foods, policy, sponsored, now }: FactSources): KnownFacts | null {
   const { profile, settings } = data
@@ -61,7 +73,7 @@ export function planFacts({ data, meals, entries, preferences, foods, policy, sp
     today, wants: nutrition.energyGoal,
     facts: {
       goal, goals: { [today]: todays }, lowest: profile.sex === 'female' ? 1200 : 1500, training, now: clock.time,
-      meals: normalizeMealBlockSettings(settings?.addons.meal_blocks).blocks.filter((block) => block.enabled).map(({ kind, time }) => ({ meal: kind, time })),
+      meals: mealTimes(settings),
       hidden: preferences.filter((each) => each.user_id === owner && each.hidden).map((each) => each.food_id),
       eaten: eatenMeals(meals.filter((meal) => meal.user_id === owner && meal.local_date <= today && meal.local_date >= addDays(today, -DAYS_BACK)), entries, foods),
     },
@@ -76,7 +88,7 @@ function eatenMeals(meals: readonly LoggedMeal[], entries: readonly LoggedFoodEn
     eaten.get(entry.meal_id)?.push([keyOf.get(row) ?? row, entry.equivalent_amount])
   }
   return meals.map((meal) => ({
-    day: meal.local_date, meal: mealMomentIdFromIdempotencyKey(meal.client_idempotency_key ?? '')?.startsWith('custom:') ? null : loggedKind(meal),
+    day: meal.local_date, meal: mealOf(meal),
     kcal: meal.total_kcal, protein: meal.total_protein_g, carbs: meal.total_carbs_g, fat: meal.total_fat_g, foods: eaten.get(meal.id)!,
   }))
 }

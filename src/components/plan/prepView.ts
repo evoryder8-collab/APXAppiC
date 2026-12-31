@@ -1,8 +1,8 @@
 import { alternatives, recommend } from '../../lib/cookbook/day.ts'
 import type { PlanFacts } from '../../lib/cookbook/goal.ts'
 import { inOrder } from '../../lib/cookbook/numbers.ts'
-import { asMeal, cooked, forBoxes, keeps, next, notFor, PREP_MEALS, prepDays, state, stopsAt, type BoxAt, type PrepMeal } from '../../lib/cookbook/prep.ts'
-import type { Batch, Box, Cookbook, CookbookDish, MealPlan, PlanMeal } from '../../lib/cookbook/types.ts'
+import { asMeal, ate, cooked, forBoxes, keeps, next, notFor, PREP_MEALS, prepDays, state, stopsAt, type BoxAt, type BoxRef, type PrepMeal } from '../../lib/cookbook/prep.ts'
+import type { Batch, Box, Cookbook, CookbookDish, MealPlan, PlannedDish, PlanMeal } from '../../lib/cookbook/types.ts'
 
 /** What the screens of meal prep ask the rules in prep.ts, put together for one look at a page. */
 
@@ -67,6 +67,16 @@ export const uncooked = (plan: MealPlan, id: string, day: string): MealPlan =>
 
 /** The plan with nothing but this box, as the meal it would be. */
 export const inPlan = (plan: MealPlan, at: BoxAt, day: string, meal: PlanMeal): MealPlan => ({ ...plan, days: { [day]: { [meal]: asMeal(at, plan) } } })
+
+/** The box a meal comes out of. Without one it is cooked, and that is also so for a pot that is still to be cooked. */
+export const boxOf = ({ box: ref }: Pick<PlannedDish, 'box'>, plan: Pick<MealPlan, 'batches'>): (BoxAt & { box: { place: 'fridge' | 'freezer' } }) | undefined => {
+  const batch = plan.batches?.find(({ id }) => id === ref?.batch), box = batch?.boxes.find(({ id }) => id === ref!.id)
+  return batch && box && box.place !== 'pot' ? { batch, box: { ...box, place: box.place } } : undefined
+}
+
+/** The meal of this box was logged. Whoever logs a meal of a pot nobody called cooked has cooked it. */
+export const boxEaten = (plan: MealPlan, ref: BoxRef, to: { day: string; meal: PlanMeal }, today: string, facts: PlanFacts, book: Cookbook): MealPlan =>
+  ate(boxOf({ box: ref }, plan) ? plan : cooked(plan, ref.batch, today, facts, book), ref, to)
 
 /** One box on the card: where it is, or what became of it, and the day it is for or was eaten. */
 export type BoxMark = BoxAt & { is: 'fridge' | 'freezer' | 'eaten' | 'away' | 'old'; day?: string }

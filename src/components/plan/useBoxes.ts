@@ -1,11 +1,11 @@
 import { loadCooking } from '../../lib/cookbook/load'
-import { ate, batchOf, cooked, cooling, pot, putBack, type BoxAt, type Pot, type PrepMeal, type RunsLow } from '../../lib/cookbook/prep'
+import { batchOf, cooked, cooling, pot, putBack, type BoxAt, type Pot, type PrepMeal, type RunsLow } from '../../lib/cookbook/prep'
 import { setTable } from '../../lib/cookbook/table'
 import type { Batch, MealPlan, PlanMeal } from '../../lib/cookbook/types'
 import { saveClock } from './boxClock'
 import { openBell } from './cookBell'
 import { plannedMeal, type ShownMeal } from './plannedMeal'
-import { inPlan, mineOf, prepPage, reach } from './prepView'
+import { boxEaten, inPlan, mineOf, prepPage, reach } from './prepView'
 import type { PlanDesk } from './usePlan'
 
 /** "It's cooked": every box gets its place, and the clock until they go into the cold starts. Only inside a tap, or it could not ring. */
@@ -19,19 +19,15 @@ export function takeOff({ kit, known, owner, change }: PlanDesk, batch: Batch) {
 export const shownBox = ({ kit, food }: PlanDesk, plan: MealPlan, at: BoxAt, day = at.batch.day, meal: PlanMeal = at.batch.meal) =>
   plannedMeal(kit!, inPlan(plan, at, day, meal), day, meal, food.foods)
 
-/** Logs a meal of the plan, and how it goes back. One out of a box takes its box along, and undo puts both back. Whoever logs a meal of
- * a pot nobody called cooked has cooked it. */
-export const logMeal = (desk: PlanDesk, { day, meal, planned: { box }, logged }: ShownMeal): [() => Promise<string>, () => void] => {
-  const { kit, known } = desk, isPot = (plan: MealPlan) => plan.batches?.some(({ id, boxes }) => id === box!.batch && boxes.some((each) => each.id === box!.id && each.place === 'pot'))
-  return [
-    async () => {
-      const id = await desk.log(logged, day)
-      if (box) desk.change((plan) => ate(isPot(plan) ? cooked(plan, box.batch, known!.today, known!.facts, kit!.book) : plan, box, { day, meal }))
-      return id
-    },
-    () => { if (box) desk.change((plan) => putBack(plan, box)) },
-  ]
-}
+/** Logs a meal of the plan, and how it goes back. One out of a box takes its box along, and undo puts both back. */
+export const logMeal = ({ kit, known, log, change }: PlanDesk, { day, meal, planned: { box }, logged }: ShownMeal, dish = logged): [log: () => Promise<string>, back: () => void] => [
+  async () => {
+    const id = await log(dish, day)
+    if (box) change((plan) => boxEaten(plan, box, { day, meal }, known!.today, known!.facts, kit!.book))
+    return id
+  },
+  () => { if (box) change((plan) => putBack(plan, box)) },
+]
 
 /** A new pot joins the plan. Answers with its page. */
 export async function startPot(desk: PlanDesk, made: Pot, meal: PrepMeal, day: string, count: number): Promise<string> {
