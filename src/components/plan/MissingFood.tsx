@@ -1,4 +1,5 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { displayFoodName, type FoodRecord } from '../../lib/food'
 import { foodFinder } from '../../lib/cookbook/finder'
 import { otherFood } from '../../lib/cookbook/serving'
@@ -6,6 +7,7 @@ import { ErrorBoundary } from '../Recovery'
 import { BarcodeIcon } from '../Icons'
 import type { PlateKit } from './kit'
 import { PlanSheet } from './PlanSheet'
+import { untouched } from './untouched'
 import type { PlateWords } from './words'
 
 const BarcodeScanner = lazy(() => import('../food/BarcodeScanner').then((module) => ({ default: module.BarcodeScanner })))
@@ -29,10 +31,14 @@ export function FoodSearch({ kit, words, find, label = words.search, asking = ''
     if (!isAsked) return
     let active = true
     const timer = window.setTimeout(() => {
-      void search(asked).catch(() => []).then((rows) => {
+      void search(asked).catch(() => []).then(async (rows) => {
+        // More rows make the sheet taller and move the ones that are there.
+        await untouched()
         if (!active) return
-        setFound(rows.filter((row) => otherFood(row) && !row.provider_product_id?.startsWith('fitr-kitchen:')).slice(0, 12))
-        setSearching(false)
+        flushSync(() => {
+          setFound(rows.filter((row) => otherFood(row) && !row.provider_product_id?.startsWith('fitr-kitchen:')).slice(0, 12))
+          setSearching(false)
+        })
       })
     }, 420)
     return () => { active = false; window.clearTimeout(timer) }

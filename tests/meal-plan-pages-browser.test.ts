@@ -132,6 +132,30 @@ describe('the way into the meal plan, the week and its pages', () => {
     await page.context().close()
   })
 
+  it('takes the food that is touched while more foods are found', async () => {
+    const page = await open(planBackend(plannedWeek()).backend, '/meal-plan'), carrot: string = names.foods.carrot
+    let answer = () => {}
+    const isTouched = new Promise<void>((resolve) => { answer = resolve })
+    await page.route(/food-lookup/, async (route) => { await isTouched; await route.fallback() })
+    await page.getByRole('heading', { name: words.week }).waitFor()
+    await page.press(plate.ingredients)
+    const sheet = page.getByRole('dialog').first(), rows = page.locator('.rows button')
+    await sheet.locator('.food-name').first().click()
+    const asked = page.waitForRequest(/food-lookup/)
+    await page.getByRole('searchbox').fill(carrot)
+    await asked
+    const before = await rows.count()
+    await rows.first().hover({ position: { x: 40, y: 6 } })
+    await page.mouse.down()
+    answer()
+    await new Promise((resolve) => setTimeout(resolve, 1500))
+    assert.equal(await rows.count(), before, 'nothing moves under a finger')
+    await page.mouse.up()
+    await sheet.getByRole('button', { name: `${carrot}. ${plate.missing}` }).waitFor()
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
   it('makes no plan for the five groups, and keeps the answer nowhere', async () => {
     const { backend, saved } = planBackend(null), page = await open(backend, '/meal-plan'), sent: string[] = []
     page.on('request', (request) => sent.push(`${request.url()} ${request.postData() ?? ''}`))
