@@ -215,6 +215,10 @@ export async function startWebsite(): Promise<Website> {
           static now() { return Real.now() + shift }
         } as DateConstructor
       }, Date.parse(NOW))
+      // React says only that it recovered (error 520). What was thrown stands behind that, and no `pageerror` shows it.
+      await context.addInitScript(() => addEventListener('error', ({ error }) => {
+        if (error?.cause) setTimeout(() => { throw new Error(`because of ${error.cause.stack ?? error.cause}`) })
+      }))
       const page = await context.newPage()
       await page.goto(`${origin}/#${hash}`)
       return page

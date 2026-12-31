@@ -64,6 +64,11 @@ describe('cooking along', () => {
     })
   }
   const logged = (backend: Backend) => backend.writes.filter(({ table }) => table === 'log_structured_meal')
+  /** The page goes on after three seconds, when the server is slow. */
+  const sent = async (backend: Backend) => {
+    for (let i = 0; i < 100 && !logged(backend).length; i++) await new Promise((resolve) => setTimeout(resolve, 100))
+    return logged(backend)
+  }
   const buttons = (page: Page) => page.locator('.cook-card .cook-go').evaluateAll((all) => all.map((each) => each.closest('article')!.id))
 
   it('asks for a tap only at the stove, calls when it is time, and logs the dinner once', async () => {
@@ -111,7 +116,7 @@ describe('cooking along', () => {
     await page.press(cook.eat_off)
     await page.getByRole('heading', { name: words.enjoy }).waitFor()
     await page.getByText(words.taught(2)).waitFor()
-    assert.equal(logged(backend).length, 1)
+    assert.equal((await sent(backend)).length, 1)
     assert.equal(await page.evaluate((key) => localStorage.getItem(key), KEY), null, 'nobody is called for a dinner that is eaten')
 
     await page.evaluate(() => { location.hash = '/meal-plan' })
@@ -265,7 +270,7 @@ describe('cooking along', () => {
     await page.getByRole('link', { name: cook.now, exact: true }).click()
     await page.press(cook.eat_off)
     await page.getByRole('heading', { name: words.enjoy }).waitFor()
-    assert.deepEqual(logged(backend).map(({ body }) => (body as { p_meal: { local_date: string } }).p_meal.local_date), [TODAY])
+    assert.deepEqual((await sent(backend)).map(({ body }) => (body as { p_meal: { local_date: string } }).p_meal.local_date), [TODAY])
     assert.deepEqual(page.errors, [])
     await page.context().close()
   })
