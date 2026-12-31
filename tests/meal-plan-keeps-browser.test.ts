@@ -21,7 +21,7 @@ describe('the meal plan keeps what a person did', () => {
     const errors: string[] = []
     page.setDefaultTimeout(30_000)
     // WebKit calls a request that a reload cuts off an error of the page.
-    page.on('pageerror', ({ message }) => { if (!/Load failed|due to access control checks/.test(message)) errors.push(message) })
+    page.on('pageerror', ({ message }) => { if (!/due to access control checks/.test(message)) errors.push(message) })
     return Object.assign(page, {
       errors, press: (name: string | RegExp) => page.getByRole('button', { name, exact: true }).last().click(),
       tick: (name: string) => page.getByRole('checkbox', { name: new RegExp(`^${name}`) }).click(),

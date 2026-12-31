@@ -288,6 +288,15 @@ test('saving a grant survives a two-millisecond tick during cache validation', t
   assert.equal(storage.values.size, 1)
 })
 
+test('a grant survives two clocks that drift apart, and still ends by the later one', () => {
+  const stamp = new Date(NOW).toISOString(), hours = 3 * 60 * 60 * 1_000
+  const evening = (expires_at: string) => resolveAccountAccess([envelope({ expires_at })], OWNER_ID, 'server', stamp, stamp, 100)
+  assert.equal(accountAccessHasAppAccess(evening('2027-12-31T23:59:59Z'), NOW, 103), true, 'a pause between two readings')
+  assert.equal(accountAccessHasAppAccess(evening('2027-12-31T23:59:59Z'), NOW + hours - 200, 100 + hours), true, 'a long evening')
+  assert.equal(accountAccessHasAppAccess(evening(new Date(NOW + hours).toISOString()), NOW + hours - 200, 100 + hours), false)
+  assert.equal(accountAccessHasAppAccess(evening('2027-12-31T23:59:59Z'), NOW + hours - 300_001, 100 + hours), false)
+})
+
 test('a one-millisecond difference between clock ticks cannot extend a saved grant', t => {
   const storage = new MemoryStorage()
   const stamp = new Date(NOW).toISOString()
@@ -300,7 +309,7 @@ test('a one-millisecond difference between clock ticks cannot extend a saved gra
   assert.equal(saveCachedAccountAccess(expiring, OWNER_ID, storage, NOW), false)
   assert.equal(saveCachedAccountAccess(valid, OWNER_ID, storage, NOW + 1), true)
   assert.equal(saveCachedAccountAccess(valid, OWNER_ID, storage, NOW), false)
-  elapsed = 102
+  elapsed = 100 + 300_001
   const fresh = resolveAccountAccess([envelope()], OWNER_ID, 'server', stamp, stamp, 100)
   assert.equal(saveCachedAccountAccess(fresh, OWNER_ID, storage, NOW), false)
   assert.equal(storage.values.size, 0)

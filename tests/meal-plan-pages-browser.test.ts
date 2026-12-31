@@ -62,6 +62,100 @@ describe('the way into the meal plan, the week and its pages', () => {
     await page.context().close()
   })
 
+  it('opens the week by itself when the server was away for a while', async () => {
+    const { backend } = planBackend(plannedWeek()), answer = backend.answer.bind(backend)
+    // The library asks four times within seven seconds and then gives up. The browser itself never was offline.
+    let lost = 0
+    backend.answer = (route) => route.request().url().includes('/meal_plans') && route.request().method() === 'GET' && lost++ < 4 ? route.abort() : answer(route)
+    const page = await open(backend, '/meal-plan')
+    await page.getByRole('heading', { name: words.notYet }).waitFor()
+    await page.getByRole('heading', { name: words.week }).waitFor()
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
+  it('opens the week without an error when the answer about a coach is lost', async () => {
+    const { backend } = planBackend(plannedWeek()), answer = backend.answer.bind(backend)
+    let lost = 0
+    backend.answer = (route) => { if (!route.request().url().includes('/coach_get_my_context')) return answer(route); lost++; return route.abort() }
+    const page = await open(backend, '/meal-plan')
+    await page.getByRole('heading', { name: words.week }).waitFor()
+    await until(() => lost > 0)
+    // The next question leaves only after the first answer was dealt with.
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    await until(() => lost > 1)
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
+  /** Opens the week, and writes down how many lines stand above it the moment the plan's worker has answered. */
+  const seesAnswer = () => {
+    window.Worker = class extends Worker {
+      constructor(...parts: ConstructorParameters<typeof Worker>) {
+        super(...parts)
+        // After the website's own listener.
+        queueMicrotask(() => this.addEventListener('message', () => { document.body.dataset.lines ??= String(document.querySelectorAll('.notes .reason').length) }))
+      }
+    }
+    location.hash = '/meal-plan'
+  }
+
+  it('draws the lines above the week at once, so that no touch comes in between', async () => {
+    const page = await open(planBackend(plannedWeek()).backend, '/')
+    await page.getByRole('link', { name: 'Settings' }).waitFor()
+    await page.evaluate(seesAnswer)
+    await page.locator('body[data-lines]').waitFor()
+    assert.notEqual(await page.locator('body').getAttribute('data-lines'), '0')
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
+  it('opens the meal that is touched while the lines above it come late', async () => {
+    const page = await open(planBackend(plannedWeek()).backend, '/')
+    await page.getByRole('link', { name: 'Settings' }).waitFor()
+    let answer = () => {}
+    const isTouched = new Promise<void>((resolve) => { answer = resolve })
+    await page.route(/planWorker/, async (route) => { await isTouched; await route.continue() })
+    await page.evaluate(seesAnswer)
+    const row = page.locator('.meal-row').filter({ hasText: names.dishes[plannedWeek().days[TODAY].dinner!.dish] }).first(), late = page.locator('.notes .reason')
+    // At its upper edge, so that one line more is enough to push it away from under the finger.
+    await row.hover({ position: { x: 40, y: 6 } })
+    assert.equal(await late.count(), 0)
+    await page.mouse.down()
+    answer()
+    await page.locator('body[data-lines]').waitFor()
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    await page.mouse.up()
+    await late.first().waitFor()
+    assert.equal(await row.getAttribute('aria-expanded'), 'true')
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
+  it('takes the food that is touched while more foods are found', async () => {
+    const page = await open(planBackend(plannedWeek()).backend, '/meal-plan'), carrot: string = names.foods.carrot
+    let answer = () => {}
+    const isTouched = new Promise<void>((resolve) => { answer = resolve })
+    await page.route(/food-lookup/, async (route) => { await isTouched; await route.fallback() })
+    await page.getByRole('heading', { name: words.week }).waitFor()
+    await page.press(plate.ingredients)
+    const sheet = page.getByRole('dialog').first(), rows = page.locator('.rows button')
+    await sheet.locator('.food-name').first().click()
+    const asked = page.waitForRequest(/food-lookup/)
+    await page.getByRole('searchbox').fill(carrot)
+    await asked
+    const before = await rows.count()
+    await rows.first().hover({ position: { x: 40, y: 6 } })
+    await page.mouse.down()
+    answer()
+    await new Promise((resolve) => setTimeout(resolve, 1500))
+    assert.equal(await rows.count(), before, 'nothing moves under a finger')
+    await page.mouse.up()
+    await sheet.getByRole('button', { name: `${carrot}. ${plate.missing}` }).waitFor()
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
   it('makes no plan for the five groups, and keeps the answer nowhere', async () => {
     const { backend, saved } = planBackend(null), page = await open(backend, '/meal-plan'), sent: string[] = []
     page.on('request', (request) => sent.push(`${request.url()} ${request.postData() ?? ''}`))
