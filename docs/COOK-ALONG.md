@@ -42,6 +42,34 @@ Everything is cut before anything that can burn is started. Salad comes before r
 - On a card: `heat`, then `bubbles`, `stay` or `leave`, then the button `tap_<place>` (`tap_bubbles` where the clock starts with the bubbles). With no calls there is no button, and `look_<look>` says when it is time to go on. At the end `drains`, or `over` (in the oven `over_oven`).
 - A call: `call_<do>`, `look_<look>` (`turn_look` for a turn), then `yes_<do>` and `no_<do>`. "Not yet" adds `more` minutes (`again`). After a minute without an answer `late_<do>`. `next` has one answer.
 - `oven_on` without minutes means the oven is hot already: `oven_change`. `uncooked` must be shown: after a swap no step cooks that food.
-- What "not yet" taught goes in as `learned` and comes out of `learnMore`. Storing it is still to be built.
+- What "not yet" taught goes in as `learned` and comes out of `learnMore`.
+- `cookPage` takes its steps from `stepsFor`, like every page. `pot` is a planned dish with everything that is cooked at once.
 
 Steps come from `shared/cookbook/steps.json`. Lunches and dinners have 7 steps and 2 moments of three minutes or more on the heat in the middle case, 6 at most; 754 of 2,262 have something to turn or check. Photos of how food should look when it is turned or checked: 40 cover 61 % of those moments, 100 cover 80 %.
+
+## While someone cooks
+
+One rule, `cookRun.ts` and `CookRun.swift`: `startClock` / `start`, `answer`, `openCalls`, `callNow`, `isOff`. A run holds only what
+was tapped, so everything else follows from the page and the run. Twelve recorded evenings in `cook-cases.json` hold both sides together.
+
+- **Turned late:** the other side still gets its whole time. **"Not yet"** counts from the answer, not from the call.
+- **Two calls at once:** what can burn first (pan, grill, oven, air fryer, toaster, pot), what only waits last.
+- **Starting the card a call opens** is the answer to that call. **An answer before the call** counts, for whoever sees it earlier.
+- `sayCall` / `CookSign.Call` put a call into words: food, title, look, late, yes, no, photo. Nobody else puts call words together.
+
+**On the iPhone** `CookStove.shared` is the only place that knows what is on. The page, the alarms, the lock screen and the Watch read it
+and answer through it. `CookSign` is what goes out to places without a cookbook, with its words ready: each of them counts by itself.
+One dish at a time: before a second one takes the stove, the page asks whether the clocks of the first may stop.
+A stove nobody touched for twelve hours is forgotten. It is kept per account, on this device only.
+
+**On the website** the same lives in this browser. A closed tab calls nobody, and the page says so once.
+
+## Where it opens
+
+- The dish page: "Cook it now" above the steps, for every dish with steps, also before the dish is in a day.
+- The next-step card on the Simple page: while something is on the stove it is the cooking card (what, how long, the call with its two
+  answers), and a tap leads back to the page. That goes before every other next step.
+- Own recipes have no steps, so they have no button.
+
+"Let's eat" logs the meal through the same way as the dish page, with the person's own share of the pot. If it is logged already, it only
+says that everything is off. The guide has the pages `cook_along`, `stove_calls` and `stove_learns`.
