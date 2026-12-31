@@ -62,7 +62,7 @@ test('meal food picker keeps configure and exact-amount quick add as separate ac
   const source = readFileSync(new URL('../src/components/food/MealComposer.tsx', import.meta.url), 'utf8')
   assert.match(source, /const quickAddFood = async \(food: FoodRecord\)/)
   assert.match(source, /const draft = selectionDraftForFood\(food\)/)
-  assert.match(source, /commitFoodSelection\(current, \{ \.\.\.draft, food: trackableFood \}\)/)
+  assert.match(source, /commitFoodSelection\(current, \{ \.\.\.draft, food: trackableFood \}/)
   assert.match(source, /onClick=\{\(\) => void selectFood\(food\)\}/)
   assert.match(source, /onClick=\{\(\) => void quickAddFood\(food\)\}/)
   assert.match(source, /hasSavedAmount \? 'Last used' : 'Suggested portion'/)

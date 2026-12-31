@@ -29,6 +29,7 @@ import {
 } from '../../lib/food'
 import { completeOwnFood, correctOwnFood, newOwnFood, type OwnFoodDraft } from '../../lib/ownFood'
 import { useFoodStore } from '../../store/FoodStore'
+import { mealOnPlate } from './mealOnPlate'
 import { MealStartLine } from './MealStartLine'
 import { OwnFoodSheet } from './OwnFoodSheet'
 import { DecimalInput } from '../DecimalInput'
@@ -339,6 +340,8 @@ export function MealComposer({
     entryIds: initialItems.map(item => item.id),
   } : undefined)
   const fromPlan = useMealFromPlan(mealDate, mealKind)
+  /** The meal of the plan that was put on the plate with one tap. */
+  const [opened, setOpened] = useState<typeof fromPlan>(null)
   const usualChoices = useMemo(() => {
     const foods = new Map(store.foods.map((food) => [food.id, food]))
     const { before, after } = aroundThePlan(Object.keys(plan?.days ?? {}).sort()[0] ?? '9999', {
@@ -743,14 +746,14 @@ export function MealComposer({
     await addAtOnce(draft)
   }
 
-  const addAtOnce = async (draft: Pick<FoodSelectionDraft, 'food' | 'quantity' | 'unit'>) => {
+  const addAtOnce = async (draft: Pick<FoodSelectionDraft, 'food' | 'quantity' | 'unit'>, id?: string) => {
     const { food } = draft
     if (quickAddingFoodId === food.id || quickAddedFoodId === food.id) return
     setQuickAddingFoodId(food.id)
     setMessage(null)
     try {
       const trackableFood = await materializeFood(food)
-      setItems((current) => commitFoodSelection(current, { ...draft, food: trackableFood }))
+      setItems((current) => commitFoodSelection(current, { ...draft, food: trackableFood }, current.some((item) => item.id === id) ? undefined : id))
       if (quickAddedTimer.current != null) window.clearTimeout(quickAddedTimer.current)
       setQuickAddedFoodId(food.id)
       setQuickAddedLabel(`${t('Added')} · ${displayFoodName(food, language)} · ${describeSelectionAmount(draft)}`)
@@ -974,7 +977,7 @@ export function MealComposer({
       return
     }
     setSaving(true)
-    const takeBox = !replaceMealId && !planning && fromPlan?.takeBox && fromPlan.items.every(({ food }) => items.some((item) => item.food.id === food.id)) ? fromPlan.takeBox() : null
+    const takeBox = replaceMealId || planning ? undefined : mealOnPlate(items, opened, fromPlan)?.takeBox?.()
     try {
       const sourcePresetId = appliedPresetIds.length === 1 ? appliedPresetIds[0] : null
       const assignedBlock = mealIdentity ?? mealBlockId ?? (sourcePresetId ? mealBlockSettings.preset_assignments[sourcePresetId] : null)
@@ -1012,7 +1015,7 @@ export function MealComposer({
           <p className="text-xs font-bold text-amber-800">{fromPlan.from ?? t('From your plan')}</p>
           <p className="mt-0.5 text-[15px] leading-snug font-bold text-ink">{fromPlan.name}</p>
         </div>
-        <button type="button" onClick={() => { for (const item of fromPlan.items) void addAtOnce(item); nameAfter(fromPlan.name) }} disabled={fromPlan.items.every(({ food }) => items.some((item) => item.food.id === food.id))} className="min-h-11 shrink-0 rounded-full border border-amber-400/45 bg-white px-4 text-sm font-bold text-amber-800 disabled:opacity-50">{t('Add all')}</button>
+        <button type="button" onClick={() => { for (const item of fromPlan.items) void addAtOnce(item, item.id); setOpened(fromPlan); nameAfter(fromPlan.name) }} disabled={fromPlan.items.every(({ food }) => items.some((item) => item.food.id === food.id))} className="min-h-11 shrink-0 rounded-full border border-amber-400/45 bg-white px-4 text-sm font-bold text-amber-800 disabled:opacity-50">{t('Add all')}</button>
       </div>
       {fromPlan.items.map((item) => {
         const line = `${item.quantity} g ${displayFoodName(item.food, language)}`
@@ -1041,7 +1044,7 @@ export function MealComposer({
           {!replaceMealId && items.length === 0 && (
             <>
               {usualChoices.before.map(usualRow)}
-              {fromPlan && <UsualMealRow items={fromPlan.items} dish={fromPlan.name} reason={fromPlan.from ?? t('From your plan')} onPick={() => startWith(fromPlan.items, fromPlan.name)} />}
+              {fromPlan && <UsualMealRow items={fromPlan.items} dish={fromPlan.name} reason={fromPlan.from ?? t('From your plan')} onPick={() => { startWith(fromPlan.items, fromPlan.name); setOpened(fromPlan) }} />}
               {usualChoices.after.map(usualRow)}
               {usualChoices.yesterday.length > 0 && (
                 <UsualMealRow items={usualChoices.yesterday} reason={t('Same as yesterday')} onPick={() => startWith(usualChoices.yesterday)} />

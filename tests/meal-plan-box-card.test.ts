@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
+import { mealOnPlate } from '../src/components/food/mealOnPlate.ts'
 import { eveningSays } from '../src/components/plan/eveningSays.ts'
 import { leftOver, potGone, runsOut } from '../src/components/plan/prepSay.ts'
 import { boxCards, boxEaten, boxOf } from '../src/components/plan/prepView.ts'
@@ -15,7 +16,7 @@ import { totals } from '../src/lib/cookbook/plate.ts'
 import { forTonight } from '../src/lib/cookbook/serving.ts'
 import { setTable } from '../src/lib/cookbook/table.ts'
 import type { Cookbook, MealPlan } from '../src/lib/cookbook/types.ts'
-import type { LoggedMeal } from '../src/lib/food.ts'
+import type { ComposerFoodItem, LoggedMeal } from '../src/lib/food.ts'
 import { mealBlockIdempotencyKey } from '../src/lib/mealBlocks.ts'
 import { dayOf, mealsOf, newPlan } from '../tools/cookbook/people.mjs'
 
@@ -211,4 +212,19 @@ test('a pot that left the plan says what it holds: the allergen, or the foods th
   const says = potGone(meat, now({ diet: 'pescatarian' }), book, names, 'en')!
   assert.ok(says.startsWith('The pot for Sunday is gone. It holds ') && beef.length > 0 && beef.every((food) => says.toLowerCase().includes(food)), says)
   for (const language of ['ro', 'th'] as const) assert.ok(potGone(meat, now({ leaveOut: ['milk'] }), book, read(`names/${language}`), language)!.includes(language === 'ro' ? 'duminică' : 'วันอาทิตย์'))
+})
+
+test('a box put on the plate stays that box while anything of it is there, and food by food it takes all of it', () => {
+  const item = (id: string, food: string) => ({ id, food: { id: food } }) as ComposerFoodItem
+  const box = { items: [item('1', 'chili'), item('2', 'rice')] }, [chili, rice] = box.items, pizza = item('9', 'pizza')
+  assert.equal(mealOnPlate([chili, rice], box, box), box)
+  assert.equal(mealOnPlate([rice, pizza], box, box), box, 'the chili was given away')
+  assert.equal(mealOnPlate([pizza], box, box), null)
+  assert.equal(mealOnPlate([], box, box), null)
+  assert.equal(mealOnPlate([item('7', 'rice'), pizza], null, box), null, 'rice alone is no box')
+  assert.equal(mealOnPlate([item('7', 'rice'), item('8', 'chili'), pizza], null, box), box)
+  assert.equal(mealOnPlate([item('7', 'rice'), pizza], box, box), null, 'the box was put back, and this rice is another one')
+  const later = { items: [item('3', 'chili'), item('4', 'rice')] }
+  assert.equal(mealOnPlate([chili], box, later), box, 'the box of the tap, also when the plan has moved on')
+  assert.equal(mealOnPlate([chili], null, null), null)
 })
