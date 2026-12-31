@@ -48,6 +48,8 @@
 	</array>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSAlarmKitUsageDescription</key>
+	<string>FITR MAX calls you when the food in the pan or the oven needs you, also on silent.</string>
 	<key>NSCameraUsageDescription</key>
 	<string>FITR MAX uses the camera to scan food barcodes and capture private visual-progress photos.</string>
 	<key>NSHealthShareUsageDescription</key>
