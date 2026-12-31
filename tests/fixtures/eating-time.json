@@ -24,41 +24,74 @@
     { "typed": [[10, 1]], "pace": 0.75 }
   ],
   "drinks": [
-    { "foods": [["per_100ml", 3]], "drink": true },
-    { "foods": [["per_100ml", 3], ["per_100g", 80]], "drink": true },
-    { "foods": [["per_100ml", 3], ["per_100g", 13]], "drink": false },
-    { "foods": [["per_100g", null]], "drink": false },
-    { "foods": [], "drink": false }
+    { "why": "milk", "drink": true,
+      "foods": [{ "name": "Milk", "basis": "per_100ml", "protein": 3.4, "carbs": 4.9, "sugar": 4.9, "salt": 0.1 }] },
+    { "why": "a protein drink from a bottle", "drink": true,
+      "foods": [{ "name": "High protein shake", "basis": "per_100ml", "protein": 6.1, "carbs": 3.2, "sugar": 0, "salt": 0.2 }] },
+    { "why": "a powder stirred into milk", "drink": true,
+      "foods": [{ "name": "Milk", "basis": "per_100ml", "protein": 3.4, "carbs": 4.9, "sugar": 4.9, "salt": 0.1 },
+                { "name": "Whey", "basis": "per_100g", "protein": 80, "carbs": 5, "sugar": 5, "salt": 0.5 }] },
+    { "why": "milk with oats", "drink": false,
+      "foods": [{ "name": "Milk", "basis": "per_100ml", "protein": 3.4, "carbs": 4.9, "sugar": 4.9, "salt": 0.1 },
+                { "name": "Oats", "basis": "per_100g", "protein": 13, "carbs": 59, "sugar": 1, "salt": 0 }] },
+    { "why": "soup sold by the millilitre", "drink": false,
+      "foods": [{ "name": "Velouté de 8 légumes", "basis": "per_100ml", "protein": 0.6, "carbs": 4.6, "sugar": 1.9, "salt": 0.64 }] },
+    { "why": "an own soup, only the four main values typed", "drink": false,
+      "foods": [{ "name": "Pumpkin", "basis": "per_100ml", "protein": 1.7, "carbs": 7, "sugar": null, "salt": null }] },
+    { "why": "porridge sold by the millilitre", "drink": false,
+      "foods": [{ "name": "Porridge", "basis": "per_100ml", "protein": 3.5, "carbs": 13, "sugar": 5, "salt": 0.1 }] },
+    { "why": "yoghurt sold by the millilitre", "drink": false,
+      "foods": [{ "name": "Naturjoghurt", "basis": "per_100ml", "protein": 4, "carbs": 5, "sugar": 5, "salt": 0.1 }] },
+    { "why": "nothing known", "drink": false,
+      "foods": [{ "name": "", "basis": "per_100g", "protein": 0, "carbs": 0, "sugar": null, "salt": null }] },
+    { "why": "no food", "drink": false, "foods": [] }
   ],
   "recovery": [
     { "why": "an average eater", "kind": "dinner", "kcal": 900, "finishedAfter": 150, "typed": {}, "gap": 125, "score": 99 },
     { "why": "a slow eater, learned yesterday", "kind": "dinner", "kcal": 900, "finishedAfter": 150,
-      "typed": { "00000000-0000-4000-8000-000000000001": { "at": "2026-07-24T20:10:00", "base": 25, "minutes": 50 } }, "gap": 112, "score": 100 },
+      "typed": { "00000000-0000-4000-8000-000000000001": { "at": "2026-07-24T20:10:00Z", "since": "2026-07-24T20:10:00", "base": 25, "minutes": 50 } }, "gap": 112, "score": 100 },
     { "why": "what is learned the day after leaves this day as it was", "kind": "dinner", "kcal": 900, "finishedAfter": 150,
-      "typed": { "00000000-0000-4000-8000-000000000001": { "at": "2026-07-26T20:10:00", "base": 25, "minutes": 50 } }, "gap": 125, "score": 99 },
+      "typed": { "00000000-0000-4000-8000-000000000001": { "at": "2026-07-26T20:10:00Z", "since": "2026-07-26T20:10:00", "base": 25, "minutes": 50 } }, "gap": 125, "score": 99 },
+    { "why": "learned before this day and corrected after it: this day counts with the corrected pace", "kind": "dinner", "kcal": 900, "finishedAfter": 175,
+      "typed": { "00000000-0000-4000-8000-000000000001": { "at": "2026-07-29T18:10:00Z", "since": "2026-07-23T20:10:00", "base": 25, "minutes": 45 } }, "gap": 140, "score": 95 },
     { "why": "the start of this very meal was typed, whenever that was", "kind": "dinner", "kcal": 900, "finishedAfter": 150,
-      "typed": { "00000000-0000-4000-8000-0000000000ff": { "at": "2026-07-28T09:00:00", "base": 25, "minutes": 30 } }, "gap": 120, "score": 100 },
+      "typed": { "00000000-0000-4000-8000-0000000000ff": { "at": "2026-07-28T09:00:00Z", "since": "2026-07-28T09:00:00", "base": 25, "minutes": 30 } }, "gap": 120, "score": 100 },
     { "why": "a start that was taken back", "kind": "dinner", "kcal": 900, "finishedAfter": 150,
-      "typed": { "00000000-0000-4000-8000-0000000000ff": { "at": "2026-07-25T21:00:00", "base": 0, "minutes": 0 } }, "gap": 125, "score": 99 },
+      "typed": { "00000000-0000-4000-8000-0000000000ff": { "at": "2026-07-25T21:00:00Z", "since": "2026-07-25T21:00:00", "base": 0, "minutes": 0 } }, "gap": 125, "score": 99 },
     { "why": "food that was on the table when the workout ended", "kind": "lunch", "kcal": 500, "finishedAfter": 10, "typed": {}, "gap": 0, "score": 100 }
   ],
+  "corrected": {
+    "about": "The first of six starts is typed again: it keeps its place, and the sentence names what the next such meal is given.",
+    "typed": {
+      "00000000-0000-4000-8000-0000000000ff": { "at": "2026-07-18T12:00:00Z", "since": "2026-07-18T14:00:00", "base": 13.3, "minutes": 13 },
+      "00000000-0000-4000-8000-000000000002": { "at": "2026-07-19T12:00:00Z", "since": "2026-07-19T14:00:00", "base": 13.3, "minutes": 13 },
+      "00000000-0000-4000-8000-000000000003": { "at": "2026-07-20T12:00:00Z", "since": "2026-07-20T14:00:00", "base": 13.3, "minutes": 13 },
+      "00000000-0000-4000-8000-000000000004": { "at": "2026-07-21T12:00:00Z", "since": "2026-07-21T14:00:00", "base": 13.3, "minutes": 13 },
+      "00000000-0000-4000-8000-000000000005": { "at": "2026-07-22T12:00:00Z", "since": "2026-07-22T14:00:00", "base": 13.3, "minutes": 13 },
+      "00000000-0000-4000-8000-000000000006": { "at": "2026-07-23T12:00:00Z", "since": "2026-07-23T14:00:00", "base": 13.3, "minutes": 13 }
+    },
+    "kind": "lunch", "kcal": 500, "minutes": 40, "next": 16
+  },
   "joined": {
     "one": {
-      "00000000-0000-4000-8000-00000000000a": { "at": "2026-07-20T12:00:00", "base": 10, "minutes": 20 },
-      "00000000-0000-4000-8000-00000000000b": { "at": "2026-07-21T12:00:00", "base": 10, "minutes": 12 },
-      "00000000-0000-4000-8000-00000000000c": { "at": "2026-07-22T12:00:00", "base": 0, "minutes": 0 },
-      "00000000-0000-4000-8000-00000000000e": { "at": "2026-07-22T12:00:00", "base": 10, "minutes": 900 }
+      "00000000-0000-4000-8000-00000000000a": { "at": "2026-07-20T12:00:00Z", "since": "2026-07-20T12:00:00", "base": 10, "minutes": 20 },
+      "00000000-0000-4000-8000-00000000000b": { "at": "2026-07-21T12:00:00Z", "since": "2026-07-21T12:00:00", "base": 10, "minutes": 12 },
+      "00000000-0000-4000-8000-00000000000c": { "at": "2026-07-22T12:00:00Z", "since": "2026-07-22T12:00:00", "base": 0, "minutes": 0 },
+      "00000000-0000-4000-8000-00000000000f": { "at": "2026-07-22T13:00:00Z", "since": "2026-07-22T13:00:00", "base": 10, "minutes": 27 },
+      "00000000-0000-4000-8000-00000000000e": { "at": "2026-07-22T12:00:00Z", "since": "2026-07-22T12:00:00", "base": 10, "minutes": 900 }
     },
     "other": {
-      "00000000-0000-4000-8000-00000000000b": { "at": "2026-07-21T12:05:00", "base": 10, "minutes": 25 },
-      "00000000-0000-4000-8000-00000000000c": { "at": "2026-07-22T11:00:00", "base": 10, "minutes": 15 },
-      "00000000-0000-4000-8000-00000000000d": { "at": "2026-07-19T12:00:00", "base": 10, "minutes": 30 }
+      "00000000-0000-4000-8000-00000000000b": { "at": "2026-07-21T12:05:00Z", "since": "2026-07-21T12:05:00", "base": 10, "minutes": 25 },
+      "00000000-0000-4000-8000-00000000000c": { "at": "2026-07-22T11:00:00Z", "since": "2026-07-22T11:00:00", "base": 10, "minutes": 15 },
+      "00000000-0000-4000-8000-00000000000d": { "at": "2026-07-19T12:00:00Z", "since": "2026-07-19T12:00:00", "base": 10, "minutes": 30 },
+      "00000000-0000-4000-8000-00000000000f": { "at": "2026-07-22T13:00:00Z", "since": "2026-07-22T13:00:00", "base": 0, "minutes": 0 }
     },
     "both": {
-      "00000000-0000-4000-8000-00000000000a": { "at": "2026-07-20T12:00:00", "base": 10, "minutes": 20 },
-      "00000000-0000-4000-8000-00000000000b": { "at": "2026-07-21T12:05:00", "base": 10, "minutes": 25 },
-      "00000000-0000-4000-8000-00000000000c": { "at": "2026-07-22T12:00:00", "base": 0, "minutes": 0 },
-      "00000000-0000-4000-8000-00000000000d": { "at": "2026-07-19T12:00:00", "base": 10, "minutes": 30 }
+      "00000000-0000-4000-8000-00000000000a": { "at": "2026-07-20T12:00:00Z", "since": "2026-07-20T12:00:00", "base": 10, "minutes": 20 },
+      "00000000-0000-4000-8000-00000000000b": { "at": "2026-07-21T12:05:00Z", "since": "2026-07-21T12:05:00", "base": 10, "minutes": 25 },
+      "00000000-0000-4000-8000-00000000000c": { "at": "2026-07-22T12:00:00Z", "since": "2026-07-22T12:00:00", "base": 0, "minutes": 0 },
+      "00000000-0000-4000-8000-00000000000d": { "at": "2026-07-19T12:00:00Z", "since": "2026-07-19T12:00:00", "base": 10, "minutes": 30 },
+      "00000000-0000-4000-8000-00000000000f": { "at": "2026-07-22T13:00:00Z", "since": "2026-07-22T13:00:00", "base": 0, "minutes": 0 }
     },
     "pace": 2
   }

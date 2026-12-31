@@ -6199,7 +6199,7 @@ final class AppSession {
             var draft = MealComposerDraft(
                 id: newMealID,
                 localDate: destinationKey,
-                mealSlot: sourceMeal.mealSlot,
+                mealSlot: MealBlocks.kind(for: sourceMeal),
                 displayName: sourceMeal.displayName,
                 finishedAt: copiedClock(from: sourceMeal.loggedAt, onto: destinationDate),
                 sourcePresetID: sourceMeal.sourcePresetID,
@@ -6314,7 +6314,7 @@ final class AppSession {
         let draft = MealComposerDraft(
             id: meal.id,
             localDate: meal.localDate,
-            mealSlot: meal.mealSlot,
+            mealSlot: MealBlocks.kind(for: meal),
             displayName: meal.displayName,
             finishedAt: date,
             sourcePresetID: meal.sourcePresetID,
@@ -6358,16 +6358,24 @@ final class AppSession {
         UISelectionFeedbackGenerator().selectionChanged()
     }
 
-    /// Keeps the start a person typed for a saved meal. A start the app works out is never stored.
-    func keepEatingTime(of mealID: UUID, minutes: Int?, operation: AccountOperationLease) async throws {
+    /// Keeps the start a person typed for a saved meal. No minutes: it no longer fits, or the meal is deleted.
+    /// A start the app works out is never stored.
+    func keepEatingTime(of meal: LoggedMeal, minutes: Int?, operation: AccountOperationLease) async throws {
         try requireCurrentAccountOperation(operation)
-        guard let settings = data.settings,
-              let meal = data.loggedMeals.first(where: { $0.id == mealID && $0.userID == operation.ownerID }) else { return }
-        let times = EatingTime.readEatingTimes(settings.addons[EatingTime.key])
-        let now = Date.now.formatted(Date.ISO8601FormatStyle(timeZone: data.accountTimeZone)
+        guard let settings = data.settings, settings.userID == operation.ownerID, meal.userID == operation.ownerID else { return }
+        let times = EatingTime.readEatingTimes(settings.addons[EatingTime.key]), now = Date.now
+        let clock = now.formatted(Date.ISO8601FormatStyle(timeZone: data.accountTimeZone)
             .year().month().day().dateTimeSeparator(.standard).time(includingFractionalSeconds: false))
-        let next = EatingTime.savingEatingTime(times, meal: meal, entries: data.loggedFoodEntries, at: now, minutes: minutes)
+        let next = EatingTime.savingEatingTime(
+            times, meal: meal, entries: data.loggedFoodEntries, at: now.ISO8601Format(), since: clock, minutes: minutes
+        )
         guard next != times else { return }
+        guard serverSettings.allowsSave(for: operation.ownerID) else {
+            // This row may be older than the server's. The next load joins the starts onto the server's row and sends that.
+            data.settings?.addons[EatingTime.key] = EatingTime.stored(next)
+            try await saveLocalSnapshot(operation: operation)
+            return
+        }
         try await updateSettings({ $0.addons[EatingTime.key] = EatingTime.stored(next) }, operation: operation)
     }
 
@@ -7037,6 +7045,7 @@ final class AppSession {
         await putBoxBack(after: meal)
         // The block is open again, and so is its reminder.
         try refreshNudges(operation: operation)
+        try await keepEatingTime(of: meal, minutes: nil, operation: operation)
     }
 
     func saveProgressPhoto(

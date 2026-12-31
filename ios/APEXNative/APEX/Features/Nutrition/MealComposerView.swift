@@ -617,24 +617,28 @@ struct MealComposerView: View {
 
     private var eaten: EatingTime.Meal {
         EatingTime.Meal(kind: draft.mealSlot, kcal: draft.totals.kcal,
-                        drink: EatingTime.isDrink(draft.items.map { ($0.nutritionBasis, $0.protein100) }))
+                        drink: EatingTime.isDrink(draft.items.map {
+                            .init(name: $0.name, basis: $0.nutritionBasis, protein: $0.protein100,
+                                  carbs: $0.carbs100, sugar: $0.sugar100, salt: $0.salt100)
+                        }))
     }
 
     private var eatingTimes: EatingTime.Times { EatingTime.readEatingTimes(session.data.settings?.addons[EatingTime.key]) }
 
     /// The start typed when this meal was saved before.
-    private var savedStart: Date? {
+    private func savedStart(_ times: EatingTime.Times) -> Date? {
         guard let meal = request.existingMeal, let finished = Self.parseTimestamp(meal.loggedAt),
-              let minutes = eatingTimes[meal.id.uuidString.lowercased()]?.minutes, minutes > 0 else { return nil }
+              let minutes = times[meal.id.uuidString.lowercased()]?.minutes, minutes > 0 else { return nil }
         return finished.addingTimeInterval(Double(minutes) * -60)
     }
 
     /// Beside "Meal finished at": about when the meal started. A tap corrects it, and one sentence says what that taught.
     private var mealStart: some View {
-        let started = draft.startedAt ?? savedStart
+        let times = eatingTimes, id = draft.id.uuidString.lowercased()
+        let started = draft.startedAt ?? savedStart(times)
         let minutes = started.flatMap { EatingTime.minutesEating(from: $0, to: draft.finishedAt) }
         let label = language.text(minutes == nil ? "You started about" : "You started at")
-        let guess = EatingTime.eatingMinutes(eaten, pace: EatingTime.paceOn(eatingTimes, day: draft.localDate))
+        let guess = EatingTime.eatingMinutes(eaten, pace: EatingTime.paceOn(times, day: draft.localDate))
         return VStack(alignment: .leading, spacing: 4) {
             StackingRow(alignment: .center, spacing: 8, from: .xxxLarge) {
                 Text(label)
@@ -649,10 +653,9 @@ struct MealComposerView: View {
                     .labelsHidden()
                     .accessibilityIdentifier("meal-started-at")
             }
-            if draft.startedAt != nil {
+            if started != nil, minutes == nil || minutes != times[id]?.minutes {
                 Text(minutes.map {
-                    let others = eatingTimes.filter { $0.key != draft.id.uuidString.lowercased() }
-                    let next = EatingTime.nextMinutes(others, meal: eaten, minutes: $0)
+                    let next = EatingTime.nextMinutes(times, id: id, meal: eaten, minutes: $0)
                     return language.format("Next time the app counts on about %@ for a meal like this.", language.format("%d min", next).unbroken)
                 } ?? language.text("This start does not fit the finish time."))
                     .font(APEXFont.body(12, weight: .medium))
@@ -1360,9 +1363,10 @@ struct MealComposerView: View {
                 if let boxed = boxed ?? request.box.map({ ($0, Set(request.startingItems.map(\.id))) }), draft.items.contains(where: { boxed.items.contains($0.id) }) {
                     await session.takeBox(boxed.ref, on: draft.localDate, as: draft.mealSlot)
                 }
-                if let started = draft.startedAt ?? savedStart {
+                if let started = draft.startedAt ?? savedStart(eatingTimes),
+                   let meal = session.data.loggedMeals.first(where: { $0.id == draft.id }) {
                     try await session.keepEatingTime(
-                        of: draft.id, minutes: EatingTime.minutesEating(from: started, to: draft.finishedAt), operation: operation
+                        of: meal, minutes: EatingTime.minutesEating(from: started, to: draft.finishedAt), operation: operation
                     )
                 }
             }

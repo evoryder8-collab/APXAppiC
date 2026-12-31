@@ -306,7 +306,7 @@ describe('the website for a stranger', () => {
     await about.fill('07:50')
     await meal.getByText('This start does not fit the finish time.').waitFor()
     await about.fill('07:25')
-    await meal.getByText(`Next time the app counts on about ${nextMinutes({}, eggs, 20)} min for a meal like this.`).waitFor()
+    await meal.getByText(`Next time the app counts on about ${nextMinutes({}, '', eggs, 20)} min for a meal like this.`).waitFor()
     assert.equal(await meal.getByLabel('You started at').inputValue(), '07:25')
     await meal.getByRole('button', { name: /^Save meal/ }).click()
     const kept = () => Object.values((backend.rows('settings')[0].addons as { eating_times?: EatingTimes }).eating_times ?? {})

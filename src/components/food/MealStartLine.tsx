@@ -8,7 +8,7 @@ export function MealStartLine({ meal, finished, started, saved, mealId, times, d
 }) {
   const minutes = started === null ? null : minutesEating(started, finished)
   const label = t(minutes ? 'You started at' : 'You started about')
-  const { [mealId ?? '']: _own, ...others } = times
+  const id = mealId ?? ''
   return (
     <div className="mt-2 text-xs font-semibold text-ink-soft">
       <label className="flex min-h-11 flex-wrap items-center gap-x-2">
@@ -24,7 +24,7 @@ export function MealStartLine({ meal, finished, started, saved, mealId, times, d
       </label>
       <p role="status">
         {started && (minutes
-          ? started !== saved && t('Next time the app counts on about {minutes} min for a meal like this.').replace('{minutes} ', `${nextMinutes(others, meal, minutes)}\u00a0`)
+          ? minutes !== times[id]?.minutes && t('Next time the app counts on about {minutes} min for a meal like this.').replace('{minutes} ', `${nextMinutes(times, id, meal, minutes)}\u00a0`)
           : t('This start does not fit the finish time.'))}
       </p>
     </div>
