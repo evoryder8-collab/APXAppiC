@@ -83,10 +83,10 @@ test('boiled potatoes, boiled pasta and boiled eggs are not frozen', () => {
     list.includes('egg') && (['poach', 'fry_egg'].includes(action) || action === 'boil' && list.length === 1))), [])
 })
 
-test('every kitchen has at least eight dinners for the big pot', () => {
+test('every kitchen has at least eight dinners and two breakfasts for the big pot', () => {
   const few = [...new Set(dishes.map((dish) => dish.kitchen))].flatMap((kitchen) => {
-    const mains = listed.filter((dish) => dish.kitchen === kitchen && dish.meal !== 'breakfast')
-    return mains.length < 8 ? [`${kitchen} ${mains.length}`] : []
+    const own = listed.filter((dish) => dish.kitchen === kitchen), breakfasts = own.filter((dish) => dish.meal === 'breakfast').length
+    return own.length - breakfasts < 8 || breakfasts < 2 ? [`${kitchen} ${own.length - breakfasts} ${breakfasts}`] : []
   })
   assert.deepEqual(few, [])
 })
