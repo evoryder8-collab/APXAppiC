@@ -1,7 +1,9 @@
 import { alternatives, recommend } from '../../lib/cookbook/day.ts'
+import { mayEat } from '../../lib/cookbook/eater.ts'
 import type { PlanFacts } from '../../lib/cookbook/goal.ts'
 import { inOrder } from '../../lib/cookbook/numbers.ts'
 import { asMeal, ate, cooked, forBoxes, keeps, next, notFor, PREP_MEALS, prepDays, state, stopsAt, type BoxAt, type BoxRef, type PrepMeal } from '../../lib/cookbook/prep.ts'
+import type { Table } from '../../lib/cookbook/table.ts'
 import type { Batch, Box, Cookbook, CookbookDish, MealPlan, PlannedDish, PlanMeal } from '../../lib/cookbook/types.ts'
 
 /** What the screens of meal prep ask the rules in prep.ts, put together for one look at a page. */
@@ -16,14 +18,14 @@ export const ME = 'me'
 export const prepMeals = ({ meals }: PlanFacts): PrepMeal[] => PREP_MEALS.filter((meal) => meals.some((each) => each.meal === meal))
 
 export type Reach = {
-  /** 0 when the dish is nothing for boxes. */
+  /** 0 when the dish is nothing for boxes, or holds something the person leaves out. */
   most: number
   /** What ends it before 7: a key of keeping.json with its food, or the meat a week may have. */
   why?: string; food?: string
 }
 /** How many of these meals one pot of this dish is good for. */
-export function reach(dish: CookbookDish, meal: PrepMeal, plan: MealPlan, facts: PlanFacts, book: Cookbook): Reach {
-  if (!forBoxes(meal, FEWEST, plan, facts, { ...book, dishes: [dish] }).dishes.length) return { most: 0 }
+export function reach(dish: CookbookDish, meal: PrepMeal, { plan, facts, book, hidden }: Table): Reach {
+  if (!mayEat(dish, plan.answers, hidden, book) || !forBoxes(meal, FEWEST, plan, facts, { ...book, dishes: [dish] }).dishes.length) return { most: 0 }
   const { count, why } = stopsAt(dish, meal, plan, facts, book), { by } = keeps(dish, book)
   return { most: count, ...(why && { why }), ...(why && why === by?.why && by.food && { food: by.food }) }
 }

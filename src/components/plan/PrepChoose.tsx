@@ -43,9 +43,9 @@ export function PrepChoose({ desk, plan, cooking }: { desk: PlanDesk; plan: Meal
 
   const table = useMemo(() => setTable(plan, facts, book), [plan, facts, book])
   const reaches = useCallback((id: string | null, to: PrepMeal) => {
-    const dish = id ? table.dish(id) : undefined, how = dish && reach(dish, to, plan, facts, book)
+    const dish = id ? table.dish(id) : undefined, how = dish && reach(dish, to, table)
     return dish && how?.most ? { dish, reach: how } : null
-  }, [table, plan, facts, book])
+  }, [table])
   const chosen = useMemo(() => reaches(picked, meal), [reaches, picked, meal])
   const [found, setFound] = useState<Awaited<ReturnType<typeof potDishes>> | null>(null)
   useEffect(() => {

@@ -38,7 +38,7 @@ export async function startPot(desk: PlanDesk, made: Pot, meal: PrepMeal, day: s
 
 /** "Same again": the last pot once more, on the shopping list with one tap. When the dish no longer fits, the page to choose opens. */
 export async function sameAgain(desk: PlanDesk, plan: MealPlan, { batch, meal, cook }: RunsLow): Promise<string> {
-  const { book } = desk.kit!, { facts } = desk.known!, dish = setTable(plan, facts, book).dish(batch.dish), size = mineOf(batch).length
-  const tables = dish && reach(dish, meal, plan, facts, book).most >= size ? await loadCooking().catch(() => null) : null
+  const { book } = desk.kit!, { facts } = desk.known!, table = setTable(plan, facts, book), dish = table.dish(batch.dish), size = mineOf(batch).length
+  const tables = dish && reach(dish, meal, table).most >= size ? await loadCooking().catch(() => null) : null
   return tables ? startPot(desk, pot(dish!, meal, size, { plan, facts, book }, tables.cooking), meal, cook, size) : prepPage({ again: batch.id })
 }
