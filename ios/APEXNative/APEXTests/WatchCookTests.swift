@@ -251,15 +251,10 @@ final class WatchCookTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(after.run.openCalls(page).first { $0.call == call.call }).at / 1000, Int(try XCTUnwrap(wrist.calls.first { $0.call == call.call }).at.timeIntervalSince1970), accuracy: 1)
         await session.handleWatchCookAnswer(carried)
         XCTAssertEqual(stove.cooking, after, "the same answer once more")
-        // As after a tap that was taken back: the same call is open again.
-        stove.open(nil)
-        writer.finish()
-        writer.start(card, of: meal(dish), now: began)
-        await writer.settled()
-        stove.open(owner)
-        await stove.settled()
+        // Taken back on the iPhone: the same call is open again.
+        stove.takeBack()
         let again = try XCTUnwrap(stove.cooking)
-        XCTAssertEqual(again.run.openCalls(page).first { $0.call == call.call }.map { $0.at / 1000 }, Int(call.at.timeIntervalSince1970))
+        XCTAssertEqual(again.run, before?.run)
         await session.handleWatchCookAnswer(carried)
         XCTAssertEqual(stove.cooking, again, "its second copy may not undo that")
     }
