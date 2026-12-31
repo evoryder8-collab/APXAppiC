@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Link } from 'react-router-dom'
 import { goalOf, type PlanFacts } from '../../lib/cookbook/goal'
@@ -74,7 +74,8 @@ export function Plate({ kit, plan, facts, wants, day, meal, onAnswers, diary, pl
   const inDay = (dish: string) => added[dish] && diary?.isLogged(added[dish].id) ? added[dish] : undefined
 
   // The slider moves at once. The plan hears of it when the hand has rested, because every change of the plan is sent to the server.
-  useEffect(() => { setStop(answers.stop) }, [answers.stop])
+  // In the layout, because a plain effect runs after the page can be touched and would undo the first move.
+  useLayoutEffect(() => { setStop(answers.stop) }, [answers.stop])
   const rest = useLeaving((isClosing) => { if (stop !== answers.stop) onAnswers({ stop }, isClosing) })
   useEffect(() => {
     const timer = window.setTimeout(() => rest.current(), 1500)

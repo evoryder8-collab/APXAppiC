@@ -337,6 +337,24 @@ describe('the meal plan keeps what a person did', () => {
     await page.context().close()
   })
 
+  it('counts a slider that is moved the moment the plate appears', async () => {
+    const { backend, saved } = planBackend(week), page = await open(backend, '/meal-plan/shopping')
+    await page.getByRole('heading', { level: 1 }).waitFor()
+    // Right after the slider is drawn, before anything else of the page runs.
+    await page.evaluate(() => {
+      new MutationObserver((_, observer) => {
+        const slider = document.querySelector('.rail input')
+        if (!slider) return
+        observer.disconnect()
+        slider.dispatchEvent(new KeyboardEvent('keydown', { key: 'End', bubbles: true, cancelable: true }))
+      }).observe(document, { childList: true, subtree: true })
+      location.hash = '/meal-plan/plate'
+    })
+    await until(() => saved.some(({ answers }) => answers.stop === 3))
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
   it('keeps the place of the keyboard after "Log it" and after "Undo"', async () => {
     const { backend } = planBackend(week), page = await open(backend), focused = () => page.evaluate(() => document.activeElement!.textContent)
     await page.getByRole('button', { name: words.log, exact: true }).focus()
@@ -461,7 +479,7 @@ describe('the meal plan keeps what a person did', () => {
           const { small, meets, wide } = await page.evaluate((all) => {
             const boxes = [...document.querySelectorAll(all)].map((each) => { const { left, right, top, width, height } = each.getBoundingClientRect(); return { name: each.textContent, left, right, top, width, height } })
             return {
-              small: boxes.filter(({ width, height }) => width < 44 || height < 44).map(({ name, width }) => `${name} ${width}`),
+              small: boxes.filter(({ width, height }) => width < 43.99 || height < 43.99).map(({ name, width }) => `${name} ${width}`),
               meets: boxes.filter(({ left, top }, at) => at && boxes[at - 1].top === top && left < boxes[at - 1].right - .5).map(({ name }) => name),
               wide: document.documentElement.scrollWidth > innerWidth,
             }

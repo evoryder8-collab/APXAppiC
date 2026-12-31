@@ -397,8 +397,9 @@ describe('cooking along', () => {
         const wide = document.documentElement.scrollWidth > innerWidth, boxes = (what: string) => [...document.querySelectorAll<HTMLElement>(what)].map((each) => [each, each.getBoundingClientRect()] as const)
         return {
           wide,
-          small: boxes('.cook :is(button, a)').filter(([, { width, height }]) => width < 44 || height < 44).map(([each]) => each.outerHTML.slice(0, 120)),
-          low: boxes('.call-two button').filter(([, { height }]) => height < 56).length,
+          // WebKit says 43.999996 while a page glides in.
+          small: boxes('.cook :is(button, a)').filter(([, { width, height }]) => width < 43.99 || height < 43.99).map(([each]) => each.outerHTML.slice(0, 120)),
+          low: boxes('.call-two button').filter(([, { height }]) => height < 55.99).length,
           cut: boxes('.cook :is(button, h1, h2, p, li, b)').filter(([each]) => !each.closest('.cook-map') && each.scrollWidth > each.clientWidth + 1 && getComputedStyle(each).display !== 'inline').map(([each]) => each.outerHTML.slice(0, 120)),
           room: innerHeight - document.querySelector('.cook-bar')!.getBoundingClientRect().height,
         }
