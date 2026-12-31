@@ -279,6 +279,32 @@ final class MealPlanFlowTests: XCTestCase {
         XCTAssertEqual(MealPlanGuestQuestion.together([]).eatAlong.count, 1)
     }
 
+    func testThePotIsForEverybodyWhoEatsFromIt() throws {
+        let known = facts(), book = try book(), spot = MealPlanFlow.Spot(day: today, meal: "dinner")
+        let rice = MealPlan.Portion("rice_dry", 80), egg = MealPlan.Portion("egg", 55), yogurt = MealPlan.Portion("greek2", 100)
+        XCTAssertNotNil(book.foods["egg"]?.unitGrams)
+        var plan = MealPlan(madeFor: known.goal, seed: 1), dinner = MealPlan.Dish(dish: "a", foods: [rice, egg, yogurt], way: .tailored)
+        dinner.sides = ["greek2"]
+        plan.days = [today: ["dinner": dinner]]
+        func pot(_ plan: MealPlan) -> (dish: MealPlan.Dish, plates: Int) { MealPlanFlow.pot(plan, spot, dinner, known, book) }
+        XCTAssertEqual(pot(plan).dish, dinner)
+        XCTAssertEqual(pot(plan).plates, 1)
+
+        var later = dinner
+        later.from = today
+        plan.days[day(2)] = ["lunch": later]
+        XCTAssertEqual(pot(plan).plates, 2)
+        XCTAssertEqual(pot(plan).dish.foods, [.init("rice_dry", 160), .init("egg", 120), yogurt], "The yogurt next to it is not cooked")
+
+        plan.answers.guests = [.init(id: UUID(), name: "", sex: "male", kg: 85, goal: .maintain, level: .moderate)]
+        let table = pot(plan)
+        XCTAssertEqual(table.plates, 3)
+        XCTAssertGreaterThan(try XCTUnwrap(table.dish.foods.first).grams, 200)
+        let eggs = table.dish.foods[1].grams / (book.foods["egg"]?.unitGrams ?? 1)
+        XCTAssertEqual(eggs, eggs.rounded(), "Nobody boils half an egg")
+        XCTAssertEqual(MealPlanFlow.pot(plan, spot, .init(dish: "b", foods: [rice], way: .tailored), known, book).plates, 1, "Another dish than the planned one is for one")
+    }
+
     func testTheShopKnowsWhatWasReallyEaten() throws {
         let book = try book(), planned = [MealPlan.Portion("chickpeas_tin", 120), .init("pasta_dry", 80)]
         var plan = MealPlan(madeFor: facts().goal, seed: 1)
