@@ -286,6 +286,9 @@ final class PlateScreenTests: XCTestCase {
         }
         let water = Cookbook.Step(action: "add_water", foods: [], minutes: 240)
         XCTAssertTrue(say.step(water) { $0 }.hasSuffix("240\u{A0}ml"), "Water is an amount, not minutes")
+        let german = try self.say(.german)
+        XCTAssertEqual(german.step(.init(action: "fill", foods: ["Brot"])) { $0 }, "Brot: Füllung hineingeben")
+        XCTAssertEqual(german.step(.init(action: "season", foods: ["Brot"])) { $0 }, "Brot: damit würzen")
     }
 
     func testAnotherToolHasWordsForItsStepsAndNoNoteAboutTheOven() throws {

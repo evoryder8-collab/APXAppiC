@@ -17,7 +17,7 @@ final class CookStoveTests: XCTestCase {
         let now = Date.now, sign = sign([call(0, at: now + 300)])
         let rings = CookRing.plan(sign, after: [], now: now)
         XCTAssertEqual(rings.map(\.at), [now + 300, now + 360])
-        XCTAssertEqual(rings.map(\.words), ["Chicken: Turn it over", "Chicken: Turn the heat down first."])
+        XCTAssertEqual(rings.map(\.words), ["Chicken: Turn it over", "Chicken: Turn the heat down first"])
         XCTAssertEqual(CookRing.plan(sign, after: rings, now: now + 60), rings, "the same state makes the same rings")
         // The first one has rung, the second one is still to come, and after that it is quiet.
         XCTAssertEqual(CookRing.plan(sign, after: rings, now: now + 310), rings)
@@ -490,7 +490,7 @@ final class CookStoveTests: XCTestCase {
     /// iOS takes 4 KB and cuts at 160 points. No word of any call may be lost there, in any language, and no clock that runs.
     func testEveryCallFitsOnTheLockScreen() throws {
         let book = try XCTUnwrap(Cookbook.shared), now = Date.now, began = ContinuousClock.now
-        var bytes = 0, most = 0, rows: CGFloat = 0, words: CGFloat = 0, large: CGFloat = 0, seen: Set<String> = []
+        var bytes = 0, most = 0, rows: CGFloat = 0, words: CGFloat = 0, large: CGFloat = 0, alarm: CGFloat = 0, seen: Set<String> = []
         let tables = try AppLanguage.allCases.map { try XCTUnwrap(Cookbook.words($0)) }
         for dish in book.dishes {
             let pot = CookPageTests.pot(dish)
@@ -514,14 +514,18 @@ final class CookStoveTests: XCTestCase {
                         words = max(words, height(CallWords(call: call, isLate: isLate, title: .headline, look: .footnote), .large))
                         // What is left for the largest letters.
                         large = max(large, height(CallWords(call: call, isLate: isLate, title: .headline, look: nil), .xLarge))
+                        let ring = CookRing(call, owner: owner, isLate: isLate, at: now).words
+                        XCTAssertTrue(isLate ? call.late.contains(ring.replacing("\(call.food): ", with: "")) : ring.hasSuffix(call.title), ring)
+                        alarm = max(alarm, height(Text(ring).font(.system(size: 31, weight: .medium)).frame(width: 290), .large))
                     }
                 }
             }
         }
-        print("COOK LOCK SCREEN: \(bytes) bytes, at most \(most) at once, rows \(rows), words \(words) and \(large) points, \(seen.count) different, took \(ContinuousClock.now - began)")
+        print("COOK LOCK SCREEN: \(bytes) bytes, at most \(most) at once, rows \(rows), words \(words) and \(large) points, alarm \(alarm), \(seen.count) different, took \(ContinuousClock.now - began)")
         XCTAssertLessThan(bytes, 4_000)
         XCTAssertLessThanOrEqual(rows, 160 - 2 * CookLockFace.edge)
         XCTAssertLessThanOrEqual(max(words, large), CookLockFace.wordsHeight)
+        XCTAssertLessThan(alarm, 3 * UIFont.systemFont(ofSize: 31, weight: .medium).lineHeight - 1, "iOS shows two lines of an alarm")
         let due = CookLockFace(sign: sign([call(0, at: now)]), isStale: false)
         XCTAssertLessThanOrEqual(UIHostingController(rootView: due).sizeThatFits(in: CGSize(width: 353, height: 1_000)).height, 160)
     }

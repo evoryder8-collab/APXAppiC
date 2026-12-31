@@ -1,5 +1,5 @@
 import CryptoKit
-import Foundation
+import UIKit
 
 /// One ring for a call at the stove. An alarm and a notification know nothing but this.
 struct CookRing: Codable, Equatable, Sendable {
@@ -21,8 +21,22 @@ struct CookRing: Codable, Equatable, Sendable {
         id = hash.withUnsafeBytes { UUID(uuid: $0.loadUnaligned(as: uuid_t.self)) }
     }
 
-    /// For an alarm, which has only this one line.
-    var words: String { [call.food, isLate ? call.late : call.title].filter { !$0.isEmpty }.joined(separator: ": ") }
+    /// For an alarm. iOS cuts it after two lines, so what to do comes before what it is about, and of the late words the half that
+    /// saves the food is enough: "Off the heat first". The card on the lock screen has the rest.
+    var words: String {
+        let what = isLate ? String(call.late.split(separator: /[.,。]| แล้ว/).first ?? "") : call.title
+        let all = [call.food, what].filter { !$0.isEmpty }.joined(separator: ": ")
+        return Self.isWhole(all) ? all : what
+    }
+
+    /// Measured on iOS 26 on the narrowest iPhone.
+    private static func isWhole(_ words: String) -> Bool {
+        let font = UIFont.systemFont(ofSize: 31, weight: .medium)
+        let size = (words as NSString).boundingRect(
+            with: CGSize(width: 290, height: CGFloat.infinity), options: .usesLineFragmentOrigin, attributes: [.font: font], context: nil
+        )
+        return size.height < 3 * font.lineHeight - 1
+    }
 
     /// Whoever is called hears one bell at a time and has a moment to answer it.
     static let apart: TimeInterval = 20

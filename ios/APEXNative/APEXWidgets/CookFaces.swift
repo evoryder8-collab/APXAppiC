@@ -235,6 +235,8 @@ private struct TimeLeft: View {
         let left = call.at.timeIntervalSince(now)
         // A running number takes all the width there is. The still one beneath it says how much it needs.
         Text(left >= 3_600 ? "0:00:00" : left >= 600 ? "00:00" : "0:00")
+            // Beside long words the Dynamic Island gives less, and the last digit went to a second line.
+            .fixedSize()
             .hidden()
             .overlay(alignment: .trailing) {
                 Text(timerInterval: min(now, call.at)...call.at, countsDown: true).multilineTextAlignment(.trailing)
