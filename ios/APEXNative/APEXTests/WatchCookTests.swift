@@ -14,10 +14,10 @@ final class WatchCookTests: XCTestCase {
                       look: "Golden brown underneath?", late: "Turn it now", yes: "Turned", no: no, photo: photo, more: more)
     }
 
-    private func news(_ calls: [CookSign.Call]?, _ revision: Double = 0, owner: UUID? = nil) -> WatchCookNews {
+    private func news(_ calls: [CookSign.Call]?, _ revision: Double = 0, owner: UUID? = nil, heard: [UUID] = []) -> WatchCookNews {
         let owner = owner ?? self.owner
         return WatchCookNews(ownerID: owner, revision: Int((start + revision).timeIntervalSince1970 * 1000),
-                             sign: calls.map { CookSign(owner: owner, dish: "Chicken and rice", calls: $0) }, isRungByPhone: false)
+                             sign: calls.map { CookSign(owner: owner, dish: "Chicken and rice", calls: $0) }, isRungByPhone: false, heard: heard)
     }
 
     private func wrist(_ calls: [CookSign.Call]?) -> WatchCookState {
@@ -56,7 +56,7 @@ final class WatchCookTests: XCTestCase {
         let before = state
         XCTAssertFalse(state.accept(news(nil, -10)))
         XCTAssertFalse(state.accept(news(nil, 10, owner: UUID())))
-        XCTAssertFalse(state.accept(WatchCookNews(ownerID: owner, revision: .max, sign: CookSign(owner: UUID(), dish: "", calls: []), isRungByPhone: false)))
+        XCTAssertFalse(state.accept(WatchCookNews(ownerID: owner, revision: .max, sign: CookSign(owner: UUID(), dish: "", calls: []), isRungByPhone: false, heard: [])))
         XCTAssertEqual(state, before)
         XCTAssertTrue(state.accept(news(nil, 10)))
         XCTAssertNil(state.face(at: start + 11))
@@ -137,6 +137,33 @@ final class WatchCookTests: XCTestCase {
         XCTAssertTrue(state.accept(news(nil, 481)))
         XCTAssertEqual(state.pending, [])
         XCTAssertNil(state.face(at: start + 482))
+    }
+
+    func testATapThatWasTakenBackOnThePhoneReplacesWhatTheWatchShows() throws {
+        let pan = call(0, 0, at: 480), check = call(0, 1, from: 480, at: 840), pot = call(1, 0, at: 900)
+        var state = wrist([pan, check, pot])
+        let done = try XCTUnwrap(state.answer(pan.id, isDone: true, now: start + 485))
+        let later = try XCTUnwrap(state.answer(pot.id, isDone: false, now: start + 486))
+        // The phone took the first answer in and back again before the Watch heard of either, so its call stands there as before.
+        let held = news([pan, check, pot])
+        let back = WatchCookNews.next(after: held, ownerID: owner, sign: held.sign, isRungByPhone: false, heard: [done.id], now: start + 490)
+        XCTAssertGreaterThan(back.revision, held.revision)
+        XCTAssertTrue(state.accept(back))
+        XCTAssertEqual(state.pending, [later], "the answer it has not heard still counts")
+        XCTAssertEqual(state.face(at: start + 491), .call(pan, isLate: false))
+        // A clock that was started by mistake goes, and the one before it comes back.
+        XCTAssertTrue(state.accept(news([check], 495, heard: [done.id, later.id])))
+        XCTAssertEqual(state.face(at: start + 496), .clocks([check]))
+        XCTAssertTrue(state.accept(news(nil, 500)))
+        XCTAssertNil(state.face(at: start + 501))
+    }
+
+    func testThePhoneKnowsTheLastAnswersItHasHeard() throws {
+        let suite = "watch-cook-\(UUID().uuidString)", defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        addTeardownBlock { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        let answers = (0..<25).map { WatchCookAnswer(ownerID: owner, card: 0, call: $0, calledAt: start, isDone: true, at: start) }
+        answers.forEach { WatchCook.hear($0, in: defaults) }
+        XCTAssertEqual(WatchCook.heard(in: defaults), answers.suffix(20).map(\.id))
     }
 
     /// Every dish of the book, every call answered with "Not yet" and then with yes, forty seconds late: what the Watch shows before
@@ -224,6 +251,17 @@ final class WatchCookTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(after.run.openCalls(page).first { $0.call == call.call }).at / 1000, Int(try XCTUnwrap(wrist.calls.first { $0.call == call.call }).at.timeIntervalSince1970), accuracy: 1)
         await session.handleWatchCookAnswer(carried)
         XCTAssertEqual(stove.cooking, after, "the same answer once more")
+        // As after a tap that was taken back: the same call is open again.
+        stove.open(nil)
+        writer.finish()
+        writer.start(card, of: meal(dish), now: began)
+        await writer.settled()
+        stove.open(owner)
+        await stove.settled()
+        let again = try XCTUnwrap(stove.cooking)
+        XCTAssertEqual(again.run.openCalls(page).first { $0.call == call.call }.map { $0.at / 1000 }, Int(call.at.timeIntervalSince1970))
+        await session.handleWatchCookAnswer(carried)
+        XCTAssertEqual(stove.cooking, again, "its second copy may not undo that")
     }
 
     /// What the Watch gets to see. Small enough for its screen, and a file the Watch can read.

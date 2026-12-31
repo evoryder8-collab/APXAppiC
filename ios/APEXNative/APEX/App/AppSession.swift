@@ -4929,9 +4929,14 @@ final class AppSession {
     func handleWatchCookAnswer(_ answer: WatchCookAnswer) async {
         await Self.withBackgroundTime {
             let stove = CookStove.shared
+            if stove.owner == nil { await self.loadForAnswer(newest: false) }
             await stove.settled()
-            if let call = stove.sign?.calls.first(where: { answer.isMeant(card: $0.card, call: $0.call, at: $0.at) }) {
-                await stove.answer(call.id, of: answer.ownerID, isDone: answer.isDone, at: min(answer.at, .now))
+            // Each answer comes twice, and the second may come after the tap was taken back. Not heard: the Watch keeps it and sends it again.
+            if stove.owner == answer.ownerID, !WatchCook.heard().contains(answer.id), await Cookbook.open(in: LanguageState.shared.language) != nil {
+                if let call = stove.sign?.calls.first(where: { answer.isMeant(card: $0.card, call: $0.call, at: $0.at) }) {
+                    await stove.answer(call.id, of: answer.ownerID, isDone: answer.isDone, at: min(answer.at, .now))
+                }
+                WatchCook.hear(answer)
             }
             await self.loadForAnswer(newest: false)
             self.publishStove()

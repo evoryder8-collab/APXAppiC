@@ -88,7 +88,7 @@ final class HydrationPhoneConnectivity: NSObject, WCSessionDelegate {
         guard let session, session.activationState == .activated else { return }
         var payload = session.applicationContext
         let held = (payload[WatchCook.news] as? Data).flatMap(WatchCookNews.decode)
-        let news = WatchCookNews.next(after: held, ownerID: ownerID, sign: sign, isRungByPhone: isRungByPhone)
+        let news = WatchCookNews.next(after: held, ownerID: ownerID, sign: sign, isRungByPhone: isRungByPhone, heard: WatchCook.heard())
         if news != held, let data = try? news.encoded() {
             payload[WatchCook.news] = data
             try? session.updateApplicationContext(payload)
