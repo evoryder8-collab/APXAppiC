@@ -666,7 +666,7 @@ final class AppSession {
         realtimeDebounceTask?.cancel()
         realtimeDebounceTask = nil
         endLiveRetries()
-        (liveChanges, liveNewsAt, dashboardReadAt, dashboardShownAt) = ([:], nil, nil, nil)
+        (liveChanges, liveNewsAt, dashboardReadAt, dashboardShownAt, isReadingLive) = ([:], nil, nil, nil, false)
         workoutSyncTask?.cancel()
         workoutSyncTask = nil
         writesDuringRefresh.removeAll()
@@ -3488,8 +3488,11 @@ final class AppSession {
         try refreshNudges(operation: operation)
         try await saveLocalSnapshot(operation: operation)
         if localOnly { lastSyncAt = .now; return }
+        let refusedBefore = failedSyncOperations.count
         await syncStagedWrites(for: operation.ownerID, expectedAccountToken: operation.generation)
         try requireCurrentAccountOperation(operation)
+        // Refused for good: only a read takes its calories off the page.
+        if failedSyncOperations.count > refusedBefore { scheduleRealtimeRefresh(operation: operation) }
     }
 
     func toggleSupplement(
@@ -10202,12 +10205,11 @@ final class AppSession {
     private func resumeLive(operation: AccountOperationLease) async {
         let isJoining = await service.isJoiningLive
         guard accountOperationIsCurrent(operation) else { return }
-        if liveSyncWaiting {
-            // Stopping the library while it joins again would only make it slower.
-            if isJoining { tryLiveAgainLater(operation: operation) } else { await startRealtimeSync(operation: operation) }
-        } else {
-            readLiveNewsSoon(operation: operation)
-        }
+        // A read needs no channel.
+        readLiveNewsSoon(operation: operation)
+        guard liveSyncWaiting else { return }
+        // Stopping the library while it joins again would only make it slower.
+        if isJoining { tryLiveAgainLater(operation: operation) } else { await startRealtimeSync(operation: operation) }
     }
 
     private func heardLive(_ signal: LiveSignal, operation: AccountOperationLease) {

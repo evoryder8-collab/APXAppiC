@@ -552,6 +552,52 @@ final class LiveUpdateTests: XCTestCase {
         await app.signOut()
     }
 
+    func testNewsThatCouldNotBeReadDoesNotWaitForTheChannel() async throws {
+        let phone = try await StubPhone(signInAge: 600), rows = APEXDebugFixture.dashboard(userID: phone.owner)
+        let app = try await open(phone, rows), theirs = renamed(rows, "From the website"), before = reads(phone)
+        app.liveRetryWaits = [.seconds(2)]
+        try phone.serverAnswers(theirs) { path, method in
+            method == "GET" && path.hasSuffix("/meals") ? .json(500, #"{"message":"busy"}"#) : nil
+        }
+        try channel.changed("supplements", theirs.supplements[0])
+        let failed = await eventually { reads(phone) == before + 1 && !app.isRefreshing }
+        XCTAssertTrue(failed)
+        // The library stays at work on a channel that never stands.
+        channel.isJoining.withLock { $0 = true }
+        channel.ends()
+        try phone.serverAnswers(theirs)
+        let arrived = await eventually { hasName("From the website", app) }
+        XCTAssertTrue(arrived)
+        await app.signOut()
+    }
+
+    func testAPlannedMealTheServerRefusesForGoodLeavesThePage() async throws {
+        let phone = try await StubPhone(signInAge: 600), rows = APEXDebugFixture.dashboard(userID: phone.owner)
+        let app = try await open(phone, rows)
+        let lunch = Meal(id: UUID(), userID: phone.owner, time: "13:00", name: "Lunch", foods: "", kcal: 700,
+                         proteinG: 45, fatG: 20, carbsG: 80, fullDaysOnly: false, sortOrder: 99)
+        phone.server.refusesRowsNaming(lunch.id)
+        try await app.togglePlannedMeal(
+            AdaptiveMeal(source: lunch, kcal: 700, proteinG: 45, fatG: 20, carbsG: 80, portionNote: ""), on: .now,
+            operation: XCTUnwrap(app.accountOperationLease()))
+        XCTAssertNotNil(app.alertMessage)
+        let isGone = await eventually { !app.data.loggedMeals.contains { $0.sourcePlannedMealID == lunch.id } }
+        XCTAssertTrue(isGone, "Calories nobody saved stay on the page.")
+        await app.signOut()
+    }
+
+    func testTheChannelOfAnAccountThatLeftIsNotHeard() async throws {
+        let phone = try await StubPhone(signInAge: 600), rows = APEXDebugFixture.dashboard(userID: phone.owner)
+        let app = try await open(phone, rows)
+        await app.signOut()
+        phone.server.forgetRequests()
+        channel.listens()
+        try channel.changed("supplements", renamed(rows, "Later").supplements[0])
+        try await Task.sleep(for: .seconds(2))
+        XCTAssertEqual(reads(phone), 0)
+        XCTAssertFalse(hasName("Later", app))
+    }
+
     private var plan: TrainingInduction.Input {
         var input = TrainingInduction.Input(startDate: Date().apexDateKey)
         input.bodyBaseline = .init(sex: "female", weightKG: 65, heightCM: 168, birthdate: "1990-01-01")

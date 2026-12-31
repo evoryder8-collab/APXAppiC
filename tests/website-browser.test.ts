@@ -615,11 +615,8 @@ describe('the website for a stranger', () => {
     await page.context().close()
   })
 
-  it('a page of another version that counts the day differently is corrected once, not without end', async () => {
-    const backend = new Backend({ [first]: newAccount(FIRST) })
-    const saves = () => backend.writes.filter(write => write.table === 'daily_logs').length
-    const page = await open(backend, { email: first })
-    await waitFor(() => saves() > 0)
+  /** Reloads the page with a live channel, and says a day that another device saved. */
+  const hearingDays = async (page: Page) => {
     let live: ((record: object) => void) | undefined
     await page.context().routeWebSocket(url => url.pathname.startsWith('/realtime/'), socket => socket.onMessage(raw => {
       const [join, ref, topic, event, payload] = JSON.parse(String(raw))
@@ -632,6 +629,30 @@ describe('the website for a stranger', () => {
     }))
     await page.reload()
     await waitFor(() => live !== undefined)
+    return live!
+  }
+
+  it('a day the phone saved under two ids stands once on an open page', async () => {
+    const backend = new Backend({ [first]: newAccount(FIRST) })
+    const page = await open(backend, { email: first }), live = await hearingDays(page)
+    const day = { user_id: FIRST, date: '2026-12-13', kcal: 700, water_l: 0, activity_mode: 'quick' }
+    const heard = () => page.evaluate(owner => (JSON.parse(localStorage.getItem(`apex.cache.v2.${owner}`) ?? '{}').daily_logs ?? [])
+      .filter((log: { date: string }) => log.date === '2026-12-13').map((log: { water_l: number }) => log.water_l) as number[], FIRST)
+    live({ ...day, id: '00000000-0000-4000-8000-0000000000a1' })
+    await page.waitForTimeout(600)
+    assert.deepEqual(await heard(), [0])
+    live({ ...day, id: '00000000-0000-4000-8000-0000000000a2', water_l: 0.5 })
+    await page.waitForTimeout(600)
+    assert.deepEqual(await heard(), [0.5])
+    await page.context().close()
+  })
+
+  it('a page of another version that counts the day differently is corrected once, not without end', async () => {
+    const backend = new Backend({ [first]: newAccount(FIRST) })
+    const saves = () => backend.writes.filter(write => write.table === 'daily_logs').length
+    const page = await open(backend, { email: first })
+    await waitFor(() => saves() > 0)
+    const live = await hearingDays(page)
     /** The number of saves once none has come for a while, however late the page's own first save is. */
     const settled = async () => {
       for (let tries = 0, last = -1; tries < 20 && last !== saves(); tries++) {
@@ -642,11 +663,11 @@ describe('the website for a stranger', () => {
     }
     const before = await settled()
     const other = { ...backend.rows('daily_logs').find(row => row.date === TODAY)!, estimated_tdee: 1_234 }
-    live!(other)
+    live(other)
     await waitFor(() => saves() > before)
     for (let answer = 0; answer < 3; answer++) {
       assert.equal(await settled(), before + 1)
-      live!(other)
+      live(other)
     }
     assert.equal(await settled(), before + 1)
     await page.context().close()

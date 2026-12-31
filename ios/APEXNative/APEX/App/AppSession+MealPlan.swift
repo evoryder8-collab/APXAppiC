@@ -80,8 +80,11 @@ extension AppSession {
     /// on the phone when this returns, and reaches the server with the next connection. It throws when the phone could not keep it.
     func changeMealPlan(_ edit: @escaping @MainActor @Sendable (MealPlan?) -> MealPlan?) async throws {
         let today = data.accountDay()
-        try await updateAndSend { $0.changed(today: today, edit) }
-        isPlanHeard = false
+        try await updateAndSend { now in
+            let next = now.changed(today: today, edit)
+            if next != now { self.isPlanHeard = false }
+            return next
+        }
     }
 
     func endMealPlan() async throws {
@@ -104,7 +107,7 @@ extension AppSession {
 
     /// The plan comes and goes with the rest of the account's data.
     func openMealPlan() {
-        planTendedWith = nil
+        (planTendedWith, isPlanHeard) = (nil, false)
         guard let owner = data.profile?.userID else { return mealPlanMemory = nil }
         mealPlanMemory = MealPlanMemory(owner: owner, record: nil)
         guard let operation = accountOperationLease(), operation.ownerID == owner else { return }

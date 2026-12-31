@@ -435,6 +435,8 @@ final class MealPlanStoreTests: XCTestCase {
         try plans.state.withLock { $0.row = PlanRow(id: id, revision: 7, plan: try XCTUnwrap(PlanRecord.json(answer))) }
         try await app.refreshDashboard(expectedUserID: phone.owner)
         XCTAssertEqual(app.mealPlan?.plan, answer)
+        // A look of this phone that changes nothing does not make the plan its own.
+        try await app.changeMealPlan { _ in nil }
         facts.now = "09:01"
         let looked = try await app.tendMealPlan(facts, book)
         XCTAssertEqual(app.mealPlan?.plan, answer)

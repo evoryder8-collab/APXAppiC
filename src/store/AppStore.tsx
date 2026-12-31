@@ -1781,8 +1781,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           const row = normalizeSyncRecord(table, incoming)
           const i = list.findIndex((r) => r.id === row.id)
           if (i >= 0 && recordsEqual(list[i], row)) return
-          const nextList = i >= 0 ? list.map((r) => (r.id === row.id ? row : r)) : [...list, row]
-          persistSilent({ ...cur, [table]: nextList })
+          // As after a fetch: a day under another id is the same day, and what still waits here stays on top.
+          const heard = { table, type: 'upsert' as const, payload: { ...row } }
+          persistSilent({ ...cur, [table]: replayPendingList(table, list, [heard, ...loadQueue(session.user.id)]) })
         }
       })
       .subscribe()
