@@ -40,3 +40,17 @@ test('every page has all its words in every language', () => {
     }
   }
 })
+
+test('the numbers in the examples are the ones of the cookbook', () => {
+  const dishes = JSON.parse(read('shared/cookbook/dishes.json')) as { id: string; kitchen: string; stop: number; score: number; work: number; meal: string }[]
+  const { slider, tonight_only, weigh_dry, kitchens } = english.topics, dish = (id: string) => dishes.find((each) => each.id === id)!
+  const [couscous, pasta, stew, quick] = ['MA101', 'IT06', 'RO10', 'RO103'].map(dish)
+  assert.equal(couscous.work, pasta.work)
+  for (const number of [couscous.work, couscous.score, pasta.score]) assert.match(slider.example, new RegExp(`\\b${number}\\b`))
+  assert.match(tonight_only.example, new RegExp(`${quick.work} minutes instead of ${stew.work}`))
+  const couscousKcal = JSON.parse(read('shared/cookbook/foods.json')).couscous_dry.kcal
+  assert.match(weigh_dry.example, new RegExp(`60 g of dry couscous are always ${Math.round(couscousKcal * 0.6)} kcal`))
+  const mains = Map.groupBy(dishes.filter(({ meal }) => meal === 'lunch' || meal === 'dinner'), ({ kitchen }) => kitchen)
+  assert.match(kitchens.text, /main meals at every stop/)
+  for (const [kitchen, all] of mains) assert.equal(new Set(all.map(({ stop }) => stop)).size, 4, kitchen)
+})
