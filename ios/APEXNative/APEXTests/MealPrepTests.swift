@@ -30,6 +30,22 @@ final class MealPrepTests: XCTestCase {
         case "mostBoxes":
             let meals: [String] = try given.read("meals")
             return try json(given.read("keeps", [Rule].self).map { rule in meals.map { MealPrep.mostBoxes(rule.keeps, $0) } })
+        case "stopsAt":
+            let plan: MealPlan = try given.read("plan"), facts = try given.facts(), meal: String = try given.read("meal")
+            return try .array(given.read("dishes", [String].self).map { id in
+                let end = try MealPrep.stopsAt(XCTUnwrap(book.findDish(id)), meal, plan, facts, book)
+                return try .object(["count": json(end.count), "why": json(end.why)])
+            })
+        case "onStove":
+            let plan: MealPlan = try given.read("plan"), id: String = try given.read("id")
+            let pot = try XCTUnwrap(MealPrep.onStove(XCTUnwrap(plan.batches?.first { $0.id == id }), plan, book, cooking))
+            return try .object(["work": json(pot.dish.work), "wait": json(pot.dish.wait), "foods": json(pot.foods), "fresh": json(pot.fresh)])
+        case "goodUntil":
+            let batch: MealPlan.Batch = try given.read("batch")
+            return try json(batch.boxes.map { MealPrep.goodUntil($0, batch, book) })
+        case "cookDay":
+            let plan: MealPlan = try given.read("plan"), facts = try given.facts(), meals: [String] = try given.read("meals")
+            return try json(given.read("days", [String].self).map { day in meals.map { MealPrep.cookDay(plan, $0, today: day, facts, book) } })
         case "split":
             let days: [String] = try given.read("days"), cooked: String = try given.read("cooked")
             return try json(given.read("keeps", [Rule].self).map { MealPrep.split(days, cooked: cooked, $0.keeps) })
@@ -68,7 +84,7 @@ final class MealPrepTests: XCTestCase {
         case "cooked": return try places(MealPrep.cooked(given.read("plan"), given.read("id"), today: given.read("today"), given.facts(), book))
         case "evening":
             let all = try MealPrep.evening(given.read("plan"), today: given.read("today"), given.facts(), book)
-            return try .object(["thaw": json(all.thaw.map(name)), "freeze": json(all.freeze.map(name))])
+            return try .object(["thaw": json(all.thaw.map(name)), "freeze": json(all.freeze.map(name)), "again": json(all.again.map(\.meal))])
         case "boxes":
             var now: MealPlan = try given.read("plan")
             return try .array(given.read("steps", [Step].self).map { step in

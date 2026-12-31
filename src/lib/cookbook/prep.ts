@@ -65,6 +65,24 @@ export const mostBoxes = ({ days, freezes }: Pick<Keeps, 'days' | 'freezes'>, me
 /** Whether a dish suits a big pot and boxes: somebody has read it and said so. Every simple plate that is cooked does. */
 export const suitsBoxes = ({ id }: Pick<CookbookDish, 'id'>, { keeping, simple }: Pick<Cookbook, 'keeping' | 'simple'>): boolean => !!keeping && !!(keeping.dishes[id] ?? simpleKeeps(id, { simple }))
 
+/** What a box holds of protein and of the meat a week counts. */
+const boxOf = (dish: CookbookDish, goal: Goal, { answers }: MealPlan, book: Cookbook) =>
+  countPlate(servePlate(dish, goal, { way: answers.way, sides: [], book }).foods, book)
+
+/** What speaks against so many boxes of a dish: a reason of keeping.json, or the meat a week may have. */
+const against = (keep: Keeps, { red, processed }: Pick<ReturnType<typeof boxOf>, 'red' | 'processed'>, meal: PrepMeal, count: number): string | undefined =>
+  mostBoxes(keep, meal) < count ? keep.by?.why ?? 'keeps' : red * count > LIMITS.redMeat ? 'red_meat' : processed * count > LIMITS.processedMeat ? 'processed_meat' : undefined
+
+/** Where the slider ends for a dish and this person, and why when that is before seven. */
+export function stopsAt(dish: CookbookDish, meal: PrepMeal, plan: MealPlan, facts: PlanFacts, book: Cookbook): { count: number; why?: string } {
+  const keep = keeps(dish, book), box = boxOf(dish, eaters(plan, meal, facts)[0].goal, plan, book)
+  for (let count = 1; count < MOST_BOXES; count++) {
+    const why = against(keep, box, meal, count + 1)
+    if (why) return { count, why }
+  }
+  return { count: MOST_BOXES }
+}
+
 /** What each box is eaten on decides where it goes: into the fridge while that is safe, else into the freezer. */
 export const split = (days: readonly string[], cooked: string, { days: safe, freezes }: Pick<Keeps, 'days' | 'freezes'>): Box['place'][] =>
   days.map((day) => freezes && daysBetween(cooked, day) > safe ? 'freezer' : 'fridge')
@@ -124,6 +142,13 @@ export const batchOf = (id: string, { dish, portions }: Pick<Pot, 'dish' | 'port
   boxes: Object.keys(portions).flatMap((of) => Array.from({ length: count }, (_, at): Box => ({ id: `${of}-${at + 1}`, of, place: 'pot' }))),
 })
 
+/** What goes on the stove for a pot of the plan, with the minutes of all of it. What is added on the day is not in it. */
+export function onStove(batch: Batch, { recipes }: Pick<MealPlan, 'recipes'>, book: Cookbook, cooking: Cooking): { dish: CookbookDish; foods: Amount[]; fresh: string[] } | undefined {
+  const dish = findDish(batch.dish, recipes, book), { fresh } = keepsOf(batch, book)
+  const foods = (batch.portions[ME] ?? []).map(([food], at): Amount => [food, batch.boxes.reduce((sum, { of }) => sum + (batch.portions[of]?.[at]?.[1] ?? 0), 0)])
+  return dish && { dish: { ...dish, ...potMinutes(dish, foods, book, cooking) }, foods: foods.filter(([food]) => !fresh.includes(food)), fresh }
+}
+
 /** Every box of a batch has the same foods. */
 const keepsOf = ({ dish, portions }: Batch, book: Boxes): Keeps => keeps({ id: dish, foods: portions[ME] ?? [] }, book)
 
@@ -149,6 +174,9 @@ function daysLeft(box: Box, batch: Batch, day: string, book: Boxes): number {
   if (box.place === 'freezer') return FREEZER - daysBetween(batch.day, day)
   return box.thawed ? THAWED - daysBetween(box.thawed, day) : keepsOf(batch, book).days - daysBetween(batch.day, day)
 }
+
+/** The last day a box is good for where it stands now. */
+export const goodUntil = (box: Box, batch: Batch, book: Boxes): string => addDays(batch.day, daysLeft(box, batch, batch.day, book))
 
 export type BoxState = 'good' | 'last' | 'old'
 /** A box that is too old is never offered. */
@@ -264,8 +292,8 @@ const withGuests = (plan: MealPlan, ref: BoxRef): Box[] => {
 }
 
 /** What to do in the evening: tomorrow's boxes go from the freezer into the fridge, and a box nobody will eat in time goes into the
- * freezer. Rice must be frozen within the hour, and nothing is frozen twice. */
-export function evening(plan: MealPlan, today: string, facts: PlanFacts, book: Cookbook): { thaw: BoxAt[]; freeze: BoxAt[] } {
+ * freezer. Rice must be frozen within the hour, and nothing is frozen twice. `again` is what to cook tomorrow, said once. */
+export function evening(plan: MealPlan, today: string, facts: PlanFacts, book: Cookbook): { thaw: BoxAt[]; freeze: BoxAt[]; again: RunsLow[] } {
   const coming = prepDays(plan, today, facts, book), isComing = (box: Box) => coming.some((each) => each.box === box)
   const late = open(allowed(plan, book), today, book).filter(({ batch, box }) => {
     const { days, freezes } = keepsOf(batch, book)
@@ -274,6 +302,7 @@ export function evening(plan: MealPlan, today: string, facts: PlanFacts, book: C
   return {
     thaw: coming.filter(({ day, box }) => day === addDays(today, 1) && box.place === 'freezer').flatMap(along).filter(({ box }) => box.place === 'freezer' && !box.gone),
     freeze: late.flatMap(along).filter(({ box }) => box.place === 'fridge' && !box.thawed && !box.gone),
+    again: runsLow(plan, today, facts, book).filter(({ cook }) => cook === addDays(today, 1)),
   }
 }
 
@@ -305,6 +334,11 @@ export function runsLow(plan: MealPlan, today: string, facts: PlanFacts, book: C
   })
 }
 
+const SUNDAY = '2027-01-03'
+/** The day a new pot is suggested for: when the boxes of this meal run out, else the coming Sunday. The person can take any other. */
+export const cookDay = (plan: MealPlan, meal: PrepMeal, today: string, facts: PlanFacts, book: Cookbook): string =>
+  runsLow(plan, today, facts, book).find((low) => low.meal === meal)?.cook ?? addDays(today, (daysBetween(today, SUNDAY) % 7 + 7) % 7)
+
 /** "I ate one": the logged meal takes the box along, and at dinner those of the guests. */
 export const ate = (plan: MealPlan, ref: BoxRef, { day, meal }: { day: string; meal: PlanMeal }): MealPlan => {
   const all = withGuests(plan, ref)
@@ -335,9 +369,10 @@ export function forBoxes(meal: PrepMeal, count: number, plan: MealPlan, facts: P
   return {
     ...book, kitchens: book.kitchens.map((kitchen) => ({ ...kitchen, sides: [] })),
     dishes: book.dishes.filter((dish) => {
-      if (!isMeal(dish) || !suitsBoxes(dish, book) || mostBoxes(keeps(dish, book), meal) < count) return false
-      const { protein, red, processed } = countPlate(servePlate(dish, goal, { way: plan.answers.way, sides: [], book }).foods, book)
-      return protein >= LIMITS.mealProtein && red * count <= LIMITS.redMeat && processed * count <= LIMITS.processedMeat
+      const keep = keeps(dish, book)
+      if (!isMeal(dish) || !suitsBoxes(dish, book) || mostBoxes(keep, meal) < count) return false
+      const box = boxOf(dish, goal, plan, book)
+      return box.protein >= LIMITS.mealProtein && !against(keep, box, meal, count)
     }),
   }
 }
