@@ -166,14 +166,14 @@ private struct CookPhotoRow: View {
                 Color.clear.aspectRatio(2.26, contentMode: .fit).overlay {
                     GeometryReader { room in
                         HStack(spacing: 6) {
-                            CookPhoto(name: names[0])
+                            CookPicture(name: names[0])
                             // Two of a third are exactly as high as the large one.
-                            VStack(spacing: 6) { CookPhoto(name: names[1], radius: 16); CookPhoto(name: names[2], radius: 16) }.frame(width: (room.size.width - 15) / 3)
+                            VStack(spacing: 6) { CookPicture(name: names[1], radius: 16); CookPicture(name: names[2], radius: 16) }.frame(width: (room.size.width - 15) / 3)
                         }
                     }
                 }
             } else {
-                HStack(spacing: 6) { ForEach(names, id: \.self) { CookPhoto(name: $0) } }
+                HStack(spacing: 6) { ForEach(names, id: \.self) { CookPicture(name: $0) } }
             }
         }
         .accessibilityHidden(true) // the title says what it shows
@@ -181,7 +181,7 @@ private struct CookPhotoRow: View {
 }
 
 /// A photograph of the app by its name, always whole.
-struct CookPhoto: View {
+struct CookPicture: View {
     @Environment(\.displayScale) private var scale
     @State private var picture: CGImage?
     let name: String

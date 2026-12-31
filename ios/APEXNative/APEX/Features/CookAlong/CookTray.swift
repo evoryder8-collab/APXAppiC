@@ -56,7 +56,7 @@ struct CookTray: View {
 
     private func clock(_ said: CookSign.Call, _ minutes: Int) -> some View {
         HStack(spacing: 12) {
-            if let photo = said.photo { CookPhoto(name: photo, radius: 13, ratio: 1, width: 66).frame(width: 44, height: 44) }
+            if let photo = said.photo { CookPicture(name: photo, radius: 13, ratio: 1, width: 66).frame(width: 44, height: 44) }
             VStack(alignment: .leading, spacing: 1) {
                 Text(said.food.isEmpty ? said.title : said.food).font(APEXFont.body(16, weight: .semibold, cap: 30)).foregroundStyle(PlateColor.text)
                 if !said.food.isEmpty { Text(said.title).font(APEXFont.body(14, weight: .medium, cap: 28)).foregroundStyle(PlateColor.soft) }
@@ -83,7 +83,7 @@ struct CookTray: View {
         return VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top, spacing: 14) {
                 if let photo = said.photo {
-                    CookPhoto(name: photo, radius: 20, ratio: 1, width: 160).frame(width: isLarge ? 64 : 104, height: isLarge ? 64 : 104)
+                    CookPicture(name: photo, radius: 20, ratio: 1, width: 160).frame(width: isLarge ? 64 : 104, height: isLarge ? 64 : 104)
                 }
                 VStack(alignment: .leading, spacing: 3) {
                     if !said.food.isEmpty { Text(said.food).font(APEXFont.body(15, weight: .bold, cap: 28)).foregroundStyle(light.tint) }

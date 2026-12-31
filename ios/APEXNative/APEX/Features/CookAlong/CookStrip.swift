@@ -85,7 +85,7 @@ private struct CookTile<Sign: View>: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 15, style: .continuous)
         ZStack {
-            if let photo { CookPhoto(name: photo, radius: 15, ratio: 1, width: Self.side * 1.5) } else { shape.fill(.white.opacity(0.08)) }
+            if let photo { CookPicture(name: photo, radius: 15, ratio: 1, width: Self.side * 1.5) } else { shape.fill(.white.opacity(0.08)) }
             switch stand {
             case .open: shape.fill(PlateColor.night.opacity(isDim ? 0.42 : 0))
             case .done: shape.fill(Color(red: 0.04, green: 0.24, blue: 0.17).opacity(0.86))

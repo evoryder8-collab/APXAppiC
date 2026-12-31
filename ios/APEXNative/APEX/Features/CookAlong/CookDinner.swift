@@ -51,8 +51,11 @@ extension AppSession {
 
     /// Puts the own share into the day, once. False when it was there already, or when somebody else eats it.
     func eat(_ dinner: CookDinner, named name: String, _ book: Cookbook, _ words: Cookbook.Words) async throws -> Bool {
-        let (day, meal) = (dinner.meal.day, dinner.meal.meal), date = min(day, data.accountDay())
-        let isNew = !dinner.mine.isEmpty && !data.loggedMeals.contains { ($0.localDate, $0.mealSlot, $0.displayName) == (date, meal, name) }
+        let (day, meal) = (dinner.meal.day, dinner.meal.meal), date = min(day, data.accountDay()), foods = Set(dinner.mine.map(\.food))
+        // By its name, or by its foods when it was logged in another language.
+        let isThere = data.loggedMeals.contains { $0.localDate == date && MealBlocks.kind(for: $0) == meal && $0.displayName == name }
+        let hasFoods = await planFacts(book)?.eaten.contains { $0.day == date && $0.meal == meal && foods.isSubset(of: $0.foods.map(\.food)) } == true
+        let isNew = !foods.isEmpty && !isThere && !hasFoods
         if isNew { try await logPlannedMeal(dinner.mine, named: name, as: meal, on: day, book, words) }
         // Another dish may be on the stove while this one, a salad perhaps, never needed it.
         if CookStove.shared.cooking?.isSame(dinner.meal) == true {

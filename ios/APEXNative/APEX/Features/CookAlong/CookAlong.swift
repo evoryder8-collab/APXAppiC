@@ -70,6 +70,8 @@ private struct CookScroll: View {
     /// The card that wants the stove while another dish is still on it.
     @State private var asking: Int?
     @State private var ending = Ending.none
+    /// The card the hands were on when a call took them away from it.
+    @State private var left: Int?
     @AccessibilityFocusState private var heard: Int?
     let table: CookTable
     let other: CookTable?
@@ -137,7 +139,7 @@ private struct CookScroll: View {
     private var head: some View {
         PlateHead(title: table.name, hint: table.dinner.plates > 1 ? language.format("These amounts are for %d plates.", table.dinner.plates) : nil)
         PlateLine(text: language.text("How this works"), topic: "cook_along")
-        PlateCautions(texts: table.warnings)
+        PlateCautions(texts: table.warnings + (table.dish.raw == true ? [language.text("This one is eaten raw. Buy it very fresh, and made for that.")] : []))
     }
 
     // MARK: - The steps
@@ -227,7 +229,13 @@ private struct CookScroll: View {
 
     /// Goes on where the hands are needed next, also after an answer on the lock screen. Never while somebody is scrolling.
     private func follow(_ old: CookRun, _ new: CookRun, _ page: ScrollViewProxy) {
-        guard let next = new.next(table.page, since: old, at: place) else { return }
+        var next = new.next(table.page, since: old, at: place)
+        if new.clocks.count > old.clocks.count {
+            (next, left) = (left ?? next, nil)
+        } else if let next, place < next, new.clocks[place] == nil {
+            left = place
+        }
+        guard let next else { return }
         let then = Date.now
         Task {
             // Long enough to see that the tap counted.
