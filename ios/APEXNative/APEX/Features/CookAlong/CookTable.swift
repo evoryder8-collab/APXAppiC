@@ -13,10 +13,11 @@ struct CookTable {
 
     /// Nil for a dish without steps.
     init?(_ dinner: CookDinner, _ book: Cookbook, _ words: Cookbook.Words, _ session: AppSession) {
+        var dinner = dinner
         let pot = dinner.meal.pot, foods = session.planFoods
-        // A food from a search or a scan, which the cookbook does not have.
-        let book = foods.filter { food in book.foods[food.id.lowercased()] == nil && pot.foods.contains { $0.food == food.id.lowercased() } }
-            .reduce(book) { $0.adding($1) }
+        // From a search or a scan, so the cookbook does not have them. The first tap takes them to the stove.
+        dinner.meal.others = dinner.meal.others ?? foods.filter { food in pot.foods.contains { $0.food == food.id.lowercased() } }
+        let book = dinner.meal.knowing(book), words = dinner.meal.naming(words)
         guard let page = CookStove.page(dinner.meal, book), !page.cards.isEmpty, let recipe = book.dishes.first(where: { $0.id == pot.dish }) else { return nil }
         let dish = PlanTools.inKitchen(recipe, dinner.meal.appliances, book)
         (self.dinner, self.dish, self.page, self.book, self.words) = (dinner, dish, page, book, words)

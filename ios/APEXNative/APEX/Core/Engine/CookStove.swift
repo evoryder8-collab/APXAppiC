@@ -19,6 +19,8 @@ final class CookStove {
         let appliances: [String]
         /// What this stove had taught before the first tap. What it teaches now is for the next time, or a clock would move twice.
         let learned: CookPage.Learned
+        /// Foods of the pot from a search or a scan. The alarms and the Watch name them while nobody has opened the app.
+        var others: [Food]?
         var run = CookRun()
         /// The last tap.
         var touched: Date
@@ -205,15 +207,17 @@ final class CookStove {
         let all = cooking == nil ? nil : await Cookbook.open(in: LanguageState.shared.language)
         // Read here for the first time, away from the main actor.
         let photoTable = cooking == nil ? nil : await Task.detached { Cooking.shared == nil ? nil : CookPhotos.shared }.value
-        if let all { takeAnswers(all.book) }
+        if let all, let cooking { takeAnswers(cooking.knowing(all.book)) }
         isStale = false
         var next: CookSign?
         if let owner, let cooking {
             // Without the cookbook nothing is known. What was set stays set.
-            guard let all, let dish = Self.dish(cooking, all.book), let page = Self.page(cooking, all.book) else { return }
-            let photos = photoTable?.of(page, dish, all.book) ?? []
-            let open = cooking.run.openCalls(page).map { CookSign.Call($0, page, photos, cooking.pot, all.book, all.words) }
-            if !open.isEmpty { next = CookSign(owner: owner, dish: all.words.dishes[dish.id] ?? "", calls: open) }
+            guard let all else { return }
+            let book = cooking.knowing(all.book), words = cooking.naming(all.words)
+            guard let dish = Self.dish(cooking, book), let page = Self.page(cooking, book) else { return }
+            let photos = photoTable?.of(page, dish, book) ?? []
+            let open = cooking.run.openCalls(page).map { CookSign.Call($0, page, photos, cooking.pot, book, words) }
+            if !open.isEmpty { next = CookSign(owner: owner, dish: words.dishes[dish.id] ?? "", calls: open) }
         }
         let (anew, begins) = (isAnew, mayBegin)
         (isAnew, mayBegin) = (false, false)
@@ -262,6 +266,15 @@ final class CookStove {
 extension CookStove.Meal {
     func isSame(_ other: Self) -> Bool { (day, meal, pot.dish) == (other.day, other.meal, other.pot.dish) }
 }
+
+    /// The cookbook with what only this pot has.
+    func knowing(_ book: Cookbook) -> Cookbook { (others ?? []).reduce(book) { $0.adding($1) }.standingIn(for: pot) }
+
+    @MainActor func naming(_ words: Cookbook.Words) -> Cookbook.Words {
+        var words = words
+        for food in others ?? [] { words.foods[food.id.lowercased()] = food.localizedName(LanguageState.shared.language) }
+        return words
+    }
 
 extension CookActivity {
     /// Nil takes it away. The tap that starts a clock may put one there; one that was swiped away otherwise stays away.

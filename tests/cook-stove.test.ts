@@ -4,7 +4,8 @@ import { isSameMeal, readStove, saveStove, saveTold, takeBack, wasTold, type Coo
 import { cookView, goesOn, isWaiting, lastTap, placeOf } from '../src/components/plan/cookView.ts'
 import { learnMore } from '../src/lib/cookbook/cook.ts'
 import { answer, callNow, openCalls, startClock, type CookRun } from '../src/lib/cookbook/cookRun.ts'
-import { APPLIANCES, type CookbookWords } from '../src/lib/cookbook/types.ts'
+import { sayCall } from '../src/lib/cookbook/cookSay.ts'
+import { ANYTHING, APPLIANCES, type CookbookWords } from '../src/lib/cookbook/types.ts'
 import { book, cooking, photos } from '../tools/cookbook/cook-cases.mjs'
 import { read } from './fixtures/mealPlan.ts'
 
@@ -116,4 +117,18 @@ test('a food from a scan has its name and its grams on the page, and a dish that
   assert.ok(view.page.cards.some(({ parts }) => parts.some(({ foods }) => foods.some(([food, grams]) => food === scanned && grams))))
   assert.equal(names.foods[scanned], undefined, 'the cookbook itself stays as it is')
   assert.equal(cookView(mealOf('PU072', { pot: { ...pot, dish: 'gone' } }), kit, tables), null)
+})
+
+test('meat from a scan is cooked, looked at and called like the meat it stands in for', () => {
+  const scanned = 'a0000000-0000-4000-8000-000000000001', food = { ...book.foods.ham, id: scanned, state: 'ready' as const, kind: 'other' as const, tags: [...ANYTHING] }
+  // Pork that is turned, mince that is known by its name alone, and fish.
+  for (const [dish, old, look, said] of [['TX145', 'pork_loin_raw', 'no_pink', 'turn'], ['US138', 'beef_mince_lean_raw', 'no_pink', 'check'], ['ME160', 'cod_raw', 'flakes', 'off']] as const) {
+    const plain = mealOf(dish), swap = (key: string) => key === old ? scanned : key, { page: like } = cookView(plain, kit, tables)!
+    const pot = { ...plain.pot, foods: plain.pot.foods.map(([key, grams]): [string, number] => [swap(key), grams]), instead: { [old]: scanned } }
+    const view = cookView({ ...plain, pot, others: { [scanned]: { food, name: 'Village meat, frozen' } } }, kit, tables)!
+    assert.deepEqual(view.page.cards.map(({ start }) => start), like.cards.map(({ start }) => start), dish)
+    const card = view.page.cards.findIndex(({ start }) => start?.look === look), [call] = openCalls(view.page, startClock({}, card, 0))
+    assert.equal(call.what.do, said, dish)
+    assert.equal(sayCall(call, view.page, view.photos, pot, view.book, view.names).food, 'Village meat', dish)
+  }
 })

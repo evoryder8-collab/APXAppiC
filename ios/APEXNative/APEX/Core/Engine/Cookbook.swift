@@ -7,8 +7,8 @@ struct Cookbook: Sendable {
 
         /// The shared row on the server.
         let id: UUID
-        let state: String
-        let kind: Kind
+        var state: String
+        var kind: Kind
         // Per 100 g in the state it is weighed in.
         let kcal: Double
         let protein: Double
@@ -26,7 +26,7 @@ struct Cookbook: Sendable {
         var whole: Bool?
         /// Cooked grams from one gram.
         var cooked: Double?
-        let tags: [String]
+        var tags: [String]
         /// One of `cautions`.
         var caution: String?
         var animal: Bool?
@@ -42,6 +42,8 @@ struct Cookbook: Sendable {
         /// The food to buy for it, gram for gram: a boiled egg is bought as an egg.
         var buyAs: String?
         let source: String
+        /// The raw food of the recipe it stands in for, see `standingIn(for:)`.
+        var like: String?
     }
 
     enum Kind: String, Decodable, Sendable { case protein, starch, pulse, fat, veg, taste, other }
@@ -144,7 +146,7 @@ struct Cookbook: Sendable {
 
     /// The words of one language.
     struct Words: Decodable, Sendable {
-        let foods: [String: String]
+        var foods: [String: String]
         let dishes: [String: String]
         let how: [String: String]
         let kitchens: [String: String]

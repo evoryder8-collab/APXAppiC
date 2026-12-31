@@ -18,6 +18,7 @@ final class CookPageTests: XCTestCase {
             var appliances: [String]?
             var plates: Int?
             var instead: [String: String]?
+            var scanned: String?
             var off: [String]?
             var learned: CookPage.Learned?
         }
@@ -56,8 +57,9 @@ final class CookPageTests: XCTestCase {
             var pot = Self.pot(dish)
             pot.foods = dish.foods.filter { given.off?.contains($0.food) != true }.map { .init(given.instead?[$0.food] ?? $0.food, $0.grams * Double(given.plates ?? 1)) }
             pot.instead = given.instead
-            let page = CookPage(dish, pot, book, cooking, learned: given.learned ?? [:])
-            let web = each.out.objectValue ?? [:], phone = Self.json(page, photos.of(page, dish, book)).objectValue ?? [:]
+            let known = (given.scanned.map { book.adding(Self.scanned($0)) } ?? book).standingIn(for: pot)
+            let page = CookPage(dish, pot, known, cooking, learned: given.learned ?? [:])
+            let web = each.out.objectValue ?? [:], phone = Self.json(page, photos.of(page, dish, known)).objectValue ?? [:]
             for part in Set(web.keys).union(phone.keys).sorted() { XCTAssertEqual(phone[part], web[part], "\(given.name), \(part)") }
         }
     }
@@ -127,6 +129,12 @@ final class CookPageTests: XCTestCase {
         XCTAssertEqual(first.calls.last?.what, .check)
         XCTAssertEqual(try look(CookPage.learnMore([:], first)).minutes, first.minutes + 2)
         XCTAssertEqual(try look(CookPage.learnMore(CookPage.learnMore([:], first), first)).minutes, first.minutes + 4)
+    }
+
+    /// A food from a search or a scan, of which nobody knows more than its label.
+    static func scanned(_ id: String) -> Food {
+        Food(id: id, ownerUserID: nil, name: "Village meat, frozen", namesI18n: [:], source: "open_food_facts", nutritionBasis: "per_100g",
+             preparationState: "as_sold", kcal100: 200, protein100: 20, carbs100: 0, fat100: 13, salt100: 1, confidence: "complete")
     }
 
     static func pot(_ dish: Cookbook.Dish) -> MealPlan.Dish { .init(dish: dish.id, foods: dish.foods, way: .original) }

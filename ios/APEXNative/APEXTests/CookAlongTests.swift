@@ -59,6 +59,28 @@ final class CookAlongTests: XCTestCase {
         await again.signOut()
     }
 
+    /// Chicken legs from a search in the place of those of the recipe.
+    func testAFoodFromASearchIsLookedAtLikeTheOneItStandsInForAndLoggedAsItself() async throws {
+        let phone = try await StubPhone(signInAge: 600), app = await signedIn(phone), found = CookPageTests.scanned("a5ca44ed-0000-4000-8000-000000000001")
+        app.keepPlanFood(found)
+        let plain = try dinner("PU072", day: app.data.accountDay())
+        func swap(_ foods: [MealPlan.Portion]) -> [MealPlan.Portion] { foods.map { .init($0.food == "chicken_leg_raw" ? found.id : $0.food, $0.grams) } }
+        var pot = plain.meal.pot
+        (pot.foods, pot.instead) = (swap(pot.foods), ["chicken_leg_raw": found.id])
+        let meal = CookStove.Meal(day: plain.meal.day, meal: "dinner", pot: pot, appliances: plain.meal.appliances, learned: [:], touched: .now)
+        let table = try XCTUnwrap(CookTable(CookDinner(meal: meal, mine: swap(plain.mine)), book, words, app)), like = try XCTUnwrap(CookTable(plain, book, words, app))
+        XCTAssertEqual(table.page.cards.map(\.start?.look), like.page.cards.map(\.start?.look))
+        XCTAssertTrue(table.page.cards.contains { $0.start?.look == "no_pink" })
+
+        app.startCooking(4, of: table.dinner)
+        XCTAssertEqual(CookStove.shared.cooking?.others, [found], "The stove can name it with the app closed")
+        _ = try await app.eat(table.dinner, named: table.name, table.book, table.words)
+        let logged = try XCTUnwrap(app.data.loggedMeals.last { $0.displayName == table.name })
+        let names = app.data.loggedFoodEntries.filter { $0.mealID == logged.id }.map(\.snapshotName)
+        XCTAssertTrue(names.contains(found.name), "\(names)")
+        await app.signOut()
+    }
+
     func testAPlateForSomebodyElseIsNotLogged() async throws {
         let phone = try await StubPhone(signInAge: 600), app = await signedIn(phone), before = app.data.loggedMeals.count
         let theirs = CookDinner(meal: try dinner("PU072", day: app.data.accountDay()).meal, mine: [])

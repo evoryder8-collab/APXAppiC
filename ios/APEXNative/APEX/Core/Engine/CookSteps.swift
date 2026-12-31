@@ -109,6 +109,9 @@ struct CookSteps {
         return food.tags.contains { ["meat", "fish", "crustacean", "mollusc"].contains($0) }
     }
 
+    /// The key of the food, or of the raw one it stands in for.
+    static func like(_ food: String, _ foods: [String: Cookbook.Ingredient]) -> String { foods[food]?.like ?? food }
+
     private init(recipe: [Cookbook.Step], foods: [String: Cookbook.Ingredient], cooking: Cooking) {
         (self.recipe, self.foods, self.cooking) = (recipe, foods, cooking)
     }
@@ -220,7 +223,7 @@ struct CookSteps {
             !(isDry && pot.wet) && !(pot.drains && (step.action == "reduce" || !shared.isEmpty || !joins))
         }
         let hasLiquid = step.water != nil || step.foods.contains(where: cooking.liquid.contains)
-        let isShellSteam = step.action == "steam" && step.foods.contains(where: cooking.shells.contains)
+        let isShellSteam = step.action == "steam" && step.foods.contains { cooking.shells.contains(Self.like($0, foods)) }
         if joins || step.foods.isEmpty {
             if wanted.isEmpty || joins { into.filter(fits).forEach(want) }
             step.unsure = into.count > 1
@@ -250,5 +253,20 @@ struct CookSteps {
         step.drains = pot.drains
         let lot = join(found, step.foods, pot)
         add(step, after: lasts, holds: lot.foods)
+    }
+}
+
+extension Cookbook {
+    /// What came from a search or a scan has no state anybody knows. In the place of a raw food of the recipe it counts as that one,
+    /// so it is cooked, looked at and called like it. The website does the same in `bookOf`.
+    func standingIn(for pot: MealPlan.Dish) -> Cookbook {
+        var next = self
+        for (old, now) in (pot.instead ?? [:]).sorted(by: { PlanNumbers.inOrder($0.key, $1.key) }) {
+            guard let was = foods[old], was.state == "raw", var food = next.foods[now], food.id.uuidString.lowercased() == now,
+                  !CookSteps.isRaw(now, next.foods) else { continue }
+            (food.state, food.kind, food.tags, food.like) = (was.state, was.kind, was.tags, old)
+            next.foods[now] = food
+        }
+        return next
     }
 }

@@ -1,4 +1,4 @@
-import type { Cookbook, CookbookStep } from './types'
+import type { Cookbook, CookbookFood, CookbookStep, PlannedDish } from './types'
 
 /** What must be done before what. A recipe says it only by its order and by the foods it names, so this follows every food through
  * the recipe: which foods lie together by now, and in which pan or pot. Two steps are free of each other only when that proves it.
@@ -49,6 +49,21 @@ export type CookStep = {
 const ANIMAL = ['meat', 'fish', 'crustacean', 'mollusc']
 export const isRaw = (food: string, { foods }: Pick<Cookbook, 'foods'>): boolean =>
   foods[food]?.state === 'raw' && !foods[food].tags.includes('egg') && foods[food].tags.some((tag) => ANIMAL.includes(tag))
+
+type StandIn = CookbookFood & { like?: string }
+/** The key of the food, or of the raw one it stands in for. */
+export const likeOf = (food: string, { foods }: Pick<Cookbook, 'foods'>): string => (foods[food] as StandIn | undefined)?.like ?? food
+/** What came from a search or a scan has no state anybody knows. In the place of a raw food of the recipe it counts as that one, so
+ * it is cooked, looked at and called like it. */
+export function bookOf({ instead = {} }: Pick<PlannedDish, 'instead'>, book: Cookbook): Cookbook {
+  const foods: Record<string, StandIn> = { ...book.foods }
+  for (const old of Object.keys(instead).sort()) {
+    const now = instead[old], was = book.foods[old]
+    if (was?.state !== 'raw' || foods[now]?.id.toLowerCase() !== now || isRaw(now, { foods })) continue
+    foods[now] = { ...foods[now], state: 'raw', kind: was.kind, tags: was.tags, like: old }
+  }
+  return { ...book, foods }
+}
 
 /** `drains`: its water is poured away, so the food moves on to another one. */
 type Pot = { wet: boolean; own: boolean; covered: boolean; drains: boolean; last: number; open: boolean }
@@ -146,7 +161,7 @@ export function cookSteps(recipe: readonly CookbookStep[], book: Pick<Cookbook, 
     if (how.joins || !foods.length) {
       if (!wanted.size || how.joins) for (const pot of into) if (fits(pot)) wanted.add(pot)
       unsure = into.length > 1
-    } else if (![...wanted].some(fits) && !isWatered && !(how.own && !(action === 'steam' && foods.some((food) => cooking.shells.includes(food))))) {
+    } else if (![...wanted].some(fits) && !isWatered && !(how.own && !(action === 'steam' && foods.some((food) => cooking.shells.includes(likeOf(food, book)))))) {
       const hasLiquid = water !== undefined || foods.some((food) => cooking.liquid.includes(food))
       const joins = (isDry ? shared.slice(0, 1) : how.drained && !hasLiquid ? [] : shared).filter(fits)
       for (const pot of joins) wanted.add(pot)

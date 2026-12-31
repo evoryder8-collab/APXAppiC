@@ -1,4 +1,4 @@
-import { cookSteps, isRaw, type Cooking, type CookingAction, type CookStep, type Place } from './cookSteps.ts'
+import { cookSteps, isRaw, likeOf, type Cooking, type CookingAction, type CookStep, type Place } from './cookSteps.ts'
 import { inOrder } from './numbers.ts'
 import { stepsFor } from './tools.ts'
 import type { Cookbook, CookbookDish, PlannedDish } from './types'
@@ -91,7 +91,7 @@ function timed(plain: CookStep[], dish: CookbookDish, grams: ReadonlyMap<string,
   const { foods } = book, howOf = (step: CookStep) => cooking.actions[step.action]
   const goesTo = (at: number) => plain.findIndex((step) => step.goesOn === at)
   const mass = (food: string) => (grams.get(food) ?? 0) * (foods[food]?.state === 'dry' ? 2.5 : 1)
-  const isEgg = (food: string) => foods[food]?.state === 'raw' && /egg(_white)?$/.test(food)
+  const isEgg = (food: string) => foods[food]?.state === 'raw' && /egg(_white)?$/.test(likeOf(food, book))
   /** A cake or a tart, not a pie brushed with egg: a tenth of it is egg. */
   const isEggy = ({ holds }: CookStep) => {
     const weigh = (each: string[]) => each.reduce((all, food) => all + (grams.get(food) ?? 0), 0)
@@ -106,7 +106,7 @@ function timed(plain: CookStep[], dish: CookbookDish, grams: ReadonlyMap<string,
   const checked = new Set<number>()
   for (const food of dish.raw ? [] : grams.keys()) {
     const tags = foods[food]?.tags ?? []
-    const isPink = !tags.includes('red') || /mince|sausage|chorizo|merguez/.test(food) || (tags.includes('pork') && !tags.includes('processed'))
+    const isPink = !tags.includes('red') || /mince|sausage|chorizo|merguez/.test(likeOf(food, book)) || (tags.includes('pork') && !tags.includes('processed'))
     if (!isRaw(food, book) || !tags.includes('meat') || !isPink) continue
     const last = (fits: (step: CookStep) => boolean) => plain.reduce((found, step, at) => book.actions[step.action]?.cooks && step.minutes && fits(step) ? at : found, -1)
     let at = last((step) => step.foods.includes(food) || (!step.foods.length && step.holds.includes(food)))
@@ -122,15 +122,15 @@ function timed(plain: CookStep[], dish: CookbookDish, grams: ReadonlyMap<string,
   const form = new Map<string, string>()
   const steps = plain.map((step, at): Step => {
     const how = howOf(step), { kind, turns, form: into } = how, about = largest(step), [food = ''] = about, { state, tags = [], kind: sort } = foods[food] ?? {}, isHot = !COLD.includes(kind)
-    const raw = step.foods.filter((each) => isRaw(each, book)), has = (tag: string) => raw.some((each) => foods[each].tags.includes(tag))
+    const raw = (step.foods.length ? step.foods : step.holds).filter((each) => isRaw(each, book)), has = (tag: string) => raw.some((each) => foods[each].tags.includes(tag))
     const look = !isHot || !step.minutes ? undefined : checked.has(at) ? 'no_pink'
-      : raw.some((each) => cooking.shells.includes(each)) ? 'open' : has('fish') ? 'flakes' : has('crustacean') || has('mollusc') ? 'firm'
+      : raw.some((each) => cooking.shells.includes(likeOf(each, book))) ? 'open' : has('fish') ? 'flakes' : has('crustacean') || has('mollusc') ? 'firm'
       : step.action === 'bake' && isEggy(step) ? 'clean' : how.look
-      ?? (isEgg(food) ? (step.action === 'boil' ? 'peel' : 'set') : cooking.noodles.includes(food) ? 'bite' : tags.includes('red') && state === 'raw' && step.minutes >= 40 ? 'tender'
+      ?? (isEgg(food) ? (step.action === 'boil' ? 'peel' : 'set') : cooking.noodles.includes(likeOf(food, book)) ? 'bite' : tags.includes('red') && state === 'raw' && step.minutes >= 40 ? 'tender'
       : (state === 'raw' || state === 'dry') && sort !== 'other' ? 'soft' : 'hot')
     const key = `${step.action} ${look ?? kind}`, longer = isHot && step.minutes ? Math.min(learned[key] ?? 0, Math.ceil(step.minutes / 2)) : 0
     const minutes = step.minutes && step.minutes + Math.max(0, longer), time = (minutes ?? (isHot ? 2 : 0)) * 10
-    const isWhole = !SMALL.includes(form.get(food) ?? '') && (form.get(food) === 'shape' || (sort === 'protein' && !food.includes('mince')))
+    const isWhole = !SMALL.includes(form.get(food) ?? '') && (form.get(food) === 'shape' || (sort === 'protein' && !likeOf(food, book).includes('mince')))
     if (into) for (const each of step.foods.length ? step.foods : step.holds) form.set(each, into)
     const turn = turns && isWhole && minutes && minutes >= 8 && (look === 'no_pink' || goesTo(at) < 0) ? Math.floor(minutes / 2) : undefined
     // What is over in a moment, or needs someone at the pan anyway, has no clock: the card says how it should look.
@@ -298,7 +298,8 @@ export function cookPage(dish: CookbookDish, pot: Pick<PlannedDish, 'foods' | 's
     })
     if (!ahead) minutes = lasts
   }
-  const isCooked = new Set(steps.flatMap(({ how, holds }) => COLD.includes(how.kind) ? [] : holds))
+  // Warm is not cooked: chicken that only gets hot in the microwave is still raw.
+  const isCooked = new Set(steps.flatMap(({ action, holds }) => book.actions[action]?.cooks ? holds : []))
   return {
     cards, minutes, unsure: steps.some(({ unsure }) => unsure),
     uncooked: dish.raw ? [] : [...grams.keys()].filter((food) => (isRaw(food, book) || (foods[food]?.state === 'raw' && foods[food].tags.includes('egg'))) && !isCooked.has(food)),
