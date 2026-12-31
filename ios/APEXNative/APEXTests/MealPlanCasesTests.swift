@@ -258,6 +258,13 @@ final class MealPlanCasesTests: XCTestCase {
             var now = try table.serve(XCTUnwrap(table.dish(given.read("dish"))), "2027-01-04", "dinner")
             if given.has("swap") { let swap: [String] = try given.read("swap"); now = now.takeInstead(swap[1], for: swap[0], table) }
             return try json(given.read("foods", [String].self).map { table.standIns(for: $0, in: now) })
+        case "leftRaw":
+            struct Plate: Decodable { let dish: String, swaps: [Hand.Swap] }
+            let table = try PlanTable(given.read("plan"), given.facts(), book)
+            return try json(given.read("plates", [Plate].self).map { plate in
+                let start = try table.serve(XCTUnwrap(table.dish(plate.dish)), "2027-01-04", "dinner")
+                return table.leftRaw(in: plate.swaps.reduce(start) { $0.takeInstead($1.new, label: $1.label, for: $1.old, table) })
+            })
         case "mayHold":
             let hidden = try Set(given.read("hidden", [String].self)), foods: [String] = try given.read("foods")
             return try .array(given.read("people", [JSONValue].self).map { each in

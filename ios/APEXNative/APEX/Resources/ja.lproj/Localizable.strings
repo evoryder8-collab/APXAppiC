@@ -6969,6 +6969,7 @@
 "One pot. %1$d %% of it is yours, %2$d %% is for the other one." = "お鍋はひとつ。自分が%1$d %%、もうひとりが%2$d %%です。";
 "How to cook it" = "作り方";
 "Something soaks or rests overnight. Start the evening before." = "ひと晩つけたり寝かせたりするものがあります。前の晩から始めてください。";
+"These steps do not cook this through: %@. Unless it is already cooked, cook it through first." = "この手順では中まで火が通りません：%@。まだ火が通っていないものなら、先に中までしっかり火を通してください。";
 "This one is eaten raw. Buy it very fresh, and made for that." = "生で食べます。生食用の、とても新鮮なものを買ってください。";
 "Recipe from %@" = "レシピ：%@";
 "Added. You can still change every amount in your day." = "追加しました。量は一日の記録でいつでも変えられます。";

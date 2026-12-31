@@ -157,6 +157,24 @@ final class PlateServingTests: XCTestCase {
         XCTAssertFalse(vegan.standIns(for: fish, in: try dinner(vegan)).contains { book.foods[$0]?.animal == true })
     }
 
+    func testThePageSaysWhatItsStepsLeaveRaw() throws {
+        let table = table(), label = PlanPlate.OtherFood(kcal: 140, protein: 25, carbs: 1, fat: 4, salt: 1, fibre: 0, source: "open_food_facts")
+        func left(_ id: String, _ swaps: (old: String, new: String)...) throws -> [String] {
+            let start = table.serve(try XCTUnwrap(table.dish(id)), Self.day, "dinner")
+            return table.leftRaw(in: swaps.reduce(start) { $0.takeInstead($1.new, label: $1.new == "scanned" ? label : nil, for: $1.old, table) })
+        }
+        XCTAssertEqual(try left("US101"), [], "As it is written nothing stays raw")
+        XCTAssertEqual(try left("US101", ("rot_breast", "chicken_breast_raw")), ["chicken_breast_raw"], "Two minutes in the microwave cook no raw chicken")
+        XCTAssertEqual(try left("US111", ("rot_breast", "chicken_breast_raw"), ("rot_thigh", "chicken_breast_raw")), ["chicken_breast_raw"], "Named once")
+        XCTAssertEqual(try left("PH118", ("chicken_breast_raw", "shrimp_raw")), [], "A pan that fries raw chicken fries raw prawns")
+        XCTAssertEqual(try left("PH118", ("chicken_breast_raw", "chicken_leg_skin_raw")), ["chicken_leg_skin_raw"], "But not a whole leg, which no dish of the book uses")
+        XCTAssertEqual(try left("ME06", ("sardine_oil", "tuna_raw")), ["tuna_raw"], "Raw tuna belongs only into a dish that is eaten raw")
+        XCTAssertEqual(try left("JP102", ("salmon_raw", "tuna_raw")), [])
+        XCTAssertEqual(try left("US101", ("rot_breast", "scanned")), ["scanned"], "Nobody knows whether a pack from a scan is cooked")
+        XCTAssertEqual(try left("PH118", ("chicken_breast_raw", "scanned")), [])
+        XCTAssertEqual(try left("US101", ("cabbage", "cauliflower"), ("carrot", "mushroom")), [], "Vegetables may stay raw")
+    }
+
     func testAScannedFoodTakesThePlaceOfAnotherAndIsLoggedWithItsOwnRow() throws {
         let table = table(), words = try XCTUnwrap(Cookbook.words(.english)), start = try dinner(table), key = start.foods[0].food
         var row = Food(id: UUID().uuidString.lowercased(), ownerUserID: nil, name: "From the shelf", namesI18n: [:], source: "open_food_facts",

@@ -3,7 +3,7 @@ import { displayFoodName, type FoodRecord } from '../../lib/food'
 import type { PlanFacts } from '../../lib/cookbook/goal'
 import { isOvernight, stepsFor } from '../../lib/cookbook/tools'
 import { APPLIANCES, type Appliance, type PlanMeal, type PlannedDish, type Way } from '../../lib/cookbook/types'
-import { fitAgain, foodRow, forTonight, leaveOut, mayHold, otherFood, serve, setByHand, standIns, takeInstead, type Serving } from '../../lib/cookbook/serving'
+import { fitAgain, foodRow, forTonight, leaveOut, leftRaw, mayHold, otherFood, serve, setByHand, standIns, takeInstead, type Serving } from '../../lib/cookbook/serving'
 import type { Table } from '../../lib/cookbook/table'
 import type { PlateKit } from './kit'
 import { MissingFood, type Finder } from './MissingFood'
@@ -98,6 +98,7 @@ export function IngredientsSheet({ kit, words, table, start, day, meal, eats, gu
   const beside = all.filter(([key]) => sides.includes(key)), own = all.filter(([key]) => !sides.includes(key))
   const plain = own.filter(([key]) => now.book.foods[key]?.kind === 'taste'), foods = own.filter(([key]) => now.book.foods[key] && now.book.foods[key].kind !== 'taste')
   const steps = stepsFor(cooked, now.planned, table.book), cooking = steps.map((each) => stepLine(each, nameOf, names, words))
+  const raw = leftRaw({ ...now, dish: cooked }, table) // of the steps shown here, also after "I have one now"
   const host = sourceHost(dish.source), how = names.how[dish.id]
   // A note may speak of the bought chicken that this person does not get.
   const isPlain = start.planned.why?.some(({ kind }) => kind === 'plain_chicken')
@@ -158,6 +159,7 @@ export function IngredientsSheet({ kit, words, table, start, day, meal, eats, gu
       )}
       <div role="status"><Cautions keys={table.cautions(all)} names={names} /></div>
       {(cooking.length > 0 || how) && <h3>{words.cooking}</h3>}
+      <div role="status">{raw.length > 0 && <p className="reason">{words.leftRaw(raw.map(nameOf))}</p>}</div>
       {cooking.length > 0 ? <ol className="steps">{cooking.map((line) => <li key={line}>{line}</li>)}</ol> : how && <p className="how-text">{how}</p>}
       {isOvernight(steps) && <p className="note">{words.ahead}</p>}
       {dish.raw && <p className="note">{words.eatenRaw}</p>}

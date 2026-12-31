@@ -9,7 +9,7 @@ import type { PlanFacts } from '../src/lib/cookbook/goal.ts'
 import { changedDish } from '../src/lib/cookbook/plate.ts'
 import { setTable } from '../src/lib/cookbook/table.ts'
 import type { Cookbook, CookbookDish, CookbookWords, PlanAnswers, PlanMeal, PlannedDish, Stop } from '../src/lib/cookbook/types.ts'
-import { dishAt, fitAgain, foodRow, forTonight, guestFacts, leaveOut, mayHold, mealItems, moreAt, otherFood, serve, servePlanned, setByHand, standIns, takeInstead } from '../src/lib/cookbook/serving.ts'
+import { dishAt, fitAgain, foodRow, forTonight, guestFacts, leaveOut, leftRaw, mayHold, mealItems, moreAt, otherFood, serve, servePlanned, setByHand, standIns, takeInstead } from '../src/lib/cookbook/serving.ts'
 import { reasonLine } from '../src/lib/cookbook/reasons.ts'
 
 const read = (name: string) => JSON.parse(readFileSync(new URL(`../shared/cookbook/${name}.json`, import.meta.url), 'utf8'))
@@ -129,6 +129,20 @@ test('nobody is offered a food the dish would leave raw', () => {
   const soup = on('IT142'), other = offers('IT142', 'white_beans_dry').find((key) => beans.includes(key))!
   assert.ok(other, 'a dish that soaks its beans may have other dry ones')
   assert.ok(standIns(takeInstead(soup, 'white_beans_dry', other, table), other, table).some((key) => beans.includes(key)), 'also when a food was replaced before')
+})
+
+test('the page says what its steps leave raw', () => {
+  const on = (id: string, ...swaps: [string, string | FoodRecord][]) => leftRaw(swaps.reduce((now, [old, other]) =>
+    takeInstead(now, old, typeof other === 'string' ? other : otherFood(other)!, table), serve(table, table.dish(id)!, DAY, 'dinner')), table)
+  const scanned = { ...foodRow('x', book.foods.rot_breast, 'From the shelf'), id: 'scanned' } as FoodRecord
+  assert.deepEqual(on('US101'), [], 'as it is written nothing stays raw')
+  assert.deepEqual(on('US101', ['rot_breast', 'chicken_breast_raw']), ['chicken_breast_raw'], 'two minutes in the microwave cook no raw chicken')
+  assert.deepEqual(on('US111', ['rot_breast', 'chicken_breast_raw'], ['rot_thigh', 'chicken_breast_raw']), ['chicken_breast_raw'], 'named once')
+  assert.deepEqual(on('PH118', ['chicken_breast_raw', 'shrimp_raw']), [], 'a pan that fries raw chicken fries raw prawns')
+  assert.deepEqual(on('PH118', ['chicken_breast_raw', 'chicken_leg_skin_raw']), ['chicken_leg_skin_raw'], 'but not a whole leg, which no dish of the book uses')
+  assert.deepEqual([on('ME06', ['sardine_oil', 'tuna_raw']), on('JP102', ['salmon_raw', 'tuna_raw'])], [['tuna_raw'], []], 'raw tuna belongs only into a dish that is eaten raw')
+  assert.deepEqual([on('US101', ['rot_breast', scanned]), on('PH118', ['chicken_breast_raw', scanned])], [['scanned'], []], 'nobody knows whether a pack from a scan is cooked')
+  assert.deepEqual(on('US101', ['cabbage', 'cauliflower'], ['carrot', 'mushroom']), [], 'vegetables may stay raw')
 })
 
 test('nobody is offered a food the plan would take out again', () => {

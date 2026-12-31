@@ -186,6 +186,11 @@ struct IngredientPage: View {
         let steps = PlanTools.stepsFor(dish, now.planned, table.book)
         if !steps.isEmpty {
             PlateHeading(text: "How to cook it")
+            // Of the steps shown here, also after "I have one now".
+            let raw = table.leftRaw(in: PlateServing(dish, now.planned, now.goal, now.book))
+            if !raw.isEmpty {
+                PlateCautions(texts: [language.format("These steps do not cook this through: %@. Unless it is already cooked, cook it through first.", say.list(raw.map(name)))])
+            }
             ForEach(Array(steps.enumerated()), id: \.offset) { index, step in IngredientStep(number: index + 1, line: say.step(step, name)) }
         } else if let how = say.words.how[dish.id] {
             PlateHeading(text: "How to cook it")

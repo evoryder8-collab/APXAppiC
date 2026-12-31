@@ -15,7 +15,7 @@ import { brokenWeek, countPlate, helpsFor } from '../../src/lib/cookbook/limits.
 import { sameJSON } from '../../src/lib/cookbook/mergePlan.ts'
 import { addDays, daysBetween, dice, inOrder, round } from '../../src/lib/cookbook/numbers.ts'
 import { measure, replaceFood, servePlate, sharePlate, totals, verdict } from '../../src/lib/cookbook/plate.ts'
-import { dishAt, fitAgain, forTonight, guestFacts, leaveOut, mayHold, moreAt, otherFood, serve, servePlanned, setByHand, standIns, takeInstead } from '../../src/lib/cookbook/serving.ts'
+import { dishAt, fitAgain, forTonight, guestFacts, leaveOut, leftRaw, mayHold, moreAt, otherFood, serve, servePlanned, setByHand, standIns, takeInstead } from '../../src/lib/cookbook/serving.ts'
 import { openPacks, shoppingList } from '../../src/lib/cookbook/shopping.ts'
 import { ownDish, putInstead, setTable, swappedAway, takeOff, weighAgain } from '../../src/lib/cookbook/table.ts'
 import { inKitchen, isOvernight, keepsDishes, lacks, stepsFor } from '../../src/lib/cookbook/tools.ts'
@@ -163,6 +163,10 @@ export const CALLS = {
     }, { sum: 0, none: 0 })))
   },
   standIns: ({ plan, facts, dish, swap, foods }, { book }) => { const table = setTable(plan, facts, book), first = serve(table, table.dish(dish), D[0], 'dinner'), now = swap ? takeInstead(first, ...swap, table) : first; return foods.map((key) => standIns(now, key, table)) },
+  leftRaw: ({ plan, facts, plates }, { book }) => {
+    const table = setTable(plan, facts, book)
+    return plates.map(({ dish, swaps }) => leftRaw(swaps.reduce((now, [old, other]) => takeInstead(now, old, typeof other === 'string' ? other : otherFood(other), table), serve(table, table.dish(dish), D[0], 'dinner')), table))
+  },
   /** How many foods of the cookbook a person may have on the plate, and which of these. */
   mayHold: ({ people, hidden, foods }, { book }) => people.map((each) => {
     const table = setTable({ ...newPlan(MAN), answers: { ...newPlan(MAN).answers, ...each } }, facts(MAN), book), may = (key) => mayHold(key, table, new Set(hidden))
@@ -459,6 +463,14 @@ function questions() {
   ask('for a breakfast', 'standIns', { plan: newPlan(MAN), facts: facts(MAN), dish: 'AR178', foods: foodsOf('AR178').map(([key]) => key) })
   for (const [dish, key] of [['GB172', 'red_lentils_dry'], ['AR153', 'soy_mince_dry'], ['FR172', 'egg'], ['JP135', 'egg'], ['IT142', 'white_beans_dry'], ['BA139', 'white_beans_dry']]) ask(`nothing that stays raw in ${dish}`, 'standIns', { plan: newPlan(MAN), facts: facts(MAN), dish, foods: [key] })
   ask('beans for the beans that stand in for beans', 'standIns', { plan: newPlan(MAN), facts: facts(MAN), dish: 'IT142', swap: ['white_beans_dry', 'borlotti_dry'], foods: ['borlotti_dry', 'pasta_dry'] })
+  const inThe = (...all) => all.map(([dish, ...swaps]) => ({ dish, swaps })), chicken = ['rot_breast', 'chicken_breast_raw']
+  ask('what the steps leave raw', 'leftRaw', { plan: newPlan(MAN), facts: facts(MAN), plates: inThe(
+    ['US101'], ['US101', chicken], ['US101', ['rot_breast', 'tofu']], ['US101', ['cabbage', 'cauliflower']], ['US101', ['rot_breast', SCANNED]], ['US101', ['rot_breast', SCANNED], [SCAN, 'chicken_breast_raw']],
+    ['US111', chicken, ['rot_thigh', 'chicken_breast_raw']], ['US111', chicken, ['rot_thigh', 'chicken_leg_raw']],
+    ...['shrimp_raw', 'chicken_leg_raw', 'chicken_leg_skin_raw', SCANNED].map((other) => ['PH118', ['chicken_breast_raw', other]]), ...['halibut_raw', 'pork_belly_raw', 'plant_mince'].map((other) => ['NO151', ['cod_raw', other]]),
+    ...['tuna_raw', 'salmon_raw'].map((other) => ['ME06', ['sardine_oil', other]]), ['ME06', ['couscous_dry', 'rice_dry']], ...['tuna_raw', 'chicken_breast_raw'].map((other) => ['JP102', ['salmon_raw', other]]),
+    ['GB172', ['red_lentils_dry', 'chickpea_dry']], ['IT142', ['white_beans_dry', 'borlotti_dry']]) })
+  ask('what the steps leave raw with a stove only', 'leftRaw', { plan: newPlan(MAN, { appliances: ['hob'] }), facts: facts(MAN), plates: inThe(['US101', chicken], ['PH118', ['chicken_breast_raw', 'shrimp_raw']]) })
   ask('who may have which food on the plate', 'mayHold', { people: [...people, { kitchens: ['pure'] }], hidden: ['tomato'], foods: ['turkey_breast_raw', 'milk', 'tofu', 'lupin', 'tomato', 'egg', 'honey', 'tuna'] })
   const paste = (name, language, text) => ask(name, 'readRecipe', { language, text, serves: 2 })
   paste('a recipe in English', 'en', 'Satay noodles\n\nServes 2\nIngredients:\n- 200 g rice noodles\n- 6 tbsp satay sauce\n- 2 peppers, sliced\n1 tsp pepper\nSalt, pepper and paprika\n1 pinch of cinnamon\n200 ml water\n2 tbsp cashew butter\nSalt to taste\n\nMethod:\nBoil the noodles and mix everything well.')

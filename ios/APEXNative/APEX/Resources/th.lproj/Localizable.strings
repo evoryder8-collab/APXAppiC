@@ -6948,6 +6948,7 @@
 "One pot. %1$d %% of it is yours, %2$d %% is for the other one." = "ทำหม้อเดียว ของคุณ %1$d %% อีกคน %2$d %%";
 "How to cook it" = "วิธีปรุง";
 "Something soaks or rests overnight. Start the evening before." = "มีบางอย่างต้องแช่หรือพักข้ามคืน เริ่มตั้งแต่เย็นวันก่อน";
+"These steps do not cook this through: %@. Unless it is already cooked, cook it through first." = "ขั้นตอนเหล่านี้ทำให้สิ่งนี้สุกไม่ถึงข้างใน: %@ ถ้ายังไม่สุก ให้ทำให้สุกถึงข้างในก่อน";
 "This one is eaten raw. Buy it very fresh, and made for that." = "จานนี้กินดิบ เลือกของสดมากที่ขายสำหรับกินดิบ";
 "Recipe from %@" = "สูตรจาก %@";
 "Added. You can still change every amount in your day." = "เพิ่มแล้ว ในวันของคุณยังเปลี่ยนปริมาณได้ทุกอย่าง";
