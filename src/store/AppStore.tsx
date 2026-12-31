@@ -626,6 +626,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         window.clearTimeout(fetchRetryTimer.current)
         fetchRetryTimer.current = null
       }
+      window.clearTimeout(planRetry.current.timer)
     }
   }, [checkpointAccountAccess, flushPendingCache])
 
