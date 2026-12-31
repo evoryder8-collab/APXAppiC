@@ -64,7 +64,7 @@ struct CookPhotos: Decodable, Sendable {
         }
     }
 
-    private static func path(_ photo: String) -> String { "\(photo.hasPrefix("tool-") ? "meal" : "cook")-photos/\(photo)" }
+    private static func path(_ photo: String) -> String { "cook-photos/\(photo)" }
 
     /// What is known about the foods up to one card.
     private struct Pan {

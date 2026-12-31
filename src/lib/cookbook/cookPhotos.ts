@@ -27,7 +27,7 @@ export function cookPhotos(page: CookPage, dish: CookbookDish, book: Cookbook, t
   const largest = (of: string[]) => [...of].sort((a, b) => mass(b) - mass(a) || inOrder(a, b))
   const isPantry = (food: string) => table.aside.includes(food) || (food !== 'garlic' && ['taste', 'fat'].includes(foods[food]?.kind))
   const isFlesh = (food: string) => foods[food]?.state === 'raw' && ANIMALS.some((tag) => foods[food].tags.includes(tag))
-  const inFolder = (photo: string) => `${photo.startsWith('tool-') ? 'meal' : 'cook'}-photos/${photo}`
+  const inFolder = (photo: string) => `cook-photos/${photo}`
 
   /** The food a photo of the whole pan is about. */
   const mainOf = (action: string, named: string[]) => ['fry_egg', 'scramble'].includes(action) && named.includes('egg') ? 'egg'
