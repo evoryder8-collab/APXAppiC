@@ -179,6 +179,25 @@ describe('meal prep and the simple plate', () => {
     await page.context().close()
   })
 
+  it('a box no meal is left for says until when it is good, and not a day it would be eaten on', async () => {
+    const first = planBackend(plannedWeek()), page = await open(first.backend, { hash: '/meal-plan/prep?dish=FR144&meal=dinner' })
+    await page.locator('.flow-ends').getByRole('button', { name: /^Cook/ }).click()
+    await page.getByRole('button', { name: words.isCooked, exact: true }).click()
+    await page.locator('.boxes li').first().waitFor()
+    assert.deepEqual(await page.locator('.boxes li b').allTextContents(), ['Today', 'Tomorrow', 'Wednesday'])
+    await until(() => boxesOf(first.saved).length === 3)
+    await page.context().close()
+
+    const plan = first.saved.at(-1)!
+    const days = Object.fromEntries(Object.entries(plan.days).map(([day, meals]) => [day, day > TODAY && meals.dinner ? { ...meals, dinner: { ...meals.dinner, mine: true as const } } : meals]))
+    const again = await open(planBackend({ ...plan, days }).backend, { hash: `/meal-plan/prep?batch=${plan.batches![0].id}` })
+    await again.locator('.boxes li').first().waitFor()
+    assert.deepEqual(await again.locator('.boxes li b').allTextContents(), ['Today', 'eat by Wednesday', 'eat by Wednesday'])
+    await again.getByText(words.leftOver(2, 'Wednesday'), { exact: true }).waitFor()
+    assert.deepEqual([...page.errors, ...again.errors], [])
+    await again.context().close()
+  })
+
   it('the simple plate stays the same in three kitchens, and only its seasoning changes', async () => {
     const { backend, saved } = planBackend(plannedWeek()), page = await open(backend, { hash: `/meal-plan/plate?day=${TODAY}&meal=dinner` }), simple = SIMPLE_WORDS.en
     await page.getByRole('button', { name: simple.plate, exact: true }).click()

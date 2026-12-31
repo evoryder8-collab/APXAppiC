@@ -118,8 +118,8 @@ describe('the way into the meal plan, the week and its pages', () => {
     const rows = page.getByRole('dialog').locator('section').first().locator('.with-plate')
     await rows.first().waitFor()
     const laid = await rows.evaluateAll((all) => all.map((row) => {
-      const plate = row.querySelector('.small-plate')!.getBoundingClientRect(), photos = [...row.querySelectorAll('img')]
-      return { clear: [...row.querySelectorAll('strong, small, .tool-line')].every((text) => text.getBoundingClientRect().left >= plate.right), broken: photos.some((photo) => photo.complete && !photo.naturalWidth && photo.checkVisibility()) }
+      const plate = row.querySelector('.small-plate')?.getBoundingClientRect(), photos = [...row.querySelectorAll('img')]
+      return { clear: [...row.querySelectorAll('strong, small, .tool-line')].every((text) => text.getBoundingClientRect().left >= (plate?.right ?? 0)), broken: photos.some((photo) => photo.complete && !photo.naturalWidth && photo.checkVisibility()) }
     }))
     assert.deepEqual(laid.filter(({ clear, broken }) => !clear || broken), [], 'no text on a plate, and no broken frame where a photo cannot be read')
     const lacking = await rows.evaluateAll((all, text) => all.map((each) => each.textContent!.includes(text)), needs)

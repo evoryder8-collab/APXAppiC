@@ -231,7 +231,8 @@ html:has(.plan-sheet[open]) { overflow: hidden; }
 .rows b { font-size: 16px; font-weight: 600; line-height: 1.28; }
 .rows span { grid-column: 1; color: var(--soft); font-size: 13.5px; }
 .rows i { grid-area: 1 / 2 / 3; color: var(--tint); font-size: 19px; font-weight: 700; font-style: normal; font-variant-numeric: tabular-nums; }
-.rows .with-plate { position: relative; align-content: center; min-height: 78px; padding-left: 72px; }
+.rows .with-plate { position: relative; align-content: center; min-height: 78px; }
+.rows .with-plate:has(.small-plate) { padding-left: 72px; }
 .rows .small-plate { position: absolute; grid-area: auto; left: 0; top: 50%; width: 60px; height: 60px; margin-top: -30px; }
 .small-plate img { position: absolute; inset: 0; width: 100%; height: 100%; }
 
