@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { cookPage, type CookPage } from '../src/lib/cookbook/cook.ts'
-import { answer, callNow, isOff, learnedFrom, openCalls, startClock, type CookRun } from '../src/lib/cookbook/cookRun.ts'
+import { answer, callNow, isOff, openCalls, startClock, type CookRun } from '../src/lib/cookbook/cookRun.ts'
 import { book, cooking } from '../tools/cookbook/cook-cases.mjs'
 
 const MINUTE = 60_000, NOON = Date.UTC(2026, 0, 3, 12)
@@ -24,7 +24,7 @@ test('chicken on the grill: turn, "still pale", turn late, check', () => {
   assert.deepEqual(times(jerk, run), [['check', 30]], 'turned three minutes late, so the other side still gets its thirteen')
   run = answer(jerk, run, { card: grill, call: 1 }, true, at(30))
   assert.ok(isOff(jerk, run, grill))
-  assert.deepEqual([openCalls(jerk, run), learnedFrom(jerk, run, { 'grill no_pink': 2 })], [[], { 'grill no_pink': 4 }])
+  assert.deepEqual(openCalls(jerk, run), [])
 })
 
 test('"not yet" counts from the answer, not from the call', () => {

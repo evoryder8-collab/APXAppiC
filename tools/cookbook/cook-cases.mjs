@@ -5,7 +5,8 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { cookPage } from '../../src/lib/cookbook/cook.ts'
-import { answer, callNow, learnedFrom, openCalls, startClock } from '../../src/lib/cookbook/cookRun.ts'
+import { answer, callNow, openCalls, startClock } from '../../src/lib/cookbook/cookRun.ts'
+import { sayCall } from '../../src/lib/cookbook/cookSay.ts'
 import { cookPhotos } from '../../src/lib/cookbook/cookPhotos.ts'
 import { inKitchen } from '../../src/lib/cookbook/tools.ts'
 import { APPLIANCES } from '../../src/lib/cookbook/types.ts'
@@ -15,6 +16,7 @@ const read = (name) => JSON.parse(readFileSync(new URL(`../../shared/cookbook/${
 export const book = { foods: read('foods'), dishes: read('dishes'), kitchens: read('kitchens'), steps: read('steps'), actions: read('actions') }
 export const cooking = read('cooking')
 export const photos = read('cook-photos')
+const words = read('names/en')
 
 const all = [...APPLIANCES]
 export const KITCHENS = {
@@ -79,6 +81,7 @@ const printsOf = (appliances) => book.dishes.map((each) => {
 const COOKED = ['PU072', 'BR151', 'NO159', 'ME160', 'US208', 'MA151', 'VN126', 'US138', 'TX145', 'JP152', 'WA162', 'CH151']
 function evening(id, nth) {
   const dish = book.dishes.find((each) => each.id === id), page = cookPage(dish, dish, book, cooking), taps = [], said = []
+  const shown = cookPhotos(page, dish, book, photos), calls = []
   let run = {}, now = 0, luck = 7 + nth * 31
   const next = (below) => { // the dice of the same evening always fall the same way
     luck = (luck + 0x6d2b79f5) | 0
@@ -87,16 +90,16 @@ function evening(id, nth) {
   }
   const tell = () => {
     const call = callNow(page, run, now * 1000)
-    said.push([call ? `${call.card}.${call.call}` : '', ...openCalls(page, run).map(({ card, call, at }) => `${card}.${call}@${at / 1000}`)].join(' '))
+    said.push([call ? `${call.card}.${call.call}` : '', ...openCalls(page, run).map(({ card, call, from, at }) => `${card}.${call}@${from / 1000}-${at / 1000}`)].join(' '))
   }
-  const reply = (call, isDone) => { taps.push([now, call.card, call.call, isDone]); run = answer(page, run, call, isDone, now * 1000); tell() }
+  const reply = (call, isDone) => { calls.push(Object.values(sayCall(call, page, shown, dish, book, words)).join('|')); taps.push([now, call.card, call.call, isDone]); run = answer(page, run, call, isDone, now * 1000); tell() }
   for (const [card, { start }] of page.cards.entries()) {
     now += 60 + next(400)
     for (let call = callNow(page, run, now * 1000); call; call = callNow(page, run, now * 1000)) reply(call, call.what.do === 'next' || next(3) > 0)
     if (start?.calls.length) { taps.push([now, card]); run = startClock(run, card, now * 1000); tell() }
   }
   for (let [call] = openCalls(page, run); call; [call] = openCalls(page, run)) { now = Math.max(now, call.at / 1000 + next(240) - 60); reply(call, call.what.do === 'next' || next(4) > 0) }
-  return { dish: id, taps, said, learned: learnedFrom(page, run, {}) }
+  return { dish: id, taps, said, calls }
 }
 
 export function write() {

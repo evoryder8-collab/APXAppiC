@@ -35,7 +35,7 @@ final class CookPageTests: XCTestCase {
             }
         }
 
-        struct Evening: Decodable { let dish: String, taps: [Tap], said: [String], learned: CookPage.Learned }
+        struct Evening: Decodable { let dish: String, taps: [Tap], said: [String], calls: [String] }
 
         let cases: [Case]
         let evenings: [Evening]
@@ -77,7 +77,7 @@ final class CookPageTests: XCTestCase {
     }
 
     func testTheEveningsAtTheStoveGoAsOnTheWebsite() throws {
-        let (file, book, cooking, _) = try open()
+        let (file, book, cooking, photos) = try open()
         XCTAssertGreaterThan(file.evenings.count, 10)
         for evening in file.evenings {
             let dish = try XCTUnwrap(book.dishes.first { $0.id == evening.dish }), page = CookPage(dish, Self.pot(dish), book, cooking)
@@ -85,10 +85,10 @@ final class CookPageTests: XCTestCase {
             for (tap, said) in zip(evening.taps, evening.said) {
                 if let call = tap.call { run.answer(page, card: tap.card, call: call, isDone: tap.isDone == true, tap.at * 1000) } else { run.start(tap.card, tap.at * 1000) }
                 let now = run.callNow(page, tap.at * 1000).map { "\($0.card).\($0.call)" } ?? ""
-                XCTAssertEqual(([now] + run.openCalls(page).map { "\($0.card).\($0.call)@\($0.at / 1000)" }).joined(separator: " "), said, "\(evening.dish) at \(tap.at)")
+                XCTAssertEqual(([now] + run.openCalls(page).map { "\($0.card).\($0.call)@\($0.from / 1000)-\($0.at / 1000)" }).joined(separator: " "), said, "\(evening.dish) at \(tap.at)")
             }
             XCTAssertTrue(run.openCalls(page).isEmpty)
-            XCTAssertEqual(run.learned(page, [:]), evening.learned, evening.dish)
+            XCTAssertEqual(calls, evening.calls, evening.dish)
             XCTAssertEqual(try JSONDecoder().decode(CookRun.self, from: JSONEncoder().encode(run)), run)
         }
     }
