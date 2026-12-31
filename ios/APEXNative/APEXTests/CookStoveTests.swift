@@ -536,6 +536,27 @@ final class CookStoveTests: XCTestCase {
         }
     }
 
+    /// The small photo is the middle of the large one, not a corner of it.
+    func testTheLockScreenShowsTheFoodOfThePhoto() throws {
+        for name in ["cook-photos/chicken-breast-golden", "cook-photos/check-chicken-breast"] {
+            let small = try XCTUnwrap(CookPhoto.image(name, pixels: 132, isSquare: true)), large = try XCTUnwrap(CookPhoto.image(name, pixels: 1_000))
+            XCTAssertEqual(small.width, small.height)
+            XCTAssertEqual(Double(small.width), 132, accuracy: 3)
+            let off = zip(try dots(small), try dots(large)).map { abs(Int($0) - Int($1)) }
+            XCTAssertLessThan(off.reduce(0, +) / off.count, 12, name)
+        }
+    }
+
+    /// The middle square of a photo as eight times eight dots.
+    private func dots(_ photo: CGImage) throws -> [UInt8] {
+        var dots = [UInt8](repeating: 0, count: 8 * 8 * 4)
+        let brush = try XCTUnwrap(CGContext(data: &dots, width: 8, height: 8, bitsPerComponent: 8, bytesPerRow: 32, space: CGColorSpaceCreateDeviceRGB(),
+                                            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        let width = 8 * CGFloat(photo.width) / CGFloat(photo.height)
+        brush.draw(photo, in: CGRect(x: (8 - width) / 2, y: 0, width: width, height: 8))
+        return dots
+    }
+
     /// For the eye: how it runs and how it calls, in every language.
     func testPicturesOfTheLockScreen() async throws {
         for language in AppLanguage.allCases {

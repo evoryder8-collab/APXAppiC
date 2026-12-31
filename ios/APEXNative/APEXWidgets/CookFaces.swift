@@ -199,6 +199,8 @@ private struct Answers: View {
             answer(call.yes, isDone: true)
             if let no = call.no { answer(no, isDone: false) }
         }
+        // Up to here two lines fit into a button, and the longest answers need them.
+        .dynamicTypeSize(...DynamicTypeSize.xLarge)
     }
 
     private func answer(_ words: String, isDone: Bool) -> some View {

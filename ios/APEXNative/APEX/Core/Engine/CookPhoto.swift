@@ -21,8 +21,13 @@ enum CookPhoto {
                 kCGImageSourceCreateThumbnailFromImageAlways: true,
                 kCGImageSourceThumbnailMaxPixelSize: isSquare ? pixels * max(width, height) / min(width, height) : pixels,
               ] as CFDictionary) else { return nil }
+        guard isSquare else { return image }
+        // Drawn, because `cropping(to:)` counts in the pixels of the large photo on an iPhone and gives its empty corner.
         let side = min(image.width, image.height)
-        return isSquare ? image.cropping(to: CGRect(x: (image.width - side) / 2, y: (image.height - side) / 2, width: side, height: side)) : image
+        guard let square = CGContext(data: nil, width: side, height: side, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+                                     bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+        square.draw(image, in: CGRect(x: (side - image.width) / 2, y: (side - image.height) / 2, width: image.width, height: image.height))
+        return square.makeImage()
     }
 
     /// A notification takes no AVIF. It moves the file away, so each one gets its own.
