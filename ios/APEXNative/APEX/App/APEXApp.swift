@@ -20,6 +20,7 @@ struct APEXApp: App {
                 .overlay { if CelebrationGallery.first != nil { CelebrationGallery() } }
                 .overlay { if TrophyGallery.first != nil { TrophyGallery() } }
                 #endif
+                .background { ScrollPressesNothing() }
                 .environment(session)
                 .environment(\.locale, language.language.locale)
                 .environment(\.calendar, .apexGregorian)
