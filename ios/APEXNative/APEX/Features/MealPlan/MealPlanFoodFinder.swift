@@ -72,7 +72,8 @@ struct MealPlanFoodFinder: Sendable {
         own = Dictionary(grouping: entries, by: \.key)
         self.entries = entries
         var byWord: [String: [(name: [String], key: String)]] = [:], byName: [String: Set<String>] = [:]
-        for each in entries where !each.needs.allSatisfy(said.isNoFood) {
+        // Japanese may cut さば into two letters that alone say nothing. Together they are mackerel.
+        for each in entries where each.needs.count > 1 || !each.needs.allSatisfy(said.isNoFood) {
             if each.needs.count > 1 { for form in Set(each.needs.flatMap(said.forms)) { byWord[form, default: []].append((each.needs, each.key)) } }
             for form in said.forms(each.oneWord) { byName[form, default: []].insert(each.key) }
         }

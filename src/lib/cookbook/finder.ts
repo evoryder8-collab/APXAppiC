@@ -246,7 +246,8 @@ export function foodFinder({ foods, dishes }: Pick<Cookbook, 'foods' | 'dishes'>
 
   /** Every name under each word of it, and under all of it as one word: corn flour, cornflour. */
   const parts = new Map<string, { name: string[]; key: string }[]>(), wholes = new Map<string, Set<string>>()
-  for (const [{ key }, name] of needs) if (!name.every((word) => saysNothing(word) || fresh.has(word) || water.has(word))) {
+  // Japanese cuts さば into two letters that alone say nothing. Together they are mackerel.
+  for (const [{ key }, name] of needs) if (name.length > 1 || !name.every((word) => saysNothing(word) || fresh.has(word) || water.has(word))) {
     if (name.length > 1) for (const form of formsOf(name)) parts.set(form, [...parts.get(form) ?? [], { name, key }])
     for (const form of forms(name.join(''))) wholes.set(form, (wholes.get(form) ?? new Set()).add(key))
   }

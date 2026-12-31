@@ -674,7 +674,8 @@
 ["200 g de tofu ou camarão", ""],
 ["100 g de aveia com noz", ""],
 ["2 ou 3 cebolas", "onion"],
-["1.000 g de batatas", "potato_raw"]
+["1.000 g de batatas", "potato_raw"],
+["2 folhas de massa para wonton", "wonton_wrapper"]
 ],
 "ja": [
 ["米 200g", "rice_dry"],
@@ -728,6 +729,7 @@
 ["it", "Pasta al forno con zucchine\n\n320 g di pasta\n300 g di zucchine\n200 g di ricotta\n1 spicchio d'aglio\n2 cucchiai di olio d'oliva\nSale e pepe q.b.\nPer guarnire: granella di pistacchi\n\nPreparazione\nCuocete la pasta in acqua salata e scolatela al dente.\nTagliate le zucchine a rondelle e fatele saltare con l'aglio e l'olio, poi aggiungete la ricotta.\nMettete tutto in una teglia, cospargete di parmigiano e infornate per 20 minuti.", "pasta_dry courgette_raw ricotta garlic olive_oil salt pepper_black", "pistachio, parmesan"],
 ["es", "Pollo con arroz\nPara 2 personas\n\n300 g de arroz\n400 g de pechuga de pollo\n2 zanahorias\n1 cebolla\n2 cucharadas de aceite de oliva\nUna nuez de mantequilla\nPara decorar: cacahuetes picados\n\nPreparación\nCalienta el aceite en una sartén grande y dora el pollo.\nAñade la cebolla y las zanahorias en rodajas y cocina 5 minutos.\nAgrega el arroz y 600 ml de agua, tapa y cocina 18 minutos.\nTermina con la mantequilla y un poco de queso rallado.", "rice_dry chicken_breast_raw carrot onion olive_oil butter peanut", ""],
 ["pt", "Arroz de camarão\n\n200 g de arroz\n300 g de camarão\n1 cebola\n2 dentes de alho\n2 colheres de sopa de azeite\n1.000 ml de caldo de legumes\nSal e pimenta q.b.\nPara servir: amêndoas laminadas\n\nPreparação\nAqueça o azeite e refogue a cebola e o alho.\nJunte o arroz e o caldo e deixe cozinhar 15 minutos.\nAcrescente os camarões, tempere com sal e pimenta e sirva com pão.", "rice_dry shrimp_raw onion garlic olive_oil broth salt pepper_black", "almond, bread"],
+["ja", "さば丼\nごはん 300g\n塩、さば\n\n作り方\n1. ごはんにゆばをのせる。", "rice_cooked salt mackerel_raw", "yuba_fresh"],
 ["ja", "鶏むね肉とピーナッツの炒め物（2人分）\n鶏むね肉 300g\nピーマン 2個\n長ねぎ 1本\nしょうゆ 大さじ1と1/2\n砂糖 小さじ1/2\nサラダ油 大さじ1\n塩 少々\nトッピング：ピーナッツ\n\n作り方\n1. 鶏肉は一口大に切り、塩をふる。\n2. フライパンに油を熱し、鶏肉を炒める。色が変わったらピーマンと長ねぎを加える。\n3. しょうゆと砂糖で味をつけ、仕上げにバターを加えて混ぜる。", "chicken_breast_raw pepper spring_onion soy_sauce sugar oil salt peanut", "butter"]
 ]
 }
