@@ -173,15 +173,16 @@ test('the food search leaves the cookbook rows out and is otherwise the one befo
   assert.equal(now.replace(condition, ''), body('20261108181100_spicy_pork_leg_soup.sql'))
 })
 
-test('every photo belongs to one dish: a dinner of its place, the meat-free second one, the dish it is named after, or a simple plate', () => {
-  const shown = dishes.filter(dish => dish.photo), files = shown.map(dish => `${dish.photo}.avif`), tools = APPLIANCES.map(tool => `tool-${tool}.avif`)
+test('every dish has a photo, and every photo belongs to one dish: a dinner of its place, the meat-free second one, the dish it is named after, or a simple plate', () => {
+  assert.deepEqual(wrongDishes(({ photo }) => !photo), [])
+  const files = dishes.map(dish => `${dish.photo}.avif`), tools = APPLIANCES.map(tool => `tool-${tool}.avif`)
   assert.deepEqual(wrongDishes(({ id, photo, kitchen, stop, diet }) => !!photo && photo !== `${kitchen}-${stop}` && !(photo === `${kitchen}-${stop}v` && diet) && photo !== id.toLowerCase()), [])
   assert.equal(new Set(files).size, files.length)
   const there = readdirSync(new URL('../public/meal-photos/', import.meta.url))
   const { proteins, sides, greens, kitchens } = simple, of = (parts: object) => Object.keys(parts)
   const plates = of(proteins).flatMap(protein => of(sides).flatMap(side => of(greens).flatMap(green => of(kitchens).flatMap(kitchen => [0, 1, 2, 3].map(stop =>
     simpleDish(simpleId({ protein, side, green, kitchen, stop } as Parameters<typeof simpleId>[0]), { dishes, foods, actions, simple })!.photo)))))
-  const simpler = [...new Set(plates)].flatMap(photo => photo ? [`${photo}.avif`] : [])
+  const simpler = [...new Set(plates)].map(photo => `${photo}.avif`)
   assert.deepEqual(there.filter(name => name.endsWith('.avif')).sort(), [...files, ...tools, ...simpler].sort())
   assert.deepEqual(there.filter(name => /-\d+\.webp$|^layers/.test(name)), [], 'no cut piece of a photo is ever shown')
 })

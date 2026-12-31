@@ -10,7 +10,8 @@ This is the reference for the iPhone app and the website. Both read the same fil
 1. **Never ask what the app knows.** Goal, weight, target, meal times and training days come from the account.
 2. **Nothing clever happens silently.** Every automatic act carries a `PlanReason`. One plain line on the spot
    says why, and a tap on it opens the matching guide page. A test fails when a reason has no page.
-3. **Real dishes, real photographs.** No invented mixes. A dish without a photo shows none, never a drawing.
+3. **Real dishes, real photographs.** No invented mixes. Every dish of the app has a photo, and so has every simple plate:
+   a test fails when one is missing. Only a person's own recipe has none, and it shows none, never a drawing.
    The plate shows the first of these the person may eat: the main dinner of the place (`photo` is `<kitchen>-<stop>`), its
    second one (`<kitchen>-<stop>v`), any other dish with a photo (`photo` is the dish id in small letters), any dish.
 4. **What the person set by hand stands.** The app moves the other foods, never that one.
@@ -322,7 +323,7 @@ jelly. No halo rings. The light behind the plate gets warmer the more is cooked.
 A photo is only ever seen whole, never a cut piece of one, not even in motion. When the dinner changes, the new photo comes in
 over the old one through one soft edge, 40 % of the plate wide, in 450 ms. It travels the way the slider moved, and to the right for another
 kitchen or "Another one". Both photos show the same plate in the same place, so the plate stands still. Reduce Motion: a fade of 260 ms.
-The last dinner asked for wins, nothing queues. A dish without a photo shows its foods in large words.
+The last dinner asked for wins, nothing queues. A person's own recipe has no photo and shows its foods in large words.
 
 A warning stands under the foods wherever a dish can be cooked from: the plate, the ready screen, the open meal of the week and the
 ingredients. It follows the foods on the plate now (`cautions` of the table), so a swap brings it or takes it away. No tap hides it.
