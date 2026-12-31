@@ -582,22 +582,23 @@ final class LiveUpdateTests: XCTestCase {
     func testAReadThatBeganBeforeThePlanWasSavedDoesNotTakeItAway() async throws {
         let phone = try await StubPhone(signInAge: 600), rows = APEXDebugFixture.dashboard(userID: phone.owner)
         let app = try await open(phone, rows), theirs = renamed(rows, "From the website"), before = reads(phone)
-        let programs = reads(phone, "programs"), old = Set(app.data.programs.map(\.id))
-        // The list of programmes is answered at once, without the new one. The rest takes four seconds.
+        let days = reads(phone, "program_days"), old = Set(app.data.programDays.map(\.id))
+        // A new plan keeps the programmes and brings days of its own. The days are answered at once, without the new ones. The rest
+        // takes four seconds.
         try phone.serverAnswers(theirs) { path, method in
             method == "GET" && path.hasSuffix("/meals") ? .late(4, .json(200, "[]")) : nil
         }
         try channel.changed("supplements", theirs.supplements[0])
-        let began = await eventually { reads(phone) == before + 1 && reads(phone, "programs") > programs }
+        let began = await eventually { reads(phone) == before + 1 && reads(phone, "program_days") > days }
         XCTAssertTrue(began)
         try await app.installInductionPlan(plan, operation: XCTUnwrap(app.accountOperationLease()))
-        let new = Set(app.data.programs.map(\.id)).subtracting(old)
+        let new = Set(app.data.programDays.map(\.id)).subtracting(old)
         XCTAssertFalse(new.isEmpty)
         XCTAssertTrue(app.isRefreshing, "Without a read under way this test proves nothing.")
         try phone.serverAnswers(renamed(app.data, "From the website"))
         var wasGone = false
         let arrived = await eventually(within: 20) {
-            wasGone = wasGone || !new.isSubset(of: app.data.programs.map(\.id))
+            wasGone = wasGone || !new.isSubset(of: app.data.programDays.map(\.id))
             return hasName("From the website", app)
         }
         XCTAssertTrue(arrived, "What the other device saved comes with the next read.")
