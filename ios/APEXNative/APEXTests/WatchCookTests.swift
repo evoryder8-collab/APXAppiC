@@ -85,10 +85,12 @@ final class WatchCookTests: XCTestCase {
     }
 
     func testTheWristIsTappedAtTheCallAndOnceMoreAMinuteLater() {
-        let pan = call(0, 0, at: 480), pot = call(1, 0, at: 500)
-        XCTAssertEqual(wrist([pan, pot]).rings(after: start).map { $0.at.timeIntervalSince(start) }, [480, 500, 540, 560])
-        XCTAssertEqual(wrist([pan, pot]).rings(after: start + 500).map(\.isLate), [true, true])
-        XCTAssertEqual(Set(wrist([pan, pot]).rings(after: start).map(\.id)).count, 4)
+        let pan = call(0, 0, at: 480), pot = call(1, 0, at: 485, rank: 5), both = wrist([pan, pot])
+        XCTAssertEqual(both.rings(after: start).map { $0.at.timeIntervalSince(start) }, [480, 500, 540, 560])
+        XCTAssertEqual(both.rings(after: start + 500).map(\.isLate), [true, true])
+        // The iPhone gives its notifications the same names, so that watchOS shows one of the two.
+        let phone = CookRing.plan(CookSign(owner: owner, dish: "", calls: [pan, pot]), after: [], now: start + 60)
+        XCTAssertEqual(Set(both.rings(after: start).map(\.name)), Set(phone.map { CookCalls.request($0).identifier }))
         XCTAssertEqual(wrist(nil).rings(after: start), [])
     }
 
@@ -186,7 +188,7 @@ final class WatchCookTests: XCTestCase {
 
     /// The whole way: the stove in words, over to the Watch, a tap there, and back to the stove, twice and from another account.
     func testAnAnswerOfTheWatchReachesTheStoveOnce() async throws {
-        let session = try signedIn(), stove = CookStove.shared
+        let stove = CookStove.shared
         let opened = await Cookbook.open(in: .english)
         let (book, _) = try XCTUnwrap(opened)
         let (dish, page) = try XCTUnwrap(book.dishes.lazy.compactMap { dish in
@@ -195,10 +197,14 @@ final class WatchCookTests: XCTestCase {
         let card = try XCTUnwrap(page.cards.firstIndex { $0.start?.calls.first?.what == .turn })
         // On the stove for so long that the first call is ten seconds old.
         let first = try XCTUnwrap(page.cards[card].start?.calls.first), began = Date.now - Double(first.after * 60 + 10)
-        stove.start(card, of: meal(dish), now: began)
-
-        let made = await WatchCookCompanion.sign(try XCTUnwrap(stove.cooking), ownerID: owner, in: .english)
-        let sign = try XCTUnwrap(made)
+        // Another stove writes it down, because the one of the app would ask for its alarms.
+        let writer = CookStove(calls: CookCalls(alarms: nil, notices: RecordingNudgeNotificationScheduler(), isPageSeen: { false }), show: { _, _ in })
+        writer.open(owner)
+        writer.start(card, of: meal(dish), now: began)
+        await writer.settled()
+        let session = try signedIn()
+        await stove.settled()
+        let sign = try XCTUnwrap(stove.sign)
         XCTAssertFalse(sign.dish.isEmpty)
         XCTAssertTrue(sign.calls.allSatisfy { !$0.title.isEmpty && !$0.yes.isEmpty && $0.photo != nil })
         var wrist = WatchCookState()
@@ -222,18 +228,16 @@ final class WatchCookTests: XCTestCase {
 
     /// What the Watch gets to see. Small enough for its screen, and a file the Watch can read.
     func testAPhotoForTheWatchIsSmall() throws {
-        let file = try XCTUnwrap(WatchCookCompanion.picture("cook-photos/check-pork"))
+        let file = try XCTUnwrap(CookPhoto.jpeg("cook-photos/check-pork", for: UUID(), pixels: 422))
         addTeardownBlock { try? FileManager.default.removeItem(at: file) }
         let image = try XCTUnwrap(UIImage(contentsOfFile: file.path)?.cgImage)
         XCTAssertEqual(max(image.width, image.height), 422)
         XCTAssertLessThan(try Data(contentsOf: file).count, 60_000)
-        XCTAssertNil(WatchCookCompanion.picture("cook-photos/no-such-photo"))
     }
 
     private func signedIn() throws -> AppSession {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString), owner = owner
-        CookStove.shared.open(owner)
-        CookStove.shared.finish()
+        CookStove.shared.open(nil)
         addTeardownBlock { @MainActor in
             try? FileManager.default.removeItem(at: root)
             CookStove.shared.finish()

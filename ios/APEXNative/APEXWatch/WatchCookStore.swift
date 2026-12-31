@@ -20,8 +20,8 @@ final class WatchCookStore: NSObject, ObservableObject {
     private let connectivity: WatchHydrationConnectivity
     private let haptics: () -> Bool
     private var planning: Task<Void, Never>?
-    /// The calls this app has tapped for while it was open.
-    private var rung: Set<String> = []
+    /// What this app has tapped for while it was open.
+    private var rung: Set<UUID> = []
 
     private enum Answer: String { case yes, no }
 
@@ -79,10 +79,10 @@ final class WatchCookStore: NSObject, ObservableObject {
     }
 
     /// The open app at the moment of a call. Its notification is no longer needed.
-    func ring(_ ring: WatchCookRing) {
+    func ring(_ ring: CookRing) {
         guard state.news?.isRungByPhone != true, rung.insert(ring.id).inserted else { return }
         WKInterfaceDevice.current().play(.notification)
-        Task.detached { UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [ring.id]) }
+        Task.detached { UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [ring.name]) }
     }
 
     /// Asked while the app is open and something is on, the first time it is needed.
@@ -116,51 +116,50 @@ final class WatchCookStore: NSObject, ObservableObject {
     }
 
     /// Away from the main thread: watchOS answers a removal on the thread that asks, and on a busy Watch that can take a minute.
-    private nonisolated static func set(_ rings: [WatchCookRing], open: [CookSign.Call]) async {
-        let centre = UNUserNotificationCenter.current(), wanted = Dictionary(uniqueKeysWithValues: rings.map { ($0.id, says($0)) })
-        let pending = await centre.pendingNotificationRequests().filter { $0.identifier.hasPrefix(WatchCookRing.prefix) }
-        let kept = Set(pending.filter { $0.content.userInfo["says"] as? String == wanted[$0.identifier] }.map(\.identifier))
+    private nonisolated static func set(_ rings: [CookRing], open: [CookSign.Call]) async {
+        let centre = UNUserNotificationCenter.current(), wanted = Dictionary(uniqueKeysWithValues: rings.map { ($0.name, $0) })
+        let pending = await centre.pendingNotificationRequests().filter { $0.identifier.hasPrefix(CookRing.prefix) }
+        // One that waits already stays, unless its photo has come since.
+        let kept = Set(pending.filter { waiting in wanted[waiting.identifier].map { !waiting.content.attachments.isEmpty || !hasPhoto($0.call) } ?? false }.map(\.identifier))
         centre.removePendingNotificationRequests(withIdentifiers: pending.map(\.identifier).filter { !kept.contains($0) })
         // One that has rung stays on the Watch until its call is answered, here or on the phone.
         let openIDs = Set(open.map(\.id))
         centre.removeDeliveredNotifications(withIdentifiers: await centre.deliveredNotifications().map(\.request).filter {
-            $0.identifier.hasPrefix(WatchCookRing.prefix) && !openIDs.contains($0.content.userInfo["call"] as? String ?? "")
+            $0.identifier.hasPrefix(CookRing.prefix) && !openIDs.contains($0.content.userInfo["call"] as? String ?? "")
         }.map(\.identifier))
         if !open.isEmpty { centre.setNotificationCategories(Set(open.map(category))) }
-        for ring in rings where !kept.contains(ring.id) {
+        for ring in rings where !kept.contains(ring.name) {
             let wait = ring.at.timeIntervalSinceNow
             guard wait > 0 else { continue }
-            try? await centre.add(UNNotificationRequest(identifier: ring.id, content: content(ring),
+            try? await centre.add(UNNotificationRequest(identifier: ring.name, content: content(ring),
                                                         trigger: UNTimeIntervalNotificationTrigger(timeInterval: wait, repeats: false)))
         }
     }
 
-    /// Everything a person sees of it. Where this is the same, the one that waits already stays.
-    private nonisolated static func says(_ ring: WatchCookRing) -> String {
-        let call = ring.call, hasPhoto = call.photo.map { FileManager.default.fileExists(atPath: WatchCookPhotos.file($0).path) } ?? false
-        return [call.title, call.food, ring.isLate ? call.late : call.look, call.yes, call.no ?? "", "\(hasPhoto)"].joined(separator: "|")
+    private nonisolated static func hasPhoto(_ call: CookSign.Call) -> Bool {
+        call.photo.map { FileManager.default.fileExists(atPath: WatchCookPhotos.file($0).path) } ?? false
     }
 
-    private nonisolated static func content(_ ring: WatchCookRing) -> UNMutableNotificationContent {
+    private nonisolated static func content(_ ring: CookRing) -> UNMutableNotificationContent {
         let content = UNMutableNotificationContent(), call = ring.call
         content.title = call.title
         content.subtitle = call.food
         content.body = ring.isLate ? call.late : call.look
         content.sound = .default
         content.categoryIdentifier = category(call).identifier
-        content.threadIdentifier = WatchCookRing.prefix
+        content.threadIdentifier = CookRing.prefix
         // watchOS takes the file away with the notification, so it gets a copy.
         if let photo = call.photo.flatMap(WatchCookPhotos.copy), let attachment = try? UNNotificationAttachment(identifier: "photo", url: photo) {
             content.attachments = [attachment]
         }
-        content.userInfo = ["call": call.id, "says": says(ring)]
+        content.userInfo = ["call": call.id]
         return content
     }
 
     /// The buttons carry the words of the call. The first one is what a double tap answers.
     private nonisolated static func category(_ call: CookSign.Call) -> UNNotificationCategory {
         UNNotificationCategory(
-            identifier: "\(WatchCookRing.prefix)\(call.yes)|\(call.no ?? "")",
+            identifier: "\(CookRing.prefix)\(call.yes)|\(call.no ?? "")",
             actions: [UNNotificationAction(identifier: Answer.yes.rawValue, title: call.yes)]
                 + (call.no.map { [UNNotificationAction(identifier: Answer.no.rawValue, title: $0)] } ?? []),
             intentIdentifiers: []
@@ -173,9 +172,9 @@ extension WatchCookStore: UNUserNotificationCenterDelegate {
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
         let id = notification.request.identifier
         return await MainActor.run {
-            guard id.hasPrefix(WatchCookRing.prefix) else { return [] }
+            guard id.hasPrefix(CookRing.prefix) else { return [] }
             guard WKApplication.shared().applicationState == .active else { return [.banner, .list, .sound] }
-            if let ring = state.calls.flatMap({ [WatchCookRing(call: $0, isLate: false), WatchCookRing(call: $0, isLate: true)] }).first(where: { $0.id == id }) {
+            if let ring = state.rings(after: .distantPast).first(where: { $0.name == id }) {
                 self.ring(ring)
             }
             return []

@@ -14,6 +14,8 @@ final class HydrationPhoneConnectivity: NSObject, WCSessionDelegate {
     // Unupdated Watches only understand their device's date.
     private(set) var supportsAccountDay = false
     private let defaults = UserDefaults.standard
+    /// In pixels. The Watch app has no photos: all of them would be 6.6 MB, without those of the dishes, and a dish needs a few.
+    private nonisolated static let widestWatch = 422
     /// The photos the Watch was sent for the dish on the stove.
     private var sentPhotos: Set<String> = []
     /// The water on the watch face has the first call on the transfers that wake a closed Watch app, fifty a day.
@@ -103,7 +105,7 @@ final class HydrationPhoneConnectivity: NSObject, WCSessionDelegate {
         for photo in photos.subtracting(sentPhotos) {
             sentPhotos.insert(photo)
             Task {
-                guard let file = await Task.detached(operation: { WatchCookCompanion.picture(photo) }).value else { return }
+                guard let file = await Task.detached(operation: { CookPhoto.jpeg(photo, for: UUID(), pixels: Self.widestWatch) }).value else { return }
                 session.transferFile(file, metadata: [WatchCook.photo: photo])
             }
         }

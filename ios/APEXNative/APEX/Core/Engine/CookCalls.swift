@@ -14,7 +14,7 @@ final class CookCalls {
         case refused = "Your iPhone may not call you yet. Keep this page open, or allow it in Settings."
     }
 
-    nonisolated static let prefix = "apex.cook."
+    nonisolated static let prefix = CookRing.prefix
     private static let ledger = "apex.cook-along.rings", saidSilent = "apex.cook-along.said-silent"
 
     private let alarms: (any CookAlarms)?
@@ -103,19 +103,19 @@ final class CookCalls {
 
     private func setNotices(_ rings: [CookRing], gone: [CookRing], isAnew: Bool) async {
         var pending = await notices.pendingNotificationIdentifiers().filter { $0.hasPrefix(Self.prefix) }
-        let wanted = isAnew ? [] : Set(rings.map(Self.name)), stale = pending.filter { !wanted.contains($0) }
+        let wanted = isAnew ? [] : Set(rings.map(\.name)), stale = pending.filter { !wanted.contains($0) }
         if !stale.isEmpty { notices.removePendingNotificationRequests(withIdentifiers: stale) }
-        if !gone.isEmpty { notices.removeDeliveredNotifications(withIdentifiers: gone.map(Self.name)) }
+        if !gone.isEmpty { notices.removeDeliveredNotifications(withIdentifiers: gone.map(\.name)) }
         pending.removeAll(where: stale.contains)
-        guard rings.contains(where: { !pending.contains(Self.name($0)) }), await notices.readPermission().authorised else { return }
+        guard rings.contains(where: { !pending.contains($0.name) }), await notices.readPermission().authorised else { return }
         notices.setNotificationCategories(Set(rings.map { Self.category($0.call) }))
-        for ring in rings where !pending.contains(Self.name(ring)) { try? await notices.add(Self.request(ring)) }
+        for ring in rings where !pending.contains(ring.name) { try? await notices.add(Self.request(ring)) }
     }
 
     /// Someone answered this call somewhere. It is quiet at once, before anybody has read the cookbook.
     func hush(_ call: String) async {
         if belled == call { bell.stop() }
-        let rings = planned.filter { $0.call.id == call }, names = rings.map(Self.name)
+        let rings = planned.filter { $0.call.id == call }, names = rings.map(\.name)
         notices.removePendingNotificationRequests(withIdentifiers: names)
         notices.removeDeliveredNotifications(withIdentifiers: names)
         for ring in rings { await alarms?.remove(ring.id) }
@@ -136,15 +136,13 @@ final class CookCalls {
                 belled = next.call.id
                 planned = planned.map { $0.id == next.id ? CookRing($0.call, owner: $0.owner, isLate: $0.isLate, at: .now) : $0 }
                 await alarms?.remove(next.id)
-                notices.removePendingNotificationRequests(withIdentifiers: [Self.name(next)])
+                notices.removePendingNotificationRequests(withIdentifiers: [next.name])
             }
             if !Task.isCancelled { watch(planned, now: max(.now, next.at)) }
         }
     }
 
     // MARK: - The notification
-
-    private static func name(_ ring: CookRing) -> String { prefix + ring.id.uuidString }
 
     static func request(_ ring: CookRing) -> UNNotificationRequest {
         let call = ring.call, content = UNMutableNotificationContent()
@@ -159,7 +157,7 @@ final class CookCalls {
             $0.flatMap { try? UNNotificationAttachment(identifier: ring.id.uuidString, url: $0) }
         }
         return UNNotificationRequest(
-            identifier: name(ring), content: content,
+            identifier: ring.name, content: content,
             trigger: UNTimeIntervalNotificationTrigger(timeInterval: max(1, ring.at.timeIntervalSinceNow), repeats: false)
         )
     }

@@ -4904,7 +4904,7 @@ final class AppSession {
     private func followStove() {
         guard hydrationConnectivity != nil else { return }
         withObservationTracking {
-            _ = (CookStove.shared.owner, CookStove.shared.cooking, LanguageState.shared.language, WatchCookCompanion.isRungByPhone())
+            _ = (CookStove.shared.sign, CookStove.shared.cooking, CookStove.shared.isRungByAlarm)
         } onChange: { [weak self] in
             Task { @MainActor in
                 self?.publishStove()
@@ -4913,32 +4913,27 @@ final class AppSession {
         }
     }
 
-    /// Putting it into words takes a moment, so the last change wins.
     private func publishStove() {
-        guard let ownerID = companionOwnerID() else { return }
-        let stove = CookStove.shared
-        stove.open(ownerID)
         watchCookTask?.cancel()
         watchCookTask = Task { [weak self] in
-            var sign: CookSign?
-            if let meal = stove.cooking {
-                sign = await WatchCookCompanion.sign(meal, ownerID: ownerID, in: LanguageState.shared.language)
-                guard sign != nil else { return }
-            }
-            guard !Task.isCancelled, let self, self.companionOwnerID() == ownerID else { return }
-            self.hydrationConnectivity?.publish(sign, ownerID: ownerID, isRungByPhone: WatchCookCompanion.isRungByPhone())
+            let stove = CookStove.shared
+            await stove.settled()
+            guard !Task.isCancelled, let self, let ownerID = self.companionOwnerID(), stove.owner == ownerID else { return }
+            // Someone cooks, and right now nothing is on a clock.
+            let sign = stove.sign ?? stove.cooking.map { _ in CookSign(owner: ownerID, dish: "", calls: []) }
+            self.hydrationConnectivity?.publish(sign, ownerID: ownerID, isRungByPhone: stove.isRungByAlarm)
         }
     }
 
-    /// This answer may be what started the app. The stove is on this phone, so nobody waits for the server.
+    /// This answer may be what started the app. It counts at once, and then the account is loaded: only its news tell the Watch.
     func handleWatchCookAnswer(_ answer: WatchCookAnswer) async {
         await Self.withBackgroundTime {
+            let stove = CookStove.shared
+            await stove.settled()
+            if let call = stove.sign?.calls.first(where: { answer.isMeant(card: $0.card, call: $0.call, at: $0.at) }) {
+                await stove.answer(call.id, of: answer.ownerID, isDone: answer.isDone, at: min(answer.at, .now))
+            }
             await self.loadForAnswer(newest: false)
-            // Not taken: the Watch keeps it and sends it again.
-            guard self.companionOwnerID() == answer.ownerID,
-                  let (book, _) = await Cookbook.open(in: LanguageState.shared.language) else { return }
-            CookStove.shared.open(answer.ownerID)
-            CookStove.shared.take(answer, book)
             self.publishStove()
             await self.watchCookTask?.value
         }

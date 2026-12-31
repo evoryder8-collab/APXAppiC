@@ -88,15 +88,11 @@ enum WatchCookFace: Equatable {
     case quiet
 }
 
-/// A tap on the wrist: at the call, and once more when nobody came for a minute.
-struct WatchCookRing: Equatable, Identifiable, Sendable {
-    static let prefix = "fitr.cook."
+extension CookRing {
+    static let prefix = "apex.cook."
 
-    let call: CookSign.Call
-    let isLate: Bool
-
-    var id: String { Self.prefix + call.id + (isLate ? ".late" : "") }
-    var at: Date { isLate ? call.at + 60 : call.at }
+    /// The name of its notification. The iPhone and the Watch give theirs the same one, so that watchOS shows only one of the two.
+    var name: String { Self.prefix + id.uuidString }
 }
 
 /// One account's stove on this Watch.
@@ -158,10 +154,10 @@ struct WatchCookState: Codable, Equatable, Sendable {
         ([.distantPast, touched] + calls.flatMap { [$0.at, $0.at + 60] } + pending.map { $0.at + Self.patience }).sorted()
     }
 
-    /// Every moment that needs the person from now on, the soonest first.
-    func rings(after now: Date) -> [WatchCookRing] {
-        guard now.timeIntervalSince(touched) < Self.forgotten else { return [] }
-        return calls.flatMap { [WatchCookRing(call: $0, isLate: false), WatchCookRing(call: $0, isLate: true)] }
-            .filter { $0.at > now }.sorted { $0.at < $1.at }
+    /// Every moment that needs the person from now on, the soonest first: the plan the iPhone makes.
+    func rings(after now: Date) -> [CookRing] {
+        guard var sign = news?.sign, now.timeIntervalSince(touched) < Self.forgotten else { return [] }
+        sign.calls = calls
+        return CookRing.plan(sign, after: [], now: .distantPast).filter { $0.at > now }.sorted { $0.at < $1.at }
     }
 }

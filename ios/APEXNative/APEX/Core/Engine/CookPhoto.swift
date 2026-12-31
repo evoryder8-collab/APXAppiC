@@ -26,9 +26,9 @@ enum CookPhoto {
     }
 
     /// A notification takes no AVIF. It moves the file away, so each one gets its own.
-    static func jpeg(_ name: String, for id: UUID) -> URL? {
+    static func jpeg(_ name: String, for id: UUID, pixels: Int = 600) -> URL? {
         let file = URL.temporaryDirectory.appending(path: "\(id.uuidString).jpg")
-        guard let image = image(name, pixels: 600),
+        guard let image = image(name, pixels: pixels),
               let out = CGImageDestinationCreateWithURL(file as CFURL, UTType.jpeg.identifier as CFString, 1, nil) else { return nil }
         CGImageDestinationAddImage(out, image, nil)
         return CGImageDestinationFinalize(out) ? file : nil

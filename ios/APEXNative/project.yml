@@ -175,6 +175,7 @@ targets:
       - path: APEX/Core/Engine/WatchSupplementState.swift
       - path: APEX/Core/Engine/WatchMealState.swift
       - path: APEX/Core/Engine/CookSign.swift
+      - path: APEX/Core/Engine/CookRing.swift
       - path: APEX/Core/Engine/WatchCook.swift
       - path: APEX/Core/Engine/WatchNextStep.swift
       - path: APEX/Core/Engine/NextStepDay.swift
