@@ -49,12 +49,16 @@ export const CALLS = {
   simplePlate: ({ plan, day, meal, choices, facts }, { book }) => choices.map((choice) => simplePlate(plan, day, meal, choice, facts, book)),
   keeps: ({ dishes }, { book, find }) => dishes.map((each) => prep.keeps(typeof each === 'string' ? find(each) : each, book)),
   mostBoxes: ({ keeps, meals }) => keeps.map((each) => meals.map((meal) => prep.mostBoxes(each, meal))),
+  stopsAt: ({ dishes, meal, plan, facts }, { book, find }) => dishes.map((id) => { const { count, why } = prep.stopsAt(find(id), meal, plan, facts, book); return { count, why: why ?? null } }),
   split: ({ days, cooked, keeps }) => keeps.map((each) => prep.split(days, cooked, each)),
   pot: ({ dish, meal, count, plan, facts }, { book, find }) => madeOf(prep.pot(find(dish), meal, count, { plan, facts, book }, cooking)),
   /** The minutes of the whole cookbook for so many plates, so that no dish can differ. */
   potMinutes: ({ plates }, { book }) => plates.map((count) => book.dishes.map((dish) => prep.potMinutes(dish, dish.foods.map(([food, grams]) => [food, grams * count]), book, cooking))
     .reduce((sum, { work, wait }) => ({ work: sum.work + work, wait: sum.wait + wait }), { work: 0, wait: 0 })),
   batchOf: ({ id, dish, meal, day, count, plan, facts }, { book, find }) => prep.batchOf(id, prep.pot(find(dish), meal, count, { plan, facts, book }, cooking), meal, day, count),
+  onStove: ({ plan, id }, { book }) => { const { dish, foods, fresh } = prep.onStove(plan.batches.find((batch) => batch.id === id), plan, book, cooking); return { work: dish.work, wait: dish.wait, foods, fresh } },
+  goodUntil: ({ batch }, { book }) => batch.boxes.map((box) => prep.goodUntil(box, batch, book)),
+  cookDay: ({ plan, days, meals, facts }, { book }) => days.map((day) => meals.map((meal) => prep.cookDay(plan, meal, day, facts, book))),
   fill: ({ batch, weighed }, { book }) => weighed.map((grams) => prep.fill(batch, book, grams ?? undefined)),
   cooling: ({ batches }, { book }) => batches.map((batch) => prep.cooling(batch, book)),
   state: ({ batch, days }, { book }) => batch.boxes.map((box) => days.map((day) => prep.state(box, batch, day, book))),
@@ -63,7 +67,7 @@ export const CALLS = {
   prepDays: ({ plan, from, facts }, { book }) => prep.prepDays(plan, from, facts, book).map(({ day, meal, ...at }) => `${day} ${meal} ${refs([at])[0]}`),
   withBoxes: ({ plan, from, facts }, { book }) => prep.withBoxes(plan, from, facts, book).days,
   cooked: ({ plan, id, today, facts }, { book }) => places(prep.cooked(plan, id, today, facts, book)),
-  evening: ({ plan, today, facts }, { book }) => { const { thaw, freeze } = prep.evening(plan, today, facts, book); return { thaw: refs(thaw), freeze: refs(freeze) } },
+  evening: ({ plan, today, facts }, { book }) => { const { thaw, freeze, again } = prep.evening(plan, today, facts, book); return { thaw: refs(thaw), freeze: refs(freeze), again: again.map(({ meal }) => meal) } },
   /** What the hand does to boxes, step by step. */
   boxes: ({ plan, steps }) => {
     let now = plan
@@ -114,6 +118,7 @@ function questions() {
   ask('how long a dish keeps, and what sets it', 'keeps', { dishes: ['IT20', 'BA148', 'AR164', 'PH07', 'CN156', 'US232', unknown, { id: 'X', foods: [['egg_boiled', 55]] }, { id: 'X', foods: [['rice_cooked', 200], ['egg_boiled', 55]] }] })
   const plain = { days: 2, freezes: true }, rice = { days: 1, freezes: true }, mushy = { days: 2, freezes: false }
   ask('how many meals one pot is good for', 'mostBoxes', { keeps: [plain, rice, mushy, { days: 1, freezes: false }], meals: ['breakfast', 'lunch', 'dinner'] })
+  ask('where the slider ends, and why', 'stopsAt', { dishes: ['IT20', 'AR164', 'US171', 'GB168', 'DE17'], meal: 'dinner', plan: alone, facts: facts() })
   ask('fridge or freezer', 'split', { cooked: SUNDAY, days: [on(0), on(1), on(2), on(3), on(6)], keeps: [plain, rice, mushy] })
   ask('one pot for five lunches', 'pot', { dish: 'IT20', meal: 'lunch', count: 5, plan: alone, facts: facts() })
   ask('dinner for two, three days long', 'pot', { dish: 'GB168', meal: 'dinner', count: 3, plan: two, facts: facts() })
@@ -122,6 +127,8 @@ function questions() {
   ask('a pot that waits', 'batchOf', { id: 'b1', dish: 'GB168', meal: 'dinner', day: SUNDAY, count: 2, plan: two, facts: facts() })
 
   const ragu = made('b1', 'IT20', 'lunch', SUNDAY, 5), curry = made('b2', 'GB168', 'dinner', SUNDAY, 3, two), stew = made('b3', 'AR164', 'lunch', on(1), 2), oats = made('b4', 'US232', 'breakfast', SUNDAY, 4)
+  ask('the pot on the stove, without what is added later', 'onStove', { plan: withBatches(two, curry), id: 'b2' })
+  ask('and lettuce is not cooked', 'onStove', { plan: withBatches(alone, ragu), id: 'b1' })
   ask('what goes into each box', 'fill', { batch: curry, weighed: [null, 3210] })
   ask('lettuce is not in the box', 'fill', { batch: ragu, weighed: [2500] })
   ask('how fast it has to be cold', 'cooling', { batches: [ragu, curry, { ...stew, dish: 'unknown', portions: { me: [['scan:1', 100]] } }] })
@@ -133,6 +140,8 @@ function questions() {
   const inFridge = stands.batches[0], thawed = { ...inFridge, boxes: inFridge.boxes.map((box) => ({ ...box, place: 'fridge', thawed: on(3) })) }
   ask('good, the last day, too old', 'state', { batch: inFridge, days: [on(0), on(1), on(2), on(3), on(90), on(91)] })
   ask('a box from the freezer has one more day', 'state', { batch: thawed, days: [on(3), on(4), on(5)] })
+  ask('the last day of each box', 'goodUntil', { batch: inFridge })
+  ask('and of one that came out of the freezer', 'goodUntil', { batch: thawed })
   ask('rice has one day', 'state', { batch: both.batches[1], days: [on(0), on(1), on(2)] })
   ask('who may not have which boxes by now', 'notFor', { batches: [ragu, curry, stew, { ...ragu, dish: 'gone' }, { ...ragu, portions: { me: [['scan:1', 100]] } }],
     people: [who(), who({ leaveOut: ['milk', 'fish'] }), who({ leaveOut: ['mustard'] }), who({ diet: 'vegetarian' }), who({ diet: 'no_pork', leaveOut: ['nuts'] })] })
@@ -163,6 +172,8 @@ function questions() {
   const eatenUntil = (plan, id, count) => Array.from({ length: count }, (_, at) => at + 1).reduce((now, at) => prep.ate(now, { batch: id, id: `me-${at}` }, { day: on(at), meal: 'lunch' }), plan)
   ask('when to cook again', 'runsLow', { plan: stands, days: [on(0), on(3)], facts: facts() })
   ask('two left, one left, none left, long over', 'runsLow', { plan: eatenUntil(stands, 'b1', 3), days: [on(3), on(4), on(5), on(9)], facts: facts() })
+  ask('the evening before cooking again', 'evening', { plan: eatenUntil(stands, 'b1', 4), today: on(4), facts: facts({ now: '21:00' }) })
+  ask('which day a new pot is for', 'cookDay', { plan: eatenUntil(stands, 'b1', 3), days: [on(0), on(3), on(4)], meals: ['lunch', 'dinner'], facts: facts() })
   ask('all eaten', 'runsLow', { plan: eatenUntil(stands, 'b1', 5), days: [on(5), on(6), on(12), on(13)], facts: facts() })
   const before = { ...eatenUntil(stands, 'b1', 5).batches[0], id: 'b0', day: on(-7) }
   ask('whoever cooks on Sundays cooks on Sunday', 'runsLow', { plan: { ...eatenUntil(stands, 'b1', 3), batches: [before, ...eatenUntil(stands, 'b1', 3).batches] }, days: [on(3), on(4)], facts: facts() })

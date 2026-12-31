@@ -61,6 +61,25 @@ enum MealPrep {
         return keeping.dishes[dish.id] != nil || SimplePlate.simpleKeeps(dish.id, book) != nil
     }
 
+    /// What a box holds of protein and of the meat a week counts.
+    private static func box(of dish: Cookbook.Dish, _ goal: MealPlan.DayGoal, _ plan: MealPlan, _ book: Cookbook) -> PlanLimits.Count {
+        PlanLimits.countPlate(PlanPlate.servePlate(dish, goal, way: plan.answers.way, sides: [], book: book).foods, book)
+    }
+
+    /// What speaks against so many boxes of a dish: a reason of keeping.json, or the meat a week may have.
+    private static func against(_ keep: Keeps, _ box: PlanLimits.Count, _ meal: String, _ count: Int) -> String? {
+        if mostBoxes(keep, meal) < count { return keep.by?.why ?? "keeps" }
+        if box.red * Double(count) > PlanLimits.redMeat { return "red_meat" }
+        return box.processed * Double(count) > PlanLimits.processedMeat ? "processed_meat" : nil
+    }
+
+    /// Where the slider ends for a dish and this person, and why when that is before seven.
+    static func stopsAt(_ dish: Cookbook.Dish, _ meal: String, _ plan: MealPlan, _ facts: PlanFacts, _ book: Cookbook) -> (count: Int, why: String?) {
+        let keep = keeps(dish.id, dish.foods, book), box = box(of: dish, eaters(plan, meal, facts)[0].goal, plan, book)
+        for count in 1..<mostBoxes { if let why = against(keep, box, meal, count + 1) { return (count, why) } }
+        return (mostBoxes, nil)
+    }
+
     /// What each box is eaten on decides where it goes: into the fridge while that is safe, else into the freezer.
     static func split(_ days: [String], cooked: String, _ keeps: Keeps) -> [String] {
         days.map { keeps.freezes && PlanNumbers.daysBetween(cooked, $0) > keeps.days ? "freezer" : "fridge" }
@@ -126,6 +145,16 @@ enum MealPrep {
                      boxes: eaters.flatMap { of in (1...max(1, count)).map { Box(id: "\(of)-\($0)", of: of, place: "pot") } })
     }
 
+    /// What goes on the stove for a pot of the plan, with the minutes of all of it. What is added on the day is not in it.
+    static func onStove(_ batch: Batch, _ plan: MealPlan, _ book: Cookbook, _ cooking: Cooking) -> (dish: Cookbook.Dish, foods: [Amount], fresh: [String])? {
+        guard var dish = book.findDish(batch.dish, plan.recipes) else { return nil }
+        let fresh = keeps(batch, book).fresh, foods = (batch.portions[me] ?? []).enumerated().map { at, each in
+            Amount(each.food, batch.boxes.reduce(0) { sum, box in sum + (batch.portions[box.of].flatMap { $0.indices.contains(at) ? $0[at].grams : nil } ?? 0) })
+        }
+        (dish.work, dish.wait) = potMinutes(dish, foods, book, cooking)
+        return (dish, foods.filter { !fresh.contains($0.food) }, fresh)
+    }
+
     /// Every box of a batch has the same foods.
     private static func keeps(_ batch: Batch, _ book: Cookbook) -> Keeps { keeps(batch.dish, batch.portions[me] ?? [], book) }
 
@@ -152,6 +181,11 @@ enum MealPrep {
         if box.place == "freezer" { return freezer - PlanNumbers.daysBetween(batch.day, day) }
         if let moved = box.thawed { return thawed - PlanNumbers.daysBetween(moved, day) }
         return keeps(batch, book).days - PlanNumbers.daysBetween(batch.day, day)
+    }
+
+    /// The last day a box is good for where it stands now.
+    static func goodUntil(_ box: Box, _ batch: Batch, _ book: Cookbook) -> String {
+        PlanNumbers.addDays(batch.day, daysLeft(box, batch, batch.day, book))
     }
 
     enum State: String, Sendable { case good, last, old }
@@ -309,8 +343,8 @@ enum MealPrep {
     }
 
     /// What to do in the evening: tomorrow's boxes go from the freezer into the fridge, and a box nobody will eat in time goes into
-    /// the freezer. Rice must be frozen within the hour, and nothing is frozen twice.
-    static func evening(_ plan: MealPlan, today: String, _ facts: PlanFacts, _ book: Cookbook) -> (thaw: [BoxAt], freeze: [BoxAt]) {
+    /// the freezer. Rice must be frozen within the hour, and nothing is frozen twice. `again` is what to cook tomorrow, said once.
+    static func evening(_ plan: MealPlan, today: String, _ facts: PlanFacts, _ book: Cookbook) -> (thaw: [BoxAt], freeze: [BoxAt], again: [RunsLow]) {
         let coming = prepDays(plan, from: today, facts, book), tomorrow = PlanNumbers.addDays(today, 1)
         let late = open(allowed(plan, book), today, book).map(\.at).filter { at in
             let keep = keeps(at.batch, book)
@@ -318,7 +352,8 @@ enum MealPrep {
         }
         return (
             coming.filter { $0.day == tomorrow && $0.at.box.place == "freezer" }.flatMap { along($0.at) }.filter { $0.box.place == "freezer" && $0.box.gone == nil },
-            late.flatMap(along).filter { $0.box.place == "fridge" && $0.box.thawed == nil && $0.box.gone == nil }
+            late.flatMap(along).filter { $0.box.place == "fridge" && $0.box.thawed == nil && $0.box.gone == nil },
+            runsLow(plan, today: today, facts, book).filter { $0.cook == tomorrow }
         )
     }
 
@@ -364,6 +399,13 @@ enum MealPrep {
         }
     }
 
+    /// The day a new pot is suggested for: when the boxes of this meal run out, else the coming Sunday. The person can take any other.
+    static func cookDay(_ plan: MealPlan, _ meal: String, today: String, _ facts: PlanFacts, _ book: Cookbook) -> String {
+        let sunday = "2027-01-03"
+        return runsLow(plan, today: today, facts, book).first { $0.meal == meal }?.cook
+            ?? PlanNumbers.addDays(today, (PlanNumbers.daysBetween(today, sunday) % 7 + 7) % 7)
+    }
+
     /// "I ate one": the logged meal takes the box along, and at dinner those of the guests.
     static func ate(_ plan: MealPlan, _ ref: MealPlan.BoxRef, on day: String, as meal: String) -> MealPlan {
         changed(plan, withGuests(plan, ref)) { box, batch in
@@ -394,10 +436,10 @@ enum MealPrep {
     static func forBoxes(_ meal: String, _ count: Int, _ plan: MealPlan, _ facts: PlanFacts, _ book: Cookbook) -> Cookbook {
         let goal = eaters(plan, meal, facts)[0].goal
         return Cookbook(foods: book.foods, dishes: book.dishes.filter { dish in
-            guard (dish.meal == "breakfast") == (meal == "breakfast"), dish.meal != "snack", suitsBoxes(dish, book),
-                  mostBoxes(keeps(dish.id, dish.foods, book), meal) >= count else { return false }
-            let box = PlanLimits.countPlate(PlanPlate.servePlate(dish, goal, way: plan.answers.way, sides: [], book: book).foods, book)
-            return box.protein >= PlanLimits.mealProtein && box.red * Double(count) <= PlanLimits.redMeat && box.processed * Double(count) <= PlanLimits.processedMeat
+            let keep = keeps(dish.id, dish.foods, book)
+            guard (dish.meal == "breakfast") == (meal == "breakfast"), dish.meal != "snack", suitsBoxes(dish, book), mostBoxes(keep, meal) >= count else { return false }
+            let box = box(of: dish, goal, plan, book)
+            return box.protein >= PlanLimits.mealProtein && against(keep, box, meal, count) == nil
         }, kitchens: book.kitchens.map { .init(id: $0.id, region: $0.region, light: $0.light, sides: []) }, steps: book.steps, actions: book.actions, keeping: book.keeping)
     }
 }

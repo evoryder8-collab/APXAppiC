@@ -62,6 +62,8 @@ answers (`node tools/cookbook/prep-cases.mjs` writes it).
 - `suitsBoxes(dish, book)`: somebody read the dish and put it into `keeping.json`. Without the file no dish is offered. `forBoxes(meal, count, …)` is the cookbook with
   the dishes so many boxes can be made of, and `recommend(…, count)` picks from it.
 - `mostBoxes(keeps, meal)`: where the slider stops. Dinner starts on the day it is cooked, lunch and breakfast on the next.
+- `stopsAt(dish, meal, …)`: how many boxes of this dish this person can have, and what ends it: the key of a reason in `keeping.json`, or the red or processed meat of a week.
+- `goodUntil(box, batch)`: the last day a box is good for where it stands now.
 - `split(days, cooked, keeps)`: a box eaten while the fridge is safe goes there, every other one into the freezer.
 - `cooling(batch)`: 60 minutes with rice, 90 without. The words say: several shallow boxes, lids on when cool.
 - `state(box, batch, day)`: good, last day, too old. A box that is too old is never offered. The card says "Throw this one away", and `putAway` records it without
@@ -72,6 +74,7 @@ answers (`node tools/cookbook/prep-cases.mjs` writes it).
 
 - `pot(dish, meal, count, …)`: raw amounts for everyone who eats along, one box of each, and the dish with the minutes of the whole pot.
   `batchOf` makes the pot that waits, `withPot` puts it into the plan, `cooked` gives every box its place. `fill(batch, book, weighed)`: grams or a share for each box.
+- `onStove(batch, …)`: what Cook along gets for a pot of the plan, with the minutes of all of it and without what is added fresh.
 - **Minutes.** The minutes of a recipe are for the plates it makes (`serves`). For more plates cutting and shaping by hand takes longer in step with the
   amount, and what is turned in a pan needs one more round for every four plates. What simmers, boils or bakes takes as long as before. Over 653 dishes a pot of
   seven takes 4 minutes more work at the median and under 14 more for nine in ten. Filling the boxes is not counted, because nobody has measured it.
@@ -84,9 +87,11 @@ answers (`node tools/cookbook/prep-cases.mjs` writes it).
 - `withBoxes(plan, today, facts, book)` is the plan with those boxes in their meals, each with `box`. **Whoever shows, counts or logs a day asks it. Nobody saves
   what it gives.** `fillPlan` leaves these meals alone and counts them for the limits of the week.
 - `ate(plan, box, { day, meal })` and `putBack` belong next to logging and undo. A box is never taken off the count by guessing from the log.
-- `evening`: the box for tomorrow moves into the fridge, and a box nobody will eat in time goes into the freezer. Never rice, and never twice.
+- `evening`: the box for tomorrow moves into the fridge, and a box nobody will eat in time goes into the freezer. Never rice, and never twice. `again` is what to cook
+  tomorrow, so the word about it comes on one evening only.
 - `runsLow`: three or fewer left and no more than half of the pot. It names the day to cook: the same weekday as last time when the boxes last until then or
   when that was the weekday twice, otherwise the last day that leaves no gap.
+- `cookDay(plan, meal, …)`: the day a new pot is suggested for, which is the one of `runsLow`, or else the coming Sunday.
 - `notFor`: what the person leaves out by now and the box holds. Such a box is not offered, and the card can say why.
 - `besideBoxes`: the log without the boxes. Five days from one pot are no habit.
 
