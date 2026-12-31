@@ -325,6 +325,9 @@ struct SettingsView: View {
                     if addonBool("simple_show_next_card", default: true) {
                         Divider(); simpleToggle("Offer water in the Next card", key: "simple_next_card_water", default: true)
                     }
+                    if session.mealPlan?.plan?.batches?.isEmpty == false {
+                        Divider(); simpleToggle("Show my boxes", key: "simple_show_boxes", default: true)
+                    }
                     // ADHD mode hides these three, so their switches would do nothing.
                     if !addonBool("adhd_mode", default: false) {
                         if session.coachClientPolicy.canUseOrbit {

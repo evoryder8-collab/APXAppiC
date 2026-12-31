@@ -46,6 +46,8 @@ final class MealPlanDesk {
         if let (book, words) = await Cookbook.open(in: LanguageState.shared.language) {
             let known = book.knowing(session.planFoods, in: session.mealPlan?.plan), facts = await session.planFacts(known)
             let usual = await Self.usual(session.data, facts)
+            // The page of a pot tells its minutes. Read here for the first time, away from the main actor.
+            if session.mealPlan?.plan?.batches?.isEmpty == false { _ = await Task.detached { Cooking.shared }.value }
             guard mine == turn else { return }
             table = facts.map { Table(book: known, words: words, facts: $0, usual: usual) }
         }

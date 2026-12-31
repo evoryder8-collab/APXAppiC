@@ -6,6 +6,8 @@ struct PrepHome: View {
         /// `dish` is the one on the plate this was opened from.
         case choose(meal: String?, dish: String?)
         case pot(String)
+        /// The same dish for as many meals as in this batch, without another question.
+        case again(String)
         var id: Self { self }
     }
 
@@ -21,20 +23,26 @@ struct PrepHome: View {
     let table: MealPlanDesk.Table
     let start: Start
 
-    private var dish: String? { if case .choose(_, let dish) = start { dish } else { nil } }
+    private var dish: String? {
+        switch start {
+        case .choose(_, let dish): dish
+        case .again(let id): session.mealPlan?.plan?.batches?.first { $0.id == id }?.dish
+        case .pot: nil
+        }
+    }
 
     var body: some View {
         let plan = session.mealPlan?.plan, batch = plan?.batches?.first { $0.id == pot }
         Group {
             if let plan, let batch {
-                if batch.boxes.contains(where: { $0.place == "pot" }) {
+                if batch.isWaiting {
                     PrepPot(batch: batch, plan: plan, book: table.book, words: table.words, dinner: session.cookDinner(of: batch, table.book, table.words),
                             close: { dismiss() }, shop: { shops = true }, cook: { dinner = $0 }, cooked: cooked, drop: drop)
                 } else {
                     PrepFill(batch: batch, plan: plan, book: table.book, words: table.words) { dismiss() }
                 }
             } else if let model {
-                PrepChoose(model: model, words: table.words, dish: dish, isSaving: desk.isPlanning, close: { dismiss() }, cook: add)
+                PrepChoose(model: model, words: table.words, dish: dish, isSaving: desk.isPlanning, close: { dismiss() }, cook: { add($0) })
                     .overlay { if desk.isPlanning { ZStack { PlateBackdrop(light: model.light); MealPlanWait(text: "Making room in your week") } } }
             } else {
                 MealPlanWait().frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -52,7 +60,7 @@ struct PrepHome: View {
     }
 
     private var isWaiting: Bool {
-        session.mealPlan?.plan?.batches?.first { $0.id == pot }?.boxes.contains { $0.place == "pot" } == true
+        session.mealPlan?.plan?.batches?.first { $0.id == pot }?.isWaiting == true
     }
 
     private func light(_ batch: MealPlan.Batch?) -> PlateLight {
@@ -68,15 +76,20 @@ struct PrepHome: View {
         switch start {
         case .pot(let id): pot = id
         case .choose(let meal, _): model = PrepModel(plan, table.facts, table.book, cooking, today: session.data.accountDay(), meal: meal)
+        case .again(let id):
+            let last = plan.batches?.first { $0.id == id }
+            let next = PrepModel(plan, table.facts, table.book, cooking, today: session.data.accountDay(), meal: last?.meal)
+            // When the dish no longer fits, or not as often, the person chooses.
+            if let last, let batch = await next.again(last) { add(batch) { model = next } } else { model = next }
         }
     }
 
-    private func add(_ batch: MealPlan.Batch) {
+    private func add(_ batch: MealPlan.Batch, orElse: @escaping () -> Void = {}) {
         let (today, facts, book) = (session.data.accountDay(), table.facts, table.book)
         Task {
             if await desk.plan(session, { .init(plan: MealPlanFlow.withPot($0, batch, today: today, facts, book)) }) {
                 withAnimation(APEXMotion.calm) { pot = batch.id }
-            }
+            } else { orElse() }
         }
     }
 

@@ -30,7 +30,13 @@ struct MealPlanCard: View {
                date.apexDateKey == session.data.accountDay() {
                 Group {
                     if let plan = stored.plan {
-                        running(plan, table)
+                        VStack(spacing: 15) {
+                            // Without the Simple page they stand here.
+                            if place == .simple || session.interfaceMode != .simple {
+                                BoxesCard(desk: desk, table: table, plan: plan, light: light(plan.answers.kitchens.first, table))
+                            }
+                            running(plan, table)
+                        }
                     } else if stored.isKnown, !stored.needsNewerApp, !isAway {
                         door(stored, table)
                     } else if place == .nutrition {

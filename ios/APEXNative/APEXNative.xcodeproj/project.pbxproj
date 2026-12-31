@@ -507,6 +507,7 @@
 		E05B538DCE12C501FB1E5F08 /* PrepFill.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C4AD1CA6659EF1E0B64FC13 /* PrepFill.swift */; };
 		A1A20C49447E4FF47B998B63 /* PrepPot.swift in Sources */ = {isa = PBXBuildFile; fileRef = E8AF6B99636B8AB36C15C80D /* PrepPot.swift */; };
 		6213E0FEB973A1015010399D /* PrepHome.swift in Sources */ = {isa = PBXBuildFile; fileRef = 501E1C6467A793E64AF84985 /* PrepHome.swift */; };
+		69F4A953DD5DE7D39531B9E8 /* BoxesCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BB931544CB9D2D0BA2726AB /* BoxesCard.swift */; };
 		FDB96B0DCF56E17A0E595D06 /* PrepSlider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 729AAFED0E6E102DDFB3EB6C /* PrepSlider.swift */; };
 		E53DA3BC7C176A5BB60D9D3A /* PrepChoose.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E8F26B48BC38E0DECDBFBF1 /* PrepChoose.swift */; };
 		406562DBE0D8212442C3A3B8 /* PrepModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = BEFF45D8DE44925307CD02B3 /* PrepModel.swift */; };
@@ -1152,6 +1153,7 @@
 		4C4AD1CA6659EF1E0B64FC13 /* PrepFill.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrepFill.swift; sourceTree = "<group>"; };
 		E8AF6B99636B8AB36C15C80D /* PrepPot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrepPot.swift; sourceTree = "<group>"; };
 		501E1C6467A793E64AF84985 /* PrepHome.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrepHome.swift; sourceTree = "<group>"; };
+		0BB931544CB9D2D0BA2726AB /* BoxesCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoxesCard.swift; sourceTree = "<group>"; };
 		729AAFED0E6E102DDFB3EB6C /* PrepSlider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrepSlider.swift; sourceTree = "<group>"; };
 		5E8F26B48BC38E0DECDBFBF1 /* PrepChoose.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrepChoose.swift; sourceTree = "<group>"; };
 		BEFF45D8DE44925307CD02B3 /* PrepModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrepModel.swift; sourceTree = "<group>"; };
@@ -1692,6 +1694,7 @@
 				4C4AD1CA6659EF1E0B64FC13 /* PrepFill.swift */,
 				E8AF6B99636B8AB36C15C80D /* PrepPot.swift */,
 				501E1C6467A793E64AF84985 /* PrepHome.swift */,
+				0BB931544CB9D2D0BA2726AB /* BoxesCard.swift */,
 				729AAFED0E6E102DDFB3EB6C /* PrepSlider.swift */,
 				5E8F26B48BC38E0DECDBFBF1 /* PrepChoose.swift */,
 				BEFF45D8DE44925307CD02B3 /* PrepModel.swift */,
@@ -2678,6 +2681,7 @@
 				E05B538DCE12C501FB1E5F08 /* PrepFill.swift in Sources */,
 				A1A20C49447E4FF47B998B63 /* PrepPot.swift in Sources */,
 				6213E0FEB973A1015010399D /* PrepHome.swift in Sources */,
+				69F4A953DD5DE7D39531B9E8 /* BoxesCard.swift in Sources */,
 				FDB96B0DCF56E17A0E595D06 /* PrepSlider.swift in Sources */,
 				E53DA3BC7C176A5BB60D9D3A /* PrepChoose.swift in Sources */,
 				406562DBE0D8212442C3A3B8 /* PrepModel.swift in Sources */,

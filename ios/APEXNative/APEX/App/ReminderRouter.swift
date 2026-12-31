@@ -91,7 +91,7 @@ final class ReminderRouter: NSObject, UNUserNotificationCenterDelegate {
 }
 
 extension AppSession {
-    /// "Log it", "Taken", "Later" and "Undo" work without opening the app. Everything else opens the reminder's own place.
+    /// "Log it", "Taken", "Done", "Later" and "Undo" work without opening the app. Everything else opens the reminder's own place.
     /// Two answers at once would both find the meal missing, so each waits until the earlier one is on the phone.
     func answerReminder(
         _ topic: ReminderTopic, with action: ReminderAction?, title: String, body: String, after earlier: Task<Void, Never>? = nil
@@ -153,6 +153,16 @@ extension AppSession {
             let ticked = try await setSupplements(ids, taken: true, on: day, operation: operation)
             guard !ticked.isEmpty else { return (language.text("Already logged. Nothing was added."), topic.subject) }
             return (language.format("Taken: %@", body), .takenSupplements(day: day, slot: slot, ids: ticked))
+        case (.done, .boxes(_, let thaw, let freeze)):
+            let today = data.accountDay(at: answered)
+            try await changeBoxes { plan in
+                // Eaten, thrown away or moved since, on any device: then it stays as it is.
+                func still(_ boxes: [MealPlan.BoxRef], in place: String) -> [MealPrep.BoxAt] {
+                    boxes.compactMap { MealPrep.find($0, in: plan) }.filter { $0.box.gone == nil && $0.box.place == place }
+                }
+                return MealPrep.moved(MealPrep.moved(plan, still(thaw, in: "freezer"), to: "fridge", today: today), still(freeze, in: "fridge"), to: "freezer", today: today)
+            }
+            return nil
         case (.log, .plannedMeal(let day, let kind, let id)):
             guard !MealBlocks.answered(on: day, ownerID: operation.ownerID, data: data).contains(kind) else {
                 return (language.text("Already logged. Nothing was added."), topic.subject)

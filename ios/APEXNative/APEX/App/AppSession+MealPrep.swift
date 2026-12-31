@@ -31,7 +31,7 @@ extension AppSession {
     func cookedPot(_ id: String, _ book: Cookbook) async throws {
         let today = data.accountDay()
         guard let facts = PlanFacts(boxesOf: data), let pot = mealPlan?.plan?.batches?.first(where: { $0.id == id }),
-              pot.boxes.contains(where: { $0.place == "pot" }) else { return }
+              pot.isWaiting else { return }
         try await changeBoxes { MealPrep.cooked($0, id, today: today, facts, book) }
         guard let batch = mealPlan?.plan?.batches?.first(where: { $0.id == id }) else { return }
         let now = CookClock.now
@@ -39,6 +39,15 @@ extension AppSession {
             batch: id, dish: batch.dish, day: pot.day, fridge: batch.boxes.count { $0.place == "fridge" }, freezer: batch.boxes.count { $0.place == "freezer" },
             from: now, at: now.addingTimeInterval(Double(MealPrep.cooling(batch, book) * 60))
         ))
+    }
+
+    /// "I ate one": logs the box as the meal it is eaten as and takes it off the count. Answers with the logged meal, for undo.
+    func eatBox(_ at: MealPrep.BoxAt, _ book: Cookbook, _ words: Cookbook.Words) async throws -> UUID {
+        guard let plan = mealPlan?.plan, let facts = PlanFacts(boxesOf: data) else { throw CancellationError() }
+        let today = data.accountDay(), meal = MealPrep.eatenAs(at, plan, today: today, facts, book)
+        let logged = try await logPlate(at.batch.portions["me"] ?? [], named: MealPlanNames(plan, words).dish(at.batch.dish), as: meal, on: today, book, words)
+        await takeBox(at.ref, on: today, as: meal)
+        return logged
     }
 
     /// The meal was logged, so its box is gone. Whoever logs a meal of a pot nobody called cooked has cooked it.
@@ -66,4 +75,9 @@ extension AppSession {
             ?? (left < eaten.count ? eaten.first : nil) else { return }
         try? await changeBoxes { MealPrep.putBack($0, at.ref) }
     }
+}
+
+extension UserSettings {
+    /// The switch "Show my boxes", on until the person says otherwise. The same key as on the website.
+    var showsBoxes: Bool { addons["simple_show_boxes"]?.boolValue != false }
 }

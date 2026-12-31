@@ -164,10 +164,10 @@ struct MealPlanWeek: View {
 
     /// The pot that waits, or the way to one while no boxes are left.
     @ViewBuilder private var prep: some View {
-        let pot = raw.batches?.first { $0.boxes.contains { $0.place == "pot" } }, hasBoxes = raw.batches?.contains { $0.boxes.contains { $0.gone == nil } } == true
+        let pot = raw.batches?.first(where: \.isWaiting), hasBoxes = raw.batches?.contains { $0.boxes.contains { $0.gone == nil } } == true
         if let pot {
             MealPlanRow(symbol: "square.stack.3d.up", title: MealPlanNames(raw, table.words).dish(pot.dish), detail: language.format(
-                "%1$@ from one pot: %2$@", PrepSay(meal: pot.meal).number(pot.boxes.count { $0.of == "me" }), MealPlanNames.day(pot.day, today: today)
+                "%1$@ from one pot: %2$@", PrepSay(meal: pot.meal).number(pot.mine.count), MealPlanNames.day(pot.day, today: today)
             )) { page = .prep(.pot(pot.id)) }
                 .plateGlass(padding: 16)
                 .accessibilityIdentifier("meal-plan-pot")
@@ -445,7 +445,7 @@ struct MealPlanMealRow: View {
         if at.box.place != "pot" {
             PlateLine(symbol: "flame", text: PrepSay.heat(at), topic: "fridge_or_freezer")
         } else {
-            PlateLine(symbol: "square.stack.3d.up", text: language.format("%1$@ from one pot: %2$@", PrepSay(meal: at.batch.meal).number(at.batch.boxes.count { $0.of == "me" }),
+            PlateLine(symbol: "square.stack.3d.up", text: language.format("%1$@ from one pot: %2$@", PrepSay(meal: at.batch.meal).number(at.batch.mine.count),
                                                                          MealPlanNames.day(at.batch.day, today: session.data.accountDay())), topic: "meal_prep")
         }
     }

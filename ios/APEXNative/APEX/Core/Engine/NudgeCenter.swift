@@ -19,7 +19,7 @@ protocol NudgeNotificationScheduling: AnyObject {
 
 /// The buttons a reminder can carry.
 enum ReminderAction: String, Sendable {
-    case log, change, taken, later, undo
+    case log, change, taken, done, later, undo
 
     /// An English sentence of the tables, for an answer that could not be saved.
     var refusal: String {
@@ -295,9 +295,9 @@ final class NudgeCenter {
         pending = nudges
 
         guard let ownerID = activeOwnerID else { return nil }
-        let slots = mealRemindersAgreed ? slots : []
+        let slots = mealRemindersAgreed ? slots : slots.filter(\.isAboutBoxes)
         // Creatine rings once, at the person's own time where the supplements have reminders. The bell still shows it.
-        let nudges = slots.isEmpty ? nudges : nudges.filter { $0.kind != .creatineMissed }
+        let nudges = slots.allSatisfy(\.isAboutBoxes) ? nudges : nudges.filter { $0.kind != .creatineMissed }
         // Withdrawn at once. If the phone is locked before iOS answers, a reminder for a target already met would ring.
         removeKnownScheduledNotifications(for: ownerID, except: Set(nudges.map(\.kind)))
         let due = dueReminders(slots, ownerID: ownerID, now: now)
@@ -324,7 +324,7 @@ final class NudgeCenter {
                 let usual = await MealReminders.usualMeals(
                     for: due.map(\.slot), ownerID: ownerID, data: data, plan: plan, language: LanguageState.shared.language
                 )
-                requests += due.map { self.request($0, usual: usual[$0.slot.key], data: data, ownerID: ownerID) }
+                for each in due { requests.append(await self.request(each, usual: usual[each.slot.key], data: data, plan: plan, ownerID: ownerID)) }
             }
             await self.schedule(requests, ownerID: ownerID, generation: generation)
         }
@@ -494,6 +494,9 @@ extension NudgeCenter {
     private static let emptyMealCategory = "apex.meal.open"
     private static let stackCategory = "apex.stack"
     private static let stackAgainCategory = "apex.stack.again"
+    private static let boxesCategory = "apex.boxes"
+    private static let boxesAgainCategory = "apex.boxes.again"
+    private static let cookCategory = "apex.boxes.cook"
     private static let mealReceiptCategory = "apex.receipt.meal"
     private static let stackReceiptCategory = "apex.receipt.stack"
     private static let waterReceiptCategory = "apex.receipt.water"
@@ -562,11 +565,11 @@ extension NudgeCenter {
     }
 
     private func request(
-        _ due: Due, usual: MealReminders.Usual?, data: DashboardData, ownerID: UUID
-    ) -> UNNotificationRequest {
+        _ due: Due, usual: MealReminders.Usual?, data: DashboardData, plan: PlanMenu?, ownerID: UUID
+    ) async -> UNNotificationRequest {
         let slot = due.slot, language = LanguageState.shared
         let subject: ReminderTopic.Subject, category: String
-        var planned: Meal?
+        var planned: Meal?, photo: String?
         switch slot.subject {
         case .meal(let kind):
             planned = MealBlocks.planned(kind, ownerID: ownerID, data: data)
@@ -575,16 +578,26 @@ extension NudgeCenter {
         case .supplements(let ids):
             subject = .supplements(day: slot.day, slot: slot.key, ids: ids)
             category = due.again ? Self.stackAgainCategory : Self.stackCategory
+        case .boxes(let thaw, let freeze, _):
+            subject = .boxes(day: slot.day, thaw: thaw, freeze: freeze)
+            category = Self.category(moves: !thaw.isEmpty || !freeze.isEmpty, again: due.again)
+            photo = plan.flatMap { menu in
+                (thaw + freeze).first.flatMap { MealPrep.find($0, in: menu.plan) }.flatMap { menu.book.findDish($0.batch.dish, menu.plan.recipes)?.photo }
+            }
         }
-        return UNNotificationRequest(
-            identifier: due.identifier,
-            content: content(
-                title: MealReminderCopy.title(slot.subject, language),
-                body: MealReminderCopy.body(slot, usual: usual, planned: planned, supplements: data.supplements, language),
-                category: category, topic: ReminderTopic(ownerID: ownerID, subject: subject)
-            ),
-            trigger: due.trigger
+        let content = content(
+            title: MealReminderCopy.title(slot, plan: plan, language),
+            body: MealReminderCopy.body(slot, usual: usual, planned: planned, supplements: data.supplements, plan: plan, language),
+            category: category, topic: ReminderTopic(ownerID: ownerID, subject: subject)
         )
+        if let photo, let file = await Task.detached(operation: { CookPhoto.jpeg("meal-photos/\(photo)", for: UUID()) }).value,
+           let picture = try? UNNotificationAttachment(identifier: due.identifier, url: file) { content.attachments = [picture] }
+        return UNNotificationRequest(identifier: due.identifier, content: content, trigger: due.trigger)
+    }
+
+    /// Without a box to move there is nothing to call done.
+    private static func category(moves: Bool, again: Bool) -> String {
+        moves ? again ? boxesAgainCategory : boxesCategory : again ? emptyMealCategory : cookCategory
     }
 
     /// Quiet: it shows on the lock screen and makes no sound.
@@ -609,12 +622,15 @@ extension NudgeCenter {
                 hiddenPreviewsBodyPlaceholder: language.text(hidden), options: []
             )
         }
-        let taken = button(.taken, "Taken"), undo = button(.undo, "Undo")
+        let taken = button(.taken, "Taken"), undo = button(.undo, "Undo"), done = button(.done, "Done"), inAnHour = button(.later, "In an hour")
         notificationScheduler.setNotificationCategories([
             category(Self.mealCategory, [button(.log, "Log it"), button(.change, "Change", opensTheApp: true)], hidden: "Meal reminder"),
             category(Self.emptyMealCategory, [], hidden: "Meal reminder"),
             category(Self.stackCategory, [taken, button(.later, "Later")], hidden: "Supplement reminder"),
             category(Self.stackAgainCategory, [taken], hidden: "Supplement reminder"),
+            category(Self.boxesCategory, [done, inAnHour], hidden: "Your boxes"),
+            category(Self.boxesAgainCategory, [done], hidden: "Your boxes"),
+            category(Self.cookCategory, [inAnHour], hidden: "Your boxes"),
             category(Self.mealReceiptCategory, [undo], hidden: "Meal reminder"),
             category(Self.stackReceiptCategory, [undo], hidden: "Supplement reminder"),
             category(Self.waterReceiptCategory, [undo], hidden: "Water"),
@@ -623,7 +639,14 @@ extension NudgeCenter {
 
     /// "Later": the same words again in one hour, and that time without the button.
     func remindAgain(title: String, body: String, topic: ReminderTopic, now: Date = .now) async {
-        guard case .supplements(_, let slot, _) = topic.subject else { return }
+        let slot: String, category: String
+        switch topic.subject {
+        case .supplements(_, let key, _): (slot, category) = (key, Self.stackAgainCategory)
+        case .boxes(let day, let thaw, let freeze):
+            slot = MealReminders.Slot(day: day, minute: 0, subject: .boxes(thaw: [], freeze: [], again: nil)).key
+            category = Self.category(moves: !thaw.isEmpty || !freeze.isEmpty, again: true)
+        default: return
+        }
         let ownerID = topic.ownerID, hour: TimeInterval = 3_600
         let identifier = Self.notificationIdentifier(ownerID: ownerID, name: slot + ".later")
         defaults.set(
@@ -634,7 +657,7 @@ extension NudgeCenter {
         registerCategories()
         try? await notificationScheduler.add(UNNotificationRequest(
             identifier: identifier,
-            content: content(title: title, body: body, category: Self.stackAgainCategory, topic: topic),
+            content: content(title: title, body: body, category: category, topic: topic),
             trigger: UNTimeIntervalNotificationTrigger(timeInterval: hour, repeats: false)
         ))
     }
@@ -647,7 +670,7 @@ extension NudgeCenter {
         case .savedMeal, .savedPlannedMeal: (category, quiet) = (Self.mealReceiptCategory, true)
         case .takenSupplements: (category, quiet) = (Self.stackReceiptCategory, true)
         case .savedWater: (category, quiet) = (Self.waterReceiptCategory, true)
-        case .supplements, .water: (category, quiet) = ("", false)
+        case .supplements, .boxes, .water: (category, quiet) = ("", false)
         case .meal, .plannedMeal, .evening, .workout: (category, quiet) = (Self.emptyMealCategory, false)
         }
         let identifier = Self.notificationIdentifier(ownerID: topic.ownerID, name: topic.noteName)

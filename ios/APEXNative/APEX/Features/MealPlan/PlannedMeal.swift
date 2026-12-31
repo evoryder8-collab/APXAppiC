@@ -36,16 +36,21 @@ extension AppSession {
     /// Logs a plate as this meal, under `name` or that of the dish the plan has there. A meal of a later day that is eaten now
     /// counts for today.
     func logPlannedMeal(_ portions: [MealPlan.Portion], named name: String? = nil, as meal: String, on day: String, _ book: Cookbook, _ words: Cookbook.Words) async throws {
-        guard let operation = accountOperationLease() else { throw CancellationError() }
         let date = min(day, data.accountDay()), planned = plannedMeal(meal, on: day, book, words)
+        _ = try await logPlate(portions, named: name ?? planned?.name ?? LanguageState.shared.text(MealBlocks.label(for: meal)), as: meal, on: date, book, words)
+        // Something else on the plate leaves the box where it is.
+        if name == nil || name == planned?.name { await takeBox(planned?.box?.ref, on: date, as: meal) }
+    }
+
+    func logPlate(_ portions: [MealPlan.Portion], named name: String, as meal: String, on date: String, _ book: Cookbook, _ words: Cookbook.Words) async throws -> UUID {
+        guard let operation = accountOperationLease() else { throw CancellationError() }
+        let id = UUID()
         try await saveStructuredMeal(MealComposerDraft(
-            id: UUID(), localDate: date, mealSlot: meal,
-            displayName: name ?? planned?.name ?? LanguageState.shared.text(MealBlocks.label(for: meal)),
+            id: id, localDate: date, mealSlot: meal, displayName: name,
             finishedAt: MealBlocks.finishTime(of: meal, on: date, now: .now, data: data), sourcePresetID: nil, sourcePlannedMealID: nil,
             replaceMealID: nil, loggedAs: "custom", items: book.items(portions, words, others: planFoods)
         ), operation: operation)
-        // Something else on the plate leaves the box where it is.
-        if name == nil || name == planned?.name { await takeBox(planned?.box?.ref, on: date, as: meal) }
+        return id
     }
 
     /// Brings the plan up to today and keeps it that way. Nil when there is none, or when it changed while this was thinking:
@@ -73,6 +78,8 @@ extension AppSession {
         case cooking
         /// What the person picked for their simple plate, for every kitchen.
         case simplePlate = "simple-plate"
+        /// The pots nobody wants to cook again.
+        case notAgain = "not-again"
     }
 
     func planMark(_ mark: PlanMark) -> String? { planKey(mark.rawValue).flatMap(defaults.string) }

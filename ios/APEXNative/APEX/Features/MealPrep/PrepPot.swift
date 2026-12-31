@@ -20,7 +20,7 @@ struct PrepPot: View {
 
     var body: some View {
         let today = session.data.accountDay(), names = MealPlanNames(plan, words, foods: session.planFoods), say = PlateSay(words: words), name = names.dish(batch.dish)
-        let stove = Cooking.shared.flatMap { MealPrep.onStove(batch, plan, book, $0) }, count = batch.boxes.count { $0.of == "me" }
+        let stove = Cooking.shared.flatMap { MealPrep.onStove(batch, plan, book, $0) }, count = batch.mine.count
         GeometryReader { room in
             ScrollView {
                 VStack(spacing: 16) {

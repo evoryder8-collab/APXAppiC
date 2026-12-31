@@ -178,6 +178,13 @@ final class PrepModel {
         potful.map { MealPrep.batch(UUID().uuidString.lowercased(), $0.pot, meal, on: day, count: count) }
     }
 
+    /// "Same again": the last pot once more, on the day the boxes run out. Nil when the dish no longer goes for so many meals.
+    func again(_ last: MealPlan.Batch) async -> MealPlan.Batch? {
+        let (room, count) = (room, last.mine.count)
+        let found = await Task.detached(priority: .userInitiated) { room.offer(.dish(last.dish), count) }.value
+        return found?.potfuls[count].map { MealPrep.batch(UUID().uuidString.lowercased(), $0.pot, meal, on: day, count: count) }
+    }
+
     /// The last call wins.
     private func look(_ wish: PrepRoom.Wish, orAny: Bool = false) {
         work?.cancel()

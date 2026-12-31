@@ -187,7 +187,7 @@ final class MealRemindersTests: XCTestCase {
         let usual = await MealReminders.usualMeals(for: slots, ownerID: owner, data: data, language: .english)
         func text(_ key: String) -> String? {
             slots.first { $0.key == key }.map {
-                MealReminderCopy.title($0.subject, .shared) + ". "
+                MealReminderCopy.title($0, .shared) + ". "
                     + MealReminderCopy.body($0, usual: usual[key], supplements: data.supplements, .shared)
             }
         }

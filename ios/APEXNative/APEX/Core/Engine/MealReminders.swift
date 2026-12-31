@@ -6,6 +6,8 @@ enum MealReminders {
     enum Subject: Equatable, Sendable {
         case meal(kind: String)
         case supplements([UUID])
+        /// The one word of the evening about the boxes (`MealPrep.evening`). `again` is the meal to cook a new pot for.
+        case boxes(thaw: [MealPlan.BoxRef], freeze: [MealPlan.BoxRef], again: String?)
     }
 
     struct Slot: Equatable, Sendable {
@@ -19,8 +21,12 @@ enum MealReminders {
             switch subject {
             case .meal(let kind): Slot.mealKey(day: day, kind: kind)
             case .supplements: ["stack", day, String(minute)].joined(separator: ".")
+            case .boxes: ["boxes", day, "evening"].joined(separator: ".")
             }
         }
+
+        /// It needs no switch of its own: it comes with the boxes, and goes with them.
+        var isAboutBoxes: Bool { if case .boxes = subject { true } else { false } }
 
         static func mealKey(day: String, kind: String) -> String { ["meal", day, kind].joined(separator: ".") }
     }
@@ -31,6 +37,8 @@ enum MealReminders {
         let foods: [String]
         /// The name of the planned dish.
         var dish: String?
+        /// Where its box stands.
+        var place: String?
     }
 
     /// Every slot without an answer, also those whose time has passed: their reminder may still be on the lock screen.
@@ -41,10 +49,12 @@ enum MealReminders {
         now: Date = .now,
         trainsOn: (String) -> Bool = { _ in true }
     ) -> [Slot] {
-        guard let settings = data.settings, settings.userID == ownerID, settings.notificationsOn else { return [] }
-        let today = data.accountDay(at: now)
+        guard let settings = data.settings, settings.userID == ownerID else { return [] }
+        let today = data.accountDay(at: now), days = [today, APEXDateMath.adding(days: 1, to: today)]
+        let boxes = plan.map { boxes($0, days, ownerID: ownerID, data: data, now: now, trainsOn: trainsOn) } ?? []
+        guard settings.notificationsOn else { return boxes }
 
-        return [today, APEXDateMath.adding(days: 1, to: today)].flatMap { day -> [Slot] in
+        return boxes + days.flatMap { day -> [Slot] in
             let answered = MealBlocks.answered(on: day, ownerID: ownerID, data: data)
             let meals = MealBlocks.asked(on: day, ownerID: ownerID, data: data, plan: plan)
                 .filter { !answered.contains($0.kind) }
@@ -66,6 +76,28 @@ enum MealReminders {
         }
     }
 
+    /// One word an evening at most, at the time of the person's last reminder of that day. Tomorrow's is worked out as if today's
+    /// boxes were eaten, for whoever does not open the app until then.
+    private static func boxes(
+        _ menu: PlanMenu, _ days: [String], ownerID: UUID, data: DashboardData, now: Date, trainsOn: (String) -> Bool
+    ) -> [Slot] {
+        guard menu.plan.batches?.isEmpty == false, data.settings?.showsBoxes != false, var facts = PlanFacts(boxesOf: data, now: now) else { return [] }
+        var plan = menu.plan
+        return days.compactMap { day in
+            defer {
+                for each in MealPrep.prepDays(plan, from: day, facts, menu.book) where each.day == day { plan = MealPrep.ate(plan, each.at.ref, on: day, as: each.meal) }
+                (facts.now, facts.eaten) = (nil, [])
+            }
+            let (thaw, freeze, again) = MealPrep.evening(plan, today: day, facts, menu.book)
+            guard !thaw.isEmpty || !freeze.isEmpty || !again.isEmpty else { return nil }
+            let own = data.settings?.notificationsOn != true ? [] : MealBlocks.asked(on: day, ownerID: ownerID, data: data, plan: menu).compactMap { DayClock.minutes($0.time) }
+                + SupplementGroup.all(ownerID: ownerID, data: data, trains: trainsOn(day)).map(\.minute)
+            let evening = DailyNudges.eveningHour * 60 + DailyNudges.eveningMinute
+            return Slot(day: day, minute: own.max().flatMap { $0 >= evening - 150 ? $0 : nil } ?? evening,
+                        subject: .boxes(thaw: thaw.map(\.ref), freeze: freeze.map(\.ref), again: again.first?.meal))
+        }
+    }
+
     /// The meals the reminders can offer, by slot. Asynchronous, because it reads four weeks of meals and every food.
     static func usualMeals(
         for slots: [Slot], ownerID: UUID, data: DashboardData, plan: PlanMenu? = nil, language: AppLanguage
@@ -77,7 +109,7 @@ enum MealReminders {
             usual[slot.key] = Usual(
                 offer: suggestion.offer,
                 foods: suggestion.items.foodNames(in: data.foods, language: language),
-                dish: suggestion.planned == nil ? nil : suggestion.name
+                dish: suggestion.planned == nil ? nil : suggestion.name, place: suggestion.place
             )
         }
         return usual
@@ -133,6 +165,8 @@ struct ReminderTopic: Codable, Equatable, Sendable {
         case meal(day: String, kind: String, usual: Offer?)
         /// `slot` is the reminder's key, for "Later".
         case supplements(day: String, slot: String, ids: [UUID])
+        /// "Done" puts exactly these boxes where they belong.
+        case boxes(day: String, thaw: [MealPlan.BoxRef], freeze: [MealPlan.BoxRef])
         /// Never in a reminder: the Next card, Siri and the Watch offer these two.
         case plannedMeal(day: String, kind: String, id: UUID)
         /// `id` becomes the drink's own, so the same offer answered twice is one glass.
@@ -147,7 +181,13 @@ struct ReminderTopic: Codable, Equatable, Sendable {
         case savedWater(day: String, id: UUID)
 
         /// The answer that says yes to an offer.
-        var yes: ReminderAction { if case .supplements = self { .taken } else { .log } }
+        var yes: ReminderAction {
+            switch self {
+            case .supplements: .taken
+            case .boxes: .done
+            default: .log
+            }
+        }
     }
 
     let ownerID: UUID
@@ -188,6 +228,7 @@ struct ReminderTopic: Codable, Equatable, Sendable {
         case .savedMeal(let day, let kind, _, _): Self.receipt + MealReminders.Slot.mealKey(day: day, kind: kind)
         case .supplements(_, let slot, _): Self.warning + slot
         case .takenSupplements(_, let slot, _): Self.receipt + slot
+        case .boxes(let day, _, _): Self.warning + MealReminders.Slot(day: day, minute: 0, subject: .boxes(thaw: [], freeze: [], again: nil)).key
         case .plannedMeal(let day, let kind, _): Self.warning + MealReminders.Slot.mealKey(day: day, kind: kind)
         case .savedPlannedMeal(let day, let kind, _): Self.receipt + MealReminders.Slot.mealKey(day: day, kind: kind)
         case .water(let day, _, _): Self.warning + MealReminders.Slot.mealKey(day: day, kind: "water")
@@ -221,6 +262,8 @@ struct ReminderTopic: Codable, Equatable, Sendable {
             return .meal(day: day, kind: kind, usual: read ?? MealReminders.usualMeal(kind: kind, on: day, ownerID: ownerID, data: data, plan: plan))
         case .savedMeal(let day, _, _, _), .plannedMeal(let day, _, _), .savedPlannedMeal(let day, _, _),
              .water(let day, _, _), .savedWater(let day, _): return .day(day)
+        // The card with the boxes speaks of today, also when last night's word is tapped in the morning.
+        case .boxes: return .day(data.accountDay())
         case .supplements(let day, _, _), .takenSupplements(let day, _, _): return .supplements(day: day)
         case .evening(.creatineMissed): return .supplements(day: data.accountDay())
         case .evening(.proteinShort): return .reminders
@@ -236,16 +279,17 @@ struct ReminderTopic: Codable, Equatable, Sendable {
 enum MealReminderCopy {
     private static let shownNames = 3
 
-    static func title(_ subject: MealReminders.Subject, _ language: LanguageState) -> String {
-        switch subject {
+    static func title(_ slot: MealReminders.Slot, plan: PlanMenu? = nil, _ language: LanguageState) -> String {
+        switch slot.subject {
         case .meal(let kind): mealName(kind, language)
         case .supplements: language.text("Supplements")
+        case .boxes(let thaw, let freeze, let again): plan.map { PrepSay.tonight(thaw, freeze, again: again, on: slot.day, $0).title } ?? ""
         }
     }
 
     static func body(
         _ slot: MealReminders.Slot, usual: MealReminders.Usual?, planned: Meal? = nil, supplements: [Supplement],
-        _ language: LanguageState
+        plan: PlanMenu? = nil, _ language: LanguageState
     ) -> String {
         switch slot.subject {
         case .meal:
@@ -254,10 +298,15 @@ enum MealReminderCopy {
                 return [language.text("Planned meal"), foods].joined(separator: " · ")
             }
             guard let usual else { return language.text("What are you having?") }
-            if let dish = usual.dish { return language.format("From your plan: %@, %d kcal", dish, usual.offer.kcal) }
+            if let dish = usual.dish {
+                let from = usual.place == "freezer" ? "From the freezer: %@, %d kcal" : usual.place == "fridge" ? "From the fridge: %@, %d kcal" : "From your plan: %@, %d kcal"
+                return language.format(from, dish, usual.offer.kcal)
+            }
             return language.format("Your usual: %@, %d kcal", list(usual.foods), usual.offer.kcal)
         case .supplements(let ids):
             return list(ids.compactMap { id in supplements.first { $0.id == id } }.map { language.text($0.name) })
+        case .boxes(let thaw, let freeze, let again):
+            return plan.map { PrepSay.tonight(thaw, freeze, again: again, on: slot.day, $0).body } ?? ""
         }
     }
 
