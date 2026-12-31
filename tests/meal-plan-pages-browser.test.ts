@@ -74,6 +74,20 @@ describe('the way into the meal plan, the week and its pages', () => {
     await page.context().close()
   })
 
+  it('opens the week without an error when the answer about a coach is lost', async () => {
+    const { backend } = planBackend(plannedWeek()), answer = backend.answer.bind(backend)
+    let lost = 0
+    backend.answer = (route) => { if (!route.request().url().includes('/coach_get_my_context')) return answer(route); lost++; return route.abort() }
+    const page = await open(backend, '/meal-plan')
+    await page.getByRole('heading', { name: words.week }).waitFor()
+    await until(() => lost > 0)
+    // The next question leaves only after the first answer was dealt with.
+    await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+    await until(() => lost > 1)
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
   it('makes no plan for the five groups, and keeps the answer nowhere', async () => {
     const { backend, saved } = planBackend(null), page = await open(backend, '/meal-plan'), sent: string[] = []
     page.on('request', (request) => sent.push(`${request.url()} ${request.postData() ?? ''}`))

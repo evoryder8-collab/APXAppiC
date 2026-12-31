@@ -1540,6 +1540,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     }
   }, [session, persist, enqueue, syncMealPlan, toast])
 
+  /* Throws, so that whoever pressed a button learns about it. In the background what is known stays until the next look. */
   const refreshCoachContext = useCallback(async () => {
     if (!session || scopeRef.current !== session.user.id) return
     const sb = createSessionBoundSupabase(session.access_token)
@@ -1574,7 +1575,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (session) {
       void refreshAppAccess()
-      void refreshCoachContext()
+      void refreshCoachContext().catch(() => {})
     }
   }, [session, refreshAppAccess, refreshCoachContext])
 
@@ -1807,7 +1808,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       void flush()
       void syncMealPlan()
       void refreshAppAccess()
-      void refreshCoachContext()
+      void refreshCoachContext().catch(() => {})
     }
     const off = (): void => setOnline(false)
     window.addEventListener('online', on)
@@ -1817,7 +1818,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         void flush()
         void syncMealPlan()
         void refreshAppAccess()
-        void refreshCoachContext()
+        void refreshCoachContext().catch(() => {})
       }
     }
     document.addEventListener('visibilitychange', vis)
