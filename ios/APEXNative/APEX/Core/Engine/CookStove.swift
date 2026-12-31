@@ -219,7 +219,7 @@ final class CookStove {
             guard let dish = Self.dish(cooking, book), let page = Self.page(cooking, book) else { return }
             let photos = photoTable?.of(page, dish, book) ?? []
             let open = cooking.run.openCalls(page).map { CookSign.Call($0, page, photos, cooking.pot, book, words) }
-            if !open.isEmpty { next = CookSign(owner: owner, dish: words.dishes[dish.id] ?? "", calls: open) }
+            if !open.isEmpty { next = CookSign(owner: owner, dish: words.dish(dish.id) ?? "", calls: open) }
         }
         let (anew, begins) = (isAnew, mayBegin)
         (isAnew, mayBegin) = (false, false)
