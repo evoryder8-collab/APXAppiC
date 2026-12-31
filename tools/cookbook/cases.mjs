@@ -169,6 +169,7 @@ export const CALLS = {
     return { all: Object.keys(book.foods).filter(may).length, these: foods.filter(may) }
   }),
   readRecipe: ({ language, text, serves }) => finder(language).read(text, serves),
+  reopenRecipe: ({ language, foods, unknown, serves }) => ({ ...finder(language).reopen({ foods, unknown, serves }), search: unknown.map(finder(language).wordOf) }),
   /** What every line of recipe-lines.json is read as, with a question mark where a person has to look. */
   readLines: ({ language }) => read('recipe-lines')[language].map(([line]) => finder(language).read(line, 2).lines.map(({ food = '', isUnsure }) => food + (isUnsure ? '?' : '')).join(' + ')),
 }
@@ -461,6 +462,11 @@ function questions() {
   for (const [language, page] of read('recipe-lines').pages) if (['en', 'ro', 'th'].includes(language)) paste(`a whole page: ${page.split('\n')[0]}`, language, page)
   paste('amounts', 'en', '1,000 g potatoes\n1.000 g carrots\n1 000 g flour\n1,5 kg onions\n2 x 200 g salmon fillets\n2 200 g cod fillets\n1 pack bacon\n1 loaf of bread\n1 jar olives\n1 pack butter (200 g)\nhandful of almonds\n10 cherry tomatoes\n240 g chickpeas, drained\n2 slices of bread\n2 or 3 leeks\n1 cup rice')
   paste('amounts in Romanian', 'ro', '1.000 g cartofi\n1 pachet unt (200 g)\n2 mâini de nuci\n1 legătură pătrunjel\n1,5 kg ceapă\n1 conservă de ton')
+  const reopen = (name, language, foods, unknown) => ask(name, 'reopenRecipe', { language, foods, unknown, serves: 2 })
+  reopen('a saved recipe keeps its lines at their foods', 'en', [['rice_dry', 200], ['egg', 110], ['bread', 100]], ['200 g rice with furikake', '6 tbsp satay sauce', 'buttered bread'])
+  reopen('two lines of one food, one of them sure', 'en', [['olive_oil', 41]], ['1 tbsp olive oil or butter'])
+  reopen('a saved recipe in Romanian', 'ro', [['butter', 50], ['walnut', 24]], ['50 g unt sau ulei', 'nuci tocate', '3 linguri sos secret'])
+  reopen('a saved recipe in Thai', 'th', [['cashew', 20]], ['โรยด้วยเม็ดมะม่วงหิมพานต์'])
   // Not in Thai: the iPhone cuts three of its lines into other words than the browser does.
   for (const language of ['en', 'ro']) ask(`which food each line is, ${language}`, 'readLines', { language })
 

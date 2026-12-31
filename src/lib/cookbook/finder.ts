@@ -1,5 +1,5 @@
 import type { IntroLanguage } from '../introLanguage.ts'
-import { ANYTHING, type Cookbook, type CookbookFood, type CookbookWords } from './types.ts'
+import { ANYTHING, type Cookbook, type CookbookFood, type CookbookWords, type OwnRecipe } from './types.ts'
 
 /** Finds a food of the cookbook by the words a person types, and reads the foods out of a recipe someone pasted. Which words count
  * how in a language stands under `recipe` in names/<lang>.json, see "Read a recipe" in docs/MEAL-PLAN.md. */
@@ -36,7 +36,7 @@ type Found = { key: string; isUnsure: boolean }
 /** A word of a line, where it stands, and whether a comma, a bracket or a full stop parts it from the word before it. */
 type Token = { word: string; from: number; to: number; isNew: boolean }
 /** A food some text names: every food called so. Of "cheese" or "nuts" the cookbook only knows what they hold. */
-type Named = { text: string; words: string[]; keys: string[]; holds?: string }
+type Named = { text: string; /** The name itself, as it stands there. */ name: string; words: string[]; keys: string[]; holds?: string }
 
 /** A recipe gives raw and dry weights unless it says otherwise. */
 const STATES: CookbookFood['state'][] = ['raw', 'dry', 'ready', 'drained', 'cooked']
@@ -287,7 +287,7 @@ export function foodFinder({ foods, dishes }: Pick<Cookbook, 'foods' | 'dishes'>
       take([word], at, wholes.get(word))
       const next = tokens[at + 1]
       if (next && !next.isNew) take([word, next.word], at + 1, wholes.get(word + next.word))
-      const add = (said: string[], called: string[], holds?: string) => named.push({ text: text.slice(start, tokens[last].to).trim(), words: said, keys: [...new Set(called)], holds })
+      const add = (said: string[], called: string[], holds?: string) => named.push({ text: text.slice(start, tokens[last].to).trim(), name: text.slice(from, tokens[last].to), words: said, keys: [...new Set(called)], holds })
       if (keys.length) add(words, keys, last === at ? kinds.get(word) : undefined)
       else if (kinds.has(word)) add([word], [], kinds.get(word))
       else if (recipe.compounds && isSpaced) {
@@ -315,11 +315,17 @@ export function foodFinder({ foods, dishes }: Pick<Cookbook, 'foods' | 'dishes'>
   /** "Käse" is a part of Hüttenkäse where words are written together. */
   const isPart = (word: string, each: string) => isSame(word, each) || (recipe.compounds || !isSpaced) && [...forms(word)].some((form) => each.endsWith(form) || each.startsWith(form))
 
+  /** Peanut butter is made of peanuts, and peanuts on top are another food. The name of a food ends with what it is, or begins with it. */
+  const isMadeOf = (named: Named, key: string) => !foodIn(named.words.join(' '), {})?.isUnsure && foods[foodOf(named) ?? '']?.tags.some((tag) => ANYTHING.includes(tag))
+    && !own.get(key)?.some(({ core }) => named.words.some((word) => isPart(word, (['en', 'de', 'de-CH', 'ja'].includes(language) ? core.at(-1) : core[0]) ?? '')))
+
   /** Whether a food of the list is this one, or goes by the same words and holds as much: "the chicken" is the chicken breast, and
    * the fried onion is the onion. */
   function isTold(named: Named, list: string[]): boolean {
     const { words, keys, holds } = named, tagsOf = (key = '') => foods[key]?.tags ?? [], isCooked = () => foods[foodOf(named) ?? '']?.state === 'cooked'
-    return keys.some((key) => QUIET.includes(key) || list.includes(key)) || list.some((key) => (holds ? tagsOf(key).includes(holds)
+    return keys.some((key) => QUIET.includes(key) || list.includes(key)) || list.some((key) => (holds
+      // "Noodles" are the rice noodles of the list.
+      ? tagsOf(key).includes(holds) || own.get(key)?.some(({ core }) => words.every((word) => core.some((each) => isSame(word, each))))
       : own.get(key)?.some((entry) => words.every((word) => [...entry.core, ...entry.rest].some((each) => isPart(word, each)))
         || needs.get(entry)!.every((word) => words.some((each) => isSame(word, each))) && isCooked())
         && tagsOf(foodOf(named)).every((tag) => !ANYTHING.includes(tag) || tagsOf(key).includes(tag))))
@@ -419,7 +425,7 @@ export function foodFinder({ foods, dishes }: Pick<Cookbook, 'foods' | 'dishes'>
 
   function read(text: string, serves: number): { title?: string; lines: RecipeLine[] } {
     let title: string | undefined, isMethod = false
-    const lines: RecipeLine[] = [], dropped: string[] = []
+    const lines: RecipeLine[] = [], names: string[] = [], steps: string[] = []
     const all = text.split(/\r?\n/).map((raw) => raw.replace(/^[\s\-•*·–▢□]+/, '').replace(/^\d+[.)]\s+/, '').trim())
     all.forEach((line, index) => {
       const [heading, behind] = line.split(/[:：]/), said = wordsOf(heading).filter((word) => !small.has(word)), isMethodHead = said.length > 0 && said.every((word) => stops.has(word))
@@ -428,18 +434,20 @@ export function foodFinder({ foods, dishes }: Pick<Cookbook, 'foods' | 'dishes'>
       // "Lemon chicken (serves 4)" is a name, "Butter (200 g)" is not.
       if (!index && line && !AMOUNT.test(line.replace(BRACKETS, ' ')) && !amountIn(line).unit && AMOUNT.test(text)) title = line
       const { head, body } = headOf(line), hasAmount = AMOUNT.test(body)
-      if (!line || line.endsWith(':') || title === line || isMethodHead && !behind || isMethod && !STARTS_WITH_AMOUNT.test(body) || !head && !hasAmount && heads.has(wordsOf(line)[0])) return dropped.push(line)
+      if (!line || line.endsWith(':') || title === line || isMethodHead && !behind || isMethod && !STARTS_WITH_AMOUNT.test(body) || !head && !hasAmount && heads.has(wordsOf(line)[0])) return (title === line || line.endsWith(':') ? names : steps).push(line)
       const isRead = (found: RecipeLine[]) => found.length > 0 && found.every(({ food, isUnsure }) => food && !isUnsure), whole = hasAmount ? [] : rowsOf(body, serves)
       const rows = isRead(whole) ? whole : piecesOf(body).flatMap((piece) => rowsOf(piece, serves)), words = wordsOf(body.replace(BRACKETS, ' ')), { unit } = amountIn(body)
       const isSure = isRead(rows), isStep = !isSure && (words.length > most || words.length > 2 && !unit && line.endsWith('.')) && !STARTS_WITH_AMOUNT.test(body)
-      if (isStep || isMethod && !isSure && (!unit || line.endsWith('.'))) return dropped.push(line)
+      if (isStep || isMethod && !isSure && (!unit || line.endsWith('.'))) return steps.push(line)
       lines.push(...rows)
-      dropped.push(rows.length ? head ?? '' : line)
+      names.push(rows.length ? head ?? '' : line)
     })
     // A food that only a heading, a step or the name of the dish tells of stands in no line. Somebody has to look.
     const list = lines.flatMap(({ food }) => food ?? []), asked = lines.flatMap(({ food, isUnsure, text }) => (food && !isUnsure ? [] : [wordsOf(text)]))
-    for (const named of dropped.flatMap(namesIn)) {
-      if (isTold(named, list) || asked.some((words) => named.words.every((word) => words.some((each) => isSame(word, each))))) continue
+    const foodsOfSteps = steps.flatMap(namesIn), foodsOfNames = names.flatMap(namesIn)
+    for (const named of [...foodsOfSteps, ...foodsOfNames]) {
+      // A peanut sauce is made of the peanut butter in the list. The peanuts of a step are not.
+      if (isTold(named, foodsOfSteps.includes(named) ? list.filter((key) => !isMadeOf(named, key)) : list) || asked.some((words) => named.words.every((word) => words.some((each) => isSame(word, each))))) continue
       const food = named.keys.length ? foodOf(named) : undefined
       if (food) list.push(food)
       asked.push(named.words)
@@ -447,5 +455,24 @@ export function foodFinder({ foods, dishes }: Pick<Cookbook, 'foods' | 'dishes'>
     }
     return { title, lines }
   }
-  return { search, usual, read, amountIn, weigh }
+
+  /** What to search for when a line is not that food: "rice", or all of a line that names nothing. */
+  const wordOf = (line: string) => namesIn(line)[0]?.name ?? amountIn(line).rest.trim()
+
+  /** A saved recipe as it was before it was saved: a line nobody was sure of stands at the food it was read as, with its amount. */
+  function reopen({ foods: list, unknown = [], serves }: Pick<OwnRecipe, 'foods' | 'unknown' | 'serves'>): { rows: { food: string; grams: number; unsure?: string }[]; unknown: string[] } {
+    const rows: { food: string; grams: number; unsure?: string }[] = list.map(([food, grams]) => ({ food, grams }))
+    return { rows, unknown: unknown.filter((line) => {
+      const named = namesIn(line).flatMap((each) => foodOf(each) ?? []).map((food) => ({ food, ...weigh(food, amountIn(line), serves) }))
+      for (const { food, grams, isGuess } of [...rowsOf(line, serves), ...named]) {
+        const at = rows.findIndex((row) => row.food === food && !row.unsure), more = isGuess ? 0 : rows[at]?.grams - grams
+        if (at < 0) continue
+        // Two lines of one food were saved as one amount.
+        rows.splice(at, 1, { food: food!, grams: more > 0 ? grams : rows[at].grams, unsure: line }, ...(more > 0 ? [{ food: food!, grams: more }] : []))
+        return false
+      }
+      return true
+    }) }
+  }
+  return { search, usual, read, amountIn, weigh, wordOf, reopen }
 }
