@@ -177,10 +177,10 @@ function useLogged({ language, food }: PlanDesk) {
     if (document.activeElement === document.body) next.focus()
   })
   const save = async (action: () => Promise<string | null>) => {
-    isMoving.current = true
     setBusy(true)
     setFailed(false)
     try { setMine(await action()) } catch { setFailed(true) }
+    isMoving.current = true // not before: the effect of a drawing from before the press may still be to come
     setBusy(false)
   }
   return {
