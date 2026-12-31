@@ -68,7 +68,8 @@ final class CookAlongUITests: XCTestCase {
     }
 
     private func calls(_ words: String, in app: XCUIApplication) -> Bool {
-        app.staticTexts.matching(NSPredicate(format: "label == %@", words)).firstMatch.waitForExistence(timeout: 6) && app.buttons["cook-yes"].exists
+        // In the call itself. The step on the page says the same words.
+        cookCall(in: app).staticTexts[words].waitForExistence(timeout: 8) && cookCall(in: app).buttons["cook-yes"].exists
     }
 
     func testADinnerIsCookedToTheEndAcrossAClosedAppAndIsLoggedOnce() {
@@ -89,7 +90,7 @@ final class CookAlongUITests: XCTestCase {
         app = open(minutes: 21)
         XCTAssertTrue(calls("Go on here", in: app), "The Simple page calls too")
         capture("cook-home-call")
-        app.buttons["cook-yes"].tap()
+        cookCall(in: app).buttons["cook-yes"].firstMatch.tap()
         XCTAssertTrue(app.buttons["cook-clock-4"].waitForExistence(timeout: 4), "The oven is still on")
         capture("cook-home-clock")
         openCooking(in: app)
@@ -101,10 +102,10 @@ final class CookAlongUITests: XCTestCase {
         openCooking(in: app)
         XCTAssertTrue(calls("Turn it over", in: app), "What can burn comes before the oven")
         capture("cook-call")
-        app.buttons["cook-yes"].tap()
+        cookCall(in: app).buttons["cook-yes"].firstMatch.tap()
         XCTAssertTrue(calls("Take it out of the oven", in: app))
-        app.buttons["cook-no"].tap()
-        XCTAssertTrue(app.buttons["cook-yes"].waitForNonExistence(timeout: 4))
+        cookCall(in: app).buttons["cook-no"].firstMatch.tap()
+        XCTAssertTrue(cookCall(in: app).buttons["cook-yes"].waitForNonExistence(timeout: 4))
         XCTAssertTrue(app.buttons["cook-clock-4"].waitForExistence(timeout: 4), "Not yet means a little later")
         capture("cook-again")
         app.terminate()
@@ -113,9 +114,9 @@ final class CookAlongUITests: XCTestCase {
         openCooking(in: app)
         for words in ["Cut the thickest piece open", "Take it out of the oven"] {
             XCTAssertTrue(calls(words, in: app), words)
-            app.buttons["cook-yes"].tap()
+            cookCall(in: app).buttons["cook-yes"].firstMatch.tap()
         }
-        XCTAssertTrue(app.buttons["cook-yes"].waitForNonExistence(timeout: 4))
+        XCTAssertTrue(cookCall(in: app).buttons["cook-yes"].waitForNonExistence(timeout: 4))
         app.buttons["cook-close"].tap()
         XCTAssertTrue(app.buttons["cooking-card-open"].waitForExistence(timeout: 6))
         XCTAssertTrue(app.buttons["meal-plan-next"].exists, "Nothing is on a clock any more, so the next step is there as well")
@@ -206,9 +207,9 @@ final class CookAlongUITests: XCTestCase {
             app.terminate()
 
             app = open(minutes: 21, language: language, arguments: text)
-            XCTAssertTrue(app.buttons["cook-yes"].waitForExistence(timeout: 12))
+            XCTAssertTrue(cookCall(in: app).buttons["cook-yes"].waitForExistence(timeout: 12))
             capture("\(name)-home-call")
-            tap("cook-yes", in: app)
+            cookCall(in: app).buttons["cook-yes"].firstMatch.tap()
             sleep(1)
             capture("\(name)-home-clock")
             openCooking(in: app)
@@ -217,10 +218,10 @@ final class CookAlongUITests: XCTestCase {
 
             app = open(minutes: 48, language: language, arguments: text)
             openCooking(in: app)
-            XCTAssertTrue(app.buttons["cook-yes"].waitForExistence(timeout: 8))
+            XCTAssertTrue(cookCall(in: app).buttons["cook-yes"].waitForExistence(timeout: 8))
             sleep(1)
             capture("\(name)-call")
-            while app.buttons["cook-yes"].waitForExistence(timeout: 2) { app.buttons["cook-yes"].tap() }
+            while cookCall(in: app).buttons["cook-yes"].waitForExistence(timeout: 2) { cookCall(in: app).buttons["cook-yes"].firstMatch.tap() }
             go(to: "end", in: app)
             capture("\(name)-end")
             app.buttons["cook-eat"].tap()

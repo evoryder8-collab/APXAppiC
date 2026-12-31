@@ -74,7 +74,7 @@ final class MealPrepUITests: XCTestCase {
 
         app = open(minutes: minutes, language: language, arguments: arguments)
         openCooking(in: app)
-        while app.buttons["cook-yes"].waitForExistence(timeout: 3) { app.buttons["cook-yes"].tap() }
+        while cookCall(in: app).buttons["cook-yes"].waitForExistence(timeout: 3) { cookCall(in: app).buttons["cook-yes"].firstMatch.tap() }
         app.buttons["cook-tile-end"].tap()
         tap("cook-fill", in: app)
         XCTAssertTrue(any("prep-fill-title", in: app).waitForExistence(timeout: 8))

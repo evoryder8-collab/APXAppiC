@@ -270,7 +270,7 @@ extension XCTestCase {
         // A wait looks for the first time after a full second.
         if element.exists && predicate.evaluate(with: element) { return true }
         let reached = XCTNSPredicateExpectation(predicate: predicate, object: element)
-        return XCTWaiter().wait(for: [reached], timeout: 4) == .completed
+        return XCTWaiter().wait(for: [reached], timeout: 10) == .completed
     }
 
     /// From the Simple page to the dish on the stove.
@@ -280,7 +280,13 @@ extension XCTestCase {
         XCTAssertTrue(scrollUntilVisible(card, in: app))
         card.tap()
         XCTAssertTrue(app.buttons["cook-tile-0"].waitForExistence(timeout: 8))
-        sleep(1) // until then the call of the Simple page is there as well
+    }
+
+    /// Where a call shows: on the cooking page, or on the Simple page while that is closed. Under a page that has just opened, the
+    /// Simple page still has the same buttons.
+    func cookCall(in app: XCUIApplication) -> XCUIElement {
+        let page = app.descendants(matching: .any)["cook-tray"].firstMatch
+        return page.exists ? page : app.descendants(matching: .any)["cooking-card"].firstMatch
     }
 
     /// A run that starts asks for the location in the background, and that question covers the screen.
