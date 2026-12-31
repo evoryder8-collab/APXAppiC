@@ -176,6 +176,38 @@ final class MealPrepUITests: XCTestCase {
     }
 
     /// Every page in English and German, with ordinary and the largest text.
+    /// A finger that rests before it moves is what the app takes back on a scroll. A slider in a sheet has to follow it all the same.
+    func testBothSlidersFollowAFingerThatRestedFirst() {
+        let app = open("PU072")
+        openPlate(in: app)
+        let simple = any("plate-slider", in: app)
+        XCTAssertTrue(scrollUntilVisible(simple, in: app))
+        lift(simple, in: app)
+        for rest in [0.05, 0.4] {
+            drag(simple, from: 1, to: 0, rest: rest)
+            XCTAssertTrue(becomes(simple, "value BEGINSWITH 'Almost none'"), "\(rest)")
+            drag(simple, from: 0, to: 1, rest: rest)
+            XCTAssertTrue(becomes(simple, "value BEGINSWITH 'I like cooking'"), "\(rest)")
+        }
+        tap("plate-prep", in: app)
+        let boxes = any("prep-slider", in: app)
+        XCTAssertTrue(boxes.waitForExistence(timeout: 12))
+        for rest in [0.05, 0.4] {
+            drag(boxes, from: 1, to: 0.2, rest: rest)
+            XCTAssertTrue(becomes(boxes, "value == '3'"), "\(rest)")
+            drag(boxes, from: 0.2, to: 0.6, rest: rest)
+            XCTAssertTrue(becomes(boxes, "value == '5'"), "\(rest)")
+        }
+    }
+
+    /// Both sliders are built alike: the middle of the first and the last stop is 27 points from the sides, and the rail stands above the names.
+    private func drag(_ slider: XCUIElement, from: CGFloat, to: CGFloat, rest: TimeInterval) {
+        func place(_ at: CGFloat) -> XCUICoordinate {
+            slider.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 1)).withOffset(CGVector(dx: 27 + (slider.frame.width - 54) * at, dy: -67))
+        }
+        place(from).press(forDuration: rest, thenDragTo: place(to), withVelocity: 300, thenHoldForDuration: 0.1)
+    }
+
     func testPicturesOfMealPrep() {
         for (language, size) in [("en", "L"), ("de", "L"), ("en", "AccessibilityXXXL"), ("de", "AccessibilityXXXL")] {
             owner = UUID().uuidString
