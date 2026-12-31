@@ -1,10 +1,14 @@
 import { useRef, useState, type CSSProperties } from 'react'
+import { Link } from 'react-router-dom'
 import { displayFoodName, type FoodRecord } from '../../lib/food'
 import type { PlanFacts } from '../../lib/cookbook/goal'
 import { isOvernight, stepsFor } from '../../lib/cookbook/tools'
 import { APPLIANCES, type Appliance, type PlanMeal, type PlannedDish, type Way } from '../../lib/cookbook/types'
 import { fitAgain, foodRow, forTonight, leaveOut, mayHold, otherFood, serve, setByHand, standIns, takeInstead, type Serving } from '../../lib/cookbook/serving'
 import type { Table } from '../../lib/cookbook/table'
+import { ChevronRightIcon } from '../Icons'
+import { useStore } from '../../store/AppStore'
+import { COOK_PAGE, type CookAsked } from './cookStove'
 import type { PlateKit } from './kit'
 import { MissingFood, type Finder } from './MissingFood'
 import { PlanSheet } from './PlanSheet'
@@ -27,7 +31,7 @@ export function IngredientsSheet({ kit, words, table, start, day, meal, eats, gu
   /** The way the plan goes on with. Not asked for a meal that is planned already. */
   onWay?: (way: Way) => void; onReason?: (topic: string) => void; onClose: () => void
 }) {
-  const { names, language } = kit, { dish } = start
+  const { names, language } = kit, { dish } = start, owner = useStore().data.profile?.user_id
   // With "I have one now" the same dish is cooked another way.
   const cooked = table.dish(dish.id) ?? dish, { appliances } = table.plan.answers
   const [now, setNow] = useState<Serving>(start), [isFine, setFine] = useState(false), adds = useRef<HTMLButtonElement>(null)
@@ -72,9 +76,9 @@ export function IngredientsSheet({ kit, words, table, start, day, meal, eats, gu
     try { await action() } catch { setFailed(true) }
     setBusy(false)
   }
+  const share: LoggedDish = { name: title, meal, foods: (now.pot?.mine ?? all).map(([key, grams]) => ({ row: others[key] ?? foodRow(key, now.book.foods[key], nameOf(key)), grams })) }
   const add = () => save(async () => {
-    const foods = now.pot?.mine ?? all
-    await onAdd({ name: title, meal, foods: foods.map(([key, grams]) => ({ row: others[key] ?? foodRow(key, now.book.foods[key], nameOf(key)), grams })) }, { ...now, others })
+    await onAdd(share, { ...now, others })
     navigator.vibrate?.([10, 40, 14])
   })
 
@@ -158,6 +162,10 @@ export function IngredientsSheet({ kit, words, table, start, day, meal, eats, gu
       )}
       <div role="status"><Cautions keys={table.cautions(all)} names={names} /></div>
       {(cooking.length > 0 || how) && <h3>{words.cooking}</h3>}
+      {cooking.length > 0 && owner && !now.planned.from && <Link to={COOK_PAGE} className="main-button quiet cook-now" state={{ owner, meal: {
+        day, meal, name: title, pot: forTonight(now), appliances, logged: eats === 'guest' ? null : share,
+        others: Object.fromEntries(all.filter(([key]) => others[key]).map(([key]) => [key, { food: now.book.foods[key], name: nameOf(key) }])),
+      } } satisfies CookAsked}>{names.cook.now}<ChevronRightIcon className="link-arrow" /></Link>}
       {cooking.length > 0 ? <ol className="steps">{cooking.map((line) => <li key={line}>{line}</li>)}</ol> : how && <p className="how-text">{how}</p>}
       {isOvernight(steps) && <p className="note">{words.ahead}</p>}
       {dish.raw && <p className="note">{words.eatenRaw}</p>}
