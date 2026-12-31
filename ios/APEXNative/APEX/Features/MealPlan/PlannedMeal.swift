@@ -37,8 +37,8 @@ extension AppSession {
         ), operation: operation)
     }
 
-    /// Brings the plan up to today and keeps it that way. Nil when there is none, or when it changed while this was thinking:
-    /// whoever changed it calls this again.
+    /// Brings the plan up to today and keeps it that way. Nil when there is none, when another device's plan stays as it is, or
+    /// when it changed while this was thinking: whoever changed it calls this again.
     @discardableResult
     func tendMealPlan(_ facts: PlanFacts, _ book: Cookbook) async throws -> MealPlanFlow.Tended? {
         guard let plan = mealPlan?.plan else { return nil }
@@ -47,7 +47,9 @@ extension AppSession {
         guard mealPlan?.plan == plan else { return nil }
         // Another device has done this. Two devices that know different meals would correct each other for ever. What this phone
         // learned since is a reason to look again, and so are ten minutes, because a meal can have passed.
-        if isPlanHeard, let last = planTendedWith, last.at.timeIntervalSinceNow > -600, last.facts.withoutTime == facts.withoutTime { return tended }
+        if isPlanHeard, let last = planTendedWith, last.at.timeIntervalSinceNow > -600, last.facts.withoutTime == facts.withoutTime {
+            return tended.plan == plan ? tended : nil
+        }
         planTendedWith = (.now, facts)
         if tended.plan != plan { try await changeMealPlan { $0 == plan ? tended.plan : nil } }
         if let until = tended.goesOnUntil { setPlanMark(.goesOn, until) }

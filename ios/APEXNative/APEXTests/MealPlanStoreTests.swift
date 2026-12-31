@@ -436,8 +436,9 @@ final class MealPlanStoreTests: XCTestCase {
         try await app.refreshDashboard(expectedUserID: phone.owner)
         XCTAssertEqual(app.mealPlan?.plan, answer)
         facts.now = "09:01"
-        _ = try await app.tendMealPlan(facts, book)
+        let looked = try await app.tendMealPlan(facts, book)
         XCTAssertEqual(app.mealPlan?.plan, answer)
+        if let looked { XCTAssertEqual(looked.plan, answer, "What made room in a plan nobody sees must not be told.") }
         XCTAssertEqual(app.mealPlan?.waiting, false)
 
         // A new target is something the website may not know yet.
