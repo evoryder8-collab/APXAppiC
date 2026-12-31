@@ -33,6 +33,26 @@ final class CookStove {
         let learned: CookPage.Learned
     }
 
+    /// The filled boxes until they have to be in the cold. Their clock runs and calls like that of a pan, also after "Let's eat".
+    struct Cooling: Codable, Equatable, Sendable {
+        /// The batch of the plan, and its dish.
+        let batch: String
+        let dish: String
+        /// The day the pot was planned for, when it was not cooked yet after all.
+        let day: String
+        /// How many boxes go where, for the call.
+        let fridge: Int
+        let freezer: Int
+        let from: Date
+        var at: Date
+        /// The grams of the cooked pot, from whoever has a scale.
+        var weighed: Double?
+
+        /// The place of a call that belongs to no card.
+        static let card = 1000, more = 5
+        var id: String { CookSign.Call.id(Self.card, 0, Int((at.timeIntervalSince1970 * 1000).rounded())) }
+    }
+
     /// An answer from outside the app. It waits until the cookbook is read, and an app that iOS closed meanwhile finds it again.
     private struct Answer: Codable {
         let call: String
@@ -42,6 +62,7 @@ final class CookStove {
 
     private(set) var owner: UUID?
     private(set) var cooking: Meal?
+    private(set) var cooling: Cooling?
     /// What "Not yet" taught about this stove so far.
     private(set) var learned: CookPage.Learned = [:]
     /// What is on, in words, for the alarms, the lock screen and the Watch. Nil when nothing calls any more.
@@ -112,6 +133,7 @@ final class CookStove {
         self.owner = owner
         defaults.set(owner?.uuidString, forKey: Self.lastOwner)
         cooking = read("cooking")
+        cooling = read("cooling")
         learned = read("learned") ?? [:]
         note = nil
         if isForgotten { finish() } else { renew() }
@@ -135,6 +157,37 @@ final class CookStove {
             cooking = meal
         }
         change(now) { $0.start(card, $1) }
+        askToCall()
+    }
+
+    /// The pot is in its boxes. Only one pot cools at a time, so a new one takes the clock.
+    func cool(_ boxes: Cooling) {
+        cooling = boxes
+        write(cooling, "cooling")
+        askToCall()
+        renew()
+    }
+
+    /// All boxes are away.
+    func cooled() {
+        cooling = nil
+        write(cooling, "cooling")
+        renew()
+    }
+
+    /// "Not yet"
+    func coolLater(_ now: Date = .now) {
+        cooling?.at = now.addingTimeInterval(Double(Cooling.more * 60))
+        write(cooling, "cooling")
+        renew()
+    }
+
+    func weigh(_ grams: Double?) {
+        cooling?.weighed = grams
+        write(cooling, "cooling")
+    }
+
+    private func askToCall() {
         mayBegin = true
         guard owner != nil, asking == nil else { return }
         asking = Task {
@@ -206,21 +259,28 @@ final class CookStove {
 
     private func tellEverybody() async {
         if isForgotten { finish() }
-        let all = cooking == nil ? nil : await Cookbook.open(in: LanguageState.shared.language)
+        if let cooling, Date.now.timeIntervalSince(cooling.at) > Self.forgotten { cooled() }
+        let all = cooking == nil && cooling == nil ? nil : await Cookbook.open(in: LanguageState.shared.language)
         // Read here for the first time, away from the main actor.
         let photoTable = cooking == nil ? nil : await Task.detached { Cooking.shared == nil ? nil : CookPhotos.shared }.value
-        if let all, let cooking { takeAnswers(cooking.knowing(all.book)) }
+        if let all { takeAnswers(all.book) }
         isStale = false
-        var next: CookSign?
-        if let owner, let cooking {
+        var open: [CookSign.Call] = [], name = ""
+        if let cooking {
             // Without the cookbook nothing is known. What was set stays set.
             guard let all else { return }
             let book = cooking.knowing(all.book), words = cooking.naming(all.words)
             guard let dish = Self.dish(cooking, book), let page = Self.page(cooking, book) else { return }
             let photos = photoTable?.of(page, dish, book) ?? []
-            let open = cooking.run.openCalls(page).map { CookSign.Call($0, page, photos, cooking.pot, book, words) }
-            if !open.isEmpty { next = CookSign(owner: owner, dish: words.dish(dish.id) ?? "", calls: open) }
+            open = cooking.run.openCalls(page).map { CookSign.Call($0, page, photos, cooking.pot, book, words) }
+            if !open.isEmpty { name = words.dish(dish.id) ?? "" }
         }
+        if let cooling, let all {
+            let call = CookSign.Call(cooling, all.book, all.words)
+            open = (open + [call]).sorted { $0.at < $1.at }
+            if name.isEmpty { name = call.food }
+        }
+        let next = owner.flatMap { open.isEmpty ? nil : CookSign(owner: $0, dish: name, calls: open) }
         let (anew, begins) = (isAnew, mayBegin)
         (isAnew, mayBegin) = (false, false)
         if sign != next { sign = next }
@@ -233,7 +293,11 @@ final class CookStove {
     private func takeAnswers(_ book: Cookbook) {
         guard let answers: [Answer] = read("answers") else { return }
         for answer in answers {
-            guard let cooking, let page = Self.page(cooking, book),
+            if answer.call == cooling?.id {
+                if answer.isDone { cooled() } else { coolLater(answer.at) }
+                continue
+            }
+            guard let cooking, let page = Self.page(cooking, cooking.knowing(book)),
                   let open = cooking.run.openCalls(page).first(where: { CookSign.Call.id($0.card, $0.call, $0.at) == answer.call }) else { continue }
             self.answer(page, card: open.card, call: open.call, isDone: answer.isDone, now: answer.at)
         }
