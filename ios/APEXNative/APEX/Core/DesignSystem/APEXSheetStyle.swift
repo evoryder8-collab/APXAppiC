@@ -38,8 +38,8 @@ extension View {
 /*
  * A finger that rests a tenth of a second before it scrolls has pressed the button under it. On a page iOS takes that press back when the scroll
  * begins. In a sheet, since iOS 18, the pan of the sheet begins in the same moment, the press is forgotten, and the button opens when the finger
- * lifts (Apple's FB18927179). iOS looks at the press again as soon as any other recognizer gives up, so this one does, right after a pan has begun.
- * A tap recognizer does it too, but it runs out by itself after a second. This one goes by the pan and never by a clock.
+ * lifts (reported to Apple as FB18927179). iOS looks at the press again as soon as any other recognizer gives up, so this one does, right after a
+ * pan has begun. A tap recognizer does it too, but it runs out by itself after a second. This one goes by the pan and never by a clock.
  * It stands on the window, so it holds for every sheet, and it recognizes nothing itself.
  */
 struct ScrollPressesNothing: UIViewRepresentable {

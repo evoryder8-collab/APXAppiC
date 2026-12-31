@@ -70,7 +70,12 @@ final class CookAlongUITests: XCTestCase {
 
     private func go(to tile: String, in app: XCUIApplication) {
         let photo = app.buttons["cook-tile-\(tile)"]
-        photo.tap() // brings a photo at the side into view by itself
+        // A tap alone does not bring back a photo that has left the row.
+        let row = app.scrollViews.containing(.button, identifier: "cook-tile-0").firstMatch
+        for _ in 0..<5 where !row.frame.contains(CGPoint(x: photo.frame.midX, y: photo.frame.midY)) {
+            if photo.frame.midX < row.frame.midX { row.swipeRight() } else { row.swipeLeft() }
+        }
+        photo.tap()
         XCTAssertTrue(becomes(photo, "isSelected == true"), "The page goes to \(tile)")
         sleep(1) // the page moves
     }
