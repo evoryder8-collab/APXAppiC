@@ -4,6 +4,7 @@ import { addDays } from '../../lib/cookbook/numbers.ts'
 import { measure } from '../../lib/cookbook/plate.ts'
 import { midSentence } from '../../lib/cookbook/reasons.ts'
 import type { ShoppingItem } from '../../lib/cookbook/shopping.ts'
+import { simpleName } from '../../lib/cookbook/simple.ts'
 import type { FlowWords } from './flowWords.ts'
 import { amount, pieces } from './say.ts'
 import type { PlateWords } from './words.ts'
@@ -31,7 +32,7 @@ export const listed = (names: readonly string[], words: FlowWords): string =>
   names.length < 2 ? names.join('') : `${names.slice(0, -1).join(words.join)}${words.and}${names.at(-1)}`
 
 export const dishName = (id: string, plan: MealPlan, names: CookbookWords, words: FlowWords): string =>
-  names.dishes[id] ?? plan.recipes.find((each) => `own:${each.id}` === id)?.name ?? (id.startsWith('own:') ? words.recipe.one : words.newerDish)
+  simpleName(id, names) ?? names.dishes[id] ?? plan.recipes.find((each) => `own:${each.id}` === id)?.name ?? (id.startsWith('own:') ? words.recipe.one : words.newerDish)
 
 /** Names as they stand inside a sentence: "chickpeas and tofu". */
 export const foodList = (keys: readonly string[], names: CookbookWords, words: FlowWords): string =>

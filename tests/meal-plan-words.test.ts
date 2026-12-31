@@ -5,6 +5,7 @@ import { COOK_WORDS } from '../src/components/plan/cookWords.ts'
 import { DOOR } from '../src/components/plan/doorWords.ts'
 import { FLOW_WORDS } from '../src/components/plan/flowWords.ts'
 import { GUIDE_FRAME } from '../src/components/plan/guideWords.ts'
+import { SIMPLE_WORDS } from '../src/components/plan/simpleWords.ts'
 import { PLATE_WORDS } from '../src/components/plan/words.ts'
 import { draftPlan } from '../src/lib/cookbook/facts.ts'
 import { filled, guideTopics, newTopics, searchGuide, type GuideTopic } from '../src/lib/cookbook/guide.ts'
@@ -19,7 +20,7 @@ const leaves = (value: unknown, path = ''): [string, Leaf][] => typeof value ===
 test('every text of the plan is there in all three languages, translated', () => {
   // Units, and words that Romanian writes as English does.
   const same = /^(\W|\d|g|kg|kcal|min|h|ml|l)*$|^(normal|vegetarian|vegan|gluten|lupin|blender)$/i
-  for (const [name, table] of Object.entries({ COOK_WORDS, DOOR, FLOW_WORDS, GUIDE_FRAME, PLATE_WORDS })) {
+  for (const [name, table] of Object.entries({ COOK_WORDS, DOOR, FLOW_WORDS, GUIDE_FRAME, PLATE_WORDS, SIMPLE_WORDS })) {
     const english = new Map(leaves(table.en))
     for (const language of ['ro', 'th'] as const) {
       const own = new Map(leaves(table[language]))

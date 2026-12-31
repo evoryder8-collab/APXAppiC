@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { CookbookDish, Goal } from '../../lib/cookbook/types'
 import type { PlateKit } from './kit'
 import { PlanSheet } from './PlanSheet'
-import { facts } from './say'
+import { dishTitle, facts } from './say'
 import { SmallPlate, SortedHint, ToolLine } from './Tools'
 import type { PlateWords } from './words'
 
@@ -42,7 +42,7 @@ export function DishesSheet({ kit, words, dishes, title, kicker, weigh, onOpen, 
                 <li key={dish.id}>
                   <button type="button" className="with-plate" onClick={() => onOpen(each)}>
                     <SmallPlate dish={dish} />
-                    <b>{kit.names.dishes[dish.id] ?? dish.own ?? dish.id}</b>
+                    <b>{dishTitle(dish, kit.names)}</b>
                     <span>{plate ? facts(dish, plate, words) : words.work(words.time(dish.work), dish.serves)}</span>
                     <ToolLine dish={dish} words={words} />
                     <i>{dish.score}</i>

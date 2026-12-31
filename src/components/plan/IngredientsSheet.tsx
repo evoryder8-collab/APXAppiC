@@ -14,7 +14,7 @@ import type { PlateKit } from './kit'
 import { MissingFood, type Finder } from './MissingFood'
 import { PlanSheet } from './PlanSheet'
 import { Cautions, ReasonLine } from './ReasonLine'
-import { amount, bringsLine, describe, sourceHost, stepLine, verdictLine } from './say'
+import { amount, bringsLine, describe, dishTitle, sourceHost, stepLine, verdictLine } from './say'
 import { NoTool, ToolLine } from './Tools'
 import type { Eats, PlateWords } from './words'
 
@@ -44,7 +44,7 @@ export function IngredientsSheet({ kit, words, table, start, day, meal, eats, gu
   const isNew = [...all.map(([key]) => key), ...hand, ...Object.values(instead)].some((key) => others[key])
   const isFixed = isAdded || !!now.pot // what is in the day already shows the grams it has there
   const nameOf = (key: string) => others[key] ? displayFoodName(others[key], language) : names.foods[key] ?? key
-  const title = names.dishes[dish.id] ?? dish.own ?? dish.id
+  const title = dishTitle(dish, names)
 
   const change = (next: Serving, isFitted = false) => {
     const before = new Map(all)

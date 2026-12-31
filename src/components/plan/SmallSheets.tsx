@@ -7,8 +7,10 @@ import { ToolTiles } from './Tools'
 import { useLeaving } from './useLeaving'
 import type { PlateWords } from './words'
 
-/** One question, at most five answers. The answers that fit come from the engine, which takes a moment, so the sheet opens first. */
-export function MoodSheet({ words, findMoods, onPick, onClose }: { words: PlateWords; findMoods: () => Mood[]; onPick: (mood: Mood | undefined) => void; onClose: () => void }) {
+/** One question, at most six answers. The answers that fit come from the engine, which takes a moment, so the sheet opens first. */
+export function MoodSheet({ words, plain, findMoods, onPick, onPlain, onClose }: {
+  words: PlateWords; /** "Something plain" */ plain: string; findMoods: () => Mood[]; onPick: (mood: Mood | undefined) => void; onPlain: () => void; onClose: () => void
+}) {
   const [moods, setMoods] = useState<Mood[] | null>(null)
   useEffect(() => {
     const timer = window.setTimeout(() => setMoods(findMoods()), 60)
@@ -19,6 +21,7 @@ export function MoodSheet({ words, findMoods, onPick, onClose }: { words: PlateW
       <div className="moods" aria-busy={!moods}>
         <button type="button" onClick={() => onPick(undefined)}>{words.moods.any}</button>
         {moods?.map((mood) => <button key={mood} type="button" onClick={() => onPick(mood)}>{words.moods[mood]}</button>)}
+        {moods && <button type="button" onClick={onPlain}>{plain}</button>}
       </div>
     </PlanSheet>
   )
