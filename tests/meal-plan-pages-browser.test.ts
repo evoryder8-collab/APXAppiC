@@ -88,6 +88,33 @@ describe('the way into the meal plan, the week and its pages', () => {
     await page.context().close()
   })
 
+  it('opens the meal that is touched while the lines above it come late', async () => {
+    const page = await open(planBackend(plannedWeek()).backend, '/')
+    await page.getByRole('link', { name: 'Settings' }).waitFor()
+    let answer = () => {}
+    const isTouched = new Promise<void>((resolve) => { answer = resolve })
+    await page.route(/planWorker/, async (route) => { await isTouched; await route.continue() })
+    await page.evaluate(() => {
+      window.Worker = class extends Worker {
+        constructor(...parts: ConstructorParameters<typeof Worker>) { super(...parts); this.addEventListener('message', () => { document.body.dataset.answered = 'yes' }) }
+      }
+      location.hash = '/meal-plan'
+    })
+    const row = page.locator('.meal-row').filter({ hasText: names.dishes[plannedWeek().days[TODAY].dinner!.dish] }).first(), late = page.locator('.notes .reason')
+    // At its upper edge, so that one line more is enough to push it away from under the finger.
+    await row.hover({ position: { x: 40, y: 6 } })
+    assert.equal(await late.count(), 0)
+    await page.mouse.down()
+    answer()
+    await page.locator('body[data-answered]').waitFor()
+    await new Promise((resolve) => setTimeout(resolve, 300))
+    await page.mouse.up()
+    await late.first().waitFor()
+    assert.equal(await row.getAttribute('aria-expanded'), 'true')
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
   it('makes no plan for the five groups, and keeps the answer nowhere', async () => {
     const { backend, saved } = planBackend(null), page = await open(backend, '/meal-plan'), sent: string[] = []
     page.on('request', (request) => sent.push(`${request.url()} ${request.postData() ?? ''}`))

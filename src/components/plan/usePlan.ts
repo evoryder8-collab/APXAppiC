@@ -21,6 +21,7 @@ import type { Finder } from './MissingFood'
 import { savePlanMark } from './planMarks'
 import { isWaiting } from './prepView'
 import { think } from './think'
+import { untouched } from './untouched'
 
 /** What the app knows about the person, in the form the plan needs. Null until it is read, and without a daily target. */
 export function useFacts(foods: Cookbook['foods'] | undefined): KnownFacts | null {
@@ -85,7 +86,9 @@ export function usePlan() {
     if (mealPlan.isHeard && keptWith.current === known) return
     keptWith.current = known
     let active = true
-    void think(book, 'tended', running, known.today, known.facts).then((news) => {
+    void think(book, 'tended', running, known.today, known.facts).then(async (news) => {
+      // What it says stands above the days and moves them down.
+      await untouched()
       if (!active) return
       setGaveWay(news.gaveWay)
       if (owner && wentOn(running, news.plan, known.today)) savePlanMark('goes-on', owner, daysAhead(news.plan, known.today).at(-1)!)
