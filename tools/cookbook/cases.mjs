@@ -458,6 +458,9 @@ function questions() {
   paste('a recipe in English', 'en', 'Satay noodles\n\nServes 2\nIngredients:\n- 200 g rice noodles\n- 6 tbsp satay sauce\n- 2 peppers, sliced\n1 tsp pepper\nSalt, pepper and paprika\n1 pinch of cinnamon\n200 ml water\n2 tbsp cashew butter\nSalt to taste\n\nMethod:\nBoil the noodles and mix everything well.')
   paste('a recipe in Romanian', 'ro', 'Supă de casă\n2 cepe\n1 lingură ulei\n500 g piept de pui\nsare după gust\n1 l apă\n3 linguri sos secret')
   paste('a recipe in Thai', 'th', 'ข้าวสาร 200 กรัม\nไข่ 2 ฟอง\nน้ำปลา 1 ช้อนโต๊ะ\nน้ำ 200 มล')
+  for (const [language, page] of read('recipe-lines').pages) if (['en', 'ro', 'th'].includes(language)) paste(`a whole page: ${page.split('\n')[0]}`, language, page)
+  paste('amounts', 'en', '1,000 g potatoes\n1.000 g carrots\n1 000 g flour\n1,5 kg onions\n2 x 200 g salmon fillets\n2 200 g cod fillets\n1 pack bacon\n1 loaf of bread\n1 jar olives\n1 pack butter (200 g)\nhandful of almonds\n10 cherry tomatoes\n240 g chickpeas, drained\n2 slices of bread\n2 or 3 leeks\n1 cup rice')
+  paste('amounts in Romanian', 'ro', '1.000 g cartofi\n1 pachet unt (200 g)\n2 mâini de nuci\n1 legătură pătrunjel\n1,5 kg ceapă\n1 conservă de ton')
   // Not in Thai: the iPhone cuts three of its lines into other words than the browser does.
   for (const language of ['en', 'ro']) ask(`which food each line is, ${language}`, 'readLines', { language })
 

@@ -123,13 +123,27 @@ export type RecipeWords = {
   water: string
   /** What follows is what the food lies in or comes with. */
   with: string
-  /** What follows does not name the food: "or" another one, "for" the garnish. */
+  /** What follows is another food, and the person has to choose. */
+  or: string
+  /** What follows does not name the food: "to" taste, "until" soft. */
   ends: string
   /** The same, and a line that begins with one and gives no amount is a heading: "For the sauce". */
   heads: string
   and: string
   /** Headings over the method. */
   stops: string
+  /** The food lay in a tin. */
+  drained: string
+  /** Smaller than the piece the cookbook weighs: cherry tomatoes. */
+  tiny: string
+  /** What a shop sells, a handful, and a glass or a bowl, which nobody can weigh. */
+  pack: string
+  handful: string
+  cup: string
+  /** What a word stands for when the cookbook has no food of that name, and what that holds: "cheese milk, nut nuts". */
+  kinds: string
+  /** Patterns that only sound like a food: "cream the butter", or a "nuez de mantequilla", which is a knob. */
+  fakes?: string
   /** Endings that one word takes in one and many, "-" for none: "- s es, y ies". */
   endings: string
   /** Writes words together, so the end of one names the food too: Käse, Hüttenkäse. */
