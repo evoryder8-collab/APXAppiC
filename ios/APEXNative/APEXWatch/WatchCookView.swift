@@ -123,17 +123,8 @@ private struct WatchCookCall: View {
             } else {
                 VStack(spacing: 6) {
                     ViewThatFits(in: .vertical) {
-                        VStack(spacing: 0) {
-                            Color.clear.frame(minHeight: image == nil ? 0 : 14)
-                            // Calm ground for the first lines, which can lie on the photo.
-                            words().background {
-                                if image != nil {
-                                    LinearGradient(colors: [.clear, .black.opacity(0.7), .black.opacity(0.7), .clear], startPoint: .top, endPoint: .bottom)
-                                        .padding(.top, -28).padding(.horizontal, -4)
-                                }
-                            }
-                        }
-                        .background(alignment: .top) { backdrop }
+                        onPhoto()
+                        onPhoto(isTight: true)
                         ScrollView {
                             VStack(spacing: 8) {
                                 words(isTight: true)
@@ -156,6 +147,21 @@ private struct WatchCookCall: View {
         }
         .padding(.horizontal, 4)
         .onAppear { AccessibilityNotification.Announcement("\(call.food). \(call.title)").post() }
+    }
+
+    private func onPhoto(isTight: Bool = false) -> some View {
+        let room: CGFloat = image == nil || isTight ? 0 : 14
+        return VStack(spacing: 0) {
+            Color.clear.frame(minHeight: room, idealHeight: room)
+            // Calm ground for the first lines, which can lie on the photo.
+            words(isTight: isTight).background {
+                if image != nil {
+                    LinearGradient(colors: [.clear, .black.opacity(0.7), .black.opacity(0.7), .clear], startPoint: .top, endPoint: .bottom)
+                        .padding(.top, -28).padding(.horizontal, -4)
+                }
+            }
+        }
+        .background(alignment: .top) { backdrop }
     }
 
     private var image: UIImage? {
