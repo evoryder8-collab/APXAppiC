@@ -88,25 +88,42 @@ describe('the way into the meal plan, the week and its pages', () => {
     await page.context().close()
   })
 
+  /** Opens the week, and writes down how many lines stand above it the moment the plan's worker has answered. */
+  const seesAnswer = () => {
+    window.Worker = class extends Worker {
+      constructor(...parts: ConstructorParameters<typeof Worker>) {
+        super(...parts)
+        // After the website's own listener.
+        queueMicrotask(() => this.addEventListener('message', () => { document.body.dataset.lines ??= String(document.querySelectorAll('.notes .reason').length) }))
+      }
+    }
+    location.hash = '/meal-plan'
+  }
+
+  it('draws the lines above the week at once, so that no touch comes in between', async () => {
+    const page = await open(planBackend(plannedWeek()).backend, '/')
+    await page.getByRole('link', { name: 'Settings' }).waitFor()
+    await page.evaluate(seesAnswer)
+    await page.locator('body[data-lines]').waitFor()
+    assert.notEqual(await page.locator('body').getAttribute('data-lines'), '0')
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
   it('opens the meal that is touched while the lines above it come late', async () => {
     const page = await open(planBackend(plannedWeek()).backend, '/')
     await page.getByRole('link', { name: 'Settings' }).waitFor()
     let answer = () => {}
     const isTouched = new Promise<void>((resolve) => { answer = resolve })
     await page.route(/planWorker/, async (route) => { await isTouched; await route.continue() })
-    await page.evaluate(() => {
-      window.Worker = class extends Worker {
-        constructor(...parts: ConstructorParameters<typeof Worker>) { super(...parts); this.addEventListener('message', () => { document.body.dataset.answered = 'yes' }) }
-      }
-      location.hash = '/meal-plan'
-    })
+    await page.evaluate(seesAnswer)
     const row = page.locator('.meal-row').filter({ hasText: names.dishes[plannedWeek().days[TODAY].dinner!.dish] }).first(), late = page.locator('.notes .reason')
     // At its upper edge, so that one line more is enough to push it away from under the finger.
     await row.hover({ position: { x: 40, y: 6 } })
     assert.equal(await late.count(), 0)
     await page.mouse.down()
     answer()
-    await page.locator('body[data-answered]').waitFor()
+    await page.locator('body[data-lines]').waitFor()
     await new Promise((resolve) => setTimeout(resolve, 300))
     await page.mouse.up()
     await late.first().waitFor()

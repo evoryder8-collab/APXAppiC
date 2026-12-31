@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { accountAccessHasSponsoredAccess, clientPolicyForAccount } from '../../lib/coachAccess'
 import { planFacts, type KnownFacts } from '../../lib/cookbook/facts'
 import { answered, daysAhead, knowing, wentOn } from '../../lib/cookbook/flow'
@@ -87,13 +88,15 @@ export function usePlan() {
     keptWith.current = known
     let active = true
     void think(book, 'tended', running, known.today, known.facts).then(async (news) => {
-      // What it says stands above the days and moves them down.
+      // What it says stands above the days and moves them down. Drawn later than now, it could still come under a finger.
       await untouched()
       if (!active) return
-      setGaveWay(news.gaveWay)
       if (owner && wentOn(running, news.plan, known.today)) savePlanMark('goes-on', owner, daysAhead(news.plan, known.today).at(-1)!)
-      // Changed or ended meanwhile: then this runs again, or there is nothing to keep up.
-      if (!sameJSON(news.plan, running)) changeMealPlan((plan) => plan && sameJSON(plan, running) ? news.plan : plan)
+      flushSync(() => {
+        setGaveWay(news.gaveWay)
+        // Changed or ended meanwhile: then this runs again, or there is nothing to keep up.
+        if (!sameJSON(news.plan, running)) changeMealPlan((plan) => plan && sameJSON(plan, running) ? news.plan : plan)
+      })
     })
     return () => { active = false }
   }, [running, known, book, changeMealPlan, owner, mealPlan.isHeard])
