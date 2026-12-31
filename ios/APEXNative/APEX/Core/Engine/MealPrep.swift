@@ -259,7 +259,7 @@ enum MealPrep {
             let boxes = open(mine, day, book).filter { day >= firstDay($0.at.batch) && ($0.at.box.place != "pot" || $0.at.batch.day >= from) }
             let free = enabled.filter { meal in
                 let planned = plan.days[day]?[meal]
-                return planned?.mine != true && planned?.hand?.isEmpty != false && (i > 0 || PlanGoal.stillToCome(day, meal, facts))
+                return planned?.mine != true && planned?.hand?.isEmpty != false && (i > 0 || (PlanGoal.stillToCome(day, meal, facts) && !isEaten(plan, day, meal)))
             }
             func take(_ meal: String, _ now: BoxAt) {
                 taken.insert(now.ref)
@@ -276,6 +276,13 @@ enum MealPrep {
             }
         }
         return found
+    }
+
+    /// A box was this meal, logged or only marked.
+    private static func isEaten(_ plan: MealPlan, _ day: String, _ meal: String) -> Bool {
+        (plan.batches ?? []).contains { batch in
+            batch.boxes.contains { $0.of == me && $0.gone?.how == "eaten" && $0.gone?.day == day && ($0.gone?.meal ?? batch.meal) == meal }
+        }
     }
 
     private static func asMeal(_ at: BoxAt, _ plan: MealPlan) -> MealPlan.Dish {
@@ -391,7 +398,7 @@ enum MealPrep {
             let left = open(allowed(plan, book), today, book).count { $0.at.batch.meal == meal }, size = batch.boxes.count { $0.of == me }
             let over = batch.boxes.compactMap(\.gone?.day).max() ?? batch.day
             if left > 3 || left * 2 > size || (left == 0 && PlanNumbers.daysBetween(over, today) > forgotten) { return nil }
-            let last = coming.last { $0.meal == meal }?.day ?? PlanNumbers.addDays(today, -1), until = meal == "dinner" ? PlanNumbers.addDays(last, 1) : last
+            let last = coming.last { $0.meal == meal }?.day ?? (isEaten(plan, today, meal) ? today : PlanNumbers.addDays(today, -1)), until = meal == "dinner" ? PlanNumbers.addDays(last, 1) : last
             let isRhythm = pots.dropLast().last.map { PlanNumbers.daysBetween($0.day, batch.day) % 7 == 0 } ?? false
             var cook = PlanNumbers.addDays(batch.day, 7)
             while cook < today { cook = PlanNumbers.addDays(cook, 7) }

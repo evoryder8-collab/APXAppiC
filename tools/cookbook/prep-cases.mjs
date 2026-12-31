@@ -175,6 +175,11 @@ function questions() {
   ask('the evening before cooking again', 'evening', { plan: eatenUntil(stands, 'b1', 4), today: on(4), facts: facts({ now: '21:00' }) })
   ask('which day a new pot is for', 'cookDay', { plan: eatenUntil(stands, 'b1', 3), days: [on(0), on(3), on(4)], meals: ['lunch', 'dinner'], facts: facts() })
   ask('all eaten', 'runsLow', { plan: eatenUntil(stands, 'b1', 5), days: [on(5), on(6), on(12), on(13)], facts: facts() })
+  const dinners = isCooked(withBatches(two, curry), 'b2', SUNDAY), eatenDinners = [0, 1, 2].reduce((now, at) => prep.ate(now, { batch: 'b2', id: `me-${at + 1}` }, { day: on(at), meal: 'dinner' }), dinners)
+  ask('the last dinner is eaten, so cook tomorrow', 'runsLow', { plan: eatenDinners, days: [on(2), on(3)], facts: facts() })
+  ask('and that is said on this evening', 'evening', { plan: eatenDinners, today: on(2), facts: facts({ now: '21:00' }) })
+  ask('but not on the next one', 'evening', { plan: eatenDinners, today: on(3), facts: facts({ now: '21:00' }) })
+  ask('a dinner that was only marked leaves the next box for tomorrow', 'prepDays', { plan: prep.ate(dinners, { batch: 'b2', id: 'me-1' }, { day: on(0), meal: 'dinner' }), from: on(0), facts: facts({ now: '19:30' }) })
   const before = { ...eatenUntil(stands, 'b1', 5).batches[0], id: 'b0', day: on(-7) }
   ask('whoever cooks on Sundays cooks on Sunday', 'runsLow', { plan: { ...eatenUntil(stands, 'b1', 3), batches: [before, ...eatenUntil(stands, 'b1', 3).batches] }, days: [on(3), on(4)], facts: facts() })
   ask('nobody is told to cook while a pot waits', 'runsLow', { plan: withBatches(alone, before, ragu), days: [on(0)], facts: facts() })

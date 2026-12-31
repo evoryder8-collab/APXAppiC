@@ -218,6 +218,10 @@ export const next = (plan: MealPlan, day: string, book: Cookbook, meal?: PrepMea
 
 export type BoxMeal = BoxAt & { day: string; meal: PlanMeal }
 
+/** A box was this meal, logged or only marked. */
+const isEaten = (plan: MealPlan, day: string, meal: PlanMeal): boolean => !!plan.batches?.some((batch) =>
+  batch.boxes.some(({ of, gone }) => of === ME && gone?.how === 'eaten' && gone.day === day && (gone.meal ?? batch.meal) === meal))
+
 /** The coming meals these boxes are for. What the person chose for a meal goes first, and the box waits for the next day. On its last
  * day it goes to the next lunch or dinner instead, so that nobody has to throw it away. */
 export function prepDays(plan: MealPlan, from: string, facts: PlanFacts, book: Cookbook): BoxMeal[] {
@@ -228,7 +232,7 @@ export function prepDays(plan: MealPlan, from: string, facts: PlanFacts, book: C
     const day = addDays(from, at), boxes = open(mine, day, book).filter(({ batch, box }) => day >= firstDay(batch) && (box.place !== 'pot' || batch.day >= from))
     const isFree = ({ meal }: { meal: PlanMeal }) => {
       const planned = plan.days[day]?.[meal]
-      return !planned?.mine && !planned?.hand?.length && (day !== from || stillToCome(day, meal, facts))
+      return !planned?.mine && !planned?.hand?.length && (day !== from || (stillToCome(day, meal, facts) && !isEaten(plan, day, meal)))
     }
     const free = inTime(facts).filter(isFree), take = (meal: PlanMeal, { batch, box }: BoxAt) => { taken.add(box); found.push({ day, meal, batch, box }) }
     for (const { meal } of free) {
@@ -329,7 +333,7 @@ export function runsLow(plan: MealPlan, today: string, facts: PlanFacts, book: C
     const left = open(allowed(plan, book), today, book).filter((each) => each.batch.meal === meal).length, size = batch.boxes.filter(({ of }) => of === ME).length
     const over = batch.boxes.map(({ gone }) => gone?.day ?? '').sort(inOrder).at(-1)!
     if (left > 3 || left > size / 2 || (!left && daysBetween(over || batch.day, today) > FORGOTTEN)) return []
-    const last = coming.filter((each) => each.meal === meal).at(-1)?.day ?? addDays(today, -1), until = meal === 'dinner' ? addDays(last, 1) : last
+    const last = coming.filter((each) => each.meal === meal).at(-1)?.day ?? (isEaten(plan, today, meal) ? today : addDays(today, -1)), until = meal === 'dinner' ? addDays(last, 1) : last
     const before = pots.at(-2), isRhythm = !!before && daysBetween(before.day, batch.day) % 7 === 0
     let cook = addDays(batch.day, 7)
     while (cook < today) cook = addDays(cook, 7)
