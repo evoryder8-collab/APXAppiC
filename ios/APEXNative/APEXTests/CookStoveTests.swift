@@ -79,14 +79,14 @@ final class CookStoveTests: XCTestCase {
         await calls.set(sign([turn, next]))
         XCTAssertEqual(notices.addedRequests.count, 4)
         let requests = notices.addedRequests.map(\.content)
-        XCTAssertEqual(requests.map(\.title), ["Turn it over", "Turn it over", "Go on here", "Go on here"])
-        XCTAssertEqual(requests.map(\.body), ["Golden underneath.", "Turn the heat down first.", "Golden underneath.", "Turn the heat down first."])
+        XCTAssertEqual(requests.map(\.title), ["Turn it over", "Go on here", "Turn it over", "Go on here"])
+        XCTAssertEqual(requests.map(\.body), ["Golden underneath.", "Golden underneath.", "Turn the heat down first.", "Turn the heat down first."])
         XCTAssertTrue(requests.allSatisfy { $0.subtitle == "Chicken" && $0.sound != nil })
         XCTAssertEqual(CookCalls.call(in: requests[0].userInfo)?.owner, owner)
         XCTAssertEqual(CookCalls.call(in: requests[0].userInfo)?.id, turn.id)
         let buttons = Dictionary(uniqueKeysWithValues: notices.categories.map { ($0.identifier, $0.actions.map(\.title)) })
         XCTAssertEqual(buttons[requests[0].categoryIdentifier], ["Turned it", "Still pale"])
-        XCTAssertEqual(buttons[requests[2].categoryIdentifier], ["On it"])
+        XCTAssertEqual(buttons[requests[1].categoryIdentifier], ["On it"])
         // iOS shows them without opening the app.
         XCTAssertTrue(notices.categories.flatMap(\.actions).allSatisfy { !$0.options.contains(.foreground) && !$0.options.contains(.authenticationRequired) })
 
@@ -108,6 +108,19 @@ final class CookStoveTests: XCTestCase {
         XCTAssertEqual(set.count, 3)
         XCTAssertEqual(notices.addedRequests.count, 1)
         XCTAssertFalse(set.keys.contains { notices.addedIdentifiers[0].contains($0.uuidString) }, "never both")
+    }
+
+    /// The cookbook can take a moment, and nobody wants to hear for so long what they have answered.
+    func testAnAnsweredCallIsQuietBeforeAnythingElseIsKnown() async {
+        for hasAlarms in [true, false] {
+            let (calls, alarms, notices, _, _) = calls(), turn = call(0, at: .now + 300), rice = call(1, at: .now + 600)
+            if !hasAlarms { await alarms.forbid() }
+            await calls.set(sign([turn, rice]))
+            await calls.hush(turn.id)
+            let left = await alarms.rings.values.map(\.call.id)
+            XCTAssertEqual(left, hasAlarms ? [rice.id, rice.id] : [])
+            XCTAssertEqual(notices.pendingIdentifiers.count, hasAlarms ? 0 : 2)
+        }
     }
 
     func testAMovedClockSetsEverythingAnewButWhatRings() async {
@@ -165,9 +178,9 @@ final class CookStoveTests: XCTestCase {
         for (isSeen, isHeard) in [(true, true), (true, false), (false, true)] {
             let (calls, alarms, notices, bell, _) = calls(isPageSeen: isSeen)
             bell.isHeard = isHeard
-            let turn = call(0, at: .now + 1.3)
+            let turn = call(0, at: .now + 2.5)
             await calls.set(sign([turn]))
-            try await Task.sleep(for: .seconds(0.8))
+            try await Task.sleep(for: .seconds(2))
             let left = await alarms.rings.values.map(\.isLate)
             XCTAssertEqual(bell.isRinging, isSeen && isHeard)
             XCTAssertEqual(left.sorted { !$0 && $1 }, isSeen && isHeard ? [true] : [false, true])
@@ -247,6 +260,68 @@ final class CookStoveTests: XCTestCase {
         XCTAssertFalse(stove.learned.isEmpty)
     }
 
+    func testAStartTakenBackLeavesNothingOn() async throws {
+        let (stove, alarms, shown, defaults) = stove(), meal = try meal()
+        stove.open(owner)
+        XCTAssertFalse(stove.canTakeBack)
+        stove.start(meal.card, of: meal.cooking)
+        await stove.renew().value
+        let on = await alarms.rings
+        XCTAssertFalse(on.isEmpty)
+        XCTAssertTrue(stove.canTakeBack)
+        stove.takeBack()
+        await stove.renew().value
+        let (rings, last) = (await alarms.rings, await shown.all.last)
+        XCTAssertTrue(rings.isEmpty)
+        XCTAssertNil(last?.sign)
+        XCTAssertNil(stove.cooking, "another dish may take the stove without a question")
+        XCTAssertNil(defaults.data(forKey: "apex.cook-along.cooking.\(owner.uuidString)"))
+        XCTAssertFalse(stove.canTakeBack)
+    }
+
+    func testAnAnswerTakenBackRingsAgainAlsoAfterARestart() async throws {
+        let (first, alarms, _, defaults) = stove(), meal = try meal(), early = 40.0
+        first.open(owner)
+        // The call is still to come, and someone turned it already.
+        first.start(meal.card, of: meal.cooking, now: .now - Double(meal.turn * 60) + early)
+        await first.renew().value
+        let before = first.sign, rings = await alarms.rings, call = try XCTUnwrap(before?.calls.first { $0.card == meal.card })
+        await first.answer(call.id, of: owner, isDone: true)
+        XCTAssertNotEqual(first.sign, before)
+
+        let second = CookStove(defaults: defaults, calls: calls(alarms, defaults), show: { _, _ in })
+        second.open(owner)
+        XCTAssertTrue(second.canTakeBack)
+        second.takeBack()
+        await second.renew().value
+        let back = await alarms.rings
+        XCTAssertEqual(second.sign, before)
+        XCTAssertEqual(back, rings, "at its old time")
+        XCTAssertFalse(second.canTakeBack, "one tap and no more")
+        second.takeBack()
+        XCTAssertNotNil(second.cooking)
+    }
+
+    func testNotYetTakenBackRingsAtOnceAndTeachesNothing() async throws {
+        let (stove, alarms, _, _) = stove(), meal = try meal()
+        stove.open(owner)
+        stove.start(meal.card, of: meal.cooking, now: .now - Double(meal.turn * 60) - 5)
+        await stove.renew().value
+        let call = try XCTUnwrap(stove.sign?.callNow(.now)), learned = stove.learned
+        await stove.answer(call.id, of: owner, isDone: false)
+        XCTAssertNotEqual(stove.learned, learned)
+        let began = Date.now
+        stove.takeBack()
+        await stove.renew().value
+        XCTAssertEqual(stove.learned, learned)
+        let rings = await alarms.rings.values.filter { $0.call.id == call.id }.map(\.at).sorted()
+        XCTAssertEqual(rings.count, 2)
+        XCTAssertEqual(try XCTUnwrap(rings.first).timeIntervalSince(began), 2, accuracy: 1.5)
+        // The next tap is the one that goes back from here on.
+        await stove.answer(call.id, of: owner, isDone: true)
+        XCTAssertEqual(stove.cooking?.before?.run.openCalls(try page(meal.cooking)).contains { $0.card == call.card && $0.call == call.call }, true)
+    }
+
     func testNothingIsLostWhenTheAppIsClosedInBetween() async throws {
         let (first, alarms, _, defaults) = stove(), meal = try meal()
         first.open(owner)
@@ -256,8 +331,7 @@ final class CookStoveTests: XCTestCase {
         // iOS stopped the app after the tap and before the cookbook was read.
         let tap = "[{\"call\":\"\(call.id)\",\"isDone\":true,\"at\":\(Date.now.timeIntervalSinceReferenceDate)}]"
         defaults.set(Data(tap.utf8), forKey: "apex.cook-along.answers.\(owner.uuidString)")
-        let calls = CookCalls(alarms: alarms, notices: RecordingNudgeNotificationScheduler(), bell: RecordingCookBell(), defaults: defaults, isPageSeen: { false })
-        let second = CookStove(defaults: defaults, calls: calls, show: { _, _ in })
+        let second = CookStove(defaults: defaults, calls: calls(alarms, defaults), show: { _, _ in })
         second.wake()
         await second.renew().value
         XCTAssertEqual(second.owner, owner, "the last account, before its sign-in is read")
@@ -409,6 +483,13 @@ final class CookStoveTests: XCTestCase {
         let alarms = RecordingCookAlarms(), notices = RecordingNudgeNotificationScheduler(), bell = RecordingCookBell()
         return (CookCalls(alarms: alarms, notices: notices, bell: bell, defaults: defaults, isPageSeen: { isPageSeen }), alarms, notices, bell, defaults)
     }
+
+    /// The next start of the same app, with the alarms the last one left.
+    private func calls(_ alarms: RecordingCookAlarms, _ defaults: UserDefaults) -> CookCalls {
+        CookCalls(alarms: alarms, notices: RecordingNudgeNotificationScheduler(), bell: RecordingCookBell(), defaults: defaults, isPageSeen: { false })
+    }
+
+    private func page(_ meal: CookStove.Meal) throws -> CookPage { try XCTUnwrap(CookStove.page(meal, XCTUnwrap(Cookbook.shared))) }
 
     private func stove() -> (CookStove, RecordingCookAlarms, ShownOnLock, UserDefaults) {
         let (calls, alarms, _, _, defaults) = calls(), shown = ShownOnLock()
