@@ -49,7 +49,7 @@ enum PlanEater {
         leaveOut.contains(where: holds.contains) || (leaveOut.contains("peanut") && holds.contains("lupin"))
     }
 
-    private static func eats(_ food: Cookbook.Ingredient, _ answers: MealPlan.Answers) -> Bool {
+    static func eats(_ food: Cookbook.Ingredient, _ answers: MealPlan.Answers) -> Bool {
         func has(_ tags: String...) -> Bool { food.tags.contains(where: tags.contains) }
         if isLeftOut(answers.leaveOut, food.tags) { return false }
         switch answers.diet {

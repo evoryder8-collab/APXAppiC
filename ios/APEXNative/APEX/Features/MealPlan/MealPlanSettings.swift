@@ -15,6 +15,8 @@ struct MealPlanSettings: View {
     @State private var changed: MealPlan?
     /// The plan as it was when a page opened, so what another device changes meanwhile stays.
     @State private var opened: MealPlan?
+    /// What the last answers did to a pot nobody has cooked yet.
+    @State private var gone: [String] = []
     let desk: MealPlanDesk
     let table: MealPlanDesk.Table
     let plan: MealPlan
@@ -23,6 +25,7 @@ struct MealPlanSettings: View {
     var body: some View {
         let answers = plan.answers, names = MealPlanNames(plan, table.words, foods: session.planFoods), away = PlanLearn.learnSwaps(plan)
         PlatePage(title: language.text("Your plan"), opensAlone: true) {
+            ForEach(gone, id: \.self) { PlateLine(symbol: "square.stack.3d.up", text: $0).plateGlass(padding: 16).accessibilityIdentifier("meal-plan-pot-gone") }
             VStack(spacing: 14) {
                 MealPlanRow(symbol: "frying.pan", title: language.text("How you cook"),
                             detail: answers.kitchens.compactMap { table.words.kitchens[$0] }.formatted(.list(type: .and).locale(language.language.locale))) { page = .cooking }
@@ -69,7 +72,7 @@ struct MealPlanSettings: View {
         .sheet(item: $page, onDismiss: apply) { page in
             sheet(page).modifier(PlateRoomLight(light: light)).modifier(MealPlanMessage())
         }
-        .onChange(of: page) { if page != nil { opened = plan } }
+        .onChange(of: page) { if page != nil { (opened, gone) = (plan, []) } }
         .confirmationDialog(language.text("End this plan?"), isPresented: $asksToEnd, titleVisibility: .visible) {
             Button(language.text("End this plan"), role: .destructive) {
                 Task { if await desk.end(session) { close() } }
@@ -131,7 +134,13 @@ struct MealPlanSettings: View {
             if next.days != opened.days { Task { await desk.change(session) { PlanMerge.plan(from: opened, to: next, onto: $0, book: book) } } }
             return
         }
-        Task { await desk.plan(session) { MealPlanFlow.answered($0, from: opened, to: next, today: today, facts, book) } }
+        Task {
+            let before = session.mealPlan?.plan
+            guard await desk.plan(session, { MealPlanFlow.answered($0, from: opened, to: next, today: today, facts, book) }),
+                  let before, let now = session.mealPlan?.plan else { return }
+            gone = PrepSay.gone(before, now, book, table.words, foods: session.planFoods)
+            if !gone.isEmpty { UIAccessibility.post(notification: .announcement, argument: gone.joined(separator: " ")) }
+        }
     }
 
     private func pause(_ days: Int) {

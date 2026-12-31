@@ -25,6 +25,8 @@ struct IngredientPage: View {
     /// Puts the dish into the plan for this one meal.
     var take: ((MealPlan.Dish) -> Void)?
     var isTonight = true
+    /// The page of the pot this meal comes out of, while nobody has cooked it.
+    var openPot: (() -> Void)?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.openURL) private var openURL
@@ -46,10 +48,10 @@ struct IngredientPage: View {
     init(start: PlateServing, table: PlanTable, day: String, meal: String, eats: PlateEats, guest: PlanFacts? = nil, say: PlateSay,
          recipes: [MealPlan.Recipe] = [], isAdded: Bool, changeWay: ((MealPlan.Way) -> Void)? = nil, have: (([String]) -> Void)? = nil,
          changed: ((PlateServing) -> Void)? = nil, add: @escaping @MainActor (PlateServing) async -> Void, eaten: @escaping (PlateServing) -> Void,
-         take: ((MealPlan.Dish) -> Void)? = nil, isTonight: Bool = true) {
+         take: ((MealPlan.Dish) -> Void)? = nil, isTonight: Bool = true, openPot: (() -> Void)? = nil) {
         (self.start, self.table, self.day, self.meal, self.eats, self.guest) = (start, table, day, meal, eats, guest)
         (self.say, self.recipes, self.isAdded, self.changeWay, self.changed) = (say, recipes, isAdded, changeWay, changed)
-        (self.add, self.eaten, self.take, self.isTonight, self.have) = (add, eaten, take, isTonight, have)
+        (self.add, self.eaten, self.take, self.isTonight, self.have, self.openPot) = (add, eaten, take, isTonight, have, openPot)
         _now = State(initialValue: start)
         _dish = State(initialValue: start.dish)
     }
@@ -192,8 +194,15 @@ struct IngredientPage: View {
     private var cooking: some View {
         let steps = PlanTools.stepsFor(dish, now.planned, table.book)
         if let box = now.planned.box.flatMap({ MealPrep.find($0, in: table.plan) }) {
-            PlateHeading(text: "How to heat it")
-            note(PrepSay.heat(box))
+            if let heat = PrepSay.heat(box) {
+                PlateHeading(text: "How to heat it")
+                note(heat)
+            } else if let openPot {
+                Button(language.text("Open the pot"), action: openPot)
+                    .buttonStyle(PlateButton(isMain: false, isWide: true))
+                    .padding(.top, 22)
+                    .accessibilityIdentifier("ingredients-pot")
+            }
         } else if !steps.isEmpty {
             PlateHeading(text: "How to cook it")
             // Of the steps shown here, also after "I have one now".

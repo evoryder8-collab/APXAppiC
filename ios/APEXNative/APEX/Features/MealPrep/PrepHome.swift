@@ -55,9 +55,14 @@ struct PrepHome: View {
         .sheet(isPresented: $shops) {
             if let plan { MealPlanShopping(desk: desk, table: table, plan: plan).modifier(PlateRoomLight(light: light(batch))).modifier(MealPlanMessage()) }
         }
-        .fullScreenCover(item: $dinner, onDismiss: { if !isWaiting, stove.cooling == nil { dismiss() } }) { CookAlong($0) }
+        .fullScreenCover(item: $dinner, onDismiss: { if isGone || (!isWaiting && stove.cooling == nil) { dismiss() } }) { CookAlong($0) }
+        // Not under someone who cooks it right now.
+        .onChange(of: isGone) { if isGone, dinner == nil { dismiss() } }
         .task { await open() }
     }
+
+    /// Its pot has left the plan: taken out, by a new answer, or on another device.
+    private var isGone: Bool { pot.map { id in session.mealPlan?.plan?.batches?.contains { $0.id == id } != true } ?? false }
 
     private var isWaiting: Bool {
         session.mealPlan?.plan?.batches?.first { $0.id == pot }?.isWaiting == true

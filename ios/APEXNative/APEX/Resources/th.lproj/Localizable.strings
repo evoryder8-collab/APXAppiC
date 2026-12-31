@@ -7057,6 +7057,7 @@
 "Not this one after all" = "ไม่เอาจานนี้แล้ว";
 "Take this pot out of the plan?" = "เอาหม้อนี้ออกจากแผนไหม";
 "Take it out" = "เอาออก";
+"The pot for %@ is gone. It holds %@." = "หม้อของ%@ออกจากแผนแล้ว ในหม้อมี%@";
 "Its foods leave the shopping list, and other dishes come back into your week." = "วัตถุดิบจะออกจากรายการซื้อของ และจานอื่นจะกลับมาในสัปดาห์ของคุณ";
 "Not in the boxes, but fresh on the day: %@" = "ไม่ใส่ในกล่อง แต่เติมสดในวันที่กิน: %@";
 "Fill the boxes" = "ใส่กล่อง";
@@ -7079,6 +7080,8 @@
 "%d boxes" = "%d กล่อง";
 "The box is away" = "เก็บกล่องแล้ว";
 "All %d boxes are away" = "เก็บครบทั้ง %d กล่องแล้ว";
+"One box is left over. Eat it by %@ or give it away." = "เหลืออยู่ 1 กล่อง กินภายใน%@ หรือแบ่งให้คนอื่น";
+"%1$d boxes are left over. Eat them by %2$@ or give them away." = "เหลืออยู่ %1$d กล่อง กินภายใน%2$@ หรือแบ่งให้คนอื่น";
 "The boxes go into the cold now" = "ได้เวลาเอากล่องเข้าที่เย็น";
 "They have been warm long enough. Lids on, and into the cold." = "อุ่นมานานพอแล้ว ปิดฝาแล้วเอาเข้าที่เย็น";
 "Lids on." = "ปิดฝา";

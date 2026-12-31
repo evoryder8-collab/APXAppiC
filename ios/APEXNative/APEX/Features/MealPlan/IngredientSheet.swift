@@ -10,6 +10,8 @@ struct IngredientSheet: View {
     let words: Cookbook.Words
     let save: (MealPlan) -> Void
     let log: PlateView.Log
+    /// Opens the page of a pot, by its batch.
+    let openPot: (String) -> Void
 
     @State private var opened: (table: PlanTable, serving: PlateServing)?
     @State private var isAdded = false
@@ -25,7 +27,8 @@ struct IngredientSheet: View {
                         isAdded: isAdded,
                         changed: opened.serving.planned.box == nil ? { serving in keep { Self.put(serving, day, meal, into: &$0, facts, book) } } : nil,
                         add: { serving in isAdded = await log(serving.mine, meal, PlateSay(words: words).dish(serving.dish, recipes: plan.recipes)) },
-                        eaten: { _ in isAdded = true }
+                        eaten: { _ in isAdded = true },
+                        openPot: opened.serving.planned.box.map { box in { openPot(box.batch) } }
                     )
                 }
             }

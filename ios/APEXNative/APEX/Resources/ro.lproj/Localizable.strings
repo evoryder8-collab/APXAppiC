@@ -7057,6 +7057,7 @@
 "Not this one after all" = "Până la urmă, nu asta";
 "Take this pot out of the plan?" = "Scoți oala asta din plan?";
 "Take it out" = "Scoate-o";
+"The pot for %@ is gone. It holds %@." = "Oala pentru %@ nu mai e în plan. Conține %@.";
 "Its foods leave the shopping list, and other dishes come back into your week." = "Alimentele ei ies de pe listă, iar în săptămâna ta revin alte feluri.";
 "Not in the boxes, but fresh on the day: %@" = "Nu în cutii, ci proaspăt în ziua aceea: %@";
 "Fill the boxes" = "Umple cutiile";
@@ -7079,6 +7080,8 @@
 "%d boxes" = "%d cutii";
 "The box is away" = "Cutia e la rece";
 "All %d boxes are away" = "Toate cele %d cutii sunt la rece";
+"One box is left over. Eat it by %@ or give it away." = "Rămâne o cutie în plus. Mănânc-o până %@ sau dă-o cuiva.";
+"%1$d boxes are left over. Eat them by %2$@ or give them away." = "Rămân %1$d cutii în plus. Mănâncă-le până %2$@ sau dă-le cuiva.";
 "The boxes go into the cold now" = "Acum cutiile merg la rece";
 "They have been warm long enough. Lids on, and into the cold." = "Au stat destul la cald. Pune capacele și du-le la rece.";
 "Lids on." = "Pune capacele.";

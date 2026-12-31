@@ -64,7 +64,9 @@ struct PrepSay {
         }
     }
 
-    static func heat(_ at: MealPrep.BoxAt) -> String {
+    /// Nil for a pot nobody has cooked yet.
+    static func heat(_ at: MealPrep.BoxAt) -> String? {
+        if at.box.place == "pot" { return nil }
         let heat = language.text("Heat it until it steams all through, 70 °C for 2 minutes, and only once.")
         return at.box.place == "freezer" ? language.text("Heat it from frozen, it only takes twice as long.") + " " + heat : heat
     }
@@ -96,7 +98,9 @@ struct PrepSay {
         if let again {
             if title == nil {
                 title = language.text("Cook again tomorrow?")
-                body.append(runsOut(last(again)?.day))
+                // Its boxes are not eaten up when the person leaves out what is in them, so nothing is said about the last one.
+                let pot = menu.plan.batches?.filter { $0.meal == again }.max { $0.day < $1.day }
+                if pot.map({ MealPrep.notFor($0, menu.plan, menu.book).isEmpty }) ?? true { body.append(runsOut(last(again)?.day)) }
             } else { body.append(language.text("Cook again tomorrow?")) }
         }
         return (title ?? "", body.joined(separator: language.language == .japanese ? "" : " "))
@@ -106,6 +110,32 @@ struct PrepSay {
     static func late(_ count: Int) -> (title: String, text: String) {
         (language.count(count, one: "One box will not be eaten in time", many: "%d boxes will not be eaten in time"),
          language.text(count == 1 ? "Put it in the freezer tonight, and it waits for you." : "Put them in the freezer tonight, and they wait for you."))
+    }
+
+    /// Boxes no meal is left for, of a dish that cannot wait in the freezer. `days` says which box is for which day.
+    static func over(_ batch: MealPlan.Batch, _ days: [String: String], _ today: String, _ plan: MealPlan, _ book: Cookbook) -> String? {
+        guard !batch.isWaiting, !MealPrep.keeps(batch, book).freezes, MealPrep.notFor(batch, plan, book).isEmpty else { return nil }
+        let boxes = batch.mine.filter { $0.gone == nil && days[$0.id] == nil && MealPrep.state($0, batch, today, book) != .old }
+        guard let until = boxes.map({ MealPrep.goodUntil($0, batch, book) }).min() else { return nil }
+        let count = boxes.flatMap { MealPrep.along(.init(batch: batch, box: $0)) }.count { $0.box.gone == nil }, day = MealPlanNames.weekday(until)
+        return count == 1 ? language.format("One box is left over. Eat it by %@ or give it away.", day)
+            : language.format("%1$d boxes are left over. Eat them by %2$@ or give them away.", count, day)
+    }
+
+    /// What new answers did to the pots nobody has cooked yet: they are gone, and this is what they hold.
+    static func gone(_ before: MealPlan, _ now: MealPlan, _ book: Cookbook, _ words: Cookbook.Words, foods: [Food] = []) -> [String] {
+        (before.batches ?? []).filter { pot in pot.isWaiting && now.batches?.contains { $0.id == pot.id } != true }.compactMap { pot in
+            let left = MealPrep.notFor(pot, now, book), say = PlateSay(words: words), names = MealPlanNames(now, words, foods: foods)
+            if left.isEmpty { return nil }
+            var holds = MealPlanDietQuestion.allergens.filter { left.contains($0.id) }.map { language.text($0.name) }
+            // A diet is no food. Then it is what they do not eat of it.
+            if holds.isEmpty {
+                holds = (pot.portions["me"] ?? []).filter { book.foods[$0.food].map { !PlanEater.eats($0, now.answers) } ?? true }
+                    .map { CookSign.Call.shortName(names.food($0.food)) }.reduce(into: []) { if !$0.contains($1) { $0.append($1) } }
+            }
+            return language.format("The pot for %@ is gone. It holds %@.", MealPlanNames.weekday(pot.day),
+                                   holds.isEmpty ? names.dish(pot.dish) : language.list(holds.map(say.inside)))
+        }
     }
 
     static func again(on day: String, today: String) -> String {

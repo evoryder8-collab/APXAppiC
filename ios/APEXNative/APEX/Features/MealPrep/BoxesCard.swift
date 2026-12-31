@@ -149,7 +149,9 @@ struct BoxesCard: View {
     }
 
     private func again(_ low: MealPrep.RunsLow, until: String?, _ today: String) -> some View {
-        VStack(alignment: .leading, spacing: 14) {
+        // With something in it that the person leaves out by now it is not cooked again, and its boxes are not eaten up.
+        let fits = MealPrep.notFor(low.batch, plan, table.book).isEmpty
+        return VStack(alignment: .leading, spacing: 14) {
             HStack(alignment: .top, spacing: 8) {
                 title(PrepSay.again(on: low.cook, today: today)).frame(maxWidth: .infinity, alignment: .leading)
                 Button {
@@ -164,11 +166,13 @@ struct BoxesCard: View {
                 .accessibilityLabel(language.text("Put this card away"))
                 .accessibilityIdentifier("boxes-not-again")
             }
-            words([PrepSay(meal: low.meal).number(low.batch.mine.count), MealPlanNames(plan, table.words).dish(low.batch.dish)].joined(separator: ", ")
-                + "\n" + PrepSay.runsOut(until))
+            if fits {
+                words([PrepSay(meal: low.meal).number(low.batch.mine.count), MealPlanNames(plan, table.words).dish(low.batch.dish)].joined(separator: ", ")
+                    + "\n" + PrepSay.runsOut(until))
+            }
             StackingRow(spacing: 10) {
-                Button(language.text("Same again")) { start = .again(low.batch.id) }.buttonStyle(PlateButton(isWide: true)).accessibilityIdentifier("boxes-same")
-                Button(language.text("Something new")) { start = .choose(meal: low.meal, dish: nil) }.buttonStyle(PlateButton(isMain: false, isWide: true)).accessibilityIdentifier("boxes-new")
+                if fits { Button(language.text("Same again")) { start = .again(low.batch.id) }.buttonStyle(PlateButton(isWide: true)).accessibilityIdentifier("boxes-same") }
+                Button(language.text("Something new")) { start = .choose(meal: low.meal, dish: nil) }.buttonStyle(PlateButton(isMain: !fits, isWide: true)).accessibilityIdentifier("boxes-new")
             }
             PlateLine(text: language.text("How this works"), topic: "cook_again")
         }

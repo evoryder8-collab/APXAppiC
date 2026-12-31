@@ -7078,6 +7078,7 @@
 "Not this one after all" = "Afinal este não";
 "Take this pot out of the plan?" = "Tirar esta panela do plano?";
 "Take it out" = "Tirar";
+"The pot for %@ is gone. It holds %@." = "A panela para %@ saiu do plano. Tem %@.";
 "Its foods leave the shopping list, and other dishes come back into your week." = "Os ingredientes saem da lista e outros pratos voltam à tua semana.";
 "Not in the boxes, but fresh on the day: %@" = "Não nas caixas, mas fresco no próprio dia: %@";
 "Fill the boxes" = "Enche as caixas";
@@ -7100,6 +7101,8 @@
 "%d boxes" = "%d caixas";
 "The box is away" = "A caixa está guardada";
 "All %d boxes are away" = "As %d caixas estão guardadas";
+"One box is left over. Eat it by %@ or give it away." = "Sobra uma caixa. Come-a até %@ ou oferece-a.";
+"%1$d boxes are left over. Eat them by %2$@ or give them away." = "Sobram %1$d caixas. Come-as até %2$@ ou oferece-as.";
 "The boxes go into the cold now" = "As caixas vão agora para o frio";
 "They have been warm long enough. Lids on, and into the cold." = "Já estiveram quentes tempo suficiente. Tampas postas, e para o frio.";
 "Lids on." = "Põe as tampas.";

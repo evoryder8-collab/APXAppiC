@@ -185,7 +185,7 @@ struct MealPlanWeek: View {
         switch page {
         case .foods(let spot):
             IngredientSheet(day: spot.day, meal: spot.meal, plan: plan, facts: table.facts, book: table.book, words: table.words,
-                            save: replace, log: { await log($0, $1, $2, on: spot.day) })
+                            save: replace, log: { await log($0, $1, $2, on: spot.day) }, openPot: { self.page = .prep(.pot($0)) })
         case .simpler(let spot):
             PlateView(purpose: .single(day: spot.day, meal: spot.meal), plan: plan, facts: table.facts, book: table.book, words: table.words,
                       today: today, simple: simplePick, save: replace, log: { await log($0, $1, $2, on: spot.day) }, done: { self.page = nil },
@@ -442,8 +442,8 @@ struct MealPlanMealRow: View {
 
     /// How to heat a box, or the pot it will come from.
     @ViewBuilder private func boxed(_ at: MealPrep.BoxAt) -> some View {
-        if at.box.place != "pot" {
-            PlateLine(symbol: "flame", text: PrepSay.heat(at), topic: "fridge_or_freezer")
+        if let heat = PrepSay.heat(at) {
+            PlateLine(symbol: "flame", text: heat, topic: "fridge_or_freezer")
         } else {
             PlateLine(symbol: "square.stack.3d.up", text: language.format("%1$@ from one pot: %2$@", PrepSay(meal: at.batch.meal).number(at.batch.mine.count),
                                                                          MealPlanNames.day(at.batch.day, today: session.data.accountDay())), topic: "meal_prep")

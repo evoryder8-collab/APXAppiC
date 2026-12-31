@@ -30,7 +30,7 @@ struct PlateSay {
     }
 
     /// Only German writes the names of things with a capital inside a sentence.
-    private func inside(_ name: String) -> String {
+    func inside(_ name: String) -> String {
         if language.language == .german || language.language == .swissGerman { return name }
         if language.language == .english, let first = name.split(separator: " ").first, Self.properNames.contains(String(first)) { return name }
         return name.prefix(1).lowercased(with: language.language.locale) + name.dropFirst()
