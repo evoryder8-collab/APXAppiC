@@ -145,7 +145,7 @@ struct MealPlanCard: View {
 }
 
 /// A window from the light app into the dark room of the plan, with a dinner standing in its corner.
-private struct MealPlanWindow: ViewModifier {
+struct MealPlanWindow: ViewModifier {
     let light: PlateLight
     let dish: String?
     let book: Cookbook

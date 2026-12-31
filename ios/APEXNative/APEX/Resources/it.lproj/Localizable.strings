@@ -6999,3 +6999,13 @@
 "Searching" = "Ricerca in corso";
 "Nothing found. Try a shorter word." = "Nessun risultato. Prova con una parola più corta.";
 "Back to the plate" = "Torna al piatto";
+"How this works" = "Come funziona";
+"These amounts are for %d plates." = "Le quantità sono per %d piatti.";
+"For: %@" = "Per: %@";
+"Something is still cooking" = "C’è ancora qualcosa sul fuoco";
+"I still have to call you for this: %@. If you start the new dish, those clocks stop." = "Devo ancora chiamarti per questo: %@. Se inizi il nuovo piatto, quei timer si fermano.";
+"Back to what is cooking" = "Torna a quello che cuoce";
+"Stop those clocks and start this" = "Ferma quei timer e inizia questo";
+"Enjoy your meal" = "Buon appetito";
+"It was in your day already." = "Era già nella tua giornata.";
+"What is cooking" = "Sul fuoco adesso";

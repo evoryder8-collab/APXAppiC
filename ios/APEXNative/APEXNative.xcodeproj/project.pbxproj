@@ -473,6 +473,13 @@
 		BB5D8B597DE6F515C8B7889D /* MealPlanFoodFinder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E755BA8F5CEC24A196749C4 /* MealPlanFoodFinder.swift */; };
 		181B27AF0251C02D59BA7B50 /* MealPlanDesk.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50AADD2F41393A94F79790BE /* MealPlanDesk.swift */; };
 		0BDBCC2296B6434C52C2F390 /* MealPlanCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4B958B95D119BEFABA0BE6B /* MealPlanCard.swift */; };
+		64D27FF88F226CB13FE893BA /* CookAlong.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6179DE8F0DFA616BEC5E22A2 /* CookAlong.swift */; };
+		ACC658584D1B16E00407F52E /* CookingCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = E2B7407C8D63014290D13557 /* CookingCard.swift */; };
+		A9CAF72D8C4EAF82B6696AD7 /* CookTray.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A24F1D31FDC40E5BC219BD1 /* CookTray.swift */; };
+		47F1DF65429E14826757A61E /* CookTable.swift in Sources */ = {isa = PBXBuildFile; fileRef = 375BE339AA9065790B6225C6 /* CookTable.swift */; };
+		09427BD79FA40D0B7C4E61CA /* CookStrip.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A9BE7F0B3E5A41EFC328A4A /* CookStrip.swift */; };
+		CC5B8AAB2274E7EE6DC07B0D /* CookDinner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13D01C2E10AB66FB64C50C6F /* CookDinner.swift */; };
+		713B3C2E6B429552AFE018BF /* CookCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5F13F933831EE649249D2D2B /* CookCard.swift */; };
 		E94460FC8F8E257F80BBF2D7 /* APEXWatchWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = BC8F8BACCB5750C03A6A431F /* APEXWatchWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		EA0AE539E600E7BCE242BC5B /* ProgressionEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05CB1AA98B9C36622C166748 /* ProgressionEngineTests.swift */; };
 		EAFA91F57435A9F15CE0B6C3 /* WorkoutInsights.swift in Sources */ = {isa = PBXBuildFile; fileRef = E720093C6B25710EDC8C094C /* WorkoutInsights.swift */; };
@@ -1084,6 +1091,13 @@
 		2E755BA8F5CEC24A196749C4 /* MealPlanFoodFinder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealPlanFoodFinder.swift; sourceTree = "<group>"; };
 		50AADD2F41393A94F79790BE /* MealPlanDesk.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealPlanDesk.swift; sourceTree = "<group>"; };
 		F4B958B95D119BEFABA0BE6B /* MealPlanCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealPlanCard.swift; sourceTree = "<group>"; };
+		6179DE8F0DFA616BEC5E22A2 /* CookAlong.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookAlong.swift; sourceTree = "<group>"; };
+		E2B7407C8D63014290D13557 /* CookingCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookingCard.swift; sourceTree = "<group>"; };
+		8A24F1D31FDC40E5BC219BD1 /* CookTray.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookTray.swift; sourceTree = "<group>"; };
+		375BE339AA9065790B6225C6 /* CookTable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookTable.swift; sourceTree = "<group>"; };
+		1A9BE7F0B3E5A41EFC328A4A /* CookStrip.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookStrip.swift; sourceTree = "<group>"; };
+		13D01C2E10AB66FB64C50C6F /* CookDinner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookDinner.swift; sourceTree = "<group>"; };
+		5F13F933831EE649249D2D2B /* CookCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookCard.swift; sourceTree = "<group>"; };
 		E9A4CAE0CFB875168841DC32 /* WorkoutReceiptTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutReceiptTests.swift; sourceTree = "<group>"; };
 		EB5D8AA815BA80C2E2033B31 /* WorkoutReceiptSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutReceiptSheet.swift; sourceTree = "<group>"; };
 		ECFA90DC6BE4F2F611BBFF90 /* APEXPopover.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APEXPopover.swift; sourceTree = "<group>"; };
@@ -1255,6 +1269,7 @@
 				B8EBD70D74777BEE4E9795ED /* Portal */,
 				AB50457378B448CCAF174FB2 /* Guide */,
 				0157F4EA80F3F0A002374323 /* MealPlan */,
+				CB255CD2632A6ED372FF9532 /* CookAlong */,
 				A24A6A09937428075783B26D /* Settings */,
 				25D617FE2D61F08C303D71EC /* Training */,
 			);
@@ -1597,6 +1612,20 @@
 				AD6202F7E305DB4FFDCF5464 /* MuscleMap */,
 			);
 			path = Resources;
+			sourceTree = "<group>";
+		};
+		CB255CD2632A6ED372FF9532 /* CookAlong */ = {
+			isa = PBXGroup;
+			children = (
+				6179DE8F0DFA616BEC5E22A2 /* CookAlong.swift */,
+				E2B7407C8D63014290D13557 /* CookingCard.swift */,
+				8A24F1D31FDC40E5BC219BD1 /* CookTray.swift */,
+				375BE339AA9065790B6225C6 /* CookTable.swift */,
+				1A9BE7F0B3E5A41EFC328A4A /* CookStrip.swift */,
+				13D01C2E10AB66FB64C50C6F /* CookDinner.swift */,
+				5F13F933831EE649249D2D2B /* CookCard.swift */,
+			);
+			path = CookAlong;
 			sourceTree = "<group>";
 		};
 		0157F4EA80F3F0A002374323 /* MealPlan */ = {
@@ -2526,6 +2555,13 @@
 				BB5D8B597DE6F515C8B7889D /* MealPlanFoodFinder.swift in Sources */,
 				181B27AF0251C02D59BA7B50 /* MealPlanDesk.swift in Sources */,
 				0BDBCC2296B6434C52C2F390 /* MealPlanCard.swift in Sources */,
+				64D27FF88F226CB13FE893BA /* CookAlong.swift in Sources */,
+				ACC658584D1B16E00407F52E /* CookingCard.swift in Sources */,
+				A9CAF72D8C4EAF82B6696AD7 /* CookTray.swift in Sources */,
+				47F1DF65429E14826757A61E /* CookTable.swift in Sources */,
+				09427BD79FA40D0B7C4E61CA /* CookStrip.swift in Sources */,
+				CC5B8AAB2274E7EE6DC07B0D /* CookDinner.swift in Sources */,
+				713B3C2E6B429552AFE018BF /* CookCard.swift in Sources */,
 				4E8109D8E62DD0784BBFDF3A /* SimpleHomeView.swift in Sources */,
 				48622402B3EE23FB01493A6F /* NextStepCard.swift in Sources */,
 				14406EBDAB20261108000007 /* TrainingProfile90.swift in Sources */,

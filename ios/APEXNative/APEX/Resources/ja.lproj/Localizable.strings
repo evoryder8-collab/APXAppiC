@@ -6998,3 +6998,13 @@
 "Searching" = "検索中";
 "Nothing found. Try a shorter word." = "見つかりませんでした。もっと短い言葉で試してください。";
 "Back to the plate" = "お皿に戻る";
+"How this works" = "使い方";
+"These amounts are for %d plates." = "この量は%d皿分です。";
+"For: %@" = "使うもの：%@";
+"Something is still cooking" = "まだ火にかけているものがあります";
+"I still have to call you for this: %@. If you start the new dish, those clocks stop." = "「%@」でまだお知らせすることがあります。新しい料理を始めると、そのタイマーは止まります。";
+"Back to what is cooking" = "調理中の料理に戻る";
+"Stop those clocks and start this" = "そのタイマーを止めて、これを始める";
+"Enjoy your meal" = "召し上がれ";
+"It was in your day already." = "もう今日の記録に入っています。";
+"What is cooking" = "いま調理中";

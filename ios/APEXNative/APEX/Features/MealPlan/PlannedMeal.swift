@@ -58,6 +58,8 @@ extension AppSession {
         case cardAway = "card-away"
         /// The day on which the app asked about a simpler dinner.
         case shortNight = "short-night"
+        /// The person's own share of the dish on the stove, for "Let's eat" after the app was closed.
+        case cooking
     }
 
     func planMark(_ mark: PlanMark) -> String? { planKey(mark.rawValue).flatMap(defaults.string) }
