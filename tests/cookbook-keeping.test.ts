@@ -54,13 +54,13 @@ test('a listed dish is worth a big pot: it freezes, or it keeps two days', () =>
   assert.deepEqual(wrong((dish) => dish.raw || steps[dish.id].some(([action]) => action === 'deep_fry')), [], 'nothing raw and nothing fried crisp')
 })
 
-test('nothing raw goes into a box that keeps longer than a day', () => {
+test('nothing cold goes into a box: raw vegetables, pickles and tinned fish are added when eating', () => {
   assert.deepEqual(listed.flatMap((dish) => {
-    const { fresh, days } = kept(dish)
+    const { fresh } = kept(dish)
     const last = steps[dish.id].findLastIndex(([action]) => heats(action))
     const hot = touched(dish.id, heats)
     const before = new Set(steps[dish.id].slice(0, last).filter(([action]) => !['top', 'side', 'dress'].includes(action)).flatMap(([, list]) => list))
-    return days < 2 ? [] : dish.foods.map(([food]) => food).filter((food) => foods[food].state === 'raw' && foods[food].kind === 'veg' && !fresh.includes(food) && !hot.has(food) && !before.has(food))
+    return dish.foods.map(([food]) => food).filter((food) => ['veg', 'protein'].includes(foods[food].kind) && !fresh.includes(food) && !hot.has(food) && !before.has(food))
       .map((food) => `${dish.id} ${food}`)
   }), [])
 })
