@@ -3,6 +3,7 @@ import { cookPhotos, type CardPhotos, type CookPhotos } from '../../lib/cookbook
 import { openCalls, type CookRun } from '../../lib/cookbook/cookRun.ts'
 import { bookOf, type Cooking } from '../../lib/cookbook/cookSteps.ts'
 import { findDish } from '../../lib/cookbook/dish.ts'
+import { potMinutes } from '../../lib/cookbook/prep.ts'
 import { inKitchen } from '../../lib/cookbook/tools.ts'
 import type { Cookbook, CookbookDish, CookbookWords } from '../../lib/cookbook/types.ts'
 import type { CookingMeal } from './cookStove.ts'
@@ -12,12 +13,12 @@ export type CookTables = { cooking: Cooking; photos: CookPhotos }
 export type CookView = { dish: CookbookDish; book: Cookbook; names: CookbookWords; page: CookPage; photos: CardPhotos[] }
 
 /** Null for a dish this cookbook does not have, or no longer has steps for. */
-export function cookView({ pot, appliances, others, learned }: Pick<CookingMeal, 'pot' | 'appliances' | 'others' | 'learned'>, kit: { book: Cookbook; names: CookbookWords }, { cooking, photos }: CookTables): CookView | null {
+export function cookView({ pot, appliances, others, learned, batch }: Pick<CookingMeal, 'pot' | 'appliances' | 'others' | 'learned' | 'batch'>, kit: { book: Cookbook; names: CookbookWords }, { cooking, photos }: CookTables): CookView | null {
   const added = Object.entries(others ?? {}), found = findDish(pot.dish, [], kit.book)
   if (!found) return null
   const book = added.length ? bookOf(pot, { ...kit.book, foods: { ...kit.book.foods, ...Object.fromEntries(added.map(([key, { food }]) => [key, food])) } }) : kit.book
   const names = added.length ? { ...kit.names, foods: { ...kit.names.foods, ...Object.fromEntries(added.map(([key, { name }]) => [key, name])) } } : kit.names
-  const dish = inKitchen(found, { appliances }, book), page = cookPage(dish, pot, book, cooking, learned)
+  const plain = inKitchen(found, { appliances }, book), dish = batch ? { ...plain, ...potMinutes(plain, pot.foods, book, cooking) } : plain, page = cookPage(dish, pot, book, cooking, learned)
   return page.cards.length ? { dish, book, names, page, photos: cookPhotos(page, dish, book, photos) } : null
 }
 

@@ -14,9 +14,12 @@ import { FLOW_WORDS } from './flowWords'
 import type { PlateKit } from './kit'
 import { useReason } from './Meal'
 import { PlanSheet } from './PlanSheet'
+import { isWaiting, prepPage } from './prepView'
+import { PREP_WORDS } from './prepWords'
 import { ReasonLine } from './ReasonLine'
 import { PageTop, Room, Waiting } from './Room'
 import { stayAway } from './Tools'
+import { takeOff } from './useBoxes'
 import { inTheDay, usePlan, type PlanDesk } from './usePlan'
 import { PLATE_WORDS } from './words'
 import './cook.css'
@@ -82,7 +85,7 @@ function Kitchen({ desk, kit, tables, owner }: { desk: PlanDesk; kit: PlateKit; 
 
   if (eaten) return <Eaten desk={desk} eaten={eaten} onReason={onReason} footer={isOn ? bar() : undefined}>{guide}</Eaten>
   if (!shown || !view) return <Navigate to="/meal-plan" replace />
-  const { page, dish, names } = view, { cook } = names, { cards } = page, screen = screenOf(view, shown), last = cards.length
+  const prep = PREP_WORDS[language], { page, dish, names } = view, { cook } = names, { cards } = page, screen = screenOf(view, shown), last = cards.length
 
   /** Goes on where the hands are needed next, and after an interruption back to what they were doing. */
   const goOn = (run: CookRun) => {
@@ -114,6 +117,14 @@ function Kitchen({ desk, kit, tables, owner }: { desk: PlanDesk; kit: PlateKit; 
     setBusy(false)
   }
 
+  /** Nobody eats out of the big pot. It goes into its boxes. */
+  const toBoxes = () => {
+    const batch = running?.batches?.find(({ id }) => id === shown.batch)
+    if (batch && isWaiting(batch)) takeOff(desk, batch)
+    if (!isOther) stove.finish()
+    navigate(batch ? prepPage({ batch: batch.id }) : '/meal-plan', { replace: true })
+  }
+
   const isHot = cards.some(({ start: heats }) => heats && heats.place !== 'stand'), firstClock = cards.findIndex((each) => each.start?.calls.length), firstHands = cards.findIndex((each) => !each.start && !each.ahead)
   const step = (card: number) => {
     const { start: clock } = cards[card]
@@ -142,8 +153,9 @@ function Kitchen({ desk, kit, tables, owner }: { desk: PlanDesk; kit: PlateKit; 
         {cards.slice(ahead).map((_, card) => step(ahead + card))}
         <article id={`cook-${last}`} className="cook-card cook-end" data-state={here === last ? 'now' : undefined}>
           {dish.photo && !plateIsShown && <div className="cook-photos" data-plate><img src={cookPhoto(`meal-photos/${dish.photo}`)} alt="" loading="lazy" draggable={false} onError={stayAway} /></div>}
-          <h2 tabIndex={-1}>{words.enjoy}</h2>
-          <button type="button" className="main-button cook-go" disabled={busy || !food.ready} onClick={() => void eat()}>{isHot ? cook.eat_off : cook.eat}</button>
+          <h2 tabIndex={-1}>{shown.batch ? prep.fill : words.enjoy}</h2>
+          {shown.batch ? <button type="button" className="main-button cook-go" disabled={!known} onClick={toBoxes}>{isHot ? prep.isOff : prep.isCooked}</button>
+            : <button type="button" className="main-button cook-go" disabled={busy || !food.ready} onClick={() => void eat()}>{isHot ? cook.eat_off : cook.eat}</button>}
           {failed && <p className="failed" role="alert">{plate.notSaved}</p>}
         </article>
       </div>
@@ -180,8 +192,8 @@ function Eaten({ desk, eaten: { view: { dish }, line, more }, footer, onReason, 
 }
 
 const useView = (meal: CookingMeal | null, kit: PlateKit, tables: Tables): CookView | null => {
-  const { pot, appliances, others, learned } = meal ?? {}
-  return useMemo(() => pot ? cookView({ pot, appliances: appliances!, others: others!, learned: learned! }, kit, tables) : null, [pot, appliances, others, learned, kit, tables])
+  const { pot, appliances, others, learned, batch } = meal ?? {}
+  return useMemo(() => pot ? cookView({ pot, appliances: appliances!, others: others!, learned: learned!, batch }, kit, tables) : null, [pot, appliances, others, learned, batch, kit, tables])
 }
 
 /** What is on at this person's stove. Another tab of this browser hears of every tap. */

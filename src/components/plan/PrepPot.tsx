@@ -27,11 +27,11 @@ export function PrepPot({ desk, plan, batch, tables }: { desk: PlanDesk; plan: M
   useLayoutEffect(() => { window.scrollTo({ top: 0, behavior: 'instant' }); heading.current?.focus({ preventScroll: true }) }, [])
   const { appliances, way } = plan.answers, name = dishName(batch.dish, plan, names, flow), { dish, foods = [] } = onStove(batch, plan, book, tables.cooking) ?? {}
   const whole = { dish: batch.dish, foods, way, ...(batch.instead && { instead: batch.instead }) }
-  const isGuided = useMemo(() => !!cookView({ pot: whole, appliances, others: {}, learned: {} }, kit!, tables), [batch, plan.answers, kit, tables]) // eslint-disable-line react-hooks/exhaustive-deps
+  const isGuided = useMemo(() => !!cookView({ pot: whole, appliances, others: {}, learned: {}, batch: batch.id }, kit!, tables), [batch, plan.answers, kit, tables]) // eslint-disable-line react-hooks/exhaustive-deps
   const shown = shownBox(desk, plan, { batch, box: batch.boxes[0] })
   const time = (count: number) => plate.time(count).replaceAll(' ', NO_BREAK)
 
-  const meal: CookAsked = { owner: owner!, meal: { day: batch.day, meal: batch.meal, name, pot: whole, appliances, others: {}, plates: batch.boxes.length, logged: null } }
+  const meal: CookAsked = { owner: owner!, meal: { day: batch.day, meal: batch.meal, name, pot: whole, appliances, others: {}, plates: batch.boxes.length, logged: null, batch: batch.id } }
   return (
     <Room desk={desk} kitchen={dish?.kitchen} className="prep" footer={(
       <>

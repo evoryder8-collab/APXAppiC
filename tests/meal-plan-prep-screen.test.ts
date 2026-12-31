@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { inPlan, isWaiting, mineOf, placesNow, placesOf, potDishes, prepMeals, reach, uncooked } from '../src/components/plan/prepView.ts'
+import { cookView } from '../src/components/plan/cookView.ts'
 import type { Cooking } from '../src/lib/cookbook/cookSteps.ts'
 import { withPot } from '../src/lib/cookbook/flow.ts'
 import type { PlanFacts } from '../src/lib/cookbook/goal.ts'
@@ -76,4 +77,20 @@ test('"Not cooked yet" takes everything back, and a box is the meal it will be',
   assert.deepEqual(uncooked(done, id, addDays(sunday, 1)), waits)
   const planned = inPlan(done, { batch, box: batch.boxes[0] }, wednesday, 'lunch').days[wednesday].lunch!
   assert.deepEqual([planned.dish, planned.foods, planned.from, planned.box], [id, batch.portions.me, sunday, { batch: id, id: 'me-1' }])
+})
+
+test('Cook along opens for the whole pot, with its minutes, and says nothing of what is added on the day', () => {
+  const plan = start({ kitchens: ['british', 'italian'] }), photos = read('cook-photos'), names = read('names/en'), all = book.dishes.filter(({ id, meal }) => book.keeping!.dishes[id] && meal !== 'snack').slice(0, 120)
+  let guided = 0
+  for (const { id, meal } of all) {
+    const batch = potOf(plan, id, meal === 'breakfast' ? 'breakfast' : 'dinner', 6, sunday), { dish, foods, fresh } = onStove(batch, plan, book, cooking)!
+    const meals = { pot: { dish: id, foods, way: plan.answers.way }, appliances: plan.answers.appliances, others: {}, learned: {} }
+    const one = cookView(meals, { book, names }, { cooking, photos }), whole = cookView({ ...meals, batch: id }, { book, names }, { cooking, photos })
+    if (!whole) continue
+    guided++
+    assert.ok(whole.page.minutes >= one!.page.minutes, `${id} takes at least as long for six`)
+    assert.ok(dish.work >= one!.dish.work, id)
+    for (const food of whole.page.cards.flatMap(({ parts }) => parts.flatMap(({ foods: shown }) => shown))) assert.ok(!fresh.includes(food), `${id}: ${food} is not cooked`)
+  }
+  assert.ok(guided > 100, `${guided} of ${all.length}`)
 })
