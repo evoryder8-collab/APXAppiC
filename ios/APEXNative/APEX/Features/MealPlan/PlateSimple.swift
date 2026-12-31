@@ -113,6 +113,7 @@ struct PlateWorth: View {
 /// "Your simple plate": the three parts, picked once.
 struct PlateSimpleParts: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var textSize
     @State private var language = LanguageState.shared
     @State private var pick: SimplePick
     @State private var parts: PlanDay.SimpleParts?
@@ -164,9 +165,13 @@ struct PlateSimpleParts: View {
                 .accessibilityIdentifier("simple-\(each)")
         }
         // Beside each other where every name has room, else in two columns, and for the largest letters one below the other.
-        ViewThatFits(in: .horizontal) {
-            HStack(alignment: .top, spacing: 8) { tiles }
-            LazyVGrid(columns: [GridItem(.flexible(minimum: 130), spacing: 8, alignment: .top), GridItem(.flexible(minimum: 130), alignment: .top)], spacing: 8) { tiles }
+        if textSize.isAccessibilitySize {
+            VStack(spacing: 8) { tiles }
+        } else {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top, spacing: 8) { tiles }
+                LazyVGrid(columns: [GridItem(.flexible(minimum: 130), spacing: 8, alignment: .top), GridItem(.flexible(minimum: 130), alignment: .top)], spacing: 8) { tiles }
+            }
         }
     }
 
