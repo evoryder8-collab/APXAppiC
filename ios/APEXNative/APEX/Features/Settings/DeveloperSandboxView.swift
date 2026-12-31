@@ -6,14 +6,23 @@ struct DeveloperSandboxView: View {
     let role: DeveloperSandboxRole
     let owner: AppSession
     let returnToAccount: () -> Void
-    @State private var preview: AppSession
+    @State private var preview: AppSession?
 
-    init(role: DeveloperSandboxRole, owner: AppSession, returnToAccount: @escaping () -> Void) {
-        self.role = role
-        self.owner = owner
-        self.returnToAccount = returnToAccount
-        _preview = State(initialValue: AppSession(developerSandboxRole: role))
+    var body: some View {
+        if let preview {
+            DeveloperSandboxPreview(role: role, owner: owner, preview: preview, returnToAccount: returnToAccount)
+        } else {
+            // Not while a page is drawn: that page would watch what the session reads as it starts, and draw and start another one.
+            Color.clear.onAppear { preview = AppSession(developerSandboxRole: role) }
+        }
     }
+}
+
+private struct DeveloperSandboxPreview: View {
+    let role: DeveloperSandboxRole
+    let owner: AppSession
+    let preview: AppSession
+    let returnToAccount: () -> Void
 
     var body: some View {
         Group {
