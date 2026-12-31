@@ -2771,6 +2771,24 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertFalse(confirm.exists)
     }
 
+    /// Beside the finish stands about when the meal started. Turning it says at once what the app learned.
+    func testTheMealPageShowsAboutWhenTheMealStarted() {
+        let app = configuredApp()
+        app.launch()
+        openMeal("breakfast", in: app)
+        XCTAssertTrue(app.staticTexts["You started about"].waitForExistence(timeout: 5))
+        let start = app.datePickers["meal-started-at"], learned = app.staticTexts["meal-start-learned"]
+        XCTAssertTrue(start.exists)
+        XCTAssertFalse(learned.exists)
+        capture("meal-started-about")
+        start.tap()
+        let minutes = app.pickerWheels.element(boundBy: 1)
+        XCTAssertTrue(minutes.waitForExistence(timeout: 4))
+        minutes.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.35)).tap()
+        XCTAssertTrue(learned.waitForExistence(timeout: 4))
+        capture("meal-started-at")
+    }
+
     /// An empty new meal offers what is usually eaten then. One tap fills the page, and only Save logs it.
     func testAnEmptyMealOffersTheUsualOnesAndNothingWithoutHistory() {
         let app = configuredApp()

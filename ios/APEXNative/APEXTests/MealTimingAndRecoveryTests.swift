@@ -266,7 +266,7 @@ final class MealTimingEngineTests: XCTestCase {
             meals: [dinner],
             timeZone: "UTC"
         )
-        XCTAssertEqual(relations.first?.gapMinutes, 90)
+        XCTAssertEqual(relations.first?.gapMinutes, 73, "Finished after 90 minutes, started about 17 minutes before that")
         XCTAssertEqual(relations.first?.timingScore, 100)
         XCTAssertEqual(relations.first?.source, "recorded_finish")
     }
@@ -298,11 +298,11 @@ final class MealTimingEngineTests: XCTestCase {
         XCTAssertEqual(card(meals: [], minutesAfter: 30, live: true), .open(minutesLeft: 90), "Just trained, nothing eaten yet")
         XCTAssertEqual(card(meals: [], minutesAfter: 200, live: true), .open(minutesLeft: 0))
         XCTAssertEqual(
-            card(meals: [dinner], minutesAfter: 95, live: true), .fuelled(gapMinutes: 90, timingScore: 100),
+            card(meals: [dinner], minutesAfter: 95, live: true), .fuelled(gapMinutes: 73, timingScore: 100),
             "Once the meal is in, the card reports it and stops asking for one"
         )
         XCTAssertEqual(
-            card(meals: [dinner], minutesAfter: 24 * 60, live: false), .fuelled(gapMinutes: 90, timingScore: 100),
+            card(meals: [dinner], minutesAfter: 24 * 60, live: false), .fuelled(gapMinutes: 73, timingScore: 100),
             "A past day keeps the result"
         )
         XCTAssertNil(card(meals: [], minutesAfter: 24 * 60, live: false), "A past day has no window left to offer")

@@ -140,7 +140,8 @@ enum ExportReport {
             meals: data.loggedMeals.filter { $0.localDate >= from && $0.localDate <= to },
             entries: data.loggedFoodEntries,
             sessions: sessions,
-            timeZone: TimeZone.current.identifier
+            timeZone: TimeZone.current.identifier,
+            eatingTimes: data.settings?.addons[EatingTime.key]
         )
         lines.append("## Meal timing and pre-workout context")
         lines.append("Timezone: \(TimeZone.current.identifier).")
@@ -189,14 +190,14 @@ enum ExportReport {
         if let score = timing.recoveryTimingScore {
             lines.append(
                 "Average post-workout timing context: \(score) / 100. "
-                    + "Average workout-to-meal-finish gap: "
+                    + "Average gap from the workout to about when the meal started: "
                     + "\(timing.averageRecoveryGapMinutes.map(String.init) ?? "?") minutes."
             )
         }
         for relation in timing.postWorkoutRelations {
             if relation.source == "recorded_finish", let gap = relation.gapMinutes {
                 lines.append(
-                    "- \(relation.date): \(relation.mealName ?? "next meal") finished \(gap) minutes later; "
+                    "- \(relation.date): \(relation.mealName ?? "next meal") started about \(gap) minutes after the workout; "
                         + "timing context \(relation.timingScore.map(String.init) ?? "?") / 100."
                 )
             } else {

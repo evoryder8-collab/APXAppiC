@@ -1860,7 +1860,7 @@
 "%d days / week" = "%d Tage/Woche";
 "%d g to go. %d g tonight is enough." = "Noch %d g offen. %d g heute Abend reichen.";
 "%d min left in the high-value window" = "Noch %d Min im wertvollsten Zeitfenster";
-"%d min · meal finished after training" = "%d Min · Mahlzeit nach dem Training beendet";
+"About %@ from training to your meal" = "Etwa %@ vom Training bis zu deiner Mahlzeit";
 "%d ml" = "%d ml";
 "%d movements" = "%d Bewegungen";
 "%d training days per week" = "%d Trainingstage pro Woche";
@@ -1870,7 +1870,7 @@
 "%d-week plan" = "%d-Wochen-Plan";
 ", RIR  " = ", RIR  ";
 "-   ( ),   to  " = "-   ( ),   bis  ";
-"-  :   finished   minutes later; " = "-  :   beendet,   Minuten später; ";
+"-  :   started about   minutes after the workout; " = "-  :   begonnen etwa   Minuten nach dem Training; ";
 "-  :   kcal, " = "-  :   kcal, ";
 "-  :  /  configured meals, " = "-  :  /  geplanten Mahlzeiten, ";
 "-  : no post-workout meal finish was recorded." = "-  : kein Ende einer Mahlzeit nach dem Training erfasst.";
@@ -1992,7 +1992,7 @@
 "Availability and law" = "Verfügbarkeit und Recht";
 "Average interval from the latest completed meal to training: " = "Durchschnittlicher Abstand von der letzten Mahlzeit bis zum Training: ";
 "Average post-workout timing context:   / 100. " = "Durchschnittlicher Timing-Kontext nach dem Training:   / 100. ";
-"Average workout-to-meal-finish gap: " = "Durchschnittlicher Abstand vom Training bis zum Ende der Mahlzeit: ";
+"Average gap from the workout to about when the meal started: " = "Durchschnittlicher Abstand vom Training bis etwa zum Beginn der Mahlzeit: ";
 "Avocado, raw" = "Avocado, roh";
 "Avoid on high-volume weeks if pace, mood, or recovery deteriorates." = "In umfangreichen Wochen meiden, wenn Tempo, Stimmung oder Erholung nachlassen.";
 "BODY WEIGHT" = "KÖRPERGEWICHT";
@@ -3968,6 +3968,10 @@
 "Meal completion and recorded finish times shape this signal. The score describes logging rhythm, not digestion." = "Erledigte Mahlzeiten und erfasste Endzeiten prägen dieses Signal. Der Score beschreibt deinen Erfassungsrhythmus, nicht die Verdauung.";
 "Meal composer" = "Mahlzeiten-Editor";
 "Meal finished at" = "Mahlzeit beendet um";
+"You started about" = "Angefangen etwa um";
+"You started at" = "Angefangen um";
+"Next time the app counts on about %@ for a meal like this." = "Nächstes Mal rechnet die App bei so einer Mahlzeit mit etwa %@.";
+"This start does not fit the finish time." = "Dieser Beginn passt nicht zur Zeit, zu der du fertig warst.";
 "Meal macro completion" = "Makro-Erfüllung der Mahlzeit";
 "Meal removal is queued and will sync automatically." = "Das Entfernen der Mahlzeit ist vorgemerkt und wird automatisch synchronisiert.";
 "Measured BMR active" = "Gemessener BMR aktiv";

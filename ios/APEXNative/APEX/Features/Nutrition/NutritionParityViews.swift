@@ -1110,7 +1110,9 @@ struct APEXDaylineView: View {
         MealTimingEngine.postWorkoutNutrition(
             sessions: session.data.workoutSessions.filter { $0.date == selectedDateKey },
             meals: session.data.loggedMeals.filter { $0.localDate == selectedDateKey },
-            timeZone: daylineTimeZone.identifier
+            entries: session.data.loggedFoodEntries,
+            timeZone: daylineTimeZone.identifier,
+            eatingTimes: session.data.settings?.addons[EatingTime.key]
         )
         .first { $0.sessionID == workout.id }
     }
@@ -1167,7 +1169,7 @@ struct APEXDaylineView: View {
                 }
             }
             if case .fuelled(let gap, _) = card {
-                Text(language.format("%d min · meal finished after training", gap))
+                Text(language.format("About %@ from training to your meal", language.format("%d min", gap).unbroken))
                     .font(APEXFont.mono(8, weight: .bold))
                     .foregroundStyle(APEXColor.green.opacity(0.72))
             } else {

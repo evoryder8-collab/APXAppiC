@@ -284,6 +284,7 @@ enum MealTimingEngine {
         let mealID: UUID?
         let mealName: String?
         let mealFinishedAt: String?
+        /// To about when the meal started.
         let gapMinutes: Int?
         let timingScore: Int?
         /// "recorded_finish" when a meal followed, "missing" when none did.
@@ -381,11 +382,16 @@ enum MealTimingEngine {
         return variations.isEmpty ? nil : variations.reduce(0, +) / Double(variations.count)
     }
 
+    /// Food counts from about when the meal started, so a slow eater loses nothing. Which meal belongs to the workout is
+    /// still told by its finish, the time the person typed. `eatingTimes` is the settings add-on with the typed starts.
     static func postWorkoutNutrition(
         sessions: [WorkoutSession],
         meals: [LoggedMeal],
-        timeZone: String
+        entries: [LoggedFoodEntry] = [],
+        timeZone: String,
+        eatingTimes: JSONValue? = nil
     ) -> [PostWorkoutTiming] {
+        let times = EatingTime.readEatingTimes(eatingTimes)
         let completed = sessions
             .filter { $0.completed && $0.completedAt != nil }
             .sorted { (instant($0.completedAt) ?? .distantPast) < (instant($1.completedAt) ?? .distantPast) }
@@ -412,7 +418,8 @@ enum MealTimingEngine {
                     gapMinutes: nil, timingScore: nil, source: "missing"
                 )
             }
-            let gapMinutes = max(0, Int((at.timeIntervalSince(finish.date) / 60).rounded()))
+            let gapMinutes = max(0, Int((at.timeIntervalSince(finish.date) / 60).rounded())
+                - EatingTime.mealMinutes(meal, entries: entries, times: times))
             return PostWorkoutTiming(
                 sessionID: session.id, date: finish.day, completedAt: completedAt,
                 mealID: meal.id, mealName: meal.displayName, mealFinishedAt: meal.loggedAt,
@@ -426,7 +433,8 @@ enum MealTimingEngine {
         meals: [LoggedMeal],
         entries: [LoggedFoodEntry],
         sessions: [WorkoutSession],
-        timeZone: String
+        timeZone: String,
+        eatingTimes: JSONValue? = nil
     ) -> Analysis {
         var analysis = Analysis()
 
@@ -484,7 +492,9 @@ enum MealTimingEngine {
             analysis.rhythmScore = Int(max(0, min(100, (100 - Double(typical) * 0.9).rounded())))
         }
 
-        let post = postWorkoutNutrition(sessions: sessions, meals: meals, timeZone: timeZone)
+        let post = postWorkoutNutrition(
+            sessions: sessions, meals: meals, entries: entries, timeZone: timeZone, eatingTimes: eatingTimes
+        )
         analysis.postWorkoutRelations = post
         analysis.completedWorkouts = post.count
         let recordedRecovery = post.filter { $0.source == "recorded_finish" }

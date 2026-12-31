@@ -1860,7 +1860,7 @@
 "%d days / week" = "%d 日 / 週";
 "%d g to go. %d g tonight is enough." = "あと%d gです。今夜は%d g取れば十分です。";
 "%d min left in the high-value window" = "効果の高い時間帯の残り %d 分";
-"%d min · meal finished after training" = "%d 分・トレーニング後に食事終了";
+"About %@ from training to your meal" = "トレーニングから食べ始めるまで約%@";
 "%d ml" = "%d ml";
 "%d movements" = "%d 種目";
 "%d training days per week" = "週 %d 日のトレーニング";
@@ -1870,7 +1870,7 @@
 "%d-week plan" = "%d 週間プラン";
 ", RIR  " = ", RIR  ";
 "-   ( ),   to  " = "-   ( ),   →  ";
-"-  :   finished   minutes later; " = "-  :   は   分後に終了; ";
+"-  :   started about   minutes after the workout; " = "-  :   はワークアウトの約   分後に開始; ";
 "-  :   kcal, " = "-  :   kcal, ";
 "-  :  /  configured meals, " = "-  :  /  設定済みの食事, ";
 "-  : no post-workout meal finish was recorded." = "-  : ワークアウト後の食事終了は記録されていません。";
@@ -1992,7 +1992,7 @@
 "Availability and law" = "提供状況と準拠法";
 "Average interval from the latest completed meal to training: " = "直近に食べ終えた食事からトレーニングまでの平均間隔: ";
 "Average post-workout timing context:   / 100. " = "ワークアウト後の食事タイミングの平均:   / 100。 ";
-"Average workout-to-meal-finish gap: " = "ワークアウト終了から食事終了までの平均間隔: ";
+"Average gap from the workout to about when the meal started: " = "ワークアウト終了から食事開始（目安）までの平均間隔: ";
 "Avocado, raw" = "アボカド、生";
 "Avoid on high-volume weeks if pace, mood, or recovery deteriorates." = "ペース、気分、回復が悪化したら、走行量の多い週は避けてください。";
 "BODY WEIGHT" = "体重";
@@ -3968,6 +3968,10 @@
 "Meal completion and recorded finish times shape this signal. The score describes logging rhythm, not digestion." = "食事の完了と記録された終了時刻がこのシグナルを形づくります。スコアは消化ではなく、記録のリズムを表します。";
 "Meal composer" = "食事作成";
 "Meal finished at" = "食事の終了時刻";
+"You started about" = "食べ始めはおよそ";
+"You started at" = "食べ始め";
+"Next time the app counts on about %@ for a meal like this." = "次からこのような食事は約%@と見込みます。";
+"This start does not fit the finish time." = "この開始時刻は終了時刻と合いません。";
 "Meal macro completion" = "食事のマクロ達成度";
 "Meal removal is queued and will sync automatically." = "食事の削除は保留中で、自動的に同期されます。";
 "Measured BMR active" = "測定したBMRを使用中";

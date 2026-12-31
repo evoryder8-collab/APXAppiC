@@ -1860,7 +1860,7 @@
 "%d days / week" = "%d días / semana";
 "%d g to go. %d g tonight is enough." = "Te faltan %d g. Con %d g esta noche basta.";
 "%d min left in the high-value window" = "Quedan %d min de la ventana más útil";
-"%d min · meal finished after training" = "%d min · comida terminada después del entrenamiento";
+"About %@ from training to your meal" = "Unos %@ desde el entrenamiento hasta tu comida";
 "%d ml" = "%d ml";
 "%d movements" = "%d movimientos";
 "%d training days per week" = "%d días de entrenamiento por semana";
@@ -1870,7 +1870,7 @@
 "%d-week plan" = "Plan de %d semanas";
 ", RIR  " = ", RIR  ";
 "-   ( ),   to  " = "-   ( ),   a  ";
-"-  :   finished   minutes later; " = "-  :   terminó   minutos después; ";
+"-  :   started about   minutes after the workout; " = "-  :   empezó unos   minutos después del entrenamiento; ";
 "-  :   kcal, " = "-  :   kcal, ";
 "-  :  /  configured meals, " = "-  :  /  comidas configuradas, ";
 "-  : no post-workout meal finish was recorded." = "-  : no se registró ninguna comida terminada tras el entrenamiento.";
@@ -1992,7 +1992,7 @@
 "Availability and law" = "Disponibilidad y derecho";
 "Average interval from the latest completed meal to training: " = "Intervalo medio entre la última comida terminada y el entrenamiento: ";
 "Average post-workout timing context:   / 100. " = "Contexto horario medio tras el entrenamiento:   / 100. ";
-"Average workout-to-meal-finish gap: " = "Tiempo medio entre el entrenamiento y el final de la comida: ";
+"Average gap from the workout to about when the meal started: " = "Tiempo medio entre el entrenamiento y el comienzo aproximado de la comida: ";
 "Avocado, raw" = "Aguacate, crudo";
 "Avoid on high-volume weeks if pace, mood, or recovery deteriorates." = "Evítalo en semanas de mucho volumen si empeoran el ritmo, el ánimo o la recuperación.";
 "BODY WEIGHT" = "PESO CORPORAL";
@@ -3968,6 +3968,10 @@
 "Meal completion and recorded finish times shape this signal. The score describes logging rhythm, not digestion." = "El cumplimiento de las comidas y las horas de finalización registradas forman esta señal. La puntuación describe el ritmo de registro, no la digestión.";
 "Meal composer" = "Creador de comidas";
 "Meal finished at" = "Comida terminada a las";
+"You started about" = "Empezaste hacia las";
+"You started at" = "Empezaste a las";
+"Next time the app counts on about %@ for a meal like this." = "La próxima vez la app contará con unos %@ para una comida como esta.";
+"This start does not fit the finish time." = "Este comienzo no encaja con la hora en que terminaste.";
 "Meal macro completion" = "Cumplimiento de macros de la comida";
 "Meal removal is queued and will sync automatically." = "La eliminación de la comida está en cola y se sincronizará automáticamente.";
 "Measured BMR active" = "BMR medido activo";
