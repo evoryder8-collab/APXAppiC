@@ -256,7 +256,28 @@
 ["1 tsp pepper", "pepper_black"],
 ["1 pinch of mustard powder", ""],
 ["200 g cooked rice with furikake", ""],
-["500 g chicken breast (in satay marinade)", ""]
+["500 g chicken breast (in satay marinade)", ""],
+["For the sauce: 2 tbsp peanut butter, 1 tbsp soy sauce, 1 tsp honey", "peanut_butter+soy_sauce+honey"],
+["Sauce - 2 tbsp peanut butter, 2 tbsp soy sauce", "peanut_butter+soy_sauce"],
+["For the topping, crushed pistachios", "pistachio"],
+["To serve: sesame seeds and chopped peanuts", "sesame+peanut"],
+["For the crumble: 100 g flour, 50 g butter", "flour+butter"],
+["Ingredients: 200 g rice, 50 g peanuts, 1 tbsp soy sauce", "rice_dry+peanut+soy_sauce"],
+["A generous handful of roasted salted peanuts, roughly chopped, to serve", "peanut peanut_roast"],
+["Oats with milk, banana and honey", "oats+milk+banana+honey"],
+["200 g rice plus 50 g peanuts", "rice_dry+peanut"],
+["Coriander leaves, lime wedges and roasted peanuts, to serve", "coriander+peanut_roast"],
+["Peanut sauce:", ""],
+["Vegetable oil or peanut oil", ""],
+["200 g tofu or prawns", ""],
+["2 tbsp tahini or cashew butter", ""],
+["2 corn or flour tortillas", ""],
+["1 tbsp olive or rapeseed oil", ""],
+["2 or 3 onions", "onion"],
+["Salt or more to taste", "salt"],
+["2 sprigs dried or fresh thyme", "thyme"],
+["240 g chickpeas, drained", "chickpeas_tin"],
+["1 pack butter (200 g)", "butter"]
 ],
 "de": [
 ["250 g Reis", "rice_dry"],
@@ -343,7 +364,17 @@
 ["Für 4 Personen", "-"],
 ["1 TL Paprika", "paprika"],
 ["200 g Paprika", "pepper"],
-["200 ml water", "-"]
+["200 ml water", "-"],
+["Für die Soße: 2 Esslöffel Erdnussmus, 1 Esslöffel Sojasauce", "peanut_butter+soy_sauce"],
+["Für das Topping: geröstete Erdnüsse", "peanut_roast peanut"],
+["Reis mit Erdnüssen, Gurke und Koriander", "rice_dry rice_cooked+peanut+cucumber+coriander"],
+["200 g Reis plus 50 g Erdnüsse", "rice_dry+peanut"],
+["Zum Garnieren Sesam und Cashews", ""],
+["100 g Butter oder Margarine", ""],
+["200 g Tofu oder Garnelen", ""],
+["2 oder 3 Zwiebeln", "onion"],
+["1.000 g Kartoffeln", "potato_raw"],
+["240 g Kichererbsen, abgetropft", "chickpeas_tin"]
 ],
 "ro": [
 ["2 ouă", "egg"],
@@ -423,7 +454,17 @@
 ["4 porții", "-"],
 ["2 felii de pâine", "bread"],
 ["ulei pentru prăjit", "oil sunflower_oil"],
-["200 ml water", "-"]
+["200 ml water", "-"],
+["Pentru sos: 2 linguri unt de arahide, 1 lingură sos de soia, 1 lingură miere", "peanut_butter+soy_sauce+honey"],
+["Pentru servit: smântână și ardei iute", "sourcream+chile"],
+["Pentru decor: nuci tocate", "walnut"],
+["O mână de alune de pădure coapte și tocate grosier pentru presărat deasupra", "hazelnut"],
+["Ulei vegetal sau ulei de arahide", ""],
+["200 g tofu sau creveți", ""],
+["2 sau 3 cepe", "onion"],
+["1.000 g cartofi", "potato_raw"],
+["1 pachet unt (200 g)", "butter"],
+["Pentru servit fructe de mare", ""]
 ],
 "th": [
 ["ข้าวสาร 200 กรัม", "rice_dry"],
@@ -491,7 +532,11 @@
 ["เกลือและพริกไทย", "salt+pepper_black"],
 ["เกลือ พริกไทย", "salt+pepper_black"],
 ["น้ำ 200 มล.", "-"],
-["สำหรับ 4 คน", "-"]
+["สำหรับ 4 คน", "-"],
+["สำหรับน้ำจิ้ม: ถั่วลิสงบด 2 ช้อนโต๊ะ น้ำปลา 1 ช้อนโต๊ะ", "peanut peanut_roast+fish_sauce"],
+["โรยหน้าด้วยถั่วลิสงคั่วบดและผักชีซอย", "peanut_roast+coriander"],
+["กุ้ง 200 กรัม หรือ เต้าหู้", ""],
+["แป้งสาลี 1,000 กรัม", "flour"]
 ],
 "it": [
 ["200 g di pasta", "pasta_dry"],
@@ -530,7 +575,14 @@
 ["6 cucchiai di salsa satay", ""],
 ["1 limone", ""],
 ["150 g di ceci in scatola", "chickpeas_tin"],
-["Per la salsa", "-"]
+["Per la salsa", "-"],
+["Per la salsa: 2 cucchiai di burro di arachidi, 1 cucchiaio di salsa di soia", "peanut_butter+soy_sauce"],
+["Per guarnire: arachidi tritate", "peanut"],
+["200 g di riso più 50 g di arachidi", "rice_dry+peanut"],
+["200 g di tofu o gamberi", ""],
+["100 g di pane di noce", ""],
+["2 o 3 cipolle", "onion"],
+["1.000 g di patate", "potato_raw"]
 ],
 "es": [
 ["200 g de arroz", "rice_dry"],
@@ -570,7 +622,15 @@
 ["El zumo de 1 limón", "lemon_juice"],
 ["150 g de queso", ""],
 ["Para la salsa", "-"],
-["Para 4 personas", "-"]
+["Para 4 personas", "-"],
+["Para la salsa: 2 cucharadas de mantequilla de cacahuete, 1 cucharada de salsa de soja", "peanut_butter+soy_sauce"],
+["Para decorar: cacahuetes picados", "peanut"],
+["200 g de arroz más 50 g de cacahuetes", "rice_dry+peanut"],
+["200 g de tofu o gambas", ""],
+["100 g de avena con nuez", ""],
+["1 cucharada de aceite de nuez", ""],
+["2 o 3 cebollas", "onion"],
+["1.000 g de patatas", "potato_raw"]
 ],
 "pt": [
 ["200 g de arroz", "rice_dry"],
@@ -607,7 +667,14 @@
 ["Sumo de 1 limão", "lemon_juice"],
 ["150 g de queijo", ""],
 ["Para o molho", "-"],
-["Para 4 pessoas", "-"]
+["Para 4 pessoas", "-"],
+["Para o molho: 2 colheres de sopa de manteiga de amendoim, 1 colher de sopa de molho de soja", "peanut_butter+soy_sauce"],
+["Para decorar: amendoins picados", "peanut"],
+["200 g de arroz mais 50 g de amendoim", "rice_dry+peanut"],
+["200 g de tofu ou camarão", ""],
+["100 g de aveia com noz", ""],
+["2 ou 3 cebolas", "onion"],
+["1.000 g de batatas", "potato_raw"]
 ],
 "ja": [
 ["米 200g", "rice_dry"],
@@ -641,6 +708,26 @@
 ["じゃがいも 3個", "potato_raw"],
 ["水 200ml", "-"],
 ["サテソース 大さじ6", ""],
-["レモン 1個", ""]
+["レモン 1個", ""],
+["トッピング：ピーナッツ", "peanut"],
+["豆腐またはえび 200g", ""],
+["小麦粉 1,000g", "flour"],
+["ごま油またはピーナッツオイル", ""]
+],
+"pages": [
+["en", "Noodle bowl\n400 g chicken breast\n200 g rice noodles\n1 onion\nFor the peanut sauce: 2 tbsp peanut butter, 1 tbsp soy sauce, 1 tsp honey\nA generous handful of roasted salted peanuts, roughly chopped, to serve\n\nMethod\nFry the chicken and the onion, stir the sauce together and mix it with the noodles.", "chicken_breast_raw rice_noodles_dry onion peanut_butter soy_sauce honey", "peanut"],
+["en", "Peanut chicken noodles\nServes 2 | Prep: 10 min | Cook: 15 min\n\nIngredients\n400 g chicken breast, sliced\n200 g rice noodles\n1 red pepper, cut into strips\n2 spring onions, finely sliced\n1 tbsp sunflower oil\nFor the sauce: 2 tbsp peanut butter, 1 tbsp soy sauce, 1 tsp honey\nTo serve: sesame seeds\n\nMethod\n1. Cook the noodles as the packet says, then rinse them under cold water.\n2. Heat the oil in a wide pan and fry the chicken for 6 minutes until golden.\n3. Add the pepper and cook for 3 minutes. Season with salt and pepper.\n4. Stir the peanut butter, soy sauce and honey into 3 tbsp hot water.\n5. Toss everything together and scatter the onions and sesame seeds over it.\n\nNutrition per serving: 640 kcal, 45 g protein, 70 g carbs, 18 g fat", "chicken_breast_raw rice_noodles_dry pepper spring_onion sunflower_oil peanut_butter soy_sauce honey sesame", ""],
+["en", "Lemon traybake\n\nFor the cake:\n200 g butter, softened\n200 g caster sugar\n4 eggs\n200 g self raising flour\n1 tsp baking powder\n\nMethod:\nHeat the oven to 180 C and line a tin.\nCream the butter and sugar until pale. Beat in the eggs, one at a time, then fold in the flour.\nBake for 35 minutes and leave it to cool.\n\nFor the icing:\n150 g cream cheese\n50 g icing sugar\n2 tbsp lemon juice\n\nStir everything together, spread it over the cake and scatter with chopped pistachios.", "butter sugar egg flour sugar lemon_juice", "1 tsp baking powder, cream_cheese_light, pistachio"],
+["en", "Tomato soup with toast\n\n1 tbsp olive oil\n1 onion, chopped\n2 cloves garlic, crushed\n2 x 400 g tins chopped tomatoes\n500 ml vegetable stock\nSalt and pepper to taste\n\nDirections\nHeat the oil and soften the onion and garlic for 8 minutes.\nPour in the tomatoes and the stock, bring to the boil and simmer for 20 minutes.\nBlend until smooth, stir in the cream and serve with buttered bread.", "olive_oil onion garlic pelati broth salt pepper_black", "cream, bread"],
+["de", "Asiatischer Nudelsalat\nZutaten für 2 Personen:\n200 g Spaghetti\n1 Karotte\n1/2 Salatgurke\n2 Frühlingszwiebeln\nFür das Dressing: 3 Esslöffel Sojasauce, 1 Esslöffel Sesamöl, 1 Teelöffel Honig\nFür das Topping: geröstete Erdnüsse\n\nZubereitung\n1. Die Nudeln nach Packungsangabe kochen, abgießen und kalt abspülen.\n2. Karotte und Gurke in feine Streifen schneiden, die Frühlingszwiebeln in Ringe.\n3. Sojasauce, Sesamöl und Honig verrühren und mit Salz und Pfeffer abschmecken.\n4. Alles mischen und mit den Erdnüssen bestreuen.\nGuten Appetit!", "pasta_dry carrot cucumber spring_onion soy_sauce sesame_oil honey peanut_roast", ""],
+["de", "Hähnchen mit Reis aus dem Ofen\n\n400 g Hähnchenbrustfilet\n1.000 g Kartoffeln\n200 g Reis\n1 Zwiebel\n2 EL Olivenöl\n100 g Butter oder Margarine\n\nZubereitung:\nDen Ofen auf 200 Grad vorheizen.\nDas Hähnchen salzen und in Öl von beiden Seiten anbraten.\nDie Zwiebel würfeln, mit dem Reis und den Kartoffeln in die Form geben und 30 Minuten backen.\nZum Schluss mit gehackten Walnüssen und etwas Parmesan bestreuen.", "chicken_breast_raw potato_raw rice_dry onion olive_oil", "butter, walnut, parmesan"],
+["ro", "Paste cu pui și ciuperci\nPorții: 2\n\nIngrediente:\n200 g paste\n300 g piept de pui\n200 g ciuperci\n1 ceapă\n2 căței de usturoi\n200 ml smântână pentru gătit\n1 lingură ulei de măsline\nSare și piper după gust\nPentru servit: parmezan ras\n\nMod de preparare:\n1. Fierbeți pastele în apă cu sare.\n2. Încălziți uleiul într-o tigaie mare și căliți ceapa și usturoiul.\n3. Adăugați puiul tăiat cubulețe și ciupercile și gătiți 10 minute.\n4. Turnați smântâna, amestecați cu pastele și serviți cu parmezan.", "pasta_dry chicken_breast_raw mushroom onion garlic cream olive_oil salt pepper_black parmesan", ""],
+["ro", "Clătite cu banane\n\n250 g făină\n2 ouă\n500 ml lapte\n2 banane\n1 lingură zahăr\n50 g unt sau ulei\n\nPreparare\nAmestecați făina cu ouăle și laptele până obțineți un aluat fin.\nTopiți untul într-o tigaie și coaceți clătitele pe ambele părți.\nServiți cu banane, miere și nuci tocate.", "flour egg milk banana sugar", "butter, honey, walnut"],
+["th", "ผัดไทยกุ้งสด\nสำหรับ 2 คน\n\nส่วนผสม\nเส้นจันท์ 200 กรัม\nกุ้ง 200 กรัม\nไข่ 2 ฟอง\nถั่วงอก 100 กรัม\nน้ำปลา 2 ช้อนโต๊ะ\nน้ำตาล 1 ช้อนโต๊ะ\nสำหรับโรยหน้า: ถั่วลิสงคั่ว\n\nวิธีทำ\n1. แช่เส้นในน้ำนาน 30 นาที\n2. ตั้งกระทะใส่น้ำมัน ผัดกุ้งให้สุก\n3. ใส่ไข่ ตามด้วยเส้น น้ำปลา และน้ำตาล\n4. ใส่ถั่วงอก ผัดนาน 1 นาที แล้วโรยถั่วลิสง", "shrimp_raw egg sprouts_raw fish_sauce sugar peanut_roast", "เส้นจันท์ 200 กรัม, oil"],
+["th", "ข้าวผัดไข่\nข้าวสวย 300 กรัม\nไข่ไก่ 2 ฟอง\nแครอท 1 ถุง\nน้ำมันพืช 1 ช้อนโต๊ะ\nซีอิ๊วขาว 1 ช้อนโต๊ะ\n\nวิธีทำ\nตั้งกระทะให้ร้อน ใส่น้ำมัน ตอกไข่ลงไป คนให้เข้ากัน\nใส่ข้าวและแครอท ปรุงรสด้วยซีอิ๊ว ผัดให้เข้ากัน\nก่อนเสิร์ฟ ใส่เนย และโรยด้วยเม็ดมะม่วงหิมพานต์", "rice_cooked egg carrot oil soy_sauce", "butter, cashew"],
+["it", "Pasta al forno con zucchine\n\n320 g di pasta\n300 g di zucchine\n200 g di ricotta\n1 spicchio d'aglio\n2 cucchiai di olio d'oliva\nSale e pepe q.b.\nPer guarnire: granella di pistacchi\n\nPreparazione\nCuocete la pasta in acqua salata e scolatela al dente.\nTagliate le zucchine a rondelle e fatele saltare con l'aglio e l'olio, poi aggiungete la ricotta.\nMettete tutto in una teglia, cospargete di parmigiano e infornate per 20 minuti.", "pasta_dry courgette_raw ricotta garlic olive_oil salt pepper_black", "pistachio, parmesan"],
+["es", "Pollo con arroz\nPara 2 personas\n\n300 g de arroz\n400 g de pechuga de pollo\n2 zanahorias\n1 cebolla\n2 cucharadas de aceite de oliva\nUna nuez de mantequilla\nPara decorar: cacahuetes picados\n\nPreparación\nCalienta el aceite en una sartén grande y dora el pollo.\nAñade la cebolla y las zanahorias en rodajas y cocina 5 minutos.\nAgrega el arroz y 600 ml de agua, tapa y cocina 18 minutos.\nTermina con la mantequilla y un poco de queso rallado.", "rice_dry chicken_breast_raw carrot onion olive_oil butter peanut", ""],
+["pt", "Arroz de camarão\n\n200 g de arroz\n300 g de camarão\n1 cebola\n2 dentes de alho\n2 colheres de sopa de azeite\n1.000 ml de caldo de legumes\nSal e pimenta q.b.\nPara servir: amêndoas laminadas\n\nPreparação\nAqueça o azeite e refogue a cebola e o alho.\nJunte o arroz e o caldo e deixe cozinhar 15 minutos.\nAcrescente os camarões, tempere com sal e pimenta e sirva com pão.", "rice_dry shrimp_raw onion garlic olive_oil broth salt pepper_black", "almond, bread"],
+["ja", "鶏むね肉とピーナッツの炒め物（2人分）\n鶏むね肉 300g\nピーマン 2個\n長ねぎ 1本\nしょうゆ 大さじ1と1/2\n砂糖 小さじ1/2\nサラダ油 大さじ1\n塩 少々\nトッピング：ピーナッツ\n\n作り方\n1. 鶏肉は一口大に切り、塩をふる。\n2. フライパンに油を熱し、鶏肉を炒める。色が変わったらピーマンと長ねぎを加える。\n3. しょうゆと砂糖で味をつけ、仕上げにバターを加えて混ぜる。", "chicken_breast_raw pepper spring_onion soy_sauce sugar oil salt peanut", "butter"]
 ]
 }

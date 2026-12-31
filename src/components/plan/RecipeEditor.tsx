@@ -12,6 +12,10 @@ import { PLATE_WORDS } from './words'
 type Row = { id: string; food: string; grams: number; /** The pasted line, when the app guessed the amount or is not sure of the food. */ guess?: string; unsure?: string }
 export type Draft = Omit<OwnRecipe, 'foods'> & { rows: Row[]; /** Lines of a pasted recipe the app found no food for. */ unknown: string[]; /** Foods a search or a scan brought in. */ added: FoodRecord[] }
 export const emptyDraft = (): Draft => ({ id: crypto.randomUUID(), name: '', serves: 2, meal: 'dinner', rows: [], unknown: [], added: [] })
+export function savedDraft(own: OwnRecipe, finder: ReturnType<typeof foodFinder>): Draft {
+  const { rows, unknown } = finder.reopen(own)
+  return { ...own, rows: rows.map((row) => ({ id: crypto.randomUUID(), ...row })), unknown, added: [] }
+}
 
 const MOST_GRAMS = 20_000
 /** The server takes a plan of 256 KB, and someone may paste a whole page. The recipe counts as unknown while one line stands. */
@@ -23,8 +27,8 @@ export function RecipeEditor({ desk, draft, isNew, onChange, onSaved, onClose }:
 }) {
   const { kit, known, language, food } = desk, all = FLOW_WORDS[language], words = all.recipe, plate = PLATE_WORDS[language], { name, serves, meal, rows, unknown, added } = draft
   const [pasting, setPasting] = useState(false), [pasted, setPasted] = useState(''), [failed, setFailed] = useState(''), [busy, setBusy] = useState(false)
-  /** The line someone looks for a food for. */
-  const [looking, setLooking] = useState('')
+  /** The line someone looks for a food for, and the row whose food it is not. */
+  const [looking, setLooking] = useState<{ line: string; id?: string }>({ line: '' })
   const { diet, leaveOut } = desk.running!.answers, eatsAll = diet === 'everything' && !leaveOut.length
   const finder = useMemo(() => foodFinder(kit!.book, kit!.names, language), [kit, language]), list = useRef<HTMLUListElement>(null)
   const nameOf = (key: string) => {
@@ -32,25 +36,29 @@ export function RecipeEditor({ desk, draft, isNew, onChange, onSaved, onClose }:
     return kit!.names.foods[key] ?? (row ? displayFoodName(row, language) : key)
   }
   const setRow = (id: string, change: Partial<Row>) => onChange((now) => ({ rows: now.rows.map((row) => row.id === id ? { ...row, ...change } : row) }))
-  /** A food found for a line takes its place, with its amount. */
-  const add = (key: string, line: string) => {
-    const { grams, isGuess } = finder.weigh(key, line ? finder.amountIn(line) : {}, serves)
-    onChange((now) => ({ rows: [...now.rows, { id: crypto.randomUUID(), food: key, grams, ...(line && isGuess && { guess: line }) }], unknown: now.unknown.filter((each) => each !== line) }))
+  /** A food found for a line takes its place, with its amount or the one a person typed. */
+  const add = (key: string, { line, id }: typeof looking) => {
+    const amount = line ? finder.amountIn(line) : {}, { grams, isGuess } = finder.weigh(key, amount, serves), row = { food: key, grams, ...(line && isGuess && { guess: line }) }
+    const instead = (old: Row): Row => old.grams === finder.weigh(old.food, amount, serves).grams ? { id: old.id, ...row } : { id: old.id, food: key, grams: old.grams }
+    onChange((now) => ({
+      rows: now.rows.some((each) => each.id === id) ? now.rows.map((each) => each.id === id ? instead(each) : each) : [...now.rows, { id: crypto.randomUUID(), ...row }],
+      unknown: now.unknown.filter((each) => each !== line),
+    }))
   }
 
   /** Another device reads this recipe too, so a food from outside gets its row on the server first. */
   const take = async (other: string | FoodRecord) => {
-    const line = looking
+    const wanted = looking
     setFailed('')
-    setLooking('')
-    if (typeof other === 'string') return add(other, line)
+    setLooking({ line: '' })
+    if (typeof other === 'string') return add(other, wanted)
     // Nobody could keep the salt of its day.
     if (other.salt_100 == null) return setFailed(words.noLabel)
     try {
       const row = await desk.rowOf(other)
       await food.keepFood(row)
       onChange((now) => ({ added: [...now.added, row] }))
-      add(row.id.toLowerCase(), line)
+      add(row.id.toLowerCase(), wanted)
     } catch { setFailed(words.notAdded) }
   }
   const read = () => {
@@ -58,7 +66,7 @@ export function RecipeEditor({ desk, draft, isNew, onChange, onSaved, onClose }:
     onChange((now) => ({
       name: now.name || (found.title ?? '').slice(0, 80),
       unknown: [...new Set([...now.unknown, ...found.lines.flatMap(({ food: key, text }) => key ? [] : [text.slice(0, LONGEST_LINE)])])].slice(0, MOST_LINES),
-      rows: [...now.rows, ...found.lines.flatMap(({ food: key, grams, isUnsure, isGuess, text }) => key ? [{ id: crypto.randomUUID(), food: key, grams, ...(isUnsure ? { unsure: text } : isGuess && { guess: text }) }] : [])],
+      rows: [...now.rows, ...found.lines.flatMap(({ food: key, grams, isUnsure, isGuess, text }) => key ? [{ id: crypto.randomUUID(), food: key, grams, ...(isUnsure && { unsure: text }), ...(isGuess && { guess: text }) }] : [])],
     }))
     setPasted('')
     setPasting(false)
@@ -94,7 +102,7 @@ export function RecipeEditor({ desk, draft, isNew, onChange, onSaved, onClose }:
       </div>
       <h3>{words.foods}</h3>
       <p className="hint">{words.foodsHint}</p>
-      <FoodSearch kit={kit!} words={plate} find={desk.find} label={words.find} asking={looking && finder.amountIn(looking).rest.trim()} onEmpty={() => setLooking('')} onTake={(other) => void take(other)}>
+      <FoodSearch kit={kit!} words={plate} find={desk.find} label={words.find} asking={looking.line && finder.wordOf(looking.line)} onEmpty={() => setLooking({ line: '' })} onTake={(other) => void take(other)}>
         <button type="button" className="quiet-link" aria-haspopup="dialog" onClick={() => setPasting(true)}>{words.paste}</button>
       </FoodSearch>
       {failed && <p className="failed" role="alert">{failed}</p>}
@@ -106,14 +114,19 @@ export function RecipeEditor({ desk, draft, isNew, onChange, onSaved, onClose }:
               onChange={(event) => setRow(id, { grams: Math.min(MOST_GRAMS, Math.max(0, Math.round(event.target.valueAsNumber || 0))), guess: undefined })} /> {plate.gram}</label>
             <button type="button" aria-label={words.takeOut(nameOf(key))} onClick={() => { onChange((now) => ({ rows: now.rows.filter((row) => row.id !== id) })); list.current?.focus() }}>×</button>
             {(unsure || guess) && <span>{unsure ? words.unsure(unsure) : words.guess(guess!)}</span>}
-            {unsure && <span className="line-links"><button type="button" className="quiet-link" aria-label={`${words.right}: ${nameOf(key)}`} onClick={() => { setRow(id, { unsure: undefined }); list.current?.focus() }}>{words.right}</button></span>}
+            {unsure && (
+              <span className="line-links">
+                <button type="button" className="quiet-link" aria-label={`${words.right}: ${nameOf(key)}`} onClick={() => { setRow(id, { unsure: undefined }); if (id === looking.id) setLooking({ line: '' }); list.current?.focus() }}>{words.right}</button>
+                <button type="button" className="quiet-link" aria-label={`${words.findIt}: ${unsure}`} onClick={() => setLooking({ line: unsure, id })}>{words.findIt}</button>
+              </span>
+            )}
           </li>
         ))}
         {unknown.map((line) => (
           <li key={line} className="unknown">{!eatsAll ? words.nobodyKnows(line) : wasSaved(line) ? words.unsure(line) : words.unknown(line)}
             <span className="line-links">
-              <button type="button" className="quiet-link" aria-label={`${words.findIt}: ${line}`} onClick={() => setLooking(line)}>{words.findIt}</button>
-              <button type="button" className="quiet-link" aria-label={`${words.skip}: ${line}`} onClick={() => { onChange((now) => ({ unknown: now.unknown.filter((each) => each !== line) })); if (line === looking) setLooking(''); list.current?.focus() }}>{words.skip}</button>
+              <button type="button" className="quiet-link" aria-label={`${words.findIt}: ${line}`} onClick={() => setLooking({ line })}>{words.findIt}</button>
+              <button type="button" className="quiet-link" aria-label={`${words.skip}: ${line}`} onClick={() => { onChange((now) => ({ unknown: now.unknown.filter((each) => each !== line) })); if (line === looking.line) setLooking({ line: '' }); list.current?.focus() }}>{words.skip}</button>
             </span></li>
         ))}
       </ul>

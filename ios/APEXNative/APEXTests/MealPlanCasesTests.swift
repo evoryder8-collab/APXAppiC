@@ -272,6 +272,11 @@ final class MealPlanCasesTests: XCTestCase {
             return try .object(["title": json(reading.title), "lines": .array(reading.lines.map {
                 try .object(["text": json($0.text), "food": json($0.food), "isUnsure": json($0.isUnsure), "grams": json($0.grams), "isGuess": json($0.isGuess)])
             })])
+        case "reopenRecipe":
+            let finder = try finder(given.read("language"), book), unknown: [String] = try given.read("unknown")
+            let recipe = MealPlan.Recipe(id: "a", name: "A", serves: try given.read("serves"), meal: "dinner", foods: try given.read("foods"), unknown: unknown), open = finder.reopen(recipe)
+            return try .object(["rows": .array(open.rows.map { try .object(["food": json($0.food), "grams": json($0.grams), "unsure": json($0.unsure)]) }),
+                                "unknown": json(open.unknown), "search": json(unknown.map(finder.word))])
         case "readLines":
             let language: String = try given.read("language"), finder = try finder(language, book)
             let lines = try XCTUnwrap(JSONDecoder().decode([String: [[String]]].self, from: data("recipe-lines"))[language])

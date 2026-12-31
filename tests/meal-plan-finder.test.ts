@@ -66,7 +66,7 @@ test('a line that names no food for sure is shown as it was pasted', () => {
 })
 
 /** Lines of real recipes, with the foods each one may become. A wrong food without a sign is what an allergy does not forgive, and so
- * is a line that goes missing. The iPhone reads the same list in its nine languages. */
+ * is a line that goes missing. Where no food stands behind a line, a person has to look. The iPhone reads the same list in nine languages. */
 test('no line of a real recipe becomes the wrong food without a sign', () => {
   for (const language of ['en', 'ro', 'th'] as const) {
     const lines = read('recipe-lines')[language] as [line: string, wanted: string][], wrong: string[] = []
@@ -80,8 +80,37 @@ test('no line of a real recipe becomes the wrong food without a sign', () => {
       else if (!isShown) wrong.push(`${line} becomes ${found.map(({ food }) => food)}`)
     }
     assert.deepEqual(wrong, [], language)
-    assert.ok(right > .75 * lines.length, `${language}: ${right} of ${lines.length}`)
+    const known = lines.filter(([, allowed]) => allowed).length
+    assert.ok(right > .9 * known, `${language}: ${right} of ${known}`)
   }
+})
+
+/** Whole pages, with the foods that are sure and what a person has to look at: a food that only a step names is asked about, one of
+ * the list is not. The spoons of the other six languages are known on the iPhone only. */
+test('nothing a pasted page names goes missing, and a normal page asks next to nothing', () => {
+  for (const [language, page, sure, asked] of read('recipe-lines').pages as [IntroLanguage, string, string, string][]) {
+    const { lines } = finder(language).read(page, 2), keys = (isSure: boolean) => lines.flatMap(({ food, isUnsure, text }) => ((!!food && !isUnsure) === isSure ? [food ?? text] : [])).sort()
+    const wanted = [sure.split(' '), asked ? asked.split(', ') : []].map((each) => each.sort()), name = `${language}: ${page.split('\n')[0]}`
+    if (['en', 'ro', 'th'].includes(language)) assert.deepEqual([keys(true), keys(false)], wanted, name)
+    else assert.deepEqual([...keys(true), ...keys(false)].sort(), wanted.flat().sort(), name)
+  }
+})
+
+test('a thousand grams, a pack, a handful and drained beans weigh what they weigh', () => {
+  const grams = (language: IntroLanguage, line: string) => finder(language).read(line, 2).lines.map(({ food, grams: each, isGuess }) => [food, each, isGuess])
+  for (const [language, line, food, amount, isGuess] of [
+    ['en', '1,000 g potatoes', 'potato_raw', 1000, false], ['en', '1.000 g potatoes', 'potato_raw', 1000, false], ['en', '1 000 g potatoes', 'potato_raw', 1000, false], ['en', '1,5 kg potatoes', 'potato_raw', 1500, false],
+    ['ro', '1.000 g cartofi', 'potato_raw', 1000, false], ['th', 'แป้งสาลี 1,000 กรัม', 'flour', 1000, false], ['en', '2 x 200 g salmon fillets', 'salmon_raw', 400, false],
+    ['en', '1 pack bacon', 'bacon', 150, true], ['en', '1 loaf of bread', 'bread', 100, true], ['en', '1 jar olives', 'olives', 150, true], ['en', '1 bag of carrots', 'carrot', 120, true], ['en', '1 pack butter (200 g)', 'butter', 200, true],
+    ['en', 'handful of almonds', 'almond', 30, true], ['ro', '2 mâini de nuci', 'walnut', 60, true], ['en', '10 cherry tomatoes', 'tomato', 220, true], ['en', '240 g chickpeas, drained', 'chickpeas_tin', 240, false],
+    ['en', '2 tbsp olive oil', 'olive_oil', 27, false], ['en', '2 slices of bread', 'bread', 80, false], ['en', '2 eggs', 'egg', 110, false],
+  ] as const) assert.deepEqual(grams(language, line), [[food, amount, isGuess]], line)
+})
+
+test('"or" is a choice, and somebody has to make it', () => {
+  const one = (line: string) => finder('en').read(line, 2).lines.map(({ food, isUnsure }) => [food, isUnsure])
+  for (const [line, food] of [['2 corn or flour tortillas', 'corn_tortilla'], ['1 tbsp olive or rapeseed oil', 'olive_oil'], ['100 g butter or margarine', 'butter'], ['200 g tofu or prawns', 'tofu']]) assert.deepEqual(one(line), [[food, true]], line)
+  for (const [line, food] of [['2 or 3 onions', 'onion'], ['Salt or more to taste', 'salt']]) assert.deepEqual(one(line), [[food, false]], line)
 })
 
 test('every name of a food is read as that food, and so is what else people call it', () => {

@@ -3,10 +3,11 @@ import { ChevronRightIcon } from '../components/Icons'
 import { FLOW_WORDS } from '../components/plan/flowWords'
 import { dayName } from '../components/plan/dayWords'
 import { PlanSheet } from '../components/plan/PlanSheet'
-import { emptyDraft, RecipeEditor, type Draft } from '../components/plan/RecipeEditor'
+import { emptyDraft, RecipeEditor, savedDraft, type Draft } from '../components/plan/RecipeEditor'
 import { PageTop, Room, RunningPlan } from '../components/plan/Room'
 import { think } from '../components/plan/think'
 import type { PlanDesk } from '../components/plan/usePlan'
+import { foodFinder } from '../lib/cookbook/finder'
 import { lineInTheWay, placed, placeFor, withoutRecipe } from '../lib/cookbook/flow'
 import type { MealPlan, OwnRecipe } from '../lib/cookbook/types'
 
@@ -41,7 +42,7 @@ function Recipes({ desk, plan }: { desk: PlanDesk; plan: MealPlan }) {
       <ul className="recipes">
         {plan.recipes.map((own) => (
           <li key={own.id}>
-            <h2><button type="button" aria-haspopup="dialog" onClick={() => edit({ ...own, rows: own.foods.map(([food, grams]) => ({ id: food, food, grams })), unknown: own.unknown ?? [], added: [] })}>
+            <h2><button type="button" aria-haspopup="dialog" onClick={() => edit(savedDraft(own, foodFinder(kit!.book, kit!.names, language)))}>
               {own.name}<span>{words.meal[own.meal]}, {recipe.foodCount(own.foods.length)}</span><ChevronRightIcon className="link-arrow" />
             </button></h2>
             <div className="meal-ends">

@@ -168,13 +168,29 @@ struct Cookbook: Sendable {
             let water: String
             /// What follows is what the food lies in or comes with.
             let with: String
-            /// What follows does not name the food: "or" another one, "for" the garnish.
+            /// What follows is another food, and the person has to choose.
+            let or: String
+            /// What follows does not name the food: "to" taste, "until" soft.
             let ends: String
             /// The same, and a line that begins with one and gives no amount is a heading: "For the sauce".
             let heads: String
             let and: String
             /// Headings over the method.
             let stops: String
+            /// The food lay in a tin.
+            let drained: String
+            /// Smaller than the piece the cookbook weighs: cherry tomatoes.
+            let tiny: String
+            /// What a shop sells, a handful, and a glass or a bowl, which nobody can weigh.
+            let pack: String
+            let handful: String
+            let cup: String
+            /// What a word stands for when the cookbook has no food of that name, and what that holds: "cheese milk, nut nuts".
+            let kinds: String
+            /// Patterns that only sound like a food: "cream the butter", or a "nuez de mantequilla", which is a knob.
+            var fakes: String?
+            /// The last word of a name says what the food is: peanut butter. Elsewhere it is the first one.
+            var headLast: Bool?
             /// Endings that one word takes in one and many, "-" for none: "- s es, y ies".
             let endings: String
             /// Writes words together, so the end of one names the food too: Käse, Hüttenkäse.

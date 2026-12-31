@@ -242,8 +242,14 @@ The names are the same in both languages; Swift puts them into enums `PlanPlate`
 - Water, headings and the method are left out. Everything else nobody knows is shown, and saved in the recipe as `unknown`, a
   list of lines as they were typed. The field is only there when there are any. Such a recipe stays off the table of whoever
   leaves something out or does not eat everything, and `lineInTheWay` names the line. A food found for it takes its place.
-- `recipe-lines.json` is the measure: no line may become the wrong food, or go missing, without a sign. A line that was read
-  wrong goes in there first. After a change to the German words run `node tools/cookbook/swiss-words.mjs`.
+- Nothing is dropped unread. `namesIn` looks for a food in every heading, step, title and part of a line that is left out. One that
+  no line of the list tells of is asked about at the end. "The chicken" is told by chicken breast, and salt and pepper are never
+  asked about. For "cheese" or "nuts" the cookbook has no food, so `kinds` says what they hold. `fakes` only sound like a food.
+- "Or" is a choice, so the line is unsure and offers the first food. A pack, a bunch and a handful are never the weight of one piece:
+  they weigh the `pack` of the food, 30 g, or the usual amount, and the row says that it is a guess.
+- `reopen` reads the saved lines again: each one stands at its food in the list, and nothing more is stored for that.
+- `recipe-lines.json` is the measure: no line may become the wrong food, or go missing, without a sign. `pages` are whole recipes,
+  with the foods that are sure and those a person has to look at. A line that was read wrong goes in there first. After a change to the German words run `node tools/cookbook/swiss-words.mjs`.
 
 **Shopping** (`shopping.ts`)
 - `shoppingList(plan, from, days, book)`: every food once, summed, in packs the shop sells, by aisle. A food with `buyAs` is bought

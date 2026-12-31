@@ -16,7 +16,7 @@ final class GuideTests: XCTestCase {
     private let names = Cookbook.Words(
         foods: ["chickpeas": "Chickpeas, cooked", "greek": "Greek yoghurt 2 %", "rice": "Rice, dry"], dishes: [:], how: [:],
         kitchens: ["mexican": "Mexican"], regions: [:], tips: [:], actions: [:], units: [:],
-        recipe: .init(small: "", plain: "", fresh: "", water: "", with: "", ends: "", heads: "", and: "", stops: "", endings: "", same: "", also: [:])
+        recipe: .init(small: "", plain: "", fresh: "", water: "", with: "", or: "", ends: "", heads: "", and: "", stops: "", drained: "", tiny: "", pack: "", handful: "", cup: "", kinds: "", endings: "", same: "", also: [:])
     )
 
     private func reason(_ kind: MealPlan.Reason.Kind, part: String? = nil) -> MealPlan.Reason {
