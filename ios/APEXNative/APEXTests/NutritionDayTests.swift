@@ -17,7 +17,9 @@ final class NutritionDayTests: XCTestCase {
         Profile(
             id: owner, userID: owner, persona: .iulian, profileKind: .standard, bespokeProtocolID: nil,
             displayName: "Test User", sex: "male", weightKG: weight, bodyFatPercent: nil, bodyFatSource: nil,
-            bodyFatMeasuredAt: nil, customBMR: nil, heightCM: 180, birthdate: "1996-01-01",
+            bodyFatMeasuredAt: nil, customBMR: nil, heightCM: 180,
+            // Never a birthday between the days of a test: a year older, and today asks for less than the day before it.
+            birthdate: "1996" + day(-180).dropFirst(4),
             activityLevel: .moderate, goal: .maintain, targetKcal: nil, targetProteinG: nil,
             targetFatG: nil, targetCarbsG: nil, trainingTime: "07:00", baselineDate: "2026-01-01",
             profileNote: "", seedVersion: 1, calibrationK: 1, calibrationHistory: [],

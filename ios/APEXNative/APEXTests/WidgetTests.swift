@@ -55,6 +55,8 @@ final class WidgetTests: XCTestCase {
     /// A session whose widgets write to a file of their own, and that file.
     private func outside(_ step: String) async throws -> (AppSession, URL) {
         var data = APEXDebugFixture.dashboard(userID: owner)
+        // The fixture lives in Zurich and gets the date of this phone, which in Auckland is tomorrow for half of each day.
+        data.settings?.addons["time_zone"] = .string(TimeZone.current.identifier)
         APEXDebugFixture.nextCard(step, in: &data)
         let (session, _) = try await signedIn(data)
         if step == "plan" {
