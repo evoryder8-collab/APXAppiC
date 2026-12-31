@@ -36,6 +36,8 @@ struct PlateView: View {
     /// "Add all 9 foods to dinner"
     let log: Log
     let done: () -> Void
+    /// "Cook once, eat for days", for the meal and with the dish on the plate. Nil before there is a plan the boxes could go into.
+    let prep: ((_ meal: String, _ dish: String?) -> Void)?
 
     @State private var model: PlateModel
     @State private var sheet: Sheet?
@@ -48,9 +50,9 @@ struct PlateView: View {
 
     /// `simple` is what this phone remembers of the simple plate.
     init(purpose: Purpose, plan: MealPlan, facts: PlanFacts, book: Cookbook, words: Cookbook.Words, today: String, simple: Binding<SimplePick>? = nil,
-         save: @escaping (MealPlan) -> Void, log: @escaping Log, done: @escaping () -> Void) {
+         save: @escaping (MealPlan) -> Void, log: @escaping Log, done: @escaping () -> Void, prep: ((_ meal: String, _ dish: String?) -> Void)? = nil) {
         (self.purpose, self.plan, self.facts, self.book, self.words, self.today) = (purpose, plan, facts, book, words, today)
-        (self.save, self.log, self.done) = (save, log, done)
+        (self.save, self.log, self.done, self.prep) = (save, log, done, prep)
         _model = State(initialValue: PlateModel(
             purpose, plan, facts, book, today: today, simple: simple?.wrappedValue ?? SimplePick(), keepSimple: { simple?.wrappedValue = $0 }, save: save
         ))
@@ -68,7 +70,8 @@ struct PlateView: View {
             ScrollViewReader { page in
                 ScrollView {
                     VStack(spacing: 0) {
-                        PlateDish(model: model, say: say, size: size, open: { sheet = $0 }, take: take)
+                        PlateDish(model: model, say: say, size: size, open: { sheet = $0 }, take: take,
+                                  prep: prep.map { open in { open(model.meal, $0) } })
                             .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).minY < -size } action: { isPlateGone = $0 }
                         PlatePanel(model: model, openEater: { sheet = .eater }) { move(to: $0) }
                             .padding(.top, 4)

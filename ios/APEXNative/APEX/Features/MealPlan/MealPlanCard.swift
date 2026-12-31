@@ -86,7 +86,7 @@ struct MealPlanCard: View {
     }
 
     private func running(_ plan: MealPlan, _ table: MealPlanDesk.Table) -> some View {
-        let today = session.data.accountDay(), next = MealPlanFlow.next(plan, today: today, table.facts)
+        let today = session.data.accountDay(), next = MealPlanFlow.next(session.shownPlan(table.book) ?? plan, today: today, table.facts)
         let meal = next.flatMap { session.plannedMeal($0.meal, on: $0.day, table.book, table.words) }
         return Button { isOpen = true } label: {
             VStack(alignment: .leading, spacing: 6) {
@@ -94,7 +94,7 @@ struct MealPlanCard: View {
                     Text(line(meal, today, table)).font(APEXFont.body(15, weight: .semibold, cap: 28)).foregroundStyle(PlateColor.words)
                     Text(meal.name).font(APEXFont.display(23, weight: .bold, cap: 32))
                         .padding(.trailing, hasRoom ? 100 : 0)
-                    Text([meal.minutes.map(PlateSay(words: table.words).time), language.format("%d kcal", meal.kcal), language.format("%d g protein", meal.protein)]
+                    Text([meal.from ?? meal.minutes.map(PlateSay(words: table.words).time), language.format("%d kcal", meal.kcal), language.format("%d g protein", meal.protein)]
                         .compactMap(\.?.unbroken).joined(separator: language.language == .japanese ? "、" : ", "))
                         .font(APEXFont.body(15, cap: 28))
                         .foregroundStyle(PlateColor.words)

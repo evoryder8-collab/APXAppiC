@@ -16,7 +16,15 @@ struct PlateSheets: View {
                 PlateSheet { PlateIngredients(dish: dish, model: model, say: say, log: log, take: take) }.apexTaskSheet()
             }
         case .dishes: PlateSheet { PlateDishes(model: model, say: say, log: log, take: take) }.apexTaskSheet()
-        case .moods: PlateSheet { PlateMoods(model: model) }.apexTransientSheet(.fraction(0.76))
+        case .moods:
+            PlateSheet {
+                PlateMoods(moods: { await model.moods() }, plain: {
+                    var next = model.simple
+                    next.isOn = true
+                    model.choose(simple: next)
+                }) { mood in Task { await model.recommend(mood, seen: model.shown.map { [$0.serving.dish.id] } ?? []) } }
+            }
+            .apexTransientSheet(.fraction(0.76))
         case .eater: PlateSheet { PlateEater(model: model, say: say) }.apexTransientSheet(.fraction(0.76))
         case .equipment: PlateSheet { PlateEquipment(model: model) }.apexTransientSheet(.fraction(0.86))
         case .simple: PlateSheet { PlateSimpleParts(model: model, say: say) }.apexTaskSheet()
@@ -30,7 +38,12 @@ struct PlateMoods: View {
     @Environment(\.dismiss) private var dismiss
     @State private var language = LanguageState.shared
     @State private var moods: [String] = []
-    let model: PlateModel
+    let find: () async -> [String]
+    /// Without it nobody is asked for "Something plain".
+    var plain: (() -> Void)?
+    let choose: (String?) -> Void
+
+    init(moods: @escaping () async -> [String], plain: (() -> Void)? = nil, choose: @escaping (String?) -> Void) { (find, self.plain, self.choose) = (moods, plain, choose) }
 
     private static let names = [
         "soup": "Soup", "fresh": "Something fresh", "grill": "From the grill", "hearty": "Something hearty", "sweet": "Something sweet",
@@ -43,14 +56,14 @@ struct PlateMoods: View {
                 Button(language.text("Surprise me")) { pick(nil) }
                     .buttonStyle(PlateAnswer(isMain: true))
                     .accessibilityIdentifier("plate-mood-any")
-                Button(language.text("Something plain")) {
-                    var next = model.simple
-                    next.isOn = true
-                    model.choose(simple: next)
-                    dismiss()
+                if let plain {
+                    Button(language.text("Something plain")) {
+                        plain()
+                        dismiss()
+                    }
+                    .buttonStyle(PlateAnswer())
+                    .accessibilityIdentifier("plate-mood-plain")
                 }
-                .buttonStyle(PlateAnswer())
-                .accessibilityIdentifier("plate-mood-plain")
                 ForEach(moods, id: \.self) { mood in
                     Button(language.text(Self.names[mood] ?? mood)) { pick(mood) }
                         .buttonStyle(PlateAnswer())
@@ -59,13 +72,13 @@ struct PlateMoods: View {
             }
         } footer: {}
         .task {
-            let found = await model.moods()
+            let found = await find()
             withAnimation(APEXMotion.calm) { moods = found }
         }
     }
 
     private func pick(_ mood: String?) {
-        Task { await model.recommend(mood, seen: model.shown.map { [$0.serving.dish.id] } ?? []) }
+        choose(mood)
         dismiss()
     }
 }

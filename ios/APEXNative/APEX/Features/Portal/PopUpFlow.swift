@@ -89,7 +89,7 @@ extension AppSession {
                 if stove.isPageOpen { return }
                 if UIApplication.shared.applicationState == .active, route == .portal, accountOperationLease() != nil {
                     openStove()
-                    guard stove.cooking != nil else { break }
+                    guard stove.cooking != nil || stove.cooling != nil else { break }
                     if let top = UIApplication.shared.topPage {
                         stove.wantsPage = false
                         let page = UIHostingController(rootView: CookAlong().environment(self).environment(\.calendar, .apexGregorian)

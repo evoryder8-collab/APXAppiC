@@ -63,7 +63,7 @@ private struct PlateNumbers: View {
     }
 }
 
-private struct PlateNumber: View {
+struct PlateNumber: View {
     @Environment(\.plateLight) private var light
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let text: String

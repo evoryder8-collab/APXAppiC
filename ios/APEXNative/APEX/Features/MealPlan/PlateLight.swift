@@ -38,6 +38,8 @@ enum PlateColor {
     /// On the light of a kitchen.
     static let onLight = Color(red: 0.051, green: 0.059, blue: 0.075)
     static let good = Color(red: 0.22, green: 0.83, blue: 0.604)
+    /// The freezer.
+    static let ice = Color(red: 0.62, green: 0.87, blue: 1)
 }
 
 /// The dark room with the light of the kitchen in it, more of it the more is cooked.

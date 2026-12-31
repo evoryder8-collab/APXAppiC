@@ -49,9 +49,9 @@ struct MealPlanHome: View {
                 case .ready:
                     MealPlanReady(desk: desk, table: table, plan: plan, showCards: { stage = .cards }, openWeek: { stage = nil })
                 case .cards:
-                    GuideCards(meals: cards(plan, table), onDismiss: { stage = nil }, onOpenPlan: { stage = nil })
+                    GuideCards(meals: cards(session.shownPlan(table.book) ?? plan, table), onDismiss: { stage = nil }, onOpenPlan: { stage = nil })
                 case nil:
-                    MealPlanWeek(desk: desk, table: table, plan: plan, close: { dismiss() })
+                    MealPlanWeek(desk: desk, table: table, plan: session.shownPlan(table.book) ?? plan, raw: plan, close: { dismiss() })
                 }
             } else if desk.isPlanning {
                 MealPlanWait(text: "Making your week")

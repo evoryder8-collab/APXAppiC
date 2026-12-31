@@ -21,7 +21,7 @@ extension AppSession {
     /// The meals of the plan for one tap. Nil until the phone has read the plan and the cookbook, and wherever the plan's card is
     /// not shown either. While the plan is closed for this account, the days after today are too.
     var planMenu: PlanMenu? {
-        guard let stored = mealPlan, var plan = stored.plan, let planBook, coachClientPolicy.canUseNutrition,
+        guard let stored = mealPlan, let planBook, var plan = shownPlan(planBook.book), coachClientPolicy.canUseNutrition,
               data.nutritionTargets(on: data.accountDay())?.isPublishable == true else { return nil }
         if !stored.allowed { plan.days = plan.days.filter { $0.key <= data.accountDay() } }
         return PlanMenu(plan: plan, book: planBook.book, words: planBook.words, others: planFoods, nameless: LanguageState.shared.text("Your recipe"))

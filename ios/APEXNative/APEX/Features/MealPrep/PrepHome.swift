@@ -1,0 +1,100 @@
+import SwiftUI
+
+/// "Cook once, eat for days", from the choice to the boxes in the cold. It shows the step the pot is at.
+struct PrepHome: View {
+    enum Start: Hashable, Identifiable {
+        /// `dish` is the one on the plate this was opened from.
+        case choose(meal: String?, dish: String?)
+        case pot(String)
+        var id: Self { self }
+    }
+
+    @Environment(AppSession.self) private var session
+    @Environment(\.dismiss) private var dismiss
+    @State private var language = LanguageState.shared
+    @State private var stove = CookStove.shared
+    @State private var model: PrepModel?
+    @State private var pot: String?
+    @State private var dinner: CookDinner?
+    @State private var shops = false
+    let desk: MealPlanDesk
+    let table: MealPlanDesk.Table
+    let start: Start
+
+    private var dish: String? { if case .choose(_, let dish) = start { dish } else { nil } }
+
+    var body: some View {
+        let plan = session.mealPlan?.plan, batch = plan?.batches?.first { $0.id == pot }
+        Group {
+            if let plan, let batch {
+                if batch.boxes.contains(where: { $0.place == "pot" }) {
+                    PrepPot(batch: batch, plan: plan, book: table.book, words: table.words, dinner: session.cookDinner(of: batch, table.book, table.words),
+                            close: { dismiss() }, shop: { shops = true }, cook: { dinner = $0 }, cooked: cooked, drop: drop)
+                } else {
+                    PrepFill(batch: batch, plan: plan, book: table.book, words: table.words) { dismiss() }
+                }
+            } else if let model {
+                PrepChoose(model: model, words: table.words, dish: dish, isSaving: desk.isPlanning, close: { dismiss() }, cook: add)
+                    .overlay { if desk.isPlanning { ZStack { PlateBackdrop(light: model.light); MealPlanWait(text: "Making room in your week") } } }
+            } else {
+                MealPlanWait().frame(maxWidth: .infinity, maxHeight: .infinity)
+            }
+        }
+        .foregroundStyle(PlateColor.text)
+        .background { PlateBackdrop(light: light(batch), stop: 1) }
+        .modifier(PlateRoomLight(light: light(batch)))
+        .apexTaskSheet()
+        .sheet(isPresented: $shops) {
+            if let plan { MealPlanShopping(desk: desk, table: table, plan: plan).modifier(PlateRoomLight(light: light(batch))).modifier(MealPlanMessage()) }
+        }
+        .fullScreenCover(item: $dinner, onDismiss: { if !isWaiting, stove.cooling == nil { dismiss() } }) { CookAlong($0) }
+        .task { await open() }
+    }
+
+    private var isWaiting: Bool {
+        session.mealPlan?.plan?.batches?.first { $0.id == pot }?.boxes.contains { $0.place == "pot" } == true
+    }
+
+    private func light(_ batch: MealPlan.Batch?) -> PlateLight {
+        guard let batch else { return model?.light ?? PlateLight(nil) }
+        let kitchen = table.book.findDish(batch.dish)?.kitchen
+        return PlateLight(table.book.kitchens.first { $0.id == kitchen })
+    }
+
+    private func open() async {
+        guard model == nil, pot == nil else { return }
+        // Read here for the first time, away from the main actor.
+        guard let cooking = await Task.detached(priority: .userInitiated, operation: { Cooking.shared }).value, let plan = session.mealPlan?.plan else { return dismiss() }
+        switch start {
+        case .pot(let id): pot = id
+        case .choose(let meal, _): model = PrepModel(plan, table.facts, table.book, cooking, today: session.data.accountDay(), meal: meal)
+        }
+    }
+
+    private func add(_ batch: MealPlan.Batch) {
+        let (today, facts, book) = (session.data.accountDay(), table.facts, table.book)
+        Task {
+            if await desk.plan(session, { .init(plan: MealPlanFlow.withPot($0, batch, today: today, facts, book)) }) {
+                withAnimation(APEXMotion.calm) { pot = batch.id }
+            }
+        }
+    }
+
+    private func cooked() {
+        guard let pot else { return }
+        Task {
+            do { try await session.cookedPot(pot, table.book) } catch { desk.failure = language.text("That could not be saved. Please try again.") }
+        }
+    }
+
+    private func drop() {
+        guard let pot else { return }
+        Task {
+            if await desk.change(session, { plan in
+                var next = plan
+                next.batches?.removeAll { $0.id == pot }
+                return next
+            }) { dismiss() }
+        }
+    }
+}

@@ -3,7 +3,7 @@ import SwiftUI
 /// The plan day by day. Today stands open with its next meal, and everything else is one tap away.
 struct MealPlanWeek: View {
     enum Page: Identifiable, Hashable {
-        case foods(MealPlanFlow.Spot), swap(MealPlanFlow.Spot), simpler(MealPlanFlow.Spot), shopping, settings
+        case foods(MealPlanFlow.Spot), swap(MealPlanFlow.Spot), simpler(MealPlanFlow.Spot), prep(PrepHome.Start), shopping, settings
         var id: Self { self }
     }
 
@@ -19,7 +19,10 @@ struct MealPlanWeek: View {
     @State private var asksForSimple = false
     let desk: MealPlanDesk
     let table: MealPlanDesk.Table
+    /// With the boxes in their meals.
     let plan: MealPlan
+    /// As it is saved.
+    let raw: MealPlan
     let close: () -> Void
 
     private var today: String { session.data.accountDay() }
@@ -27,12 +30,17 @@ struct MealPlanWeek: View {
     private var isWhole: Bool { session.mealPlan?.allowed != false }
 
     var body: some View {
-        let days = MealPlanFlow.daysAhead(plan, today: today), next = MealPlanFlow.next(plan, today: today, table.facts)
+        // Boxes reach further than the plan does. A page of four weeks would only hold one dinner a day.
+        let last = max(MealPlanFlow.daysAhead(raw, today: today).last ?? today, PlanNumbers.addDays(today, MealPlanFlow.week - 1))
+        let days = MealPlanFlow.daysAhead(plan, today: today).filter { $0 <= last }, next = MealPlanFlow.next(plan, today: today, table.facts)
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 header
                 notes
-                if isWhole { shopping }
+                if isWhole {
+                    shopping
+                    prep
+                }
                 ForEach(isWhole ? days : Array(days.prefix(1)), id: \.self) { day in
                     MealPlanDayCard(
                         table: table, plan: plan, day: day, isOpen: (day == days.first) != turned.contains(day), openMeal: openMeal ?? next,
@@ -67,7 +75,7 @@ struct MealPlanWeek: View {
 
     /// What this phone keeps next to the plan is no observed value, so it is read when something could have changed it.
     private func look() {
-        goesOnUntil = session.planMark(.goesOn).flatMap { $0 == plan.days.filter { !$0.value.isEmpty }.keys.max() ? $0 : nil }
+        goesOnUntil = session.planMark(.goesOn).flatMap { $0 == raw.days.filter { !$0.value.isEmpty }.keys.max() ? $0 : nil }
         asksForSimple = isWhole && session.planMark(.shortNight) != today && PlanFacts.shortNight(session.data) != nil
             && MealPlanFlow.asksForSimple(plan, today: today, table.facts, table.book)
     }
@@ -85,7 +93,7 @@ struct MealPlanWeek: View {
 
     @ViewBuilder private var notes: some View {
         let ahead = MealPlanFlow.aheadOf(plan, today: today, table.facts, table.book)
-        if let back = MealPlanFlow.startsAgain(plan, today: today, table.facts) {
+        if let back = MealPlanFlow.startsAgain(raw, today: today, table.facts) {
             VStack(alignment: .leading, spacing: 12) {
                 PlateLine(symbol: "pause.circle", text: language.format("Your plan takes a break. It goes on by itself: %@.", MealPlanNames.day(back, today: today)))
                 Button(language.text("Go on now")) {
@@ -143,7 +151,7 @@ struct MealPlanWeek: View {
     }
 
     private var shopping: some View {
-        let start = MealPlanFlow.listStart(plan, today: today), open = PlanShopping.openPacks(MealPlanFlow.forTheShop(plan, table.facts, table.book), today, table.book)
+        let start = MealPlanFlow.listStart(raw, today: today), open = PlanShopping.openPacks(MealPlanFlow.forTheShop(raw, table.facts, table.book), today, table.book)
         let names = MealPlanNames(plan, table.words, foods: session.planFoods)
         return MealPlanRow(
             symbol: "basket", title: language.text("Shopping list"),
@@ -152,6 +160,23 @@ struct MealPlanWeek: View {
         ) { page = .shopping }
             .plateGlass(padding: 16)
             .accessibilityIdentifier("meal-plan-shopping")
+    }
+
+    /// The pot that waits, or the way to one while no boxes are left.
+    @ViewBuilder private var prep: some View {
+        let pot = raw.batches?.first { $0.boxes.contains { $0.place == "pot" } }, hasBoxes = raw.batches?.contains { $0.boxes.contains { $0.gone == nil } } == true
+        if let pot {
+            MealPlanRow(symbol: "square.stack.3d.up", title: MealPlanNames(raw, table.words).dish(pot.dish), detail: language.format(
+                "%1$@ from one pot: %2$@", PrepSay(meal: pot.meal).number(pot.boxes.count { $0.of == "me" }), MealPlanNames.day(pot.day, today: today)
+            )) { page = .prep(.pot(pot.id)) }
+                .plateGlass(padding: 16)
+                .accessibilityIdentifier("meal-plan-pot")
+        } else if !hasBoxes {
+            MealPlanRow(symbol: "square.stack.3d.up", title: language.text("Cook once, eat for days"),
+                        detail: language.text("Up to 7 meals from one pot, and nothing to remember")) { page = .prep(.choose(meal: nil, dish: nil)) }
+                .plateGlass(padding: 16)
+                .accessibilityIdentifier("meal-plan-prep")
+        }
     }
 
     // MARK: - Pages
@@ -163,11 +188,13 @@ struct MealPlanWeek: View {
                             save: replace, log: { await log($0, $1, $2, on: spot.day) })
         case .simpler(let spot):
             PlateView(purpose: .single(day: spot.day, meal: spot.meal), plan: plan, facts: table.facts, book: table.book, words: table.words,
-                      today: today, simple: simplePick, save: replace, log: { await log($0, $1, $2, on: spot.day) }, done: { self.page = nil })
+                      today: today, simple: simplePick, save: replace, log: { await log($0, $1, $2, on: spot.day) }, done: { self.page = nil },
+                      prep: { self.page = .prep(.choose(meal: $0, dish: $1)) })
                 .apexTaskSheet()
         case .swap(let spot): MealPlanSwap(desk: desk, table: table, plan: plan, spot: spot)
-        case .shopping: MealPlanShopping(desk: desk, table: table, plan: plan)
-        case .settings: MealPlanSettings(desk: desk, table: table, plan: plan, close: close)
+        case .prep(let start): PrepHome(desk: desk, table: table, start: start)
+        case .shopping: MealPlanShopping(desk: desk, table: table, plan: raw)
+        case .settings: MealPlanSettings(desk: desk, table: table, plan: raw, close: close)
         }
     }
 
@@ -267,7 +294,7 @@ struct MealPlanDayCard: View {
         for spot in left {
             switch table.there(plan, spot) {
             case .planned(let planned), .unknown(let planned):
-                minutes += MealPlanFlow.minutes(planned, plan, table.book) ?? 0
+                minutes += session.plannedMeal(spot.meal, on: spot.day, table.book, table.words)?.minutes ?? 0
                 kcal += PlanPlate.totals(planned.foods, table.book).kcal
             case .usual(let usual): kcal += usual.kcal
             case nil: break
@@ -309,7 +336,7 @@ struct MealPlanMealRow: View {
     private func row(_ planned: MealPlan.Dish, _ meal: PlannedMeal) -> some View {
         let isPast = spot.day == session.data.accountDay() && !PlanGoal.stillToCome(spot.day, spot.meal, table.facts)
         return VStack(alignment: .leading, spacing: 12) {
-            Button(action: toggle) { head(meal, isPast: isPast, isPast || isEaten ? nil : PlanTools.cooked(planned.dish, plan, table.book)) }
+            Button(action: toggle) { head(meal, isPast: isPast, isPast || isEaten || meal.from != nil ? nil : PlanTools.cooked(planned.dish, plan, table.book)) }
                 .buttonStyle(.plain)
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isButton)
@@ -318,7 +345,8 @@ struct MealPlanMealRow: View {
             if isOpen {
                 if !isPast { PlateCautions(texts: table.cautions(planned.foods)) }
                 reasons(planned)
-                if !isPast { actions(planned) }
+                if let box = meal.box { boxed(box) }
+                if !isPast { actions(planned, meal.box) }
             }
         }
         .opacity(isPast && !isOpen ? 0.6 : 1)
@@ -374,7 +402,7 @@ struct MealPlanMealRow: View {
                     .frame(maxWidth: .infinity)
             }
             HStack(alignment: .center, spacing: 14) {
-                words(meal.name, figures(meal.minutes, meal.kcal, meal.protein), size: isOpen ? 21 : 18,
+                words(meal.name, figures(meal.minutes, meal.kcal, meal.protein, from: meal.from), size: isOpen ? 21 : 18,
                       cautions: isOpen || isPast ? [] : table.cautions(meal.portions), cooked: cooked)
                 if isEaten { eatenTick } else if !isBig, textSize < .accessibility1 {
                     DishPhoto(dish: meal.dish, book: table.book, size: 62).toolSign(cooked, on: 62)
@@ -391,8 +419,8 @@ struct MealPlanMealRow: View {
         [language.text(MealBlocks.label(for: spot.meal)), table.facts.meals.first { $0.meal == spot.meal }?.time].compactMap(\.self).joined(separator: ", ")
     }
 
-    private func figures(_ minutes: Int?, _ kcal: Int, _ protein: Int) -> String {
-        [minutes.map(PlateSay(words: table.words).time), language.format("%d kcal", kcal), language.format("%d g protein", protein)]
+    private func figures(_ minutes: Int?, _ kcal: Int, _ protein: Int, from: String? = nil) -> String {
+        [from ?? minutes.map(PlateSay(words: table.words).time), language.format("%d kcal", kcal), language.format("%d g protein", protein)]
             .compactMap(\.?.unbroken).joined(separator: language.language == .japanese ? "、" : ", ")
     }
 
@@ -412,10 +440,26 @@ struct MealPlanMealRow: View {
         }
     }
 
-    private func actions(_ planned: MealPlan.Dish) -> some View {
-        FlowLayout(spacing: 10) {
+    /// How to heat a box, or the pot it will come from.
+    @ViewBuilder private func boxed(_ at: MealPrep.BoxAt) -> some View {
+        if at.box.place != "pot" {
+            PlateLine(symbol: "flame", text: PrepSay.heat(at), topic: "fridge_or_freezer")
+        } else {
+            PlateLine(symbol: "square.stack.3d.up", text: language.format("%1$@ from one pot: %2$@", PrepSay(meal: at.batch.meal).number(at.batch.boxes.count { $0.of == "me" }),
+                                                                         MealPlanNames.day(at.batch.day, today: session.data.accountDay())), topic: "meal_prep")
+        }
+    }
+
+    private func actions(_ planned: MealPlan.Dish, _ at: MealPrep.BoxAt?) -> some View {
+        let pot = at.flatMap { $0.box.place == "pot" ? $0.batch.id : nil }
+        return FlowLayout(spacing: 10) {
+            if let pot {
+                Button(language.text("Open the pot")) { open(.prep(.pot(pot))) }
+                    .buttonStyle(PlateButton())
+                    .accessibilityIdentifier("meal-plan-open-pot")
+            }
             Button(language.text("Ingredients")) { open(.foods(spot)) }
-                .buttonStyle(PlateButton())
+                .buttonStyle(PlateButton(isMain: pot == nil))
                 .accessibilityIdentifier("meal-plan-foods")
             Button(language.text("Swap")) { open(.swap(spot)) }
                 .buttonStyle(PlateButton(isMain: false))

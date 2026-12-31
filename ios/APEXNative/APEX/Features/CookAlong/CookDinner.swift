@@ -7,6 +7,12 @@ struct CookDinner: Codable, Equatable, Sendable {
     let mine: [MealPlan.Portion]
     /// How many plates and boxes the amounts are for.
     var plates = 1
+    /// The pot of the plan that goes into boxes. Nobody eats it from the stove.
+    var batch: String?
+}
+
+extension CookDinner: Identifiable {
+    var id: String { [meal.day, meal.meal, meal.pot.dish].joined(separator: " ") }
 }
 
 /// The time at the stove. A screen test moves it on, the way an evening goes on while the app is closed.
@@ -29,11 +35,33 @@ extension AppSession {
     var cookDinner: CookDinner? {
         guard let cooking = CookStove.shared.cooking else { return nil }
         let kept = planMark(.cooking).flatMap { try? JSONDecoder().decode(CookDinner.self, from: Data($0.utf8)) }
-        // Without the note the plan still knows the plate.
+        // Without the note the plan still knows the pot or the plate.
+        let batch = mealPlan?.plan?.batches?.first { $0.dish == cooking.pot.dish && $0.meal == cooking.meal && $0.day == cooking.day }
         let planned = mealPlan?.plan?.days[cooking.day]?[cooking.meal].flatMap { $0.dish == cooking.pot.dish ? $0.foods : nil }
-        var dinner = kept.flatMap { $0.meal.isSame(cooking) ? $0 : nil } ?? CookDinner(meal: cooking, mine: planned ?? cooking.pot.foods)
+        var dinner = kept.flatMap { $0.meal.isSame(cooking) ? $0 : nil } 
+            ?? CookDinner(meal: cooking, mine: batch == nil ? planned ?? cooking.pot.foods : [], plates: batch?.boxes.count ?? 1, batch: batch?.id)
         dinner.meal = cooking
         return dinner
+    }
+
+    /// A big pot of the plan the way it goes on the stove. Nil when nobody wrote down its steps.
+    func cookDinner(of batch: MealPlan.Batch, _ book: Cookbook, _ words: Cookbook.Words) -> CookDinner? {
+        guard let plan = mealPlan?.plan, let cooking = Cooking.shared, let pot = MealPrep.onStove(batch, plan, book, cooking) else { return nil }
+        let dinner = CookDinner(meal: .init(
+            day: batch.day, meal: batch.meal, pot: .init(dish: batch.dish, foods: pot.foods, way: plan.answers.way, instead: batch.instead),
+            appliances: plan.answers.appliances, learned: CookStove.shared.learned, touched: .now
+        ), mine: [], plates: batch.boxes.count, batch: batch.id)
+        return CookTable(dinner, book, words, self) == nil ? nil : dinner
+    }
+
+    /// The pot is off the stove and goes into its boxes.
+    func fillBoxes(of dinner: CookDinner, _ book: Cookbook) async throws {
+        guard let batch = dinner.batch else { return }
+        try await cookedPot(batch, book)
+        if CookStove.shared.cooking?.isSame(dinner.meal) == true {
+            CookStove.shared.finish()
+            setPlanMark(.cooking, nil)
+        }
     }
 
     /// While the profile still loads nothing is known, and an account that is missing would empty the stove.

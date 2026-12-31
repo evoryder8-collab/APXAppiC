@@ -9,18 +9,27 @@ struct PlannedMeal: Equatable, Sendable {
     let portions: [MealPlan.Portion]
     let kcal: Int
     let protein: Int
-    /// Hands-on minutes. Nil for a recipe of the person.
+    /// Hands-on minutes. Nil for a recipe of the person, and for what only comes out of a box.
     let minutes: Int?
+    /// The box it comes out of. While it is still in the pot, nobody has cooked it.
+    var box: MealPrep.BoxAt?
+
+    /// "From the freezer", in the place of the minutes.
+    @MainActor var from: String? { box.flatMap(PrepSay.from) }
 }
 
 extension AppSession {
     /// Nil when the plan has nothing for this meal, or a dish this version does not know.
     func plannedMeal(_ meal: String, on day: String, _ book: Cookbook, _ words: Cookbook.Words) -> PlannedMeal? {
-        guard let plan = mealPlan?.plan, let planned = plan.days[day]?[meal], !MealPlanFlow.isUnknown(planned, plan, book) else { return nil }
-        let sum = PlanPlate.totals(planned.foods, book)
+        guard let plan = shownPlan(book), let planned = plan.days[day]?[meal], !MealPlanFlow.isUnknown(planned, plan, book) else { return nil }
+        let sum = PlanPlate.totals(planned.foods, book), box = planned.box.flatMap { MealPrep.find($0, in: plan) }
+        let minutes = box.map { at in
+            // On its day the whole pot is cooked, not one plate.
+            at.box.place == "pot" && at.batch.day == day ? Cooking.shared.flatMap { MealPrep.onStove(at.batch, plan, book, $0)?.dish.work } : nil
+        } ?? MealPlanFlow.minutes(planned, plan, book)
         return PlannedMeal(
             day: day, meal: meal, dish: planned.dish, name: MealPlanNames(plan, words).dish(planned.dish), portions: planned.foods,
-            kcal: Int(sum.kcal.rounded()), protein: Int(sum.protein.rounded()), minutes: MealPlanFlow.minutes(planned, plan, book)
+            kcal: Int(sum.kcal.rounded()), protein: Int(sum.protein.rounded()), minutes: minutes, box: box
         )
     }
 
@@ -28,13 +37,15 @@ extension AppSession {
     /// counts for today.
     func logPlannedMeal(_ portions: [MealPlan.Portion], named name: String? = nil, as meal: String, on day: String, _ book: Cookbook, _ words: Cookbook.Words) async throws {
         guard let operation = accountOperationLease() else { throw CancellationError() }
-        let date = min(day, data.accountDay())
+        let date = min(day, data.accountDay()), planned = plannedMeal(meal, on: day, book, words)
         try await saveStructuredMeal(MealComposerDraft(
             id: UUID(), localDate: date, mealSlot: meal,
-            displayName: name ?? plannedMeal(meal, on: day, book, words)?.name ?? LanguageState.shared.text(MealBlocks.label(for: meal)),
+            displayName: name ?? planned?.name ?? LanguageState.shared.text(MealBlocks.label(for: meal)),
             finishedAt: MealBlocks.finishTime(of: meal, on: date, now: .now, data: data), sourcePresetID: nil, sourcePlannedMealID: nil,
             replaceMealID: nil, loggedAs: "custom", items: book.items(portions, words, others: planFoods)
         ), operation: operation)
+        // Something else on the plate leaves the box where it is.
+        if name == nil || name == planned?.name { await takeBox(planned?.box?.ref, on: date, as: meal) }
     }
 
     /// Brings the plan up to today and keeps it that way. Nil when there is none, or when it changed while this was thinking:

@@ -20,7 +20,7 @@ struct MealPlanReady: View {
                 PlateHead(title: language.text("Your plan is ready"),
                               hint: session.mealPlan?.allowed == false ? language.text("The other days are part of the paid plan.")
                                   : language.format("%d days, and it goes on by itself.", MealPlanFlow.daysAhead(plan, today: today).count))
-                if let spot = MealPlanFlow.next(plan, today: today, table.facts), let meal = session.plannedMeal(spot.meal, on: spot.day, table.book, table.words) {
+                if let spot = MealPlanFlow.next(session.shownPlan(table.book) ?? plan, today: today, table.facts), let meal = session.plannedMeal(spot.meal, on: spot.day, table.book, table.words) {
                     first(meal, today)
                 }
                 MealPlanNotes(desk: desk, table: table, plan: plan)

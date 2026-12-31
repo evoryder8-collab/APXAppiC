@@ -54,14 +54,18 @@ struct IngredientPage: View {
         _dish = State(initialValue: start.dish)
     }
 
-    /// A pot for two and a plate that is in the day already show their grams and keep them.
-    private var isFixed: Bool { isAdded || now.pot != nil }
+    /// A box holds what it holds. It was cooked and weighed before.
+    private var isBox: Bool { start.planned.box != nil }
+    /// A pot for two, a box and a plate that is in the day already show their grams and keep them.
+    private var isFixed: Bool { isAdded || isBox || now.pot != nil }
     private var isOutside: Bool { !now.isPlannable(table.book) }
 
     var body: some View {
         PlatePage(title: say.dish(start.dish, recipes: recipes), kicker: say.meal(meal, for: eats)) {
-            tools.padding(.bottom, 14)
-            ways
+            if !isBox {
+                tools.padding(.bottom, 14)
+                ways
+            }
             IngredientGoals(serving: now).padding(.top, 16)
             verdict
             if let pot = now.pot { shares(pot) }
@@ -119,7 +123,7 @@ struct IngredientPage: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .accessibilityIdentifier("ingredients-verdict")
-            if !now.hand.isEmpty, now.hit != .onGoal, !isFitted, !isAdded {
+            if !now.hand.isEmpty, now.hit != .onGoal, !isFitted, !isFixed {
                 Button(language.text("Fit the rest")) { change(now.fitAgain(table), isFitted: true) }
                     .buttonStyle(PlateChip(isChosen: true))
                     .accessibilityIdentifier("ingredients-fit")
@@ -187,7 +191,10 @@ struct IngredientPage: View {
     @ViewBuilder
     private var cooking: some View {
         let steps = PlanTools.stepsFor(dish, now.planned, table.book)
-        if !steps.isEmpty {
+        if let box = now.planned.box.flatMap({ MealPrep.find($0, in: table.plan) }) {
+            PlateHeading(text: "How to heat it")
+            note(PrepSay.heat(box))
+        } else if !steps.isEmpty {
             PlateHeading(text: "How to cook it")
             // Of the steps shown here, also after "I have one now".
             let raw = table.leftRaw(in: PlateServing(dish, now.planned, now.goal, now.book))

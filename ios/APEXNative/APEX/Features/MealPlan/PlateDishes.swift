@@ -59,7 +59,7 @@ struct PlateDishes: View {
     }
 }
 
-private struct PlateDishRow: View {
+struct PlateDishRow: View {
     @Environment(\.plateLight) private var light
     @State private var language = LanguageState.shared
     let dish: Cookbook.Dish

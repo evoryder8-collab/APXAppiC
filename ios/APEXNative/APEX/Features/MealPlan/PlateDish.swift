@@ -9,6 +9,8 @@ struct PlateDish: View {
     let size: CGFloat
     let open: (PlateView.Sheet) -> Void
     let take: (MealPlan.Dish) -> Void
+    /// "Cook once, eat for days", with the dish on the plate.
+    var prep: ((String?) -> Void)?
 
     /// Another dish than the plan has for this one meal. The plan only takes what was weighed for the person themselves.
     private var other: MealPlan.Dish? {
@@ -114,6 +116,16 @@ struct PlateDish: View {
             } else {
                 if model.isSingle { recommend.buttonStyle(PlateLink()).disabled(dinner == nil) }
                 more
+            }
+            if let prep, MealPrep.meals.contains(model.meal) {
+                Button { prep(dinner?.serving.dish.id) } label: {
+                    HStack(spacing: 5) {
+                        Text(language.text("Cook once, eat for days"))
+                        Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).accessibilityHidden(true)
+                    }
+                }
+                .buttonStyle(PlateLink())
+                .accessibilityIdentifier("plate-prep")
             }
         }
     }

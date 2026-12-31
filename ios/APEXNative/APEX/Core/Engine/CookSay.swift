@@ -28,6 +28,21 @@ extension CookSign.Call {
         more = page.cards[open.card].start?.more ?? 2
     }
 
+    /// The boxes go into the cold. Behind everything on the heat, because nothing burns.
+    @MainActor
+    init(_ boxes: CookStove.Cooling, _ book: Cookbook, _ words: Cookbook.Words) {
+        let language = LanguageState.shared
+        (card, call, from, at, rank) = (CookStove.Cooling.card, 0, boxes.from, boxes.at, 9)
+        food = words.dish(boxes.dish) ?? ""
+        title = language.text("The boxes go into the cold now")
+        look = language.text("Lids on.") + " " + PrepSay.places(fridge: boxes.fridge, freezer: boxes.freezer)
+        late = language.text("They have been warm long enough. Lids on, and into the cold.")
+        yes = PrepSay.away(boxes.fridge + boxes.freezer)
+        no = language.text("Not yet")
+        photo = book.findDish(boxes.dish)?.photo.map { "meal-photos/" + $0 }
+        more = CookStove.Cooling.more
+    }
+
     /// "Rice, dry" is no longer dry in the pot.
     static func shortName(_ name: String) -> String {
         String(name.prefix { !",(（、".contains($0) }).trimmingCharacters(in: .whitespaces)

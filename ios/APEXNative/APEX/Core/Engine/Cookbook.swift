@@ -270,7 +270,7 @@ struct Cookbook: Sendable {
     }
 
     var foods: [String: Ingredient]
-    let dishes: [Dish]
+    var dishes: [Dish]
     let kitchens: [Kitchen]
     /// By dish id, in cooking order.
     let steps: [String: [Step]]

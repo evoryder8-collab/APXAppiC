@@ -359,6 +359,7 @@ final class AppSession {
     var planRevision = 0
     @ObservationIgnored var planTending: Task<Void, Never>?
     @ObservationIgnored let mealPlanQueue = SupplementMutationQueue()
+    @ObservationIgnored var boxMemory: BoxMemory?
     /// The app's own session writes for the home screen and the lock screen. No other one has this.
     @ObservationIgnored var widgets: WidgetWriter?
     /// Changes whenever `data` does, so a view can wait for new data without comparing it.
@@ -6150,6 +6151,7 @@ final class AppSession {
     ) async throws -> LoggedMeal? {
         let draft = UsualMeal.draft(suggestion, on: day, now: now, data: data)
         try await saveStructuredMeal(draft, operation: operation)
+        await takeBox(suggestion.planned?.box, on: day, as: suggestion.blockKind)
         return data.loggedMeals.first { $0.id == draft.id }
     }
 
@@ -7032,6 +7034,7 @@ final class AppSession {
             /* The deletion and hydration convergence are already durable via
                their server or outbox operations; this cache is recoverable. */
         }
+        await putBoxBack(after: meal)
         // The block is open again, and so is its reminder.
         try refreshNudges(operation: operation)
     }

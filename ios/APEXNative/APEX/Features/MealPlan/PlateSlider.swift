@@ -96,8 +96,8 @@ struct PlateSlider: View {
     }
 }
 
-/// Puts four names under their stops. The outer two end with the slider.
-private struct PlateStopNames: Layout {
+/// Puts names under their stops. The outer two end with the slider.
+struct PlateStopNames: Layout {
     let inset: CGFloat
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
@@ -120,8 +120,10 @@ private struct PlateStopNames: Layout {
 }
 
 /// Takes a tap and a sideways drag, and leaves every other movement to the page behind it.
-private struct PlateSliderTouch: UIViewRepresentable {
+struct PlateSliderTouch: UIViewRepresentable {
     let at: Double
+    /// The last stop. The first one is 0.
+    var last = 3.0
     let run: CGFloat
     let inset: CGFloat
     let move: (_ at: Double, _ isOver: Bool) -> Void
@@ -152,7 +154,7 @@ private struct PlateSliderTouch: UIViewRepresentable {
             let x = touch.location(in: touch.view).x
             switch touch.state {
             case .began:
-                let start = x - touch.translation(in: touch.view).x - (rail.inset + rail.run * rail.at / 3)
+                let start = x - touch.translation(in: touch.view).x - (rail.inset + rail.run * rail.at / rail.last)
                 beside = abs(start) < 32 ? start : 0
                 rail.move(place(x - beside), false)
             case .changed: rail.move(place(x - beside), false)
@@ -161,6 +163,6 @@ private struct PlateSliderTouch: UIViewRepresentable {
             }
         }
 
-        private func place(_ x: CGFloat) -> Double { min(3, max(0, (x - rail.inset) / max(1, rail.run) * 3)) }
+        private func place(_ x: CGFloat) -> Double { min(rail.last, max(0, (x - rail.inset) / max(1, rail.run) * rail.last)) }
     }
 }

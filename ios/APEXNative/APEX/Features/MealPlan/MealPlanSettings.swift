@@ -10,6 +10,7 @@ struct MealPlanSettings: View {
     @State private var language = LanguageState.shared
     @State private var page: Page?
     @State private var asksToEnd = false
+    @State private var prep: PrepHome.Start?
     /// Changed answers, until their page closes. One new week is enough for five taps.
     @State private var changed: MealPlan?
     /// The plan as it was when a page opened, so what another device changes meanwhile stays.
@@ -75,9 +76,12 @@ struct MealPlanSettings: View {
             }
             Button(language.text("Keep it"), role: .cancel) {}
         } message: {
-            Text(language.text("Your answers, the coming days and your own recipes go with it. What you logged stays."))
+            Text([language.text("Your answers, the coming days and your own recipes go with it. What you logged stays."),
+                  isKeepingBoxes ? language.text("I no longer count your boxes then.") : nil].compactMap(\.self).joined(separator: " "))
         }
     }
+
+    private var isKeepingBoxes: Bool { plan.batches?.contains { $0.boxes.contains { $0.gone == nil } } == true }
 
     private func back(_ name: String, _ edit: @escaping @MainActor @Sendable (MealPlan) -> MealPlan) -> some View {
         StackingRow(spacing: 12) {
@@ -102,7 +106,9 @@ struct MealPlanSettings: View {
                           // The slider's last move is told once the page is gone, after `onDismiss`.
                           if self.page == nil { apply() }
                       },
-                      log: { await desk.log(session, $0, named: $2, as: $1, on: session.data.accountDay()) }, done: { self.page = nil })
+                      log: { await desk.log(session, $0, named: $2, as: $1, on: session.data.accountDay()) }, done: { self.page = nil },
+                      prep: { prep = .choose(meal: $0, dish: $1) })
+                .sheet(item: $prep) { PrepHome(desk: desk, table: table, start: $0).modifier(MealPlanMessage()) }
                 .apexTaskSheet()
         case .tools:
             PlatePage(title: language.text("What's in your kitchen?"),
