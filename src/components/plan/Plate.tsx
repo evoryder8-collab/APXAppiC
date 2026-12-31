@@ -171,7 +171,7 @@ export function Plate({ kit, plan, facts, wants, day, meal, onAnswers, diary, pl
             <button type="button" aria-pressed={isSimple} onClick={() => turn(true)}>{simpleWords.plate}</button>
           </div>
         )}
-        <PlatePhoto dish={dish?.id ?? ''} photo={dish?.photo} title={title} lacks={dish?.missing && toolText(dish, words)} small={dish && serving && { facts: factsLine(dish, serving.totals, words), back: words.toPlate }} lines={lines} near={near} stop={stop} />
+        {(dish || !isSimple) && <PlatePhoto dish={dish?.id ?? ''} photo={dish?.photo} title={title} lacks={dish?.missing && toolText(dish, words)} small={dish && serving && { facts: factsLine(dish, serving.totals, words), back: words.toPlate }} lines={lines} near={near} stop={stop} />}
         <div className="dish" aria-live="polite">
           <AnimatePresence mode="wait" initial={false}>
             <motion.div key={dish?.id ?? 'none'} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 4, transition: { duration: .15 } }} transition={{ duration: .3, ease: [.2, .8, .2, 1] }}>
@@ -195,8 +195,9 @@ export function Plate({ kit, plan, facts, wants, day, meal, onAnswers, diary, pl
           </div>
         )}
         {diary && <><div className="dish-ends">
+          {isSimple && !dish && <button type="button" className="main-button" onClick={() => turn(false)}>{simpleWords.dishes(names.kitchens[kitchen] ?? kitchen)}</button>}
           {isOther && serving && <button type="button" className="main-button" onClick={() => takeTonight(forTonight(serving, planned.isTonight))}>{!planned.isTonight ? words.takeIt : isSimple ? simpleWords.tonight : words.tonight}</button>}
-          <button type="button" className={isOther ? 'main-button quiet' : 'main-button'} aria-haspopup="dialog" disabled={!dish} onClick={() => serving && setOpen({ at: Date.now(), start: serving, meal })}>{words.ingredients}</button>
+          {(dish || !isSimple) && <button type="button" className={isOther ? 'main-button quiet' : 'main-button'} aria-haspopup="dialog" disabled={!dish} onClick={() => serving && setOpen({ at: Date.now(), start: serving, meal })}>{words.ingredients}</button>}
           {!planned && !isSimple && recommendMe}
         </div>
         <div className="dish-links">
@@ -211,7 +212,7 @@ export function Plate({ kit, plan, facts, wants, day, meal, onAnswers, diary, pl
       <section className="plate-side">
         <div className="glassy">
           <div className="numbers" aria-hidden>
-            <div><b>{dish && <Rolling value={dish.score} />}<small>/100</small></b><span>{words.score}</span></div>
+            {(dish || !isSimple) && <div><b>{dish && <Rolling value={dish.score} />}<small>/100</small></b><span>{words.score}</span></div>}
             <div><b><Rolling value={MINUTES[stop]} unit={words.aDay} /></b><span>{words.than[stop]}</span></div>
           </div>
           <SimpleSlider stop={stop} onStop={moveTo} words={words} />
