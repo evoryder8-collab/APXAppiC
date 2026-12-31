@@ -4,7 +4,7 @@ import { shortName } from '../../lib/cookbook/cookSay'
 import type { Cooking } from '../../lib/cookbook/cookSteps'
 import { eatAlong } from '../../lib/cookbook/guest'
 import { addDays } from '../../lib/cookbook/numbers'
-import { batchOf, MOST_BOXES, pot, type PrepMeal } from '../../lib/cookbook/prep'
+import { batchOf, cookDay, MOST_BOXES, pot, type PrepMeal } from '../../lib/cookbook/prep'
 import { midSentence } from '../../lib/cookbook/reasons'
 import { setTable } from '../../lib/cookbook/table'
 import type { CookbookDish, MealPlan } from '../../lib/cookbook/types'
@@ -14,7 +14,7 @@ import { FLOW_WORDS } from './flowWords'
 import { MealPicture, useReason } from './Meal'
 import { PlanSheet } from './PlanSheet'
 import { plannedMeal } from './plannedMeal'
-import { cookDay, FEWEST, mineOf, placesOf, prepMeals, prepPage, reach, type potDishes } from './prepView'
+import { FEWEST, mineOf, placesOf, prepMeals, prepPage, reach, type potDishes, type Reach } from './prepView'
 import { PREP_WORDS, type PrepWords } from './prepWords'
 import { ReasonLine } from './ReasonLine'
 import { BackToWeek, PlanStop, Room } from './Room'
@@ -84,7 +84,7 @@ export function PrepChoose({ desk, plan, cooking }: { desk: PlanDesk; plan: Meal
     ) : <PlanStop title={plate.setting} />
   }
 
-  const { count, made, places, reach: { most, by } } = view, title = dishTitle(made.dish, names), id = made.dish.id
+  const { count, made, places, reach: ends } = view, { most } = ends, title = dishTitle(made.dish, names), id = made.dish.id
   const more = (found?.dishes ?? []).filter((each) => each !== id), says = (wanted > 3 ? words.freezeWell : words.keepToo)(more.length)
   const shown = plannedMeal(kit!, { ...plan, days: { [cook]: { [meal]: { dish: id, foods: made.portions.me, way: plan.answers.way } } } }, cook, meal, food.foods)
   const start = async () => {
@@ -120,7 +120,7 @@ export function PrepChoose({ desk, plan, cooking }: { desk: PlanDesk; plan: Meal
         </div>
         <BoxSlider count={count} most={most} meal={view.meal} words={words} onCount={setWanted} />
         <p className="prep-places" aria-live="polite">{words.places(places.fridge, places.freezer)}</p>
-        {by && count === most && <p className="reason">{words.ends(most, whyEnds(by, words, names.foods))}</p>}
+        {ends.why && count === most && <p className="reason">{words.ends(most, whyEnds(ends, words, names.foods))}</p>}
         {meal === 'dinner' && eatAlong(plan.answers.guests).length > 0 && <ReasonLine topic="both_of_us" text={flow.shop.both} onOpen={onReason} />}
       </div>
       {sheet === 'day' && (
@@ -142,10 +142,9 @@ export function PrepChoose({ desk, plan, cooking }: { desk: PlanDesk; plan: Meal
 }
 
 /** Why the slider ends before 7, with the food that decides. */
-export function whyEnds(by: NonNullable<ReturnType<typeof reach>['by']>, words: PrepWords, foods: Record<string, string>): string {
-  if (by === 'meat') return words.meat
-  const why = by.why && by.why in words.why ? words.why[by.why as keyof PrepWords['why']] : words.noFreezer
-  return by.food ? `${why}: ${midSentence(shortName(foods[by.food] ?? by.food))}` : why
+export function whyEnds({ why, food }: Reach, words: PrepWords, foods: Record<string, string>): string {
+  const says = why === 'red_meat' || why === 'processed_meat' ? words.meat : why && why in words.why ? words.why[why as keyof PrepWords['why']] : words.noFreezer
+  return food ? `${says}: ${midSentence(shortName(foods[food] ?? food))}` : says
 }
 
 /** "How many dinners?" The knob carries the number. */
