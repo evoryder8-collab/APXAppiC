@@ -44,8 +44,8 @@ export function findWeek(slots: Slot[], shelf: Shelf, first: string, table: Tabl
   for (const { food } of home) shelf.packOf(food)
   for (const slot of slots) if (slot.kept) lay(slots.indexOf(slot), 0)
   const eatsFish = table.offered.some((dish) => dish.foods.some(([key]) => book.foods[key]?.tags.includes('oily')))
-  // Room for the whole cookbook: a plate that is weighed again may bring something new to lie next to it.
-  const dishes = book.dishes.length + plan.recipes.length, foods = Object.keys(book.foods).length
+  // Room for the whole cookbook: a plate that is weighed again may bring something new to lie next to it. The simple plate stands in no book.
+  const dishes = book.dishes.length + plan.recipes.length + slots.length, foods = Object.keys(book.foods).length
   const uses = new Int32Array(dishes), fresh = new Int32Array(dishes), lastDay = new Int32Array(dishes)
   const inBasket = new Uint8Array(foods), left = new Float64Array(foods), opened = new Int32Array(foods)
   const dayNo = slots.map((slot) => daysBetween(first, slot.day))

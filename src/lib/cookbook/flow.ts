@@ -1,7 +1,7 @@
 import { displayFoodName, type FoodRecord } from '../food.ts'
 import type { IntroLanguage } from '../introLanguage.ts'
 import { bend } from './day.ts'
-import { findDish, ownDish } from './dish.ts'
+import { findDish, ownDish, type DishBook } from './dish.ts'
 import { mayEat } from './eater.ts'
 import { goalOf, inTime, mealShare, stillToCome, type PlanFacts } from './goal.ts'
 import { eatAlong } from './guest.ts'
@@ -34,7 +34,7 @@ export const daysAhead = (plan: MealPlan, today: string): string[] =>
 export type Tended = { plan: MealPlan; gaveWay: GaveWay[] }
 
 /** Whether a newer app, or a scan on another device, brought a dish or a food into this meal. */
-export function isUnknown({ dish, foods }: PlannedDish, plan: Pick<MealPlan, 'recipes'>, book: Pick<Cookbook, 'dishes' | 'foods'>): boolean {
+export function isUnknown({ dish, foods }: PlannedDish, plan: Pick<MealPlan, 'recipes'>, book: DishBook): boolean {
   if (!findDish(dish, plan.recipes, book)) return !dish.startsWith('own:') // a deleted recipe is known
   return foods.some(([food]) => !book.foods[food])
 }
@@ -43,7 +43,7 @@ export function isUnknown({ dish, foods }: PlannedDish, plan: Pick<MealPlan, 're
  * in the form of the screen. */
 export type There<Usual> = { kind: 'planned' | 'unknown'; planned: PlannedDish } | { kind: 'usual'; usual: Usual }
 
-export function there<Usual>(plan: MealPlan, { day, meal }: Spot, usual: ReadonlyMap<PlanMeal, Usual>, book: Pick<Cookbook, 'dishes' | 'foods'>): There<Usual> | undefined {
+export function there<Usual>(plan: MealPlan, { day, meal }: Spot, usual: ReadonlyMap<PlanMeal, Usual>, book: DishBook): There<Usual> | undefined {
   const planned = plan.days[day]?.[meal], always = usual.get(meal)
   if (planned) return { kind: isUnknown(planned, plan, book) ? 'unknown' : 'planned', planned }
   return always && { kind: 'usual', usual: always }

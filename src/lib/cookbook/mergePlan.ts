@@ -1,10 +1,9 @@
-import { findDish } from './dish.ts'
+import { findDish, type DishBook } from './dish.ts'
 import { isLeftOut } from './eater.ts'
-import { ALLERGENS, APPLIANCES, type Box, type Cookbook, type Diet, type MealPlan, type OwnRecipe, type PlanAnswers, type PlannedDish } from './types.ts'
+import { ALLERGENS, APPLIANCES, type Box, type Diet, type MealPlan, type OwnRecipe, type PlanAnswers, type PlannedDish } from './types.ts'
 
 /** Two phones changed the same plan. shared/cookbook/merge-cases.json holds the rules, for this file and for PlanMerge.swift. */
 
-type Book = Pick<Cookbook, 'foods' | 'dishes'>
 type Rule = (base: unknown, mine: unknown, theirs: unknown) => unknown
 type Fields = Record<string, unknown>
 
@@ -83,7 +82,7 @@ function forbids(diet: Diet, tags: string[], animal?: boolean): boolean {
 
 /** `planned` are the answers everyone who holds this meal had. What the merge adds to them, the meal must prove to fit:
  * unknown counts as "contains it". For the rest the plan may have replaced a food, so there only known foods can speak against it. */
-function mayStay(meal: PlannedDish, planned: PlanAnswers[], answers: PlanAnswers, recipes: OwnRecipe[], book: Book): boolean {
+function mayStay(meal: PlannedDish, planned: PlanAnswers[], answers: PlanAnswers, recipes: OwnRecipe[], book: DishBook): boolean {
   const own = meal.dish.startsWith('own:'), recipe = recipes.find(({ id }) => `own:${id}`.toLowerCase() === meal.dish.toLowerCase())
   if (own && !recipe) return false
   if (recipe?.unknown?.length && (answers.leaveOut.length || answers.diet !== 'everything')) return false
@@ -113,7 +112,7 @@ function said(before: PlannedDish | undefined, now: PlannedDish | undefined, isA
 }
 
 /** `base` is the plan both sides started from. Fields this app does not know go through like every other. */
-export function mergePlan(base: MealPlan | null, mine: MealPlan, theirs: MealPlan, book: Book): MealPlan {
+export function mergePlan(base: MealPlan | null, mine: MealPlan, theirs: MealPlan, book: DishBook): MealPlan {
   const answers = mergeAnswers(base?.answers, mine.answers, theirs.answers) as PlanAnswers
   const recipes = unite(id, recipe)(base?.recipes, mine.recipes, theirs.recipes) as OwnRecipe[]
   const isAnswered = (side: MealPlan) => !sameJSON(side.answers, base?.answers)

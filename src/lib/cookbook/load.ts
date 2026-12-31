@@ -23,12 +23,12 @@ function once<T>(key: string, read: () => Promise<T>): Promise<T> {
 
 export const loadCookbook = (): Promise<Cookbook> => once('book', async () => {
   const [keepingFile] = Object.values(import.meta.glob('../../../shared/cookbook/keeping.json', { import: 'default' }))
-  const [foods, dishes, kitchens, steps, actions, keeping] = await Promise.all([
+  const [foods, dishes, kitchens, steps, actions, simple, keeping] = await Promise.all([
     import('../../../shared/cookbook/foods.json'), import('../../../shared/cookbook/dishes.json'),
     import('../../../shared/cookbook/kitchens.json'), import('../../../shared/cookbook/steps.json'),
-    import('../../../shared/cookbook/actions.json'), keepingFile?.(), // without the file no dish is offered for boxes
+    import('../../../shared/cookbook/actions.json'), import('../../../shared/cookbook/simple.json'), keepingFile?.(), // without the file no dish is offered for boxes
   ])
-  return { foods: foods.default, dishes: dishes.default, kitchens: kitchens.default, steps: steps.default, actions: actions.default, keeping } as unknown as Cookbook
+  return { foods: foods.default, dishes: dishes.default, kitchens: kitchens.default, steps: steps.default, actions: actions.default, simple: simple.default, keeping } as unknown as Cookbook
 })
 
 /** What Cook along needs beside the cookbook: how each action behaves on the stove, and the photos of the steps. */
@@ -45,7 +45,8 @@ const inLanguage = async <T>(files: Files, language: IntroLanguage): Promise<T> 
 export const loadWords = (language: IntroLanguage): Promise<CookbookWords> => once(`words ${language}`, async () => {
   const files = import.meta.glob('../../../shared/cookbook/names/{en,ro,th}.json', { import: 'default' })
   const [own, book] = await Promise.all([inLanguage<CookbookWords>(files, language), loadCookbook()])
-  return language === 'en' || hasEveryName(own, book) ? own : fillGaps(own, await inLanguage<CookbookWords>(files, 'en'))
+  const words = language === 'en' || hasEveryName(own, book) ? own : fillGaps(own, await inLanguage<CookbookWords>(files, 'en'))
+  return { ...words, simple: book.simple!.words[language] }
 })
 
 export const loadGuide = (language: IntroLanguage): Promise<GuideWords> => once(`guide ${language}`, () =>

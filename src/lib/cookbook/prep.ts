@@ -6,6 +6,7 @@ import { eatAlong, guestDay } from './guest.ts'
 import { countPlate, LIMITS } from './limits.ts'
 import { addDays, daysBetween, inOrder, round } from './numbers.ts'
 import { servePlate, sharePlate, type Amount, type Totals } from './plate.ts'
+import { simpleKeeps } from './simple.ts'
 import type { Table } from './table.ts'
 import type { Batch, Box, Cookbook, CookbookDish, Goal, Hit, MealPlan, PlanMeal, PlannedDish } from './types.ts'
 
@@ -41,9 +42,11 @@ export type Keeps = {
   by?: { food?: string; why?: string }
 }
 
+type Boxes = Pick<Cookbook, 'foods' | 'keeping' | 'simple'>
+
 /** How long a cooked dish keeps in its box. The strictest food decides, and a food nobody knows is the strictest there is. */
-export function keeps({ id, foods }: Pick<CookbookDish, 'id' | 'foods'>, { foods: known, keeping }: Pick<Cookbook, 'foods' | 'keeping'>): Keeps {
-  const own = keeping?.dishes[id], isFresh = (food: string) => !!keeping?.foods[food]?.fresh || !!own?.fresh?.includes(food)
+export function keeps({ id, foods }: Pick<CookbookDish, 'id' | 'foods'>, { foods: known, keeping, simple }: Boxes): Keeps {
+  const own = keeping?.dishes[id] ?? simpleKeeps(id, { simple }), isFresh = (food: string) => !!keeping?.foods[food]?.fresh || !!own?.fresh?.includes(food)
   const fresh = foods.map(([food]) => food).filter(isFresh)
   const rules: { days?: number; freezes?: boolean; why?: string; food?: string }[] = [{ ...own }]
   for (const [food] of foods) if (!isFresh(food)) rules.push({ ...(known[food] ? keeping?.foods[food] : { days: 1, freezes: false }), food })
@@ -59,8 +62,8 @@ const firstDay = ({ meal, day }: Pick<Batch, 'meal' | 'day'>): string => meal ==
 export const mostBoxes = ({ days, freezes }: Pick<Keeps, 'days' | 'freezes'>, meal: PrepMeal): number =>
   freezes ? MOST_BOXES : days + (meal === 'dinner' ? 1 : 0)
 
-/** Whether a dish suits a big pot and boxes: somebody has read it and said so. */
-export const suitsBoxes = (dish: CookbookDish, book: Pick<Cookbook, 'keeping'>): boolean => !!book.keeping?.dishes[dish.id]
+/** Whether a dish suits a big pot and boxes: somebody has read it and said so. Every simple plate that is cooked does. */
+export const suitsBoxes = ({ id }: Pick<CookbookDish, 'id'>, { keeping, simple }: Pick<Cookbook, 'keeping' | 'simple'>): boolean => !!keeping && !!(keeping.dishes[id] ?? simpleKeeps(id, { simple }))
 
 /** What each box is eaten on decides where it goes: into the fridge while that is safe, else into the freezer. */
 export const split = (days: readonly string[], cooked: string, { days: safe, freezes }: Pick<Keeps, 'days' | 'freezes'>): Box['place'][] =>
@@ -122,10 +125,10 @@ export const batchOf = (id: string, { dish, portions }: Pick<Pot, 'dish' | 'port
 })
 
 /** Every box of a batch has the same foods. */
-const keepsOf = ({ dish, portions }: Batch, book: Pick<Cookbook, 'foods' | 'keeping'>): Keeps => keeps({ id: dish, foods: portions[ME] ?? [] }, book)
+const keepsOf = ({ dish, portions }: Batch, book: Boxes): Keeps => keeps({ id: dish, foods: portions[ME] ?? [] }, book)
 
 /** What goes into each box. `part` is its share of the pot, for whoever has no scale, and `weighed` the grams of the cooked pot. */
-export function fill(batch: Batch, book: Pick<Cookbook, 'foods' | 'keeping'>, weighed?: number): Record<string, { part: number; grams?: number }> {
+export function fill(batch: Batch, book: Boxes, weighed?: number): Record<string, { part: number; grams?: number }> {
   const { fresh } = keepsOf(batch, book), size = (of: string) => (batch.portions[of] ?? []).reduce((sum, [food, grams]) => fresh.includes(food) ? sum : sum + grams, 0)
   const all = batch.boxes.reduce((sum, { of }) => sum + size(of), 0)
   return Object.fromEntries(Object.keys(batch.portions).map((of) => {
@@ -135,13 +138,13 @@ export function fill(batch: Batch, book: Pick<Cookbook, 'foods' | 'keeping'>, we
 }
 
 /** Minutes until the boxes must be in the fridge or the freezer. */
-export function cooling(batch: Batch, { foods, keeping }: Pick<Cookbook, 'foods' | 'keeping'>): number {
-  const { fresh } = keepsOf(batch, { foods, keeping }), isRice = (food: string) => !foods[food] || keeping?.foods[food]?.why === 'bacillus'
+export function cooling(batch: Batch, book: Boxes): number {
+  const { foods, keeping } = book, { fresh } = keepsOf(batch, book), isRice = (food: string) => !foods[food] || keeping?.foods[food]?.why === 'bacillus'
   return (batch.portions[ME] ?? []).some(([food]) => !fresh.includes(food) && isRice(food)) ? COOLS.rice : COOLS.other
 }
 
 /** The days a box is still good for: none left is the last day. */
-function daysLeft(box: Box, batch: Batch, day: string, book: Pick<Cookbook, 'foods' | 'keeping'>): number {
+function daysLeft(box: Box, batch: Batch, day: string, book: Boxes): number {
   if (box.place === 'pot') return FREEZER
   if (box.place === 'freezer') return FREEZER - daysBetween(batch.day, day)
   return box.thawed ? THAWED - daysBetween(box.thawed, day) : keepsOf(batch, book).days - daysBetween(batch.day, day)
@@ -149,7 +152,7 @@ function daysLeft(box: Box, batch: Batch, day: string, book: Pick<Cookbook, 'foo
 
 export type BoxState = 'good' | 'last' | 'old'
 /** A box that is too old is never offered. */
-export function state(box: Box, batch: Batch, day: string, book: Pick<Cookbook, 'foods' | 'keeping'>): BoxState {
+export function state(box: Box, batch: Batch, day: string, book: Boxes): BoxState {
   const left = daysLeft(box, batch, day, book)
   return left < 0 ? 'old' : left ? 'good' : 'last'
 }
@@ -174,7 +177,7 @@ const allowed = (plan: MealPlan, book: Cookbook): Batch[] => (plan.batches ?? []
 
 /** The boxes of the person that they can still eat on this day. The one to take first comes first: the fridge before the freezer, and
  * the one with the fewest days left. */
-const open = (batches: readonly Batch[], day: string, book: Pick<Cookbook, 'foods' | 'keeping'>): (BoxAt & { left: number })[] => batches
+const open = (batches: readonly Batch[], day: string, book: Boxes): (BoxAt & { left: number })[] => batches
   .flatMap((batch) => batch.boxes.filter((box) => box.of === ME && !box.gone).map((box) => ({ batch, box, left: daysLeft(box, batch, day, book) })))
   .filter(({ left }) => left >= 0)
   .sort((a, b) => PLACES.indexOf(a.box.place) - PLACES.indexOf(b.box.place) || a.left - b.left || inOrder(a.batch.day, b.batch.day))

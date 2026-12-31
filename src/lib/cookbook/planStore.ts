@@ -1,7 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import type { DishBook } from './dish.ts'
 import { mergePlan, sameJSON } from './mergePlan.ts'
 import { addDays } from './numbers.ts'
-import { APPLIANCES, type Appliance, type Cookbook, type MealPlan } from './types.ts'
+import { APPLIANCES, type Appliance, type MealPlan } from './types.ts'
 
 /** Keeps a person's meal plan on this device and in step with the server. The iPhone does the same in PlanRecord.swift. */
 
@@ -74,7 +75,6 @@ export function adoptRow(record: PlanRecord, before: PlanRow | null, found: Plan
   return { ...record, row: found }
 }
 
-type Book = Pick<Cookbook, 'foods' | 'dishes'>
 export type SaveReply = { accepted: boolean; row: PlanRow | null } | 'closed'
 export type PlanServer = {
   read(): Promise<{ row: PlanRow | null; allowed: boolean }>
@@ -83,7 +83,7 @@ export type PlanServer = {
 }
 
 /** Another plan is running now. Of a change to the old one only what was left out since, the diet, the recipes and the boxes go over. */
-function carryOver(base: MealPlan | null, mine: MealPlan, theirs: MealPlan, book: Book): MealPlan {
+function carryOver(base: MealPlan | null, mine: MealPlan, theirs: MealPlan, book: DishBook): MealPlan {
   const leftOut = mine.answers.leaveOut.filter((each) => !base?.answers.leaveOut.includes(each))
   const answers = { ...theirs.answers, leaveOut: [...theirs.answers.leaveOut, ...leftOut],
     diet: mine.answers.diet === base?.answers.diet ? theirs.answers.diet : mine.answers.diet }
@@ -93,7 +93,7 @@ function carryOver(base: MealPlan | null, mine: MealPlan, theirs: MealPlan, book
 }
 
 /** `now` may hold a change made while `sent` was on its way. */
-function answered(now: PlanRecord, sent: NonNullable<PlanRecord['unsent']>, reply: SaveReply, book: Book | null): PlanRecord {
+function answered(now: PlanRecord, sent: NonNullable<PlanRecord['unsent']>, reply: SaveReply, book: DishBook | null): PlanRecord {
   if (reply === 'closed') return { ...now, allowed: false }
   const { accepted, row } = reply
   const mine = now.unsent?.id === sent.id ? now.unsent : null
@@ -112,7 +112,7 @@ function answered(now: PlanRecord, sent: NonNullable<PlanRecord['unsent']>, repl
 export type PlanPlace = { load(): PlanRecord; store(record: PlanRecord): void; active(): boolean }
 
 /** Sends what waits, or asks for the newest plan when nothing does. An error leaves everything waiting for the next time. */
-export async function syncPlan(here: PlanPlace, server: PlanServer, cookbook: () => Promise<Book>): Promise<void> {
+export async function syncPlan(here: PlanPlace, server: PlanServer, cookbook: () => Promise<DishBook>): Promise<void> {
   let sentSomething = false
   for (let tries = 0; tries < TRIES && here.active(); tries += 1) {
     const { row, unsent, ending } = here.load()

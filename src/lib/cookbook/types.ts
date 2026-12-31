@@ -112,6 +112,8 @@ export type CookbookWords = {
   units: Record<string, [one: string, many: string]>
   cautions: Record<Caution, string>
   recipe: RecipeWords
+  /** From simple.json, see simple.ts. */
+  simple?: SimpleWords
 }
 
 /** How people write a recipe in this language, for finder.ts. Words stand apart by a space, groups and names by a comma. */
@@ -181,6 +183,7 @@ export type Cookbook = {
   steps: Record<string, CookbookStep[]>
   actions: Record<string, CookbookAction>
   keeping?: Keeping
+  simple?: SimpleBook
 }
 
 /** How food keeps in a box (shared/cookbook/keeping.json). `foods` holds only what differs from the rule every food has, `dishes`
@@ -189,6 +192,27 @@ export type Keeping = {
   foods: Record<string, { days?: number; freezes?: boolean; fresh?: boolean; why?: string }>
   dishes: Record<string, { days?: number; freezes?: boolean; fresh?: string[]; why?: string }>
 }
+
+/** The parts and seasonings of the simple plate (shared/cookbook/simple.json, which says what each word means). */
+export type SimpleBook = {
+  /** Four ways of making each part, one for every stop. */
+  proteins: Record<string, SimplePart[]>
+  sides: Record<string, SimplePart[]>
+  greens: Record<string, SimplePart[]>
+  kitchens: Record<string, SimpleStyle>
+  pure: Record<string, string>
+  also: Record<string, string[]>
+  words: Record<string, SimpleWords>
+}
+export type SimplePart = {
+  foods: [food: string, grams: number][]; steps: CookbookStep[]; work: number; wait: number; head: number
+  shown?: boolean; raw?: boolean; box?: { freezes?: boolean; why?: string }
+}
+export type SimpleStyle = {
+  foods: [food: string, grams: number][]; salt: number; prep?: CookbookStep[]; rub?: string[]; dress?: string[]
+  quick?: [food: string, grams: number][]; marinade: [food: string, grams: number][]
+}
+export type SimpleWords = { name: string; parts: Record<string, string>; styles: Record<string, string> }
 
 export type CookbookKitchen = { id: string; region: string; light: [string, string]; sides: string[] }
 

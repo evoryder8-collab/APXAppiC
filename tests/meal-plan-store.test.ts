@@ -11,7 +11,7 @@ import {
 import type { Cookbook, MealPlan, PlannedDish } from '../src/lib/cookbook/types.ts'
 import { launchChrome } from './fixtures/browser.ts'
 
-const book = { foods, dishes } as unknown as Pick<Cookbook, 'foods' | 'dishes'>
+const book = { foods, dishes } as unknown as Cookbook
 const TODAY = '2026-12-30'
 type Fields = Record<string, unknown>
 

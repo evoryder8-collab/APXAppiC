@@ -1,3 +1,4 @@
+import { simpleDish } from './simple.ts'
 import type { Cookbook, CookbookDish, OwnRecipe } from './types'
 
 export function ownDish(recipe: OwnRecipe): CookbookDish {
@@ -8,7 +9,10 @@ export function ownDish(recipe: OwnRecipe): CookbookDish {
   }
 }
 
-/** Every place that knows a dish only by its id asks here. The recipes of the person answer to `own:`. The iPhone has the same in
- * PlanTable.swift. */
-export const findDish = (id: string, recipes: readonly OwnRecipe[], book: Pick<Cookbook, 'dishes'>): CookbookDish | undefined =>
-  id.startsWith('own:') ? recipes.map(ownDish).find((dish) => dish.id === id) : book.dishes.find((dish) => dish.id === id)
+/** The parts of the cookbook that say which dish an id stands for. */
+export type DishBook = Pick<Cookbook, 'dishes' | 'foods' | 'actions' | 'simple'>
+
+/** Every place that knows a dish only by its id asks here. The recipes of the person answer to `own:`, the simple plate to
+ * `simple:`. The iPhone has the same in PlanTable.swift. */
+export const findDish = (id: string, recipes: readonly OwnRecipe[], book: DishBook): CookbookDish | undefined =>
+  id.startsWith('own:') ? recipes.map(ownDish).find((dish) => dish.id === id) : simpleDish(id, book) ?? book.dishes.find((dish) => dish.id === id)

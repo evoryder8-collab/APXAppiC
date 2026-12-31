@@ -32,7 +32,7 @@ export function inKitchen(dish: CookbookDish, { appliances }: Pick<PlanAnswers, 
   const lost = new Map<Appliance, StandIn[]>(), madeWith: Partial<Record<Appliance, Appliance>> = {}
   const soFar = new Set<string>(), cut = new Set<string>(), boiled = new Set<string>()
   let work = 0, wait = 0
-  const steps = (book.steps[dish.id] ?? []).flatMap((step): CookbookStep[] => {
+  const steps = stepsOf(dish, book).flatMap((step): CookbookStep[] => {
     const [action, foods, minutes, degrees] = step, { needs, instead = [] } = book.actions[action] ?? {}
     for (const food of foods) soFar.add(food)
     if (CUTS.includes(action)) for (const food of foods) cut.add(food)

@@ -1,12 +1,14 @@
 import { dayGoal, goalOf, stillToCome, type EatenMeal, type PlanFacts } from './goal.ts'
-import { isForFew } from './eater.ts'
+import { ownDish } from './dish.ts'
+import { dishFor, isForFew, mayEat } from './eater.ts'
 import { brokenWeek, type Limit } from './limits.ts'
 import { addDays, daysBetween, inOrder } from './numbers.ts'
 import { miss, servePlate, totals, type Totals } from './plate.ts'
 import { MEALS, openPacks } from './shopping.ts'
+import { oftenEaten, simpleChoice, simpleId, type SimpleChoice } from './simple.ts'
 import { intoPlan, kindOf, kitchensAround, setTable, suits, weighAgain, type Table } from './table.ts'
 import { lacks } from './tools.ts'
-import { MOODS, type Appliance, type Cookbook, type CookbookDish, type CookbookFood, type Goal, type Hit, type MealPlan, type Mood, type PlanMeal, type PlannedDish, type PlanReason, type Stop } from './types.ts'
+import { MOODS, type Appliance, type Cookbook, type CookbookDish, type CookbookFood, type Goal, type Hit, type MealPlan, type Mood, type PlanMeal, type PlannedDish, type PlanReason, type SimplePart, type Stop } from './types.ts'
 
 /** What a plan does on the day itself. */
 
@@ -97,11 +99,46 @@ function heroOf(foods: PlannedDish['foods'], book: Cookbook): { key: string; sor
   return { key: hero, sort: ['beef', 'pork', 'red', 'meat', 'fish', 'crustacean', 'mollusc', 'egg', 'soy', 'milk'].find((tag) => food?.tags.includes(tag)) ?? food?.kind ?? '' }
 }
 
-/** The nearest dish at another stop: the same kitchen and the same main protein if possible. Only this one meal changes. */
+/** These foods the way the person gets them, when they may have all of them. */
+function asEaten(foods: PlannedDish['foods'], { plan: { answers }, hidden, book }: Table): PlannedDish['foods'] | undefined {
+  const made = dishFor(ownDish({ id: '', name: '', serves: 1, meal: 'dinner', foods }), answers, book)
+  return mayEat(made, answers, hidden, book) ? made.foods : undefined
+}
+
+export type SimpleParts = Record<'proteins' | 'sides' | 'greens', string[]>
+/** What this person can choose for a simple plate with this seasoning at this stop. What they eat most comes first. */
+export function simpleParts(plan: MealPlan, { kitchen, stop }: Pick<SimpleChoice, 'kitchen' | 'stop'>, facts: PlanFacts, book: Cookbook): SimpleParts {
+  const table = setTable(plan, facts, book), { proteins, sides, greens, pure } = book.simple!
+  const list = (parts: Record<string, SimplePart[]>) => {
+    const often = oftenEaten(facts.eaten ?? [], parts, book)
+    return Object.keys(parts).filter((part) => {
+      const foods = asEaten(parts[part][stop].foods.map(([food, grams]) => [(kitchen === 'pure' && pure[food]) || food, grams]), table)
+      return foods && (kitchen !== 'pure' || foods.every(([food]) => book.foods[food].pure))
+    }).sort((a, b) => often.get(b)! - often.get(a)!)
+  }
+  return { proteins: list(proteins), sides: list(sides), greens: list(greens) }
+}
+
+/** A simple plate, weighed like every other dish. `without` names what the person leaves out and the seasoning holds: then it is
+ * salt, pepper and lemon instead, and the app says so. Null when they cannot have one of the three parts. */
+export type SimpleOffer = Offer & { without?: string[] }
+export function simplePlate(plan: MealPlan, day: string, meal: PlanMeal, choice: SimpleChoice, facts: PlanFacts, book: Cookbook, why: PlanReason[] = []): SimpleOffer | null {
+  const table = setTable(plan, facts, book), isFine = (dish: CookbookDish) => mayEat(dish, plan.answers, table.hidden, book)
+  const asked = table.dish(simpleId(choice)), dish = asked && isFine(asked) ? asked : table.dish(simpleId({ ...choice, kitchen: 'plain' }))
+  if (!asked || !dish || !isFine(dish)) return null
+  const without = dish === asked ? [] : asked.foods.map(([food]) => food).filter((food) => !asEaten([[food, 1]], table))
+  return { ...offer(dish, goalOf(day, meal, facts), why, table), ...(without.length && { without }) }
+}
+
+/** The nearest dish at another stop: the same kitchen and the same main protein if possible, and a simple plate stays the same plate.
+ * Only this one meal changes. */
 export function tonight(plan: MealPlan, day: string, meal: PlanMeal, stop: Stop, facts: PlanFacts, book: Cookbook,
   because: PlanReason = { kind: 'tonight_only' }): Offer | null {
+  const now = plan.days[day]?.[meal], simple = now && simpleChoice(now.dish)
+  const same = simple && simple.stop !== stop ? simplePlate(plan, day, meal, { ...simple, stop }, facts, book, [because]) : null
+  if (same && !same.missing) return same
   const table = setTable(plan, facts, book), goal = goalOf(day, meal, facts), kind = kindOf(meal, facts.meals.map((each) => each.meal))
-  const now = plan.days[day]?.[meal], dish = now && table.dish(now.dish), hero = heroOf(now?.foods ?? [], book)
+  const dish = now && table.dish(now.dish), hero = heroOf(now?.foods ?? [], book)
   const [chosen, region, others] = kitchensAround(plan.answers, book)
   const home = chosen[0] === 'pure' || !dish || dish.kitchen === 'own' ? chosen[0] : dish.kitchen
   const away = (each: CookbookDish) => {

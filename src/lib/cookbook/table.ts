@@ -5,6 +5,7 @@ import { isMain } from './limits.ts'
 import { learnHand, learnSwaps } from './learn.ts'
 import { inOrder, round } from './numbers.ts'
 import { changedDish, lessSalt, servePlate, takenOff, type Amount, type Fixed, type Plate } from './plate.ts'
+import { simpleDish } from './simple.ts'
 import { inKitchen, lacks } from './tools.ts'
 import type { Cookbook, CookbookDish, Goal, MealPlan, PlanMeal, PlannedDish, PlanReason, Stop, Way } from './types'
 import { CAUTIONS, type Caution } from './types.ts'
@@ -34,14 +35,14 @@ export type Table = {
 export function setTable(plan: MealPlan, facts: PlanFacts, book: Cookbook): Table {
   const { answers } = plan, swaps = learnSwaps(plan), hands = learnHand(facts.eaten ?? [], plan)
   const hidden = new Set([...facts.hidden ?? [], ...swaps.foods])
-  const mine = new Map<string, CookbookDish>()
-  for (const dish of book.dishes) mine.set(dish.id, inKitchen(dishFor(dish, answers, book), answers, book))
+  const mine = new Map<string, CookbookDish>(), madeHere = (dish: CookbookDish) => inKitchen(dishFor(dish, answers, book), answers, book)
+  for (const dish of book.dishes) mine.set(dish.id, madeHere(dish))
   for (const recipe of plan.recipes) mine.set(ownDish(recipe).id, ownDish(recipe))
   const pure = new Set(answers.kitchens.includes('pure') ? [...mine.values()].filter((dish) => isPure(dish, book)).map(({ id }) => id) : [])
   const listed = [...mine.values()].filter((dish) => !swaps.dishes.includes(dish.id) && mayEat(dish, answers, hidden, book))
   return {
     plan, facts, book, away: swaps.foods, hidden, listed, offered: listed.filter((dish) => !lacks(dish)),
-    dish: (id) => mine.get(id),
+    dish: (id) => { const simple = simpleDish(id, book); return simple ? madeHere(simple) : mine.get(id) },
     cautions: (foods) => CAUTIONS.filter((caution) => foods.some(([key]) => book.foods[key]?.caution === caution)),
     isOf: (dish, kitchen) => dish.kitchen === kitchen || (kitchen === 'pure' && pure.has(dish.id)),
     serve(dish, goal, own) {
