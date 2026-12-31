@@ -5,7 +5,7 @@ import { answered, daysAhead, knowing, wentOn } from '../../lib/cookbook/flow'
 import { habit } from '../../lib/cookbook/learn'
 import type { GaveWay } from '../../lib/cookbook/limits'
 import { answersOn, sameJSON } from '../../lib/cookbook/mergePlan'
-import { withBoxes } from '../../lib/cookbook/prep'
+import { besideBoxes, withBoxes } from '../../lib/cookbook/prep'
 import { mealItems } from '../../lib/cookbook/serving'
 import type { Batch, Cookbook, MealPlan, PlanAnswers, PlanMeal } from '../../lib/cookbook/types'
 import { displayFoodName, foodNeedsPrivateMaterialization, isPlannedPrescriptionFood, rankFoods, type ComposerFoodItem, type FoodRecord } from '../../lib/food'
@@ -66,10 +66,10 @@ export function usePlan() {
 
   const known = useFacts(kit?.book.foods)
 
-  /** What the person always has in a meal. The plan leaves that meal empty on purpose. */
-  const usual = useMemo(() => new Map((known?.facts.meals ?? []).filter(({ meal }) => habit(known!.facts.eaten ?? [], meal)).flatMap(({ meal }) =>
+  /** What the person always has in a meal, which a week of boxes is not. The plan leaves that meal empty on purpose. */
+  const usual = useMemo(() => new Map((running && known?.facts.meals || []).filter(({ meal }) => habit(besideBoxes(running!, known!.facts.eaten ?? []), meal)).flatMap(({ meal }) =>
     usualMeals({ kind: meal, date: known!.today, owner: owner ?? null, meals: food.meals, entries: food.entries, foods: new Map(food.foods.map((row) => [row.id, row])), preferences: food.preferences, limit: 1 })
-      .map((found): [PlanMeal, UsualMeal] => [meal, found]))), [known, owner, food.meals, food.entries, food.foods, food.preferences])
+      .map((found): [PlanMeal, UsualMeal] => [meal, found]))), [running, known, owner, food.meals, food.entries, food.foods, food.preferences])
 
   /** The plan with the boxes of a big pot in their meals. Whoever shows or logs a planned meal looks here, and nobody saves it. */
   const shown = useMemo(() => running && known && kit ? withBoxes(running, known.today, known.facts, kit.book) : running, [running, known, kit])
