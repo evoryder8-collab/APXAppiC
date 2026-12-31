@@ -2132,9 +2132,20 @@ final class AppSession {
                 }
             }
         }
+        let serverEatingTimes = next.settings?.addons[EatingTime.key]
         next = await preservingPendingRows(in: next, ownerID: ownerID, readID: readID,
             startedAtRevision: supplementRefreshRevision, pendingAtStart: pendingAtStart)
         guard accountGeneration.accepts(accountToken) else { throw CancellationError() }
+        var settingsWithEatingTimes: UserSettings?
+        if !keptCachedDashboard, let settings = next.settings {
+            let held = data.settings?.userID == settings.userID ? data.settings?.addons[EatingTime.key] : nil
+            if let addons = EatingTime.keepingEatingTimes(
+                settings.addons, held: EatingTime.stored(EatingTime.joinEatingTimes(serverEatingTimes, held))
+            ) {
+                next.settings?.addons = addons
+                settingsWithEatingTimes = serverSettings.savesPlan ? nil : next.settings
+            }
+        }
         let repairedPlanSettings: UserSettings?
         if let repaired = TrainingInduction.repairingProtectedOriginalProgramme(in: next) {
             next = repaired
@@ -2161,7 +2172,8 @@ final class AppSession {
             settingsWithWaitingHealthReads = next.settings
         }
         data = next
-        if let settingsToPersist = settingsWithWaitingHealthReads ?? migratedRestingEnergySettings ?? repairedPlanSettings {
+        if let settingsToPersist = settingsWithWaitingHealthReads ?? migratedRestingEnergySettings ?? repairedPlanSettings
+            ?? settingsWithEatingTimes {
             await persistUpsert(
                 settingsToPersist,
                 table: "settings",
@@ -6342,6 +6354,19 @@ final class AppSession {
         )
         try requireCurrentAccountOperation(operation)
         UISelectionFeedbackGenerator().selectionChanged()
+    }
+
+    /// Keeps the start a person typed for a saved meal. A start the app works out is never stored.
+    func keepEatingTime(of mealID: UUID, minutes: Int?, operation: AccountOperationLease) async throws {
+        try requireCurrentAccountOperation(operation)
+        guard let settings = data.settings,
+              let meal = data.loggedMeals.first(where: { $0.id == mealID && $0.userID == operation.ownerID }) else { return }
+        let times = EatingTime.readEatingTimes(settings.addons[EatingTime.key])
+        let now = Date.now.formatted(Date.ISO8601FormatStyle(timeZone: data.accountTimeZone)
+            .year().month().day().dateTimeSeparator(.standard).time(includingFractionalSeconds: false))
+        let next = EatingTime.savingEatingTime(times, meal: meal, entries: data.loggedFoodEntries, at: now, minutes: minutes)
+        guard next != times else { return }
+        try await updateSettings({ $0.addons[EatingTime.key] = EatingTime.stored(next) }, operation: operation)
     }
 
     /// Reschedules one configured meal block, including on a fresh account

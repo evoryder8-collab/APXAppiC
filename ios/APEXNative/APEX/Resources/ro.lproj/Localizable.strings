@@ -1532,6 +1532,10 @@
 "Meal blocks" = "Structura meselor";
 "Meal composer" = "Editor de masă";
 "Meal finished at" = "Masa s-a terminat la";
+"You started about" = "Ai început pe la";
+"You started at" = "Ai început la";
+"Next time the app counts on about %@ for a meal like this." = "Data viitoare, aplicația se așteaptă la cam %@ pentru o masă ca asta.";
+"This start does not fit the finish time." = "Ora de început nu se potrivește cu ora la care ai terminat.";
 "Meal macro completion" = "Progresul macronutrienților mesei";
 "Meal name" = "Numele mesei";
 "Meal removal is queued and will sync automatically." = "Ștergerea mesei este în coadă și se va sincroniza automat.";
@@ -4299,14 +4303,14 @@
 "%@ · SET %d" = "%@ · SET %d";
 "%d days / week" = "%d zile/săptămână";
 "%d min left in the high-value window" = "Mai sunt %d min în fereastra optimă";
-"%d min · meal finished after training" = "%d min · masă terminată după antrenament";
+"About %@ from training to your meal" = "Cam %@ de la antrenament până la masă";
 "%d ml" = "%d ml";
 "%d movements" = "%d exerciții";
 "%d training days per week" = "%d zile de antrenament pe săptămână";
 "%d working sets" = "%d seturi de lucru";
 ", RIR  " = ", RIR  ";
 "-   ( ),   to  " = "-   ( ),   până la  ";
-"-  :   finished   minutes later; " = "-  :   terminată cu   minute mai târziu; ";
+"-  :   started about   minutes after the workout; " = "-  :   începută la cam   minute după antrenament; ";
 "-  :   kcal, " = "-  :   kcal, ";
 "-  :  /  configured meals, " = "-  :  /  mese configurate, ";
 "-  : no post-workout meal finish was recorded." = "-  : nu a fost înregistrată nicio masă terminată după antrenament.";
@@ -4404,7 +4408,7 @@
 "Availability and law" = "Disponibilitate și legislație";
 "Average interval from the latest completed meal to training: " = "Intervalul mediu dintre ultima masă terminată și antrenament: ";
 "Average post-workout timing context:   / 100. " = "Contextul mediu al mesei de după antrenament:   / 100. ";
-"Average workout-to-meal-finish gap: " = "Intervalul mediu dintre antrenament și finalul mesei: ";
+"Average gap from the workout to about when the meal started: " = "Intervalul mediu dintre antrenament și începutul aproximativ al mesei: ";
 "Avocado, raw" = "Avocado, crud";
 "Avoid on high-volume weeks if pace, mood, or recovery deteriorates." = "Evită-l în săptămânile cu volum mare dacă ritmul, starea de spirit sau recuperarea se înrăutățesc.";
 "BODY WEIGHT" = "GREUTATE CORPORALĂ";

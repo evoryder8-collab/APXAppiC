@@ -1532,6 +1532,10 @@
 "Meal blocks" = "โครงสร้างมื้ออาหาร";
 "Meal composer" = "ตัวจัดมื้ออาหาร";
 "Meal finished at" = "กินมื้อเสร็จเวลา";
+"You started about" = "เริ่มกินประมาณ";
+"You started at" = "เริ่มกินเวลา";
+"Next time the app counts on about %@ for a meal like this." = "ครั้งหน้าแอปจะคิดว่ามื้อแบบนี้ใช้เวลาประมาณ %@";
+"This start does not fit the finish time." = "เวลาเริ่มไม่เข้ากับเวลาที่กินเสร็จ";
 "Meal macro completion" = "ความคืบหน้าสารอาหารหลักของมื้อ";
 "Meal name" = "ชื่อมื้อ";
 "Meal removal is queued and will sync automatically." = "รอซิงก์การลบมื้ออาหาร ระบบจะซิงก์ให้อัตโนมัติ";
@@ -4299,14 +4303,14 @@
 "%@ · SET %d" = "%@ · เซต %d";
 "%d days / week" = "%d วัน / สัปดาห์";
 "%d min left in the high-value window" = "เหลือ %d นาทีในช่วงเวลาที่ได้ผลดีที่สุด";
-"%d min · meal finished after training" = "%d นาที · กินมื้อเสร็จหลังฝึก";
+"About %@ from training to your meal" = "เริ่มกินประมาณ %@ หลังฝึก";
 "%d ml" = "%d ml";
 "%d movements" = "%d ท่า";
 "%d training days per week" = "ฝึก %d วันต่อสัปดาห์";
 "%d working sets" = "%d เซตหลัก";
 ", RIR  " = ", RIR  ";
 "-   ( ),   to  " = "-   ( ),   ถึง  ";
-"-  :   finished   minutes later; " = "-  :   กินเสร็จ   นาทีหลังจากนั้น; ";
+"-  :   started about   minutes after the workout; " = "-  :   เริ่มกินประมาณ   นาทีหลังฝึก; ";
 "-  :   kcal, " = "-  :   kcal, ";
 "-  :  /  configured meals, " = "-  :  /  มื้อที่ตั้งไว้, ";
 "-  : no post-workout meal finish was recorded." = "-  : ไม่มีการบันทึกเวลากินมื้อหลังฝึกเสร็จ";
@@ -4404,7 +4408,7 @@
 "Availability and law" = "การให้บริการและกฎหมาย";
 "Average interval from the latest completed meal to training: " = "ระยะเวลาเฉลี่ยจากมื้อล่าสุดที่กินเสร็จถึงเวลาฝึก: ";
 "Average post-workout timing context:   / 100. " = "บริบทเวลาหลังฝึกโดยเฉลี่ย:   / 100. ";
-"Average workout-to-meal-finish gap: " = "ช่วงห่างเฉลี่ยจากฝึกเสร็จถึงกินมื้อเสร็จ: ";
+"Average gap from the workout to about when the meal started: " = "ช่วงห่างเฉลี่ยจากฝึกเสร็จถึงเริ่มกินโดยประมาณ: ";
 "Avocado, raw" = "อะโวคาโด ดิบ";
 "Avoid on high-volume weeks if pace, mood, or recovery deteriorates." = "หลีกเลี่ยงในสัปดาห์ที่ปริมาณการฝึกสูง หากเพซ อารมณ์ หรือการฟื้นตัวแย่ลง";
 "BODY WEIGHT" = "น้ำหนักตัว";

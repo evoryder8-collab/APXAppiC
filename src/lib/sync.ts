@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { DailyLog } from './types.ts'
+import { EATING_TIMES, joinEatingTimes } from './eatingTime.ts'
 import { dailyLogId, importedActivityId } from './ids.ts'
 import { SEPARATED_WATCH_RECORDINGS } from './wearableWorkoutLinking.ts'
 
@@ -62,7 +63,7 @@ function unionSeparations(server: unknown, local: unknown): unknown {
 
 /** The server's add-ons with this website's changed keys laid over them: a changed key takes the website's value, or
     is removed when the website removed it; every other key keeps the server's value. The separated Watch recordings
-    are the one key merged per recording. */
+    are merged per recording, and the typed meal starts per meal. */
 export function mergeSettingsAddons(
   server: Record<string, unknown>,
   local: Record<string, unknown>,
@@ -71,7 +72,8 @@ export function mergeSettingsAddons(
   const merged = { ...server }
   for (const key of changed) {
     if (!Object.prototype.hasOwnProperty.call(local, key)) delete merged[key]
-    else merged[key] = key === SEPARATED_WATCH_RECORDINGS ? unionSeparations(server[key], local[key]) : local[key]
+    else merged[key] = key === SEPARATED_WATCH_RECORDINGS ? unionSeparations(server[key], local[key])
+      : key === EATING_TIMES ? joinEatingTimes(server[key], local[key]) : local[key]
   }
   return merged
 }

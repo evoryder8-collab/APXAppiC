@@ -29,6 +29,7 @@ import {
 } from '../../lib/food'
 import { completeOwnFood, correctOwnFood, newOwnFood, type OwnFoodDraft } from '../../lib/ownFood'
 import { useFoodStore } from '../../store/FoodStore'
+import { MealStartLine } from './MealStartLine'
 import { OwnFoodSheet } from './OwnFoodSheet'
 import { DecimalInput } from '../DecimalInput'
 import { useMealFromPlan } from '../plan/useMealFromPlan'
@@ -39,7 +40,8 @@ import { readableError, translateInterfaceText, useLanguage } from '../../lib/i1
 import { macroGuide, mealBlockIdempotencyKey, mealBlockLabel, normalizeMealBlockSettings, type MealBlockIdentity, type MealBlockKind } from '../../lib/mealBlocks'
 import { useStore } from '../../store/AppStore'
 import { rankMealHistoryRecommendations } from '../../lib/mealExperience'
-import { mealFinishTime, pickedFinishTime, timeZoneFromSettings, zonedClock } from '../../lib/mealTiming'
+import { clockToMinute, mealFinishTime, minutesEating, minuteToClock, pickedFinishTime, timeZoneFromSettings, zonedClock } from '../../lib/mealTiming'
+import { isDrink, readEatingTimes, type EatenMeal } from '../../lib/eatingTime'
 import { scoreGoalHistory, targetsOnDay } from '../../lib/nutrition'
 import { todaysNutrition } from '../../lib/todaysNutrition'
 import { ATHLETE_SUPPORT_PROTOCOLS } from '../../lib/personalProtocol'
@@ -348,6 +350,12 @@ export function MealComposer({
   }, [plan, mealDate, mealKind, activeOwnerId, store.meals, store.entries, store.foods, store.preferences, data.settings?.addons.meal_memory_mode])
   const [name, setName] = useState(title ?? slotLabel)
   const [finishedTime, setFinishedTime] = useState(openedTime)
+  const eatingTimes = useMemo(() => readEatingTimes(data.settings?.addons.eating_times), [data.settings?.addons.eating_times])
+  const [savedStart] = useState(() => {
+    const minutes = replaceMealId ? eatingTimes[replaceMealId]?.minutes : 0
+    return minutes ? minuteToClock(clockToMinute(openedTime) - minutes) : null
+  })
+  const [startedTime, setStartedTime] = useState(savedStart)
   const [query, setQuery] = useState('')
   const [remoteResults, setRemoteResults] = useState<FoodRecord[]>([])
   const [searching, setSearching] = useState(false)
@@ -432,6 +440,8 @@ export function MealComposer({
     [displayedFoods, foodFinderExpanded, query],
   )
   const totals = useMemo(() => mealTotals(items), [items])
+  const eaten: EatenMeal = { kind: mealKind, kcal: totals.kcal,
+    drink: isDrink(items.map(({ food }) => ({ basis: food.nutrition_basis, protein: food.protein_100 }))) }
   const undoSecondsRemaining = mealUndoSecondsRemaining(undoRemoval, undoClock)
   const selectedPresetItems = useMemo(
     () => items.filter((item) => selectedItemIds.includes(item.id)),
@@ -977,6 +987,7 @@ export function MealComposer({
         sourcePlannedMealId: plannedMealId,
         replaceMealId, editSnapshot, loggedAs: planning ? 'planned' : plannedMealId ? (initialItems.length ? 'changed' : 'planned') : 'custom',
         idempotencyKey: mealBlockIdempotencyKey(crypto.randomUUID(), assignedBlock),
+        eatenMinutes: startedTime === null ? undefined : minutesEating(startedTime, finishedTime),
       })
       onLogged?.()
       onClose()
@@ -1052,6 +1063,10 @@ export function MealComposer({
                 />
               </label>
             </div>
+            {!planning && mealKind !== 'snack' && totals.kcal > 0 && !eaten.drink && finishedTime && (
+              <MealStartLine meal={eaten} finished={finishedTime} started={startedTime} saved={savedStart} mealId={replaceMealId}
+                times={eatingTimes} day={mealDate} onChange={setStartedTime} t={t} />
+            )}
             <p className="mt-2 text-[9px] font-semibold text-ink-faint">{t('This time places the meal on your Dayline and updates timing trends.')}</p>
             <div className="mt-3 flex items-center justify-between gap-3 border-t border-ink/8 pt-3">
               <div>

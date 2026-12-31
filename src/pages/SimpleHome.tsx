@@ -1152,6 +1152,7 @@ export function SimpleHome() {
                 meals={dateFoodMeals}
                 entries={foodStore.entries}
                 timeZone={mealTimeZone}
+                eatingTimes={settings.addons.eating_times}
                 density={normalizeMealDaylineDensity(settings.addons.meal_dayline_density)}
                 fallbackTimes={timelineFallbackTimes}
                 slots={timelineSlots}

@@ -1,3 +1,4 @@
+import { LONGEST_MEAL, mealMinutes, readEatingTimes } from './eatingTime.ts'
 import { manualWorkoutTitle } from './manualWorkout.ts'
 import { loggedKind, mealMomentIdFromIdempotencyKey } from './mealBlocks.ts'
 import type { LoggedFoodEntry, LoggedMeal, MealSlot } from './food'
@@ -98,6 +99,7 @@ export interface PostWorkoutNutritionTiming {
   mealId: string | null
   mealName: string | null
   mealFinishedAt: string | null
+  /** To about when the meal started. */
   gapMinutes: number | null
   timingScore: number | null
   source: 'recorded_finish' | 'missing'
@@ -577,6 +579,12 @@ export function minuteToClock(minute: number): string {
   return `${pad(Math.floor(normalized / 60))}:${pad(normalized % 60)}`
 }
 
+/** How long a meal with these two times took. Null when the start does not lie before the finish. */
+export function minutesEating(started: string, finished: string): number | null {
+  const minutes = (clockToMinute(finished) - clockToMinute(started) + 24 * 60) % (24 * 60)
+  return started && finished && minutes >= 1 && minutes <= LONGEST_MEAL ? minutes : null
+}
+
 export function toDaylineMinute(clockMinute: number): number {
   const normalized = ((clockMinute % (24 * 60)) + 24 * 60) % (24 * 60)
   return normalized < DAYLINE_START_MINUTE ? normalized + 24 * 60 : normalized
@@ -799,16 +807,22 @@ export function recoveryTimingScore(gapMinutes: number | null): number | null {
   return Math.max(0, Math.round(70 - (gapMinutes - 240) * 0.2))
 }
 
+/** Food counts from about when the meal started, so a slow eater loses nothing. Which meal belongs to the workout is
+    still told by its finish, the time the person typed. */
 export function resolvePostWorkoutNutrition(input: {
   sessions: readonly WorkoutSession[]
   meals: readonly LoggedMeal[]
+  entries?: readonly LoggedFoodEntry[]
   timeZone: string
+  /** Settings add-on: the starts the person typed. */
+  eatingTimes?: unknown
   /** @deprecated Meal finish is now the only user-recorded timing signal. */
   recoveryNutrition?: Readonly<Record<string, RecoveryNutritionLog>>
   /** @deprecated Meal finish is now the only user-recorded timing signal. */
   mealStartTimes?: Readonly<Record<string, MealStartLog>>
 }): PostWorkoutNutritionTiming[] {
-  const { sessions, meals, timeZone } = input
+  const { sessions, meals, entries = [], timeZone } = input
+  const times = readEatingTimes(input.eatingTimes)
   const completed = sessions
     .flatMap((session) => { const timed = timedWorkout(session, timeZone); return timed ? [timed] : [] })
     .sort((left, right) => Date.parse(left.session.completed_at ?? '') - Date.parse(right.session.completed_at ?? ''))
@@ -823,7 +837,8 @@ export function resolvePostWorkoutNutrition(input: {
       })
       .sort((left, right) => Date.parse(left.logged_at) - Date.parse(right.logged_at))[0] ?? null
     if (finishedMeal) {
-      const gapMinutes = Math.max(0, Math.round((Date.parse(finishedMeal.logged_at) - Date.parse(completedAt)) / 60_000))
+      const gapMinutes = Math.max(0, Math.round((Date.parse(finishedMeal.logged_at) - Date.parse(completedAt)) / 60_000)
+        - mealMinutes(finishedMeal, entries, times))
       return {
         sessionId: session.id,
         date: localDate,
@@ -883,6 +898,8 @@ export function analyzeMealTiming(input: {
   sessions: readonly WorkoutSession[]
   timeZone: string
   fallbackTimes?: Readonly<Record<string, string>>
+  /** Settings add-on: the starts the person typed. */
+  eatingTimes?: unknown
   /** @deprecated Meal finish is now the only user-recorded timing signal. */
   recoveryNutrition?: Readonly<Record<string, RecoveryNutritionLog>>
   /** @deprecated Meal finish is now the only user-recorded timing signal. */
@@ -951,7 +968,9 @@ export function analyzeMealTiming(input: {
   const postWorkoutRelations = resolvePostWorkoutNutrition({
     sessions,
     meals,
+    entries,
     timeZone,
+    eatingTimes: input.eatingTimes,
   })
   const recordedRecovery = postWorkoutRelations.filter((relation) => relation.source === 'recorded_finish')
   const recoveryGaps = recordedRecovery.flatMap((relation) => relation.gapMinutes == null ? [] : [relation.gapMinutes])

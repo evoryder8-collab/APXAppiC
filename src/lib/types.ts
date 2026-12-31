@@ -3,6 +3,7 @@ import type { AvatarStartingPoints } from './avatarStartingPoints'
 
 import type { PersonaSlug } from './persona'
 import type { ActivityType } from './activity'
+import type { EatingTimes } from './eatingTime'
 import type { MealBlockSettings } from './mealBlocks'
 import type { HydrationEvent, HydrationPreferences, HydrationPreset } from './hydrationLedger'
 import type { SUPABASE_ENUMS } from './supabaseEnums'
@@ -514,6 +515,8 @@ export interface Settings {
       started_at: string
       updated_at: string
     }>
+    /* Meal starts the person typed (lib/eatingTime.ts). A start the app works out is never stored. */
+    eating_times?: EatingTimes
     /* Long-press movement of a meal-finished marker snaps to this step. */
     meal_timeline_snap_minutes?: 5 | 15 | 30 | 60
     /* Physical spacing of the 24-hour nutrition Dayline. Medium is the

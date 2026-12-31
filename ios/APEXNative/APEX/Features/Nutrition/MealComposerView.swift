@@ -558,6 +558,7 @@ struct MealComposerView: View {
                     .padding(13)
                     .background(APEXColor.amber.opacity(0.08), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 }
+                if draft.mealSlot != "snack", eaten.kcal > 0, !eaten.drink { mealStart }
 
                 Divider()
 
@@ -601,6 +602,56 @@ struct MealComposerView: View {
                     .font(APEXFont.body(12, weight: .bold))
                     .foregroundStyle(APEXColor.amberDeep)
                 }
+            }
+        }
+    }
+
+    // MARK: - When the meal started
+
+    private var eaten: EatingTime.Meal {
+        EatingTime.Meal(kind: draft.mealSlot, kcal: draft.totals.kcal,
+                        drink: EatingTime.isDrink(draft.items.map { ($0.nutritionBasis, $0.protein100) }))
+    }
+
+    private var eatingTimes: EatingTime.Times { EatingTime.readEatingTimes(session.data.settings?.addons[EatingTime.key]) }
+
+    /// The start typed when this meal was saved before.
+    private var savedStart: Date? {
+        guard let meal = request.existingMeal, let finished = Self.parseTimestamp(meal.loggedAt),
+              let minutes = eatingTimes[meal.id.uuidString.lowercased()]?.minutes, minutes > 0 else { return nil }
+        return finished.addingTimeInterval(Double(minutes) * -60)
+    }
+
+    /// Beside "Meal finished at": about when the meal started. A tap corrects it, and one sentence says what that taught.
+    private var mealStart: some View {
+        let started = draft.startedAt ?? savedStart
+        let minutes = started.flatMap { EatingTime.minutesEating(from: $0, to: draft.finishedAt) }
+        let label = language.text(minutes == nil ? "You started about" : "You started at")
+        let guess = EatingTime.eatingMinutes(eaten, pace: EatingTime.paceOn(eatingTimes, day: draft.localDate))
+        return VStack(alignment: .leading, spacing: 4) {
+            StackingRow(alignment: .center, spacing: 8, from: .xxxLarge) {
+                Text(label)
+                    .font(APEXFont.body(13, weight: .medium))
+                    .foregroundStyle(APEXColor.secondaryInk)
+                    .fixedSize(horizontal: false, vertical: true)
+                DatePicker(label, selection: Binding(
+                    get: { started ?? draft.finishedAt.addingTimeInterval(Double(guess) * -60) },
+                    set: { draft.startedAt = $0 }
+                ), displayedComponents: .hourAndMinute)
+                    .environment(\.timeZone, session.data.accountTimeZone)
+                    .labelsHidden()
+                    .accessibilityIdentifier("meal-started-at")
+            }
+            if draft.startedAt != nil {
+                Text(minutes.map {
+                    let others = eatingTimes.filter { $0.key != draft.id.uuidString.lowercased() }
+                    let next = EatingTime.nextMinutes(others, meal: eaten, minutes: $0)
+                    return language.format("Next time the app counts on about %@ for a meal like this.", language.format("%d min", next).unbroken)
+                } ?? language.text("This start does not fit the finish time."))
+                    .font(APEXFont.body(12, weight: .medium))
+                    .foregroundStyle(APEXColor.secondaryInk)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("meal-start-learned")
             }
         }
     }
@@ -1298,6 +1349,11 @@ struct MealComposerView: View {
         do {
             try await session.countingTheDay {
                 try await session.saveStructuredMeal(draft, operation: operation)
+                if let started = draft.startedAt ?? savedStart {
+                    try await session.keepEatingTime(
+                        of: draft.id, minutes: EatingTime.minutesEating(from: started, to: draft.finishedAt), operation: operation
+                    )
+                }
             }
             guard session.accountOperationIsCurrent(operation) else { return }
             if stoodReady { UsualMeal.rememberBuiltByHand(draft.id, ownerID: operation.ownerID, defaults: session.defaults) }

@@ -43,6 +43,7 @@
 {"id": "usual_meal", "chapter": "day", "symbol": "fork.knife"},
 {"id": "next_card", "chapter": "day", "symbol": "arrow.forward.circle"},
 {"id": "meal_reminders", "chapter": "day", "symbol": "bell"},
+{"id": "eating_time", "chapter": "day", "symbol": "clock"},
 {"id": "water_buttons", "chapter": "day", "symbol": "drop"},
 {"id": "favourites", "chapter": "day", "symbol": "star"},
 {"id": "scan", "chapter": "day", "symbol": "barcode.viewfinder"},

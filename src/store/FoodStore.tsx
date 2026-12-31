@@ -69,6 +69,7 @@ import { foodsIn } from '../lib/cookbook/planStore'
 import { mealBlockIdempotencyKey, mealMomentIdFromIdempotencyKey } from '../lib/mealBlocks'
 import { buildMealRhythmDay, mealRhythmRefreshDates, normalizeMealRhythmHistory } from '../lib/mealRhythm'
 import { timeZoneFromSettings, zonedClock } from '../lib/mealTiming'
+import { readEatingTimes, savingEatingTime } from '../lib/eatingTime'
 import { useStore } from './AppStore'
 import {
   searchOpenFoodFacts,
@@ -86,6 +87,8 @@ interface LogMealInput {
   editSnapshot?: { version: string, entryIds: string[] }
   loggedAs?: LoggedMeal['logged_as']
   idempotencyKey?: string
+  /** How long the meal took, when the person typed its start. Null: the start no longer fits. Left out: as it was. */
+  eatenMinutes?: number | null
 }
 
 interface SavePresetInput {
@@ -274,6 +277,17 @@ export function FoodStoreProvider({ children }: { children: ReactNode }) {
   planFoodsRef.current = planFoods
   const userIdRef = useRef(userId)
   userIdRef.current = userId
+  const settingsRef = useRef(data.settings)
+  settingsRef.current = data.settings
+  const keepEatingTime = useCallback((meal: LoggedMeal, saved: LoggedFoodEntry[], previousId?: string | null, minutes?: number | null) => {
+    const settings = settingsRef.current
+    if (settings?.user_id !== meal.user_id) return
+    const now = new Date(), clock = zonedClock(now, timeZoneFromSettings(settings))
+    const times = readEatingTimes(settings.addons.eating_times)
+    const next = savingEatingTime(times, meal, saved, { previousId, minutes,
+      at: `${clock.date}T${clock.time}:${String(now.getUTCSeconds()).padStart(2, '0')}` })
+    if (next !== times) setSettings({ addons: { ...settings.addons, eating_times: next } })
+  }, [setSettings])
   const [ready, setReady] = useState(false)
   const [hydrationRetry, setHydrationRetry] = useState(0)
   const [syncing, setSyncing] = useState(false)
@@ -908,6 +922,7 @@ export function FoodStoreProvider({ children }: { children: ReactNode }) {
     mealsRef.current = nextMeals
     setMeals(nextMeals)
     applyDayAggregate(input.date, nextMeals)
+    keepEatingTime(meal, snapshots, input.replaceMealId, input.eatenMinutes)
     setEntries((current) => [...snapshots, ...current.filter((value) => value.meal_id !== input.replaceMealId)])
     const updatedFoodIds = new Set(preferenceUpdates.map((preference) => preference.food_id))
     const nextPreferences = [...preferencesRef.current.filter((value) => !updatedFoodIds.has(value.food_id)), ...preferenceUpdates]
@@ -921,7 +936,7 @@ export function FoodStoreProvider({ children }: { children: ReactNode }) {
       }
     }
     return meal
-  }, [applyDayAggregate, entries, flush, flushAfterSave, userId])
+  }, [applyDayAggregate, entries, flush, flushAfterSave, keepEatingTime, userId])
 
   /**
    * Logged meals are immutable server snapshots, so editing the finish time
@@ -977,6 +992,7 @@ export function FoodStoreProvider({ children }: { children: ReactNode }) {
       ...current.filter((entry) => entry.meal_id !== previous.id),
     ])
     applyDayAggregate(previous.local_date, nextMeals)
+    keepEatingTime(meal, snapshots, previous.id)
     if (!isLocalMode && navigator.onLine) {
       await flush()
       const retained = operation && await privateGet<PrivateOutboxOp>('private_outbox', operation.id)
@@ -985,7 +1001,7 @@ export function FoodStoreProvider({ children }: { children: ReactNode }) {
       }
     }
     return meal
-  }, [applyDayAggregate, entries, flush, userId])
+  }, [applyDayAggregate, entries, flush, keepEatingTime, userId])
 
   const deleteMeal = useCallback(async (mealId: string, expectedVersion?: string) => {
     if (!userId || !foodMutationBelongsToActiveUser(userId, userIdRef.current)) return

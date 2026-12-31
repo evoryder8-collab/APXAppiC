@@ -1620,6 +1620,8 @@ struct MealComposerDraft: Identifiable, Hashable, Sendable {
     var mealSlot: String
     var displayName: String
     var finishedAt: Date
+    /// Only when the person typed it.
+    var startedAt: Date?
     var sourcePresetID: UUID?
     var sourcePlannedMealID: UUID?
     var replaceMealID: UUID?
