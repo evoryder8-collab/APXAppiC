@@ -20,8 +20,7 @@ final class CookAlongUITests: XCTestCase {
     private func tap(_ names: String..., in app: XCUIApplication) {
         for name in names {
             let button = app.buttons[name].firstMatch
-            // In a sheet of iOS 26.5 a finger that rests on a food before it scrolls slowly also opens that food.
-            XCTAssertTrue(scrollUntilVisible(button, in: app, rest: 0), name)
+            XCTAssertTrue(scrollUntilVisible(button, in: app), name)
             XCTAssertTrue(becomes(button, "isHittable == true"), name)
             button.tap()
         }
@@ -44,6 +43,22 @@ final class CookAlongUITests: XCTestCase {
         XCTAssertTrue(isOpen(), "The dinner is open, and no other meal")
         tap("meal-plan-foods", in: app)
         XCTAssertTrue(app.buttons["plate-close"].waitForExistence(timeout: 8))
+    }
+
+    /// A finger that rests on a food and then scrolls the sheet has pressed nothing, on the way down and on the way up.
+    func testASlowScrollOverTheFoodsOpensNoneAndATapOpensOne() {
+        let app = open(), foods = app.buttons.matching(identifier: "ingredients-food"), opened = app.buttons["ingredients-leave-out"]
+        openDinner(in: app)
+        for up in [true, false, true, false, true, false] {
+            XCTAssertTrue(scrollUntilVisible(foods.element(boundBy: 2), in: app))
+            let before = foods.firstMatch.frame.minY
+            let start = foods.element(boundBy: up ? 2 : 1).coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5))
+            start.press(forDuration: 0.3, thenDragTo: start.withOffset(CGVector(dx: 0, dy: up ? -120 : 120)), withVelocity: 200, thenHoldForDuration: 0)
+            XCTAssertFalse(opened.waitForExistence(timeout: 1.5), "Only scrolled")
+            XCTAssertNotEqual(foods.firstMatch.frame.minY, before, accuracy: 40, "And it did scroll")
+        }
+        tap("ingredients-food", in: app)
+        XCTAssertTrue(opened.waitForExistence(timeout: 4), "A tap still opens it")
     }
 
     private func cookTonight(in app: XCUIApplication) {
