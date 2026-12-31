@@ -55,9 +55,6 @@ final class CookStove {
     /// False as soon as the phone is locked, also with the page still open behind it.
     var isInFront = false
     var isPageSeen: Bool { isPageOpen && isInFront }
-    /// An alarm will ring, which iOS also shows on a Watch. On the page someone looks at a bell rings in its place, and only here.
-    var isRungByAlarm: Bool { hasAlarms && !isPageSeen }
-    private var hasAlarms = false
 
     @ObservationIgnored private lazy var calls = CookCalls(isPageSeen: { [weak self] in self?.isPageSeen == true })
     @ObservationIgnored private let show: @Sendable (_ sign: CookSign?, _ mayBegin: Bool) async -> Void
@@ -65,17 +62,17 @@ final class CookStove {
     @ObservationIgnored private var asking: Task<Void, Never>?
     @ObservationIgnored private var isStale = false
     @ObservationIgnored private var isAnew = false
-    @ObservationIgnored private let isUnlocked: @MainActor () -> Bool
     /// Only a tap in the open app may put a new one on the lock screen.
     @ObservationIgnored private var mayBegin = false
     @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private let isUnlocked: @MainActor () -> Bool
     /// Nobody stands at the stove for so long. A phone that was off for the night must not ring for yesterday's rice.
     private static let forgotten: TimeInterval = 12 * 60 * 60
     private static let lastOwner = "apex.cook-along.owner"
-         isUnlocked: @escaping @MainActor () -> Bool = { UIApplication.shared.isProtectedDataAvailable },
 
     /// Tests bring their own calls and lock screen.
     init(defaults: UserDefaults = .standard, calls: CookCalls? = nil,
+         isUnlocked: @escaping @MainActor () -> Bool = { UIApplication.shared.isProtectedDataAvailable },
          show: @escaping @Sendable (CookSign?, Bool) async -> Void = CookActivity.show) {
         (self.defaults, self.isUnlocked, self.show) = (defaults, isUnlocked, show)
         if let calls { self.calls = calls }
@@ -150,11 +147,11 @@ final class CookStove {
     /// An answer from an alarm, a notification, the lock screen or the Watch, by the id of its call. One for a call that was answered or
     /// moved meanwhile changes nothing. `at` is the moment of the tap. When this returns, everybody knows of it.
     func answer(_ call: String, of owner: UUID, isDone: Bool, at: Date = .now) async {
-        if self.owner == nil { openLast() }
-        guard owner == self.owner else { return }
         // Before anything can say no: a tap on the lock screen may have started the app just now, and nobody taps twice.
         write((read("answers", of: owner) ?? []) + [Answer(call: call, isDone: isDone, at: at)], "answers", of: owner)
         await calls.hush(call)
+        if self.owner == nil { openLast() }
+        guard owner == self.owner else { return }
         await renew().value
     }
 
@@ -227,8 +224,7 @@ final class CookStove {
         let (anew, begins) = (isAnew, mayBegin)
         (isAnew, mayBegin) = (false, false)
         if sign != next { sign = next }
-        let hasAlarms = await calls.set(next, isAnew: anew)
-        if self.hasAlarms != hasAlarms { self.hasAlarms = hasAlarms }
+        await calls.set(next, isAnew: anew)
         // Allowed in Settings meanwhile.
         if note == .refused, await calls.mayCall() { note = nil }
         await show(next, begins)
@@ -266,20 +262,20 @@ final class CookStove {
         guard let key = key(name, owner) else { return }
         if let value, let data = try? JSONEncoder().encode(value) { defaults.set(data, forKey: key) } else { defaults.removeObject(forKey: key) }
     }
+}
 
 extension CookStove.Meal {
     func isSame(_ other: Self) -> Bool { (day, meal, pot.dish) == (other.day, other.meal, other.pot.dish) }
-}
 
     /// The cookbook with what only this pot has.
     func knowing(_ book: Cookbook) -> Cookbook { (others ?? []).reduce(book) { $0.adding($1) }.standingIn(for: pot) }
 
     @MainActor func naming(_ words: Cookbook.Words) -> Cookbook.Words {
-}
         var words = words
         for food in others ?? [] { words.foods[food.id.lowercased()] = food.localizedName(LanguageState.shared.language) }
         return words
     }
+}
 
 extension CookActivity {
     /// Nil takes it away. The tap that starts a clock may put one there; one that was swiped away otherwise stays away.

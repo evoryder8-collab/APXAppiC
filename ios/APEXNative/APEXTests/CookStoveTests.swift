@@ -53,8 +53,7 @@ final class CookStoveTests: XCTestCase {
     func testAlarmsRingWhereTheyMayAndNothingIsSetTwice() async {
         let (calls, alarms, notices, _, _) = calls()
         let now = Date.now, sign = sign([call(0, at: now + 300), call(1, at: now + 600)])
-        let isRung = await calls.set(sign)
-        XCTAssertTrue(isRung)
+        await calls.set(sign)
         await calls.set(sign)
         let (set, times) = (await alarms.rings, await alarms.sets)
         XCTAssertEqual(set.values.map(\.at).sorted(), [now + 300, now + 360, now + 600, now + 660])
@@ -103,8 +102,8 @@ final class CookStoveTests: XCTestCase {
     func testANotificationCallsWhenIOSHasNoRoomForAnAlarm() async {
         let (calls, alarms, notices, _, _) = calls()
         await alarms.fill(at: 3)
-        let isRung = await calls.set(sign([call(0, at: .now + 300), call(1, at: .now + 600)])), set = await alarms.rings
-        XCTAssertFalse(isRung, "the Watch rings as well then")
+        await calls.set(sign([call(0, at: .now + 300), call(1, at: .now + 600)]))
+        let set = await alarms.rings
         XCTAssertEqual(set.count, 3)
         XCTAssertEqual(notices.addedRequests.count, 1)
         XCTAssertFalse(set.keys.contains { notices.addedIdentifiers[0].contains($0.uuidString) }, "never both")
@@ -194,19 +193,6 @@ final class CookStoveTests: XCTestCase {
         }
     }
 
-    func testTheWatchLeavesTheRingingToTheAlarmOnlyWhereOneRings() async throws {
-        let (stove, _, _, _) = stove(), meal = try meal()
-        stove.open(owner)
-        XCTAssertFalse(stove.isRungByAlarm)
-        stove.start(meal.card, of: meal.cooking)
-        await stove.renew().value
-        XCTAssertTrue(stove.isRungByAlarm)
-        (stove.isPageOpen, stove.isInFront) = (true, true)
-        XCTAssertFalse(stove.isRungByAlarm, "the bell of the page is not heard on a Watch")
-        stove.isInFront = false
-        XCTAssertTrue(stove.isRungByAlarm, "locked, with the page still open")
-    }
-
     // MARK: The stove
 
     func testAnAnswerFromOutsideClearsTheCallEverywhereAndCountsFromTheTap() async throws {
@@ -224,9 +210,7 @@ final class CookStoveTests: XCTestCase {
         await stove.answer("9.9.9", of: owner, isDone: true)
         XCTAssertEqual(stove.sign, sign, "somebody else's answer, and one for a call that is not there")
 
-        stove.wantsPage = true
         // It was tapped twenty seconds ago, and the app needed that long to start.
-        XCTAssertFalse(stove.wantsPage, "the page does not come back once everything is off")
         await stove.answer(call.id, of: owner, isDone: true, at: call.at + 10)
         let next = try XCTUnwrap(stove.sign?.calls.first { $0.card == call.card }), old = try XCTUnwrap(sign.calls.first { $0.card == call.card && $0.call == next.call })
         XCTAssertEqual(next.at.timeIntervalSince(old.at), 10, accuracy: 0.01)
@@ -240,7 +224,9 @@ final class CookStoveTests: XCTestCase {
         XCTAssertEqual(lock.filter(\.mayBegin).count, 1, "only the tap that starts a clock puts it on the lock screen")
         XCTAssertEqual(lock.last?.sign, stove.sign)
 
+        stove.wantsPage = true
         stove.finish()
+        XCTAssertFalse(stove.wantsPage, "the page does not come back once everything is off")
         await stove.renew().value
         let (none, last) = (await alarms.rings, await shown.all.last)
         XCTAssertTrue(none.isEmpty)
@@ -330,6 +316,20 @@ final class CookStoveTests: XCTestCase {
         first.start(meal.card, of: meal.cooking, now: .now - Double(meal.turn * 60) - 5)
         await first.renew().value
         let call = try XCTUnwrap(first.sign?.callNow(.now)), rings = await alarms.rings
+        // iOS stopped the app after the tap and before the cookbook was read.
+        let tap = "[{\"call\":\"\(call.id)\",\"isDone\":true,\"at\":\(Date.now.timeIntervalSinceReferenceDate)}]"
+        defaults.set(Data(tap.utf8), forKey: "apex.cook-along.answers.\(owner.uuidString)")
+        let second = CookStove(defaults: defaults, calls: calls(alarms, defaults), show: { _, _ in })
+        second.wake()
+        await second.renew().value
+        XCTAssertEqual(second.owner, owner, "the last account, before its sign-in is read")
+        let sign = try XCTUnwrap(second.sign), after = await alarms.rings
+        XCTAssertFalse(sign.calls.contains { $0.id == call.id })
+        XCTAssertFalse(after.values.contains { $0.call.id == call.id })
+        XCTAssertNil(defaults.data(forKey: "apex.cook-along.answers.\(owner.uuidString)"))
+        XCTAssertNotEqual(Set(after.keys), Set(rings.keys))
+    }
+
     /// The tap on the lock screen started the app. Nobody has opened an account yet, and what only an unlocked phone can read is closed.
     func testAnAnswerThatStartsTheAppBehindALockedScreenCounts() async throws {
         let (first, alarms, _, defaults) = stove(), meal = try meal()
@@ -381,20 +381,6 @@ final class CookStoveTests: XCTestCase {
         second.open(owner)
         await second.renew().value
         XCTAssertEqual(second.sign, stove.sign)
-    }
-
-        // iOS stopped the app after the tap and before the cookbook was read.
-        let tap = "[{\"call\":\"\(call.id)\",\"isDone\":true,\"at\":\(Date.now.timeIntervalSinceReferenceDate)}]"
-        defaults.set(Data(tap.utf8), forKey: "apex.cook-along.answers.\(owner.uuidString)")
-        let second = CookStove(defaults: defaults, calls: calls(alarms, defaults), show: { _, _ in })
-        second.wake()
-        await second.renew().value
-        XCTAssertEqual(second.owner, owner, "the last account, before its sign-in is read")
-        let sign = try XCTUnwrap(second.sign), after = await alarms.rings
-        XCTAssertFalse(sign.calls.contains { $0.id == call.id })
-        XCTAssertFalse(after.values.contains { $0.call.id == call.id })
-        XCTAssertNil(defaults.data(forKey: "apex.cook-along.answers.\(owner.uuidString)"))
-        XCTAssertNotEqual(Set(after.keys), Set(rings.keys))
     }
 
     func testSigningOutIsQuietAndTheNextAccountHearsNothing() async throws {

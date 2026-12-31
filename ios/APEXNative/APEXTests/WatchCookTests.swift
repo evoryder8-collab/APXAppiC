@@ -17,7 +17,7 @@ final class WatchCookTests: XCTestCase {
     private func news(_ calls: [CookSign.Call]?, _ revision: Double = 0, owner: UUID? = nil, heard: [UUID] = []) -> WatchCookNews {
         let owner = owner ?? self.owner
         return WatchCookNews(ownerID: owner, revision: Int((start + revision).timeIntervalSince1970 * 1000),
-                             sign: calls.map { CookSign(owner: owner, dish: "Chicken and rice", calls: $0) }, isRungByPhone: false, heard: heard)
+                             sign: calls.map { CookSign(owner: owner, dish: "Chicken and rice", calls: $0) }, heard: heard)
     }
 
     private func wrist(_ calls: [CookSign.Call]?) -> WatchCookState {
@@ -34,14 +34,14 @@ final class WatchCookTests: XCTestCase {
     // MARK: From the phone
 
     func testTheNewsArriveAsTheyWereSentAndOnlyAChangeMakesNewOnes() throws {
-        let first = WatchCookNews.next(after: nil, ownerID: owner, sign: news([call(0, 0, at: 480)]).sign, isRungByPhone: false, now: start)
+        let first = WatchCookNews.next(after: nil, ownerID: owner, sign: news([call(0, 0, at: 480)]).sign, now: start)
         XCTAssertEqual(WatchCookNews.decode(try first.encoded()), first)
         XCTAssertNil(WatchCookNews.decode(Data("another version".utf8)))
-        XCTAssertEqual(WatchCookNews.next(after: first, ownerID: owner, sign: first.sign, isRungByPhone: false, now: start + 60), first)
+        XCTAssertEqual(WatchCookNews.next(after: first, ownerID: owner, sign: first.sign, now: start + 60), first)
         // Also when the clock of the phone was set back in between.
-        let nothing = WatchCookNews.next(after: first, ownerID: owner, sign: nil, isRungByPhone: false, now: start - 3600)
+        let nothing = WatchCookNews.next(after: first, ownerID: owner, sign: nil, now: start - 3600)
         XCTAssertGreaterThan(nothing.revision, first.revision)
-        XCTAssertGreaterThan(WatchCookNews.next(after: nothing, ownerID: owner, sign: nil, isRungByPhone: true, now: start).revision, nothing.revision)
+        XCTAssertGreaterThan(WatchCookNews.next(after: nothing, ownerID: owner, sign: nil, now: start).revision, nothing.revision)
     }
 
     func testASignOfAnOlderPhoneAppWithoutMinutesIsRefusedWhole() throws {
@@ -56,7 +56,7 @@ final class WatchCookTests: XCTestCase {
         let before = state
         XCTAssertFalse(state.accept(news(nil, -10)))
         XCTAssertFalse(state.accept(news(nil, 10, owner: UUID())))
-        XCTAssertFalse(state.accept(WatchCookNews(ownerID: owner, revision: .max, sign: CookSign(owner: UUID(), dish: "", calls: []), isRungByPhone: false, heard: [])))
+        XCTAssertFalse(state.accept(WatchCookNews(ownerID: owner, revision: .max, sign: CookSign(owner: UUID(), dish: "", calls: []), heard: [])))
         XCTAssertEqual(state, before)
         XCTAssertTrue(state.accept(news(nil, 10)))
         XCTAssertNil(state.face(at: start + 11))
@@ -146,7 +146,7 @@ final class WatchCookTests: XCTestCase {
         let later = try XCTUnwrap(state.answer(pot.id, isDone: false, now: start + 486))
         // The phone took the first answer in and back again before the Watch heard of either, so its call stands there as before.
         let held = news([pan, check, pot])
-        let back = WatchCookNews.next(after: held, ownerID: owner, sign: held.sign, isRungByPhone: false, heard: [done.id], now: start + 490)
+        let back = WatchCookNews.next(after: held, ownerID: owner, sign: held.sign, heard: [done.id], now: start + 490)
         XCTAssertGreaterThan(back.revision, held.revision)
         XCTAssertTrue(state.accept(back))
         XCTAssertEqual(state.pending, [later], "the answer it has not heard still counts")
@@ -235,7 +235,7 @@ final class WatchCookTests: XCTestCase {
         XCTAssertFalse(sign.dish.isEmpty)
         XCTAssertTrue(sign.calls.allSatisfy { !$0.title.isEmpty && !$0.yes.isEmpty && $0.photo != nil })
         var wrist = WatchCookState()
-        let sent = WatchCookNews.next(after: nil, ownerID: owner, sign: sign, isRungByPhone: false)
+        let sent = WatchCookNews.next(after: nil, ownerID: owner, sign: sign)
         XCTAssertTrue(wrist.accept(try XCTUnwrap(WatchCookNews.decode(sent.encoded()))))
         guard case .call(let call, _) = wrist.face(at: .now) else { return XCTFail("nothing calls") }
 
@@ -257,6 +257,15 @@ final class WatchCookTests: XCTestCase {
         XCTAssertEqual(again.run, before?.run)
         await session.handleWatchCookAnswer(carried)
         XCTAssertEqual(stove.cooking, again, "its second copy may not undo that")
+        // Answered on the iPhone, and the Watch had not heard of it when somebody tapped there.
+        await stove.answer(call.id, of: owner, isDone: true, at: .now)
+        await stove.settled()
+        let done = try XCTUnwrap(stove.cooking)
+        XCTAssertNotEqual(done.run, again.run)
+        await session.handleWatchCookAnswer(WatchCookAnswer(ownerID: owner, card: call.card, call: call.call, calledAt: call.at, isDone: false, at: .now))
+        XCTAssertEqual(stove.cooking, done, "a late tap for a call that is answered already")
+        XCTAssertTrue(wrist.accept(WatchCookNews.next(after: sent, ownerID: owner, sign: stove.sign, heard: WatchCook.heard(), now: .now + 1)))
+        XCTAssertFalse(wrist.rings(after: .distantPast).contains { $0.call.id == call.id }, "and once they hear each other the Watch leaves it alone")
     }
 
     /// What the Watch gets to see. Small enough for its screen, and a file the Watch can read.

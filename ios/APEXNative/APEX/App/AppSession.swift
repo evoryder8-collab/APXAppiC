@@ -4904,7 +4904,7 @@ final class AppSession {
     private func followStove() {
         guard hydrationConnectivity != nil else { return }
         withObservationTracking {
-            _ = (CookStove.shared.sign, CookStove.shared.cooking, CookStove.shared.isRungByAlarm)
+            _ = (CookStove.shared.sign, CookStove.shared.cooking)
         } onChange: { [weak self] in
             Task { @MainActor in
                 self?.publishStove()
@@ -4921,7 +4921,7 @@ final class AppSession {
             guard !Task.isCancelled, let self, let ownerID = self.companionOwnerID(), stove.owner == ownerID else { return }
             // Someone cooks, and right now nothing is on a clock.
             let sign = stove.sign ?? stove.cooking.map { _ in CookSign(owner: ownerID, dish: "", calls: []) }
-            self.hydrationConnectivity?.publish(sign, ownerID: ownerID, isRungByPhone: stove.isRungByAlarm)
+            self.hydrationConnectivity?.publish(sign, ownerID: ownerID)
         }
     }
 

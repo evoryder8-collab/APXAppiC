@@ -8,11 +8,16 @@ import WatchKit
 /// runtime session cannot do that: only its alarm kind can be set ahead, one at a time, and it can be set and taken back only while the
 /// app is open, so an answer on the phone would leave it ringing. An open app taps by itself, because watchOS holds a notification of the
 /// Watch back for some seconds to see whether the phone brings the same one.
+///
+/// It rings for every call it knows, also where the phone rings: the phone can be dead or in another room, and nobody here would know.
+/// One tap too many costs less than a burnt pan.
 @MainActor
 final class WatchCookStore: NSObject, ObservableObject {
     @Published private(set) var state = WatchCookState()
     /// Without permission only an open app can tap.
     @Published private(set) var mayRing = true
+    /// Another screen lies over the pages, so a call there would be a tap without a word.
+    var isCovered = false
     /// Grows with every photo, so that a page that waits for one looks again.
     @Published private(set) var photoCount = 0
     private var ownerID: UUID?
@@ -80,7 +85,7 @@ final class WatchCookStore: NSObject, ObservableObject {
 
     /// The open app at the moment of a call. Its notification is no longer needed.
     func ring(_ ring: CookRing) {
-        guard state.news?.isRungByPhone != true, rung.insert(ring.id).inserted else { return }
+        guard !isCovered, rung.insert(ring.id).inserted else { return }
         WKInterfaceDevice.current().play(.notification)
         Task.detached { UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [ring.name]) }
     }
@@ -90,7 +95,7 @@ final class WatchCookStore: NSObject, ObservableObject {
         #if DEBUG
         if WatchCookState.preview != nil { return }
         #endif
-        guard state.news?.isRungByPhone != true, !state.calls.isEmpty else { return }
+        guard !state.calls.isEmpty else { return }
         mayRing = (try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])) ?? false
         plan()
     }
@@ -111,7 +116,7 @@ final class WatchCookStore: NSObject, ObservableObject {
         planning = Task {
             await earlier?.value
             let now = Date.now
-            await Self.set(state.news?.isRungByPhone == true ? [] : state.rings(after: now).filter { !rung.contains($0.id) }, open: state.calls)
+            await Self.set(state.rings(after: now).filter { !rung.contains($0.id) }, open: state.calls)
         }
     }
 
@@ -146,6 +151,7 @@ final class WatchCookStore: NSObject, ObservableObject {
         content.subtitle = call.food
         content.body = ring.isLate ? call.late : call.look
         content.sound = .default
+        content.interruptionLevel = .timeSensitive
         content.categoryIdentifier = category(call).identifier
         content.threadIdentifier = CookRing.prefix
         // watchOS takes the file away with the notification, so it gets a copy.
@@ -173,7 +179,7 @@ extension WatchCookStore: UNUserNotificationCenterDelegate {
         let id = notification.request.identifier
         return await MainActor.run {
             guard id.hasPrefix(CookRing.prefix) else { return [] }
-            guard WKApplication.shared().applicationState == .active else { return [.banner, .list, .sound] }
+            guard WKApplication.shared().applicationState == .active, !isCovered else { return [.banner, .list, .sound] }
             if let ring = state.rings(after: .distantPast).first(where: { $0.name == id }) {
                 self.ring(ring)
             }

@@ -135,7 +135,11 @@ struct WatchHydrationView: View {
             }
             #endif
         }
-        .onAppear(perform: arrive)
+        .onAppear {
+            cook.isCovered = false
+            arrive()
+        }
+        .onDisappear { cook.isCovered = true }
         .onOpenURL { _ in
             // The water on the watch face was tapped.
             isArriving = false
@@ -203,6 +207,7 @@ struct WatchHydrationView: View {
         now = .now
         for ring in cook.state.rings(after: .now) {
             do { try await Task.sleep(for: .seconds(ring.at.timeIntervalSinceNow)) } catch { return }
+            showsCustomAmount = false
             page = .cook
             // After a pause of the app the notification was there first.
             if ring.at.timeIntervalSinceNow > -2 { cook.ring(ring) }

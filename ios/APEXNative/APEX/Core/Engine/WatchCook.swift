@@ -35,16 +35,14 @@ struct WatchCookNews: Codable, Equatable, Sendable {
     let revision: Int
     /// Nil when nothing is on.
     let sign: CookSign?
-    /// An alarm of the phone reaches the wrist by itself, so this Watch stays quiet.
-    let isRungByPhone: Bool
     /// The answers of the Watch that are in `sign` already, or were taken back since.
     let heard: [UUID]
 
     /// What goes out now: the news the Watch was sent last, or newer ones once something changed.
-    static func next(after held: WatchCookNews?, ownerID: UUID, sign: CookSign?, isRungByPhone: Bool, heard: [UUID] = [], now: Date = .now) -> WatchCookNews {
-        if let held, (held.ownerID, held.sign, held.isRungByPhone, held.heard) == (ownerID, sign, isRungByPhone, heard) { return held }
+    static func next(after held: WatchCookNews?, ownerID: UUID, sign: CookSign?, heard: [UUID] = [], now: Date = .now) -> WatchCookNews {
+        if let held, (held.ownerID, held.sign, held.heard) == (ownerID, sign, heard) { return held }
         let clock = Int(now.timeIntervalSince1970 * 1000)
-        return WatchCookNews(ownerID: ownerID, revision: max(clock, (held?.revision ?? 0) + 1), sign: sign, isRungByPhone: isRungByPhone, heard: heard)
+        return WatchCookNews(ownerID: ownerID, revision: max(clock, (held?.revision ?? 0) + 1), sign: sign, heard: heard)
     }
 
     /// Compressed like the meals, for the same small package.

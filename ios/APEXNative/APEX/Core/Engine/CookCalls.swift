@@ -70,9 +70,8 @@ final class CookCalls {
     // MARK: - Ringing
 
     /// Nil when nothing is on. The one before has ended when this is called again. `isAnew` after the clock of the phone was moved:
-    /// what waits was set by the old one. True when alarms ring for all of it.
-    @discardableResult
-    func set(_ sign: CookSign?, isAnew: Bool = false, now: Date = .now) async -> Bool {
+    /// what waits was set by the old one.
+    func set(_ sign: CookSign?, isAnew: Bool = false, now: Date = .now) async {
         watching?.cancel()
         let before = planned, rings = sign.map { CookRing.plan($0, after: before, now: now) } ?? []
         planned = rings
@@ -82,12 +81,11 @@ final class CookCalls {
         }
         // What rings right now goes on.
         let kept = Set(rings.filter { !isAnew || $0.at <= now }.map(\.id))
-        var left = rings.filter { $0.at > now }, isAllowed = false
+        var left = rings.filter { $0.at > now }
         if let alarms {
             let standing = await alarms.standing()
-            isAllowed = await alarms.permission().authorised
             for id in standing where !kept.contains(id) { await alarms.remove(id) }
-            if isAllowed {
+            if await alarms.permission().authorised {
                 var refused: [CookRing] = []
                 for ring in left where isAnew || !standing.contains(ring.id) {
                     // iOS may have no room for one more alarm. Then a notification calls.
@@ -98,7 +96,6 @@ final class CookCalls {
         }
         await setNotices(left, gone: before.filter { old in !rings.contains { $0.call.id == old.call.id } }, isAnew: isAnew)
         watch(rings, now: now)
-        return isAllowed && left.isEmpty
     }
 
     private func setNotices(_ rings: [CookRing], gone: [CookRing], isAnew: Bool) async {
@@ -147,11 +144,11 @@ final class CookCalls {
     static func request(_ ring: CookRing) -> UNNotificationRequest {
         let call = ring.call, content = UNMutableNotificationContent()
         content.title = call.title
-        // Through a Focus. Without the entitlement for it iOS takes it for an ordinary one, so the note names the Focus.
-        content.interruptionLevel = .timeSensitive
         content.subtitle = call.food
         content.body = ring.isLate ? call.late : call.look
         content.sound = .default
+        // Through a Focus. Without the entitlement for it iOS takes it for an ordinary one, so the note names the Focus.
+        content.interruptionLevel = .timeSensitive
         content.categoryIdentifier = category(call).identifier
         content.threadIdentifier = prefix
         content.userInfo = [prefix: [ring.owner.uuidString, call.id]]

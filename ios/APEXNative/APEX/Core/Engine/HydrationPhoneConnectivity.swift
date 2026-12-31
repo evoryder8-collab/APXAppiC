@@ -84,11 +84,11 @@ final class HydrationPhoneConnectivity: NSObject, WCSessionDelegate {
     }
 
     /// What is on at the stove, or that nothing is. It stays in the package, so a Watch that was away gets it with the next one.
-    func publish(_ sign: CookSign?, ownerID: UUID, isRungByPhone: Bool) {
+    func publish(_ sign: CookSign?, ownerID: UUID) {
         guard let session, session.activationState == .activated else { return }
         var payload = session.applicationContext
         let held = (payload[WatchCook.news] as? Data).flatMap(WatchCookNews.decode)
-        let news = WatchCookNews.next(after: held, ownerID: ownerID, sign: sign, isRungByPhone: isRungByPhone, heard: WatchCook.heard())
+        let news = WatchCookNews.next(after: held, ownerID: ownerID, sign: sign, heard: WatchCook.heard())
         if news != held, let data = try? news.encoded() {
             payload[WatchCook.news] = data
             try? session.updateApplicationContext(payload)
