@@ -107,8 +107,8 @@ struct MealPlanRecipeEditor: View {
     /// Lines of a pasted recipe the app found no food for.
     @State private var unknown: [String]
     @State private var query = ""
-    /// The line someone looks for a food for.
-    @State private var looking = ""
+    /// The line someone looks for a food for, and the row whose food it is not.
+    @State private var looking = (line: "", row: UUID?.none)
     @State private var found: [Food] = []
     @State private var finder: MealPlanFoodFinder?
     @State private var added: [Food] = []
@@ -132,8 +132,8 @@ struct MealPlanRecipeEditor: View {
 
     private var isComplete: Bool { !name.trimmingCharacters(in: .whitespaces).isEmpty && rows.contains { $0.grams > 0 } }
     private var isChanged: Bool {
-        name != recipe.name || serves != max(1, Int(recipe.serves)) || meal != recipe.meal || rows.map { .init($0.food, $0.grams) } != recipe.foods
-            || unknown != recipe.unknown ?? []
+        name != recipe.name || serves != max(1, Int(recipe.serves)) || meal != recipe.meal || PlanPlate.joined(rows.map { .init($0.food, $0.grams) }) != recipe.foods
+            || Set(Self.unclear(rows.compactMap(\.unsure) + unknown) ?? []) != Set(recipe.unknown ?? [])
     }
 
     var body: some View {
@@ -168,9 +168,7 @@ struct MealPlanRecipeEditor: View {
                             .font(APEXFont.body(15, cap: 30)).foregroundStyle(PlateColor.words)
                             .fixedSize(horizontal: false, vertical: true)
                         FlowLayout(spacing: 8) {
-                            Button(language.text("Search")) {
-                                (looking, query) = (line, MealPlanFoodFinder.amount(in: line).rest.trimmingCharacters(in: .whitespaces))
-                            }
+                            Button(language.text("Search")) { look(for: line) }
                             Button(language.text("Leave it out")) { unknown.removeAll { $0 == line } }
                         }
                         .buttonStyle(PlateLink())
@@ -211,10 +209,15 @@ struct MealPlanRecipeEditor: View {
         }
         .task {
             let (book, words) = (table.book, table.words)
-            finder = await Task.detached { MealPlanFoodFinder(book, words) }.value
+            let finder = await Task.detached { MealPlanFoodFinder(book, words) }.value
+            self.finder = finder
+            // A line that was saved with the recipe stands at its food again.
+            guard let lines = recipe.unknown, unknown == lines, rows.map({ .init($0.food, $0.grams) }) == recipe.foods else { return }
+            let saved = finder.reopen(recipe)
+            (rows, unknown) = (saved.rows.map { Row(food: $0.food, grams: $0.grams, unsure: $0.unsure) }, saved.unknown)
         }
         .task(id: query) { await searchOnline() }
-        .onChange(of: query) { if query.isEmpty { looking = "" } }
+        .onChange(of: query) { if query.isEmpty { looking = ("", nil) } }
     }
 
     // MARK: - Foods
@@ -262,11 +265,18 @@ struct MealPlanRecipeEditor: View {
                     .foregroundStyle(light.tint)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            if each.unsure != nil {
-                Button(language.text("That's right")) { row.wrappedValue.unsure = nil }
-                    .buttonStyle(PlateLink())
-                    .padding(.leading, -10)
+            if let line = each.unsure {
+                FlowLayout(spacing: 8) {
+                    Button(language.text("That's right")) {
+                        row.wrappedValue.unsure = nil
+                        if looking.row == each.id { (query, looking) = ("", ("", nil)) }
+                    }
                     .accessibilityLabel("\(language.text("That's right")): \(label(each.food))")
+                    Button(language.text("Search")) { look(for: line, instead: each.id) }
+                        .accessibilityLabel("\(language.text("Search")): \(line)")
+                }
+                .buttonStyle(PlateLink())
+                .padding(.leading, -10)
             }
         }
     }
@@ -320,12 +330,21 @@ struct MealPlanRecipeEditor: View {
         add(food.id.lowercased(), grams)
     }
 
-    /// A food found for a line takes its place, with its amount.
+    private func look(for line: String, instead row: UUID? = nil) { (looking, query) = ((line, row), finder?.word(of: line) ?? line) }
+
+    /// A food found for a line takes its place, with its amount or the one a person typed.
     private func add(_ key: String, _ grams: Double? = nil) {
-        let line = MealPlanFoodFinder.amount(in: looking), said = finder?.weigh(key, (line.count, line.unit), serves: Double(serves))
-        rows.append(Row(food: key, grams: grams ?? said?.grams ?? 100 * Double(serves), guess: grams == nil && said?.isGuess == true && !looking.isEmpty ? looking : nil))
-        unknown.removeAll { $0 == looking }
-        (query, looking) = ("", "")
+        let (line, instead) = looking, amount = finder?.amount(in: line) ?? .init(), said = finder?.weigh(key, amount, serves: Double(serves))
+        var row = Row(food: key, grams: grams ?? said?.grams ?? 100 * Double(serves), guess: grams == nil && said?.isGuess == true && !line.isEmpty ? line : nil)
+        if let at = rows.firstIndex(where: { $0.id == instead }) {
+            let old = rows[at]
+            if grams == nil, old.grams != finder?.weigh(old.food, amount, serves: Double(serves)).grams { (row.grams, row.guess) = (old.grams, nil) }
+            rows[at] = row
+        } else {
+            rows.append(row)
+        }
+        unknown.removeAll { $0 == line }
+        (query, looking) = ("", ("", nil))
     }
 
     /// The app's own search comes after the cookbook, so typing never waits for a connection.

@@ -446,7 +446,7 @@ final class MealPlanFlowTests: XCTestCase {
     }
 
     /// Lines of real recipes, with the foods each one may become. A wrong food without a sign is what an allergy does not forgive,
-    /// and so is a line that goes missing.
+    /// and so is a line that goes missing. Where no food stands behind a line, a person has to look.
     func testNoLineOfARealRecipeBecomesTheWrongFoodWithoutASign() throws {
         let url = try XCTUnwrap(Bundle.main.url(forResource: "recipe-lines", withExtension: "json", subdirectory: "cookbook"))
         let all = try JSONDecoder().decode([String: [[String]]].self, from: Data(contentsOf: url)), book = try book()
@@ -462,17 +462,35 @@ final class MealPlanFlowTests: XCTestCase {
                 XCTAssertTrue(isRight || isShown, "\(language): \(line[0]) becomes \(found.map { $0.food ?? "nothing" }) without a sign")
                 right += isRight ? 1 : 0
             }
-            XCTAssertGreaterThan(Double(right), 0.75 * Double(lines.count), "\(language)")
+            XCTAssertGreaterThan(Double(right), 0.9 * Double(lines.count { !$0[1].isEmpty }), "\(language)")
         }
     }
 
-    func testAmountsInTheEightLanguages() {
-        for (line, count, unit) in [
-            ("1 ½ cups milk", 1.5, "cup"), ("1/2 onion", 0.5, nil), ("2-3 cloves garlic", 2.5, "clove"), ("1,5 kg patate", 1.5, "kg"), ("2 cucchiai di olio", 2, "tablespoon"),
-            ("3 cdas de aceite", 3, "tablespoon"), ("2 dentes de alho", 2, "clove"), ("2 linguri ulei", 2, "tablespoon"), ("大さじ2 しょうゆ", 2, "tablespoon"),
-            ("ข้าว 200 กรัม", 200, "g"), ("200g Reis", 200, "g"),
-        ] as [(String, Double, String?)] {
-            let read = MealPlanFoodFinder.amount(in: line)
+    /// Whole pages, with the foods that are sure and what a person has to look at: a food that only a step names is asked about, one
+    /// of the list is not.
+    func testNothingAPastedPageNamesGoesMissingAndANormalPageAsksNextToNothing() throws {
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "recipe-lines", withExtension: "json", subdirectory: "cookbook"))
+        let pages = try XCTUnwrap(JSONDecoder().decode([String: [[String]]].self, from: Data(contentsOf: url))["pages"]), book = try book()
+        XCTAssertGreaterThan(pages.count, 12)
+        for page in pages {
+            let words = try XCTUnwrap(AppLanguage(rawValue: page[0]).flatMap(Cookbook.words)), lines = MealPlanFoodFinder(book, words).read(page[1], serves: 2).lines
+            func keys(_ isSure: Bool) -> [String] { lines.filter { ($0.food != nil && !$0.isUnsure) == isSure }.map { $0.food ?? $0.text }.sorted() }
+            XCTAssertEqual(keys(true), page[2].components(separatedBy: " ").sorted(), page[1])
+            XCTAssertEqual(keys(false), page[3].isEmpty ? [] : page[3].components(separatedBy: ", ").sorted(), page[1])
+        }
+    }
+
+    func testAmountsInTheEightLanguages() throws {
+        let book = try book()
+        for (language, line, count, unit) in [
+            (.english, "1 ½ cups milk", 1.5, "cup"), (.english, "1/2 onion", 0.5, nil), (.english, "2-3 cloves garlic", 2.5, "clove"), (.italian, "1,5 kg patate", 1.5, "kg"),
+            (.italian, "2 cucchiai di olio", 2, "tablespoon"), (.spanish, "3 cdas de aceite", 3, "tablespoon"), (.portuguese, "2 dentes de alho", 2, "clove"),
+            (.romanian, "2 linguri ulei", 2, "tablespoon"), (.japanese, "大さじ2 しょうゆ", 2, "tablespoon"), (.japanese, "塩 小さじ1/2", 0.5, "teaspoon"),
+            (.japanese, "しょうゆ 大さじ1と1/2", 1.5, "tablespoon"), (.japanese, "みりん 大さじ1と½", 1.5, "tablespoon"), (.thai, "ข้าว 200 กรัม", 200, "g"), (.german, "200g Reis", 200, "g"),
+            (.german, "1.000 g Mehl", 1000, "g"), (.english, "1,000 g flour", 1000, "g"), (.spanish, "1 000 g de harina", 1000, "g"), (.german, "1 Packung Speck", 1, "pack"),
+            (.portuguese, "1 punhado de amêndoas", 1, "handful"),
+        ] as [(AppLanguage, String, Double, String?)] {
+            let read = MealPlanFoodFinder(book, try XCTUnwrap(Cookbook.words(language))).amount(in: line)
             XCTAssertEqual(read.count ?? 0, count, accuracy: 0.01, line)
             XCTAssertEqual(read.unit, unit, line)
         }

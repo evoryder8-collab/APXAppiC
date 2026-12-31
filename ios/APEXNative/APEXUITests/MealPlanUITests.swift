@@ -268,6 +268,49 @@ final class MealPlanUITests: XCTestCase {
         XCTAssertTrue(name.waitForNonExistence(timeout: 6))
     }
 
+    /// "Rice with furikake" was read as rice, and saved like that. The food someone finds for it later is not weighed next to it.
+    func testALineOfASavedRecipeStandsAtItsFoodAndAnotherFoodTakesItsPlace() {
+        let app = openDoor(), name = app.textFields["meal-plan-recipe-name"], line = "200 g rice with furikake", field = app.textFields["meal-plan-food-search"]
+        let foods = app.textFields.matching(NSPredicate(format: "placeholderValue BEGINSWITH 'Grams of'")), signs = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", line))
+        func reopen() {
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Seaweed rice'")).firstMatch.tap()
+            XCTAssertTrue(name.waitForExistence(timeout: 6))
+            XCTAssertTrue(becomes(foods.element(boundBy: 1), "exists == true"))
+        }
+        openWeek(app, calendarKey(offset: 1))
+        XCTAssertTrue(scrollUpUntilVisible(app.buttons["meal-plan-settings"], in: app))
+        tap(["meal-plan-settings", "meal-plan-recipes", "meal-plan-add-recipe"], in: app)
+        XCTAssertTrue(name.waitForExistence(timeout: 6))
+        name.tap()
+        name.typeText("Seaweed rice\n")
+        tap(["meal-plan-paste"], in: app)
+        let paper = app.textViews["meal-plan-recipe-text"]
+        XCTAssertTrue(paper.waitForExistence(timeout: 6))
+        paper.typeText("\(line)\n2 eggs")
+        tap(["Read it", "meal-plan-save-recipe"], in: app)
+        XCTAssertTrue(name.waitForNonExistence(timeout: 8))
+
+        reopen()
+        XCTAssertTrue(signs.firstMatch.waitForExistence(timeout: 6))
+        XCTAssertEqual([foods.count, signs.count, app.buttons["Leave it out"].exists ? 1 : 0], [2, 1, 0], "The line stands at the rice, and nowhere else")
+        capture("recipe-line-at-its-food")
+        app.buttons.matching(NSPredicate(format: "label == 'Close'")).allElementsBoundByIndex.last { $0.isHittable }?.tap()
+        XCTAssertTrue(name.waitForNonExistence(timeout: 6), "Opening it changed nothing, so nobody is asked")
+
+        reopen()
+        tap(["Search: \(line)"], in: app)
+        XCTAssertTrue(becomes(field, "value == 'rice'"), "The search starts with the food")
+        XCTAssertTrue(scrollUntilVisible(field, in: app))
+        field.tap()
+        field.typeText(" noodles")
+        tap(["meal-plan-found"], in: app)
+        let noodles = foods.matching(NSPredicate(format: "placeholderValue == 'Grams of Rice noodles, dry'")).firstMatch
+        XCTAssertTrue(noodles.waitForExistence(timeout: 6))
+        XCTAssertEqual([foods.count, signs.count], [2, 0])
+        XCTAssertEqual(noodles.value as? String, "200")
+        capture("recipe-other-food")
+    }
+
     private func tap(_ names: [String], in app: XCUIApplication) {
         for name in names {
             let button = app.buttons[name].firstMatch
