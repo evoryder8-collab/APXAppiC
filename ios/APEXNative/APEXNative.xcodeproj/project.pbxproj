@@ -10,14 +10,20 @@
 		092EBAC290E20CA2CBA63406 /* APEXWidgets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48D8EB07734276D53F282BB9 /* APEXWidgets.swift */; };
 		9B18E17DAE7DD8C0C48AB5BC /* DayFaces.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDAC067789BDAA6708C860D /* DayFaces.swift */; };
 		56445F2C03FCC4E8EAD0EEA6 /* WorkoutFaces.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2692D58CA1064193BD35A637 /* WorkoutFaces.swift */; };
+		0FD5B38A45DA1252E176BCDF /* CookFaces.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31806E1667254578D3A74785 /* CookFaces.swift */; };
 		DD2592149EA81112A8998670 /* DayFaces.swift in Sources */ = {isa = PBXBuildFile; fileRef = EFDAC067789BDAA6708C860D /* DayFaces.swift */; };
 		D5235727E22C5C4443FB6BA0 /* WorkoutFaces.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2692D58CA1064193BD35A637 /* WorkoutFaces.swift */; };
+		8D39E2DC8A5A0B6CBF39C4F5 /* CookFaces.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31806E1667254578D3A74785 /* CookFaces.swift */; };
 		7275FE81CBA75872A52F9FF7 /* WidgetDay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83E4D09EC281F171DC583151 /* WidgetDay.swift */; };
 		32C81266F7DCBBD2D1A6425B /* WidgetDay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83E4D09EC281F171DC583151 /* WidgetDay.swift */; };
 		0CE5BC541B69115BCFB78041 /* WidgetAnswer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 828027D4A3E89993C3CB71C7 /* WidgetAnswer.swift */; };
 		13B3BEE32A85A6314EF20009 /* WidgetAnswer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 828027D4A3E89993C3CB71C7 /* WidgetAnswer.swift */; };
 		6DD229785EBE4C44A7D8783C /* WorkoutActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3E7EC7976C5BF459EF5B681 /* WorkoutActivity.swift */; };
+		4BDFC0A2D4B43280E3CBE709 /* CookPhoto.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06B2751A8BF38B5A1498D009 /* CookPhoto.swift */; };
+		BFE760E2CBBAD11F75F472B2 /* CookActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = D19EA5444BC61C6181168B91 /* CookActivity.swift */; };
 		26B849495921BEDA82CEAE24 /* WorkoutActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3E7EC7976C5BF459EF5B681 /* WorkoutActivity.swift */; };
+		DBFEB16737801173CC73AEF3 /* CookPhoto.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06B2751A8BF38B5A1498D009 /* CookPhoto.swift */; };
+		C4319E393BEBE90BC56B2E1A /* CookActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = D19EA5444BC61C6181168B91 /* CookActivity.swift */; };
 		4CAC499ED495CDC6892E815E /* APEXColor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 467B4686CD03132668B304D4 /* APEXColor.swift */; };
 		CA29FD8D7D3B7607C44338A0 /* APEXColor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 467B4686CD03132668B304D4 /* APEXColor.swift */; };
 		458E3DB9BA7DD055AB866FC4 /* NextStepDay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2523FCE0DCDC49F344E6CC27 /* NextStepDay.swift */; };
@@ -126,8 +132,12 @@
 		58236AB3F053A716BD63DE09 /* CookPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08581EF5F6DA19E10E8258AE /* CookPage.swift */; };
 		A40E5BA41716137686C80B58 /* CookPlace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F21D75CDD9663E50130CC53 /* CookPlace.swift */; };
 		0D76B1FD6B152D3DC9E8734A /* CookStove.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2EA3227600EAFE933CF7263 /* CookStove.swift */; };
+		B0FC2D54681DE445148D1D31 /* CookAlarms.swift in Sources */ = {isa = PBXBuildFile; fileRef = 339B876A404463A2BA96575D /* CookAlarms.swift */; };
+		0788A1B2FB157F198075BEBD /* CookCalls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4EB086DF81A2B86492D3B237 /* CookCalls.swift */; };
+		A38CC3896D6F23C187CD0E0F /* CookRing.swift in Sources */ = {isa = PBXBuildFile; fileRef = F1F4F0721842021AFCC94942 /* CookRing.swift */; };
 		F3B38BC87BFB3101021C4C60 /* CookSay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82335E97E1AE30D5F7DA7FDB /* CookSay.swift */; };
 		1C73A1908997B9B2A7D37F7A /* CookSign.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8779BBDC7D583CC7B425D68 /* CookSign.swift */; };
+		9551B4F2F5BFA78FBFA25B6F /* CookSign.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8779BBDC7D583CC7B425D68 /* CookSign.swift */; };
 		CFACF26C7F9BE9709363AEB7 /* CookRun.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60B6B3ECA2F462F364E8D432 /* CookRun.swift */; };
 		0A28FD85086DD65BD1151D77 /* CookSteps.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29C8F73466B6AF053AC8E80B /* CookSteps.swift */; };
 		40012251D23C816F515E5669 /* PlanLimits.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76C74787771867677FAD7ED0 /* PlanLimits.swift */; };
@@ -414,6 +424,7 @@
 		490EC335E88B9800DF2A9853 /* PlanFactsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC15A8ED9CBC13E029871FC4 /* PlanFactsTests.swift */; };
 		64D3240B8E0EBC8CC19E9931 /* PlateServingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78B320C86596F7D90E6FE904 /* PlateServingTests.swift */; };
 		31CBFA0694A5632014329BC7 /* PlateToolsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0CBC29C0CD77597DD8AF16E8 /* PlateToolsTests.swift */; };
+		ADBBE857A909400B2CFFFED0 /* CookStoveTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCCE3498E45F81312F680351 /* CookStoveTests.swift */; };
 		13705311796FC47A157159BF /* PlateScreenTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1F07225C09E002E14C8CAC6D /* PlateScreenTests.swift */; };
 		D2ABA949DA5CA3349D93BD83 /* PlanGuestTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 903148F57AD31C4CAA68C830 /* PlanGuestTests.swift */; };
 		D70129BF2D88B35DF70F9382 /* ProgressPosterRenderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88F252794ED5E0B0DE25795D /* ProgressPosterRenderTests.swift */; };
@@ -620,6 +631,7 @@
 		48D8EB07734276D53F282BB9 /* APEXWidgets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APEXWidgets.swift; sourceTree = "<group>"; };
 		EFDAC067789BDAA6708C860D /* DayFaces.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DayFaces.swift; sourceTree = "<group>"; };
 		2692D58CA1064193BD35A637 /* WorkoutFaces.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutFaces.swift; sourceTree = "<group>"; };
+		31806E1667254578D3A74785 /* CookFaces.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookFaces.swift; sourceTree = "<group>"; };
 		B174787983DC8D5A747405EB /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		174AD8BDF9A74579023527C7 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		D019895693403BF690F6716F /* APEXWidgets.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = APEXWidgets.entitlements; sourceTree = "<group>"; };
@@ -627,6 +639,8 @@
 		83E4D09EC281F171DC583151 /* WidgetDay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetDay.swift; sourceTree = "<group>"; };
 		828027D4A3E89993C3CB71C7 /* WidgetAnswer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WidgetAnswer.swift; sourceTree = "<group>"; };
 		E3E7EC7976C5BF459EF5B681 /* WorkoutActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorkoutActivity.swift; sourceTree = "<group>"; };
+		06B2751A8BF38B5A1498D009 /* CookPhoto.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookPhoto.swift; sourceTree = "<group>"; };
+		D19EA5444BC61C6181168B91 /* CookActivity.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookActivity.swift; sourceTree = "<group>"; };
 		467B4686CD03132668B304D4 /* APEXColor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APEXColor.swift; sourceTree = "<group>"; };
 		1A4F0CEDAB20261112000020 /* WaterFigureShape.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WaterFigureShape.swift; sourceTree = "<group>"; };
 		1A4F0CEDAB20261112000010 /* WaterComplicationViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WaterComplicationViews.swift; sourceTree = "<group>"; };
@@ -839,6 +853,9 @@
 		08581EF5F6DA19E10E8258AE /* CookPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookPage.swift; sourceTree = "<group>"; };
 		3F21D75CDD9663E50130CC53 /* CookPlace.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookPlace.swift; sourceTree = "<group>"; };
 		C2EA3227600EAFE933CF7263 /* CookStove.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookStove.swift; sourceTree = "<group>"; };
+		339B876A404463A2BA96575D /* CookAlarms.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookAlarms.swift; sourceTree = "<group>"; };
+		4EB086DF81A2B86492D3B237 /* CookCalls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookCalls.swift; sourceTree = "<group>"; };
+		F1F4F0721842021AFCC94942 /* CookRing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookRing.swift; sourceTree = "<group>"; };
 		82335E97E1AE30D5F7DA7FDB /* CookSay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookSay.swift; sourceTree = "<group>"; };
 		A8779BBDC7D583CC7B425D68 /* CookSign.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookSign.swift; sourceTree = "<group>"; };
 		60B6B3ECA2F462F364E8D432 /* CookRun.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookRun.swift; sourceTree = "<group>"; };
@@ -878,6 +895,7 @@
 		EC15A8ED9CBC13E029871FC4 /* PlanFactsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanFactsTests.swift; sourceTree = "<group>"; };
 		78B320C86596F7D90E6FE904 /* PlateServingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlateServingTests.swift; sourceTree = "<group>"; };
 		0CBC29C0CD77597DD8AF16E8 /* PlateToolsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlateToolsTests.swift; sourceTree = "<group>"; };
+		CCCE3498E45F81312F680351 /* CookStoveTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookStoveTests.swift; sourceTree = "<group>"; };
 		1F07225C09E002E14C8CAC6D /* PlateScreenTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlateScreenTests.swift; sourceTree = "<group>"; };
 		903148F57AD31C4CAA68C830 /* PlanGuestTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanGuestTests.swift; sourceTree = "<group>"; };
 		83C81170E47FE2EB52032F4E /* legs_bump.jpg */ = {isa = PBXFileReference; lastKnownFileType = image.jpeg; path = legs_bump.jpg; sourceTree = "<group>"; };
@@ -1167,6 +1185,7 @@
 				48D8EB07734276D53F282BB9 /* APEXWidgets.swift */,
 				EFDAC067789BDAA6708C860D /* DayFaces.swift */,
 				2692D58CA1064193BD35A637 /* WorkoutFaces.swift */,
+				31806E1667254578D3A74785 /* CookFaces.swift */,
 				B174787983DC8D5A747405EB /* Localizable.xcstrings */,
 				174AD8BDF9A74579023527C7 /* Info.plist */,
 				D019895693403BF690F6716F /* APEXWidgets.entitlements */,
@@ -1474,6 +1493,7 @@
 				EC15A8ED9CBC13E029871FC4 /* PlanFactsTests.swift */,
 				78B320C86596F7D90E6FE904 /* PlateServingTests.swift */,
 				0CBC29C0CD77597DD8AF16E8 /* PlateToolsTests.swift */,
+				CCCE3498E45F81312F680351 /* CookStoveTests.swift */,
 				1F07225C09E002E14C8CAC6D /* PlateScreenTests.swift */,
 				903148F57AD31C4CAA68C830 /* PlanGuestTests.swift */,
 				CB1B8829B779CC0DD5CA6D4C /* MealProtocolGuideTests.swift */,
@@ -1846,6 +1866,9 @@
 				08581EF5F6DA19E10E8258AE /* CookPage.swift */,
 				3F21D75CDD9663E50130CC53 /* CookPlace.swift */,
 				C2EA3227600EAFE933CF7263 /* CookStove.swift */,
+				339B876A404463A2BA96575D /* CookAlarms.swift */,
+				4EB086DF81A2B86492D3B237 /* CookCalls.swift */,
+				F1F4F0721842021AFCC94942 /* CookRing.swift */,
 				82335E97E1AE30D5F7DA7FDB /* CookSay.swift */,
 				A8779BBDC7D583CC7B425D68 /* CookSign.swift */,
 				60B6B3ECA2F462F364E8D432 /* CookRun.swift */,
@@ -1871,6 +1894,8 @@
 				83E4D09EC281F171DC583151 /* WidgetDay.swift */,
 				828027D4A3E89993C3CB71C7 /* WidgetAnswer.swift */,
 				E3E7EC7976C5BF459EF5B681 /* WorkoutActivity.swift */,
+				06B2751A8BF38B5A1498D009 /* CookPhoto.swift */,
+				D19EA5444BC61C6181168B91 /* CookActivity.swift */,
 				6CD978C6C7B209DDEE1B2A48 /* Tips.swift */,
 				E14D4144B2AE9B206EDC3B2D /* PopUps.swift */,
 				41E04654E26E55417551604B /* PlanReveal.swift */,
@@ -2270,9 +2295,13 @@
 				092EBAC290E20CA2CBA63406 /* APEXWidgets.swift in Sources */,
 				9B18E17DAE7DD8C0C48AB5BC /* DayFaces.swift in Sources */,
 				56445F2C03FCC4E8EAD0EEA6 /* WorkoutFaces.swift in Sources */,
+				0FD5B38A45DA1252E176BCDF /* CookFaces.swift in Sources */,
 				32C81266F7DCBBD2D1A6425B /* WidgetDay.swift in Sources */,
 				13B3BEE32A85A6314EF20009 /* WidgetAnswer.swift in Sources */,
 				26B849495921BEDA82CEAE24 /* WorkoutActivity.swift in Sources */,
+				9551B4F2F5BFA78FBFA25B6F /* CookSign.swift in Sources */,
+				DBFEB16737801173CC73AEF3 /* CookPhoto.swift in Sources */,
+				C4319E393BEBE90BC56B2E1A /* CookActivity.swift in Sources */,
 				CA29FD8D7D3B7607C44338A0 /* APEXColor.swift in Sources */,
 				458E3DB9BA7DD055AB866FC4 /* NextStepDay.swift in Sources */,
 			);
@@ -2314,6 +2343,8 @@
 				7275FE81CBA75872A52F9FF7 /* WidgetDay.swift in Sources */,
 				0CE5BC541B69115BCFB78041 /* WidgetAnswer.swift in Sources */,
 				6DD229785EBE4C44A7D8783C /* WorkoutActivity.swift in Sources */,
+				4BDFC0A2D4B43280E3CBE709 /* CookPhoto.swift in Sources */,
+				BFE760E2CBBAD11F75F472B2 /* CookActivity.swift in Sources */,
 				4CAC499ED495CDC6892E815E /* APEXColor.swift in Sources */,
 				7844717B06A0968147BE2154 /* APEXApp.swift in Sources */,
 				3269E47D4E331758A6D5FE08 /* ReminderRouter.swift in Sources */,
@@ -2436,6 +2467,9 @@
 				58236AB3F053A716BD63DE09 /* CookPage.swift in Sources */,
 				A40E5BA41716137686C80B58 /* CookPlace.swift in Sources */,
 				0D76B1FD6B152D3DC9E8734A /* CookStove.swift in Sources */,
+				B0FC2D54681DE445148D1D31 /* CookAlarms.swift in Sources */,
+				0788A1B2FB157F198075BEBD /* CookCalls.swift in Sources */,
+				A38CC3896D6F23C187CD0E0F /* CookRing.swift in Sources */,
 				F3B38BC87BFB3101021C4C60 /* CookSay.swift in Sources */,
 				1C73A1908997B9B2A7D37F7A /* CookSign.swift in Sources */,
 				CFACF26C7F9BE9709363AEB7 /* CookRun.swift in Sources */,
@@ -2632,6 +2666,7 @@
 			files = (
 				DD2592149EA81112A8998670 /* DayFaces.swift in Sources */,
 				D5235727E22C5C4443FB6BA0 /* WorkoutFaces.swift in Sources */,
+				8D39E2DC8A5A0B6CBF39C4F5 /* CookFaces.swift in Sources */,
 				5B5477F674796C1519BD5C24 /* AdaptiveMealPlanEngineTests.swift in Sources */,
 				8507ADC0741F64DC5F970445 /* AuthoredExerciseGuidanceTests.swift in Sources */,
 				1465A0C1FC013F1AB3CD1B56 /* CoachPlatformTests.swift in Sources */,
@@ -2688,6 +2723,7 @@
 				490EC335E88B9800DF2A9853 /* PlanFactsTests.swift in Sources */,
 				64D3240B8E0EBC8CC19E9931 /* PlateServingTests.swift in Sources */,
 				31CBFA0694A5632014329BC7 /* PlateToolsTests.swift in Sources */,
+				ADBBE857A909400B2CFFFED0 /* CookStoveTests.swift in Sources */,
 				13705311796FC47A157159BF /* PlateScreenTests.swift in Sources */,
 				D2ABA949DA5CA3349D93BD83 /* PlanGuestTests.swift in Sources */,
 				8E2A71F45ACBC6FA812BA569 /* MealProtocolGuideTests.swift in Sources */,

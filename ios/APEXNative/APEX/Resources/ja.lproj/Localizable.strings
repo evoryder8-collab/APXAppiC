@@ -6879,6 +6879,9 @@
 "Blender" = "ミキサー";
 "What do you feel like?" = "今、何の気分？";
 "Surprise me" = "なんでもいい";
+"Allow this, and your iPhone calls you when the food needs you." = "許可すると、料理に手が必要なときにiPhoneがお知らせします。";
+"On silent, your iPhone only vibrates. Turn the sound on while you cook." = "消音モードでは、iPhoneは振動するだけです。料理中は音をオンにしてください。";
+"Your iPhone may not call you yet. Keep this page open, or allow it in Settings." = "iPhoneからのお知らせがまだ許可されていません。このページを開いたままにするか、設定で許可してください。";
 "Soup" = "スープ";
 "Something fresh" = "さっぱりしたもの";
 "From the grill" = "焼きもの";
