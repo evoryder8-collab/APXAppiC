@@ -24,7 +24,21 @@ final class CookPageTests: XCTestCase {
 
         struct Prints: Decodable { let name: String, appliances: [String], prints: String }
 
+        /// Seconds and a card, or an answer: seconds, card, call, whether it was done.
+        struct Tap: Decodable {
+            let at: Int, card: Int, call: Int?, isDone: Bool?
+
+            init(from decoder: Decoder) throws {
+                var all = try decoder.unkeyedContainer()
+                (at, card) = try (all.decode(Int.self), all.decode(Int.self))
+                (call, isDone) = all.isAtEnd ? (nil, nil) : try (all.decode(Int.self), all.decode(Bool.self))
+            }
+        }
+
+        struct Evening: Decodable { let dish: String, taps: [Tap], said: [String], learned: CookPage.Learned }
+
         let cases: [Case]
+        let evenings: [Evening]
         let prints: [Prints]
     }
 
@@ -59,6 +73,23 @@ final class CookPageTests: XCTestCase {
                 return Self.print(page, photos.of(page, dish, book)) != String(decoding: web[(at * 4)..<(at * 4 + 4)], as: UTF8.self)
             }
             XCTAssertEqual(different.map(\.element.id), [], kitchen.name)
+        }
+    }
+
+    func testTheEveningsAtTheStoveGoAsOnTheWebsite() throws {
+        let (file, book, cooking, _) = try open()
+        XCTAssertGreaterThan(file.evenings.count, 10)
+        for evening in file.evenings {
+            let dish = try XCTUnwrap(book.dishes.first { $0.id == evening.dish }), page = CookPage(dish, Self.pot(dish), book, cooking)
+            var run = CookRun()
+            for (tap, said) in zip(evening.taps, evening.said) {
+                if let call = tap.call { run.answer(page, card: tap.card, call: call, isDone: tap.isDone == true, tap.at * 1000) } else { run.start(tap.card, tap.at * 1000) }
+                let now = run.callNow(page, tap.at * 1000).map { "\($0.card).\($0.call)" } ?? ""
+                XCTAssertEqual(([now] + run.openCalls(page).map { "\($0.card).\($0.call)@\($0.at / 1000)" }).joined(separator: " "), said, "\(evening.dish) at \(tap.at)")
+            }
+            XCTAssertTrue(run.openCalls(page).isEmpty)
+            XCTAssertEqual(run.learned(page, [:]), evening.learned, evening.dish)
+            XCTAssertEqual(try JSONDecoder().decode(CookRun.self, from: JSONEncoder().encode(run)), run)
         }
     }
 

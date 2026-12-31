@@ -13,7 +13,7 @@ struct CookPage: Sendable {
         var degrees: Int?
     }
 
-    struct Call: Sendable {
+    struct Call: Equatable, Sendable {
         enum Do: String, Sendable { case turn, next, check, off, out }
 
         /// Minutes after the tap that started it.

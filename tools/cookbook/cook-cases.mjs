@@ -5,6 +5,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { cookPage } from '../../src/lib/cookbook/cook.ts'
+import { answer, callNow, learnedFrom, openCalls, startClock } from '../../src/lib/cookbook/cookRun.ts'
 import { cookPhotos } from '../../src/lib/cookbook/cookPhotos.ts'
 import { inKitchen } from '../../src/lib/cookbook/tools.ts'
 import { APPLIANCES } from '../../src/lib/cookbook/types.ts'
@@ -73,10 +74,35 @@ const printsOf = (appliances) => book.dishes.map((each) => {
   return print(textOf(page, cookPhotos(page, dish, book, photos)))
 }).join('')
 
+/** Evenings at the stove, by dish: someone starts what comes next, answers late, early or "Not yet", and what the page says after
+ * every tap. Seconds since the first card. */
+const COOKED = ['PU072', 'BR151', 'NO159', 'ME160', 'US208', 'MA151', 'VN126', 'US138', 'TX145', 'JP152', 'WA162', 'CH151']
+function evening(id, nth) {
+  const dish = book.dishes.find((each) => each.id === id), page = cookPage(dish, dish, book, cooking), taps = [], said = []
+  let run = {}, now = 0, luck = 7 + nth * 31
+  const next = (below) => { // the dice of the same evening always fall the same way
+    luck = (luck + 0x6d2b79f5) | 0
+    const mixed = Math.imul(luck ^ (luck >>> 15), 1 | luck)
+    return ((mixed ^ (mixed >>> 14)) >>> 0) % below
+  }
+  const tell = () => {
+    const call = callNow(page, run, now * 1000)
+    said.push([call ? `${call.card}.${call.call}` : '', ...openCalls(page, run).map(({ card, call, at }) => `${card}.${call}@${at / 1000}`)].join(' '))
+  }
+  const reply = (call, isDone) => { taps.push([now, call.card, call.call, isDone]); run = answer(page, run, call, isDone, now * 1000); tell() }
+  for (const [card, { start }] of page.cards.entries()) {
+    now += 60 + next(400)
+    for (let call = callNow(page, run, now * 1000); call; call = callNow(page, run, now * 1000)) reply(call, call.what.do === 'next' || next(3) > 0)
+    if (start?.calls.length) { taps.push([now, card]); run = startClock(run, card, now * 1000); tell() }
+  }
+  for (let [call] = openCalls(page, run); call; [call] = openCalls(page, run)) { now = Math.max(now, call.at / 1000 + next(240) - 60); reply(call, call.what.do === 'next' || next(4) > 0) }
+  return { dish: id, taps, said, learned: learnedFrom(page, run, {}) }
+}
+
 export function write() {
   const line = JSON.stringify
   const about = 'Written by tools/cookbook/cook-cases.mjs, never by hand. `prints` holds four digits for every dish of dishes.json, in its order.'
-  return `{\n"about": ${line(about)},\n"cases": [\n${QUESTIONS.map((each) => `{ "in": ${line(each)},\n  "out": ${line(asked(each))} }`).join(',\n')}\n],\n"prints": [\n${
+  return `{\n"about": ${line(about)},\n"cases": [\n${QUESTIONS.map((each) => `{ "in": ${line(each)},\n  "out": ${line(asked(each))} }`).join(',\n')}\n],\n"evenings": [\n${COOKED.map((id, nth) => line(evening(id, nth))).join(',\n')}\n],\n"prints": [\n${
     Object.entries(KITCHENS).map(([name, appliances]) => `{ "name": ${line(name)}, "appliances": ${line(appliances)},\n  "prints": ${line(printsOf(appliances))} }`).join(',\n')}\n]\n}\n`
 }
 

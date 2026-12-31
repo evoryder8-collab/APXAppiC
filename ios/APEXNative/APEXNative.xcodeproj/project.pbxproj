@@ -124,6 +124,7 @@
 		30980543A9276116D7291F24 /* PlanTools.swift in Sources */ = {isa = PBXBuildFile; fileRef = 668287D56B433C3CC2EB7164 /* PlanTools.swift */; };
 		A9DF01B3546E975332D14F1F /* CookPhotos.swift in Sources */ = {isa = PBXBuildFile; fileRef = D9765789E77F995BBCDEB57B /* CookPhotos.swift */; };
 		58236AB3F053A716BD63DE09 /* CookPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08581EF5F6DA19E10E8258AE /* CookPage.swift */; };
+		CFACF26C7F9BE9709363AEB7 /* CookRun.swift in Sources */ = {isa = PBXBuildFile; fileRef = 60B6B3ECA2F462F364E8D432 /* CookRun.swift */; };
 		0A28FD85086DD65BD1151D77 /* CookSteps.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29C8F73466B6AF053AC8E80B /* CookSteps.swift */; };
 		40012251D23C816F515E5669 /* PlanLimits.swift in Sources */ = {isa = PBXBuildFile; fileRef = 76C74787771867677FAD7ED0 /* PlanLimits.swift */; };
 		51F93ADAD3FECE819B5674C2 /* PlanLearn.swift in Sources */ = {isa = PBXBuildFile; fileRef = 451FDBA802E73856239C6175 /* PlanLearn.swift */; };
@@ -822,6 +823,7 @@
 		668287D56B433C3CC2EB7164 /* PlanTools.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanTools.swift; sourceTree = "<group>"; };
 		D9765789E77F995BBCDEB57B /* CookPhotos.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookPhotos.swift; sourceTree = "<group>"; };
 		08581EF5F6DA19E10E8258AE /* CookPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookPage.swift; sourceTree = "<group>"; };
+		60B6B3ECA2F462F364E8D432 /* CookRun.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookRun.swift; sourceTree = "<group>"; };
 		29C8F73466B6AF053AC8E80B /* CookSteps.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CookSteps.swift; sourceTree = "<group>"; };
 		76C74787771867677FAD7ED0 /* PlanLimits.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanLimits.swift; sourceTree = "<group>"; };
 		451FDBA802E73856239C6175 /* PlanLearn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanLearn.swift; sourceTree = "<group>"; };
@@ -1796,6 +1798,7 @@
 				668287D56B433C3CC2EB7164 /* PlanTools.swift */,
 				D9765789E77F995BBCDEB57B /* CookPhotos.swift */,
 				08581EF5F6DA19E10E8258AE /* CookPage.swift */,
+				60B6B3ECA2F462F364E8D432 /* CookRun.swift */,
 				29C8F73466B6AF053AC8E80B /* CookSteps.swift */,
 				76C74787771867677FAD7ED0 /* PlanLimits.swift */,
 				451FDBA802E73856239C6175 /* PlanLearn.swift */,
@@ -2381,6 +2384,7 @@
 				30980543A9276116D7291F24 /* PlanTools.swift in Sources */,
 				A9DF01B3546E975332D14F1F /* CookPhotos.swift in Sources */,
 				58236AB3F053A716BD63DE09 /* CookPage.swift in Sources */,
+				CFACF26C7F9BE9709363AEB7 /* CookRun.swift in Sources */,
 				0A28FD85086DD65BD1151D77 /* CookSteps.swift in Sources */,
 				40012251D23C816F515E5669 /* PlanLimits.swift in Sources */,
 				51F93ADAD3FECE819B5674C2 /* PlanLearn.swift in Sources */,
