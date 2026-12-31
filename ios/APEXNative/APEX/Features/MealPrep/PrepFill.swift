@@ -9,6 +9,7 @@ struct PrepFill: View {
     @State private var stove = CookStove.shared
     @State private var weight = ""
     @State private var width: CGFloat = 340
+    @State private var failed = false
     @FocusState private var isWeighing: Bool
     let batch: MealPlan.Batch
     let plan: MealPlan
@@ -43,6 +44,9 @@ struct PrepFill: View {
                 panel
                 boxes("fridge", days, today)
                 boxes("freezer", days, today)
+                if let over = PrepSay.over(batch, days, today, plan, book) {
+                    PlateLine(symbol: "calendar.badge.exclamationmark", text: over).padding(18).modifier(PlateGlass()).accessibilityIdentifier("prep-over")
+                }
                 if let clock { BoxClock(cooling: clock).padding(18).frame(maxWidth: .infinity).modifier(PlateGlass()) }
                 PlateLine(text: language.text("How this works"), topic: "fridge_or_freezer")
             }
@@ -61,6 +65,10 @@ struct PrepFill: View {
         .safeAreaInset(edge: .bottom, spacing: 0) {
             if !isWeighing {
                 PlateFooter {
+                    if failed {
+                        PlateLine(symbol: "exclamationmark.triangle", text: language.text("That could not be saved. Please try again."))
+                            .accessibilityIdentifier("prep-failed")
+                    }
                     Button(clock == nil ? language.text("Done") : PrepSay.away(all)) {
                         if clock != nil { stove.cooled() }
                         close()
@@ -165,9 +173,11 @@ struct PrepFill: View {
                 }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Self.gap, alignment: .top), count: columns), spacing: Self.gap) {
                     ForEach(here) { box in
+                        // In the fridge nothing waits for later: without a meal it has its last day.
+                        let day = days[box.id] ?? (place == "fridge" ? MealPrep.goodUntil(box, batch, book) : nil)
                         VStack(spacing: 5) {
                             PrepBox(dish: batch.dish, book: book, look: place == "fridge" ? .fridge : .freezer, size: min(size, 170))
-                            Text(days[box.id].map { MealPlanNames.day($0, today: today) } ?? language.text("Later"))
+                            Text(day.map { MealPlanNames.day($0, today: today) } ?? language.text("Later"))
                                 .font(APEXFont.body(14, weight: .semibold, cap: 28))
                             if eaters.count > 1 {
                                 Text(language.format("%d boxes", eaters.count)).font(APEXFont.body(13, weight: .medium, cap: 26)).foregroundStyle(PlateColor.soft)
@@ -186,10 +196,12 @@ struct PrepFill: View {
     }
 
     private func uncook(_ clock: CookStove.Cooling) {
+        failed = false
         Task {
-            try? await session.changeBoxes { MealPrep.uncooked($0, clock.batch, on: clock.day) }
-            stove.cooled()
-            close()
+            do {
+                try await session.uncookPot(clock)
+                close()
+            } catch { failed = true }
         }
     }
 }

@@ -12,7 +12,10 @@ final class PrepScreenTests: XCTestCase {
 
     override func setUp() async throws {
         let language = LanguageState.shared.language
+        CookStove.shared.open(nil)
+        CookStove.shared.cooled()
         addTeardownBlock { @MainActor in
+            CookStove.shared.cooled()
             LanguageState.shared.language = language
             EntitlementStore.shared.resetAccount()
             NudgeCenter.shared.clearAccountBoundary()
@@ -33,17 +36,20 @@ final class PrepScreenTests: XCTestCase {
         return data
     }
 
-    /// A plan with so many dinners from one pot, cooked on `day`.
-    private func pot(_ count: Int, on day: String, in plan: MealPlan, _ facts: PlanFacts, _ book: Cookbook) throws -> MealPlan {
-        let cooking = try XCTUnwrap(Cooking.shared), dish = try XCTUnwrap(book.findDish(chili))
+    /// A plan with so many dinners from one pot, cooked on `day` or still waiting for it.
+    private func pot(_ count: Int, of dish: String? = nil, on day: String, waits: Bool = false, in plan: MealPlan, _ facts: PlanFacts, _ book: Cookbook) throws -> MealPlan {
+        let cooking = try XCTUnwrap(Cooking.shared), dish = try XCTUnwrap(book.findDish(dish ?? chili))
         let batch = MealPrep.batch("pot", MealPrep.pot(dish, "dinner", count, plan, facts, book, cooking), "dinner", on: day, count: count)
-        return MealPrep.cooked(MealPlanFlow.withPot(plan, batch, today: day, facts, book), "pot", today: day, facts, book)
+        let next = MealPlanFlow.withPot(plan, batch, today: day, facts, book)
+        return waits ? next : MealPrep.cooked(next, "pot", today: day, facts, book)
     }
 
-    /// Six dinners cooked today.
-    private func cooked() async throws -> (AppSession, AccountOperationLease) {
-        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
-        addTeardownBlock { try? FileManager.default.removeItem(at: root) }
+    /// Where the phone of `cooked` keeps its files.
+    private let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+
+    /// Six dinners, cooked today or in a pot that waits since `day`.
+    private func cooked(waitsSince day: String? = nil) async throws -> (AppSession, AccountOperationLease) {
+        addTeardownBlock { [root] in try? FileManager.default.removeItem(at: root) }
         let session = AppSession(offlineStore: OfflineStore(rootURL: root))
         session.data = account()
         session.debugConfigureSignedInOwner(owner)
@@ -51,7 +57,7 @@ final class PrepScreenTests: XCTestCase {
         session.route = .portal
         await APEXDebugFixture.planMeals(in: session)
         let book = try XCTUnwrap(Cookbook.shared), known = await session.planFacts(book), facts = try XCTUnwrap(known), today = session.data.accountDay()
-        let plan = try pot(6, on: today, in: XCTUnwrap(session.mealPlan?.plan), facts, book)
+        let plan = try pot(6, on: day ?? today, waits: day != nil, in: XCTUnwrap(session.mealPlan?.plan), facts, book)
         try await session.changeMealPlan { _ in plan }
         await session.readPlanMenu()
         return (session, try XCTUnwrap(session.accountOperationLease()))
@@ -64,6 +70,133 @@ final class PrepScreenTests: XCTestCase {
 
     private func dinners(_ session: AppSession) -> [LoggedMeal] {
         session.data.loggedMeals.filter { $0.localDate == session.data.accountDay() && MealBlocks.kind(for: $0) == "dinner" }
+    }
+
+    private var today: String { account().accountDay() }
+
+    /// Noon of a day, far from every midnight.
+    private func noon(_ day: String) throws -> Date { try XCTUnwrap(APEXDateMath.date(from: day)).addingTimeInterval(43_200) }
+
+    private func batch(_ session: AppSession) throws -> MealPlan.Batch { try XCTUnwrap(session.mealPlan?.plan?.batches?.first) }
+
+    /// The fridge and the freezer in the call of the clock.
+    private var called: [Int]? { CookStove.shared.cooling.map { [$0.fridge, $0.freezer] } }
+
+    // MARK: - From the pot into the boxes
+
+    func testADinnerLoggedFromThePotPutsItsBoxesIntoTheColdLikeItsCooked() async throws {
+        let day = today, (session, operation) = try await cooked(waitsSince: day), book = try XCTUnwrap(session.planBook?.book)
+        let dinner = try XCTUnwrap(session.planMenu?.meal("dinner", on: day, ownerID: owner, data: session.data))
+        XCTAssertEqual(dinner.planned?.box, .init(batch: "pot", id: "me-1"))
+        _ = try await session.logUsualMeal(dinner, on: day, operation: operation)
+        let batch = try batch(session), cooling = try XCTUnwrap(CookStove.shared.cooling)
+        XCTAssertEqual(batch.day, day)
+        XCTAssertEqual(batch.boxes.map(\.place), ["fridge", "fridge", "fridge", "freezer", "freezer", "freezer"], "the same places as before the first bite")
+        XCTAssertEqual([cooling.fridge, cooling.freezer], [2, 3], "the one that is eaten goes nowhere")
+        XCTAssertEqual(cooling.at.timeIntervalSince(cooling.from), Double(MealPrep.cooling(batch, book) * 60), accuracy: 0.01)
+    }
+
+    func testADinnerLoggedADayLateDatesThePotOnItsOwnDayAndCallsNobody() async throws {
+        let day = today, yesterday = PlanNumbers.addDays(day, -1), (session, _) = try await cooked(waitsSince: yesterday)
+        await session.takeBox(.init(batch: "pot", id: "me-1"), on: yesterday, as: "dinner")
+        let batch = try batch(session), book = try XCTUnwrap(session.planBook?.book)
+        XCTAssertEqual(batch.day, yesterday)
+        XCTAssertEqual(batch.boxes.first?.gone?.day, yesterday)
+        XCTAssertEqual(MealPrep.goodUntil(batch.boxes[1], batch, book), PlanNumbers.addDays(day, 1), "not one day more because the tap came late")
+        XCTAssertNil(CookStove.shared.cooling)
+    }
+
+    func testBoxesFilledAfterMidnightCountFromTheEveningAtTheStove() async throws {
+        let day = today, yesterday = PlanNumbers.addDays(day, -1), (session, _) = try await cooked(waitsSince: yesterday)
+        let book = try XCTUnwrap(session.planBook?.book), waiting = try batch(session)
+        let meal = CookStove.Meal(day: yesterday, meal: "dinner", pot: .init(dish: chili, foods: try XCTUnwrap(waiting.portions["me"]), way: .original), appliances: [],
+                                  learned: [:], touched: .now)
+        CookStove.shared.start(0, of: meal, now: try noon(yesterday))
+        try await session.fillBoxes(of: .init(meal: meal, mine: [], plates: 6, batch: "pot"), book)
+        let batch = try batch(session)
+        XCTAssertEqual(batch.day, yesterday)
+        XCTAssertEqual(batch.boxes.map(\.place), ["fridge", "fridge", "freezer", "freezer", "freezer", "freezer"], "for today and tomorrow, because nobody eats yesterday")
+        XCTAssertEqual(called, [2, 4])
+        XCTAssertNil(CookStove.shared.cooking)
+    }
+
+    func testTheClockCountsTheBoxesThatAreLeft() async throws {
+        let day = today, (session, _) = try await cooked(waitsSince: day), book = try XCTUnwrap(session.planBook?.book)
+        try await session.cookedPot("pot", book)
+        XCTAssertEqual(called, [3, 3])
+        try await session.changeBoxes { MealPrep.ate($0, .init(batch: "pot", id: "me-1"), on: day, as: "dinner") }
+        XCTAssertEqual(called, [2, 3])
+        try await session.changeBoxes { MealPrep.putBack($0, .init(batch: "pot", id: "me-1")) }
+        XCTAssertEqual(called, [3, 3])
+        let pot = try batch(session), all = pot.boxes.map { MealPrep.BoxAt(batch: pot, box: $0) }
+        try await session.changeBoxes { MealPrep.putAway($0, all, today: day) }
+        XCTAssertNil(called, "nothing is left to put away")
+    }
+
+    func testNotCookedYetKeepsTheClockUntilItIsSaved() async throws {
+        let (session, _) = try await cooked(waitsSince: today), book = try XCTUnwrap(session.planBook?.book)
+        try await session.cookedPot("pot", book)
+        let clock = try XCTUnwrap(CookStove.shared.cooling)
+        // A file where the folder of the plan was: nothing can be kept.
+        try FileManager.default.removeItem(at: root)
+        try Data().write(to: root)
+        do {
+            try await session.uncookPot(clock)
+            XCTFail("it was not saved")
+        } catch {}
+        XCTAssertEqual(CookStove.shared.cooling, clock)
+        XCTAssertFalse(try batch(session).isWaiting)
+        try FileManager.default.removeItem(at: root)
+        try await session.uncookPot(clock)
+        XCTAssertNil(CookStove.shared.cooling)
+        XCTAssertTrue(try batch(session).isWaiting)
+    }
+
+    func testOnlyAPotNobodyCookedHasNothingToHeat() async throws {
+        let (session, _) = try await cooked(waitsSince: today), book = try XCTUnwrap(session.planBook?.book)
+        func heat() throws -> String? { PrepSay.heat(.init(batch: try batch(session), box: try XCTUnwrap(batch(session).boxes.first))) }
+        XCTAssertNil(try heat())
+        try await session.cookedPot("pot", book)
+        XCTAssertNotNil(try heat())
+    }
+
+    func testABoxThatCannotBeFrozenAndHasNoMealLeftIsGivenAwayInTime() throws {
+        let book = try XCTUnwrap(Cookbook.shared), goal = MealPlan.DayGoal(kcal: 2_134, protein: 156, carbs: 245, fat: 59), monday = "2026-12-28"
+        let dish = try XCTUnwrap(book.dishes.first { dish in
+            let keeps = MealPrep.keeps(dish.id, dish.foods, book)
+            return dish.meal == "dinner" && MealPrep.suitsBoxes(dish, book) && !keeps.freezes && keeps.days == 2
+        })
+        func over(_ count: Int, of dish: String, at now: String) throws -> String? {
+            let facts = PlanFacts(goal: goal, lowest: 1_500, meals: [.init(meal: "dinner", time: "19:00")], now: now)
+            let plan = try pot(count, of: dish, on: monday, in: .draft(for: goal, in: .english, seed: 1), facts, book), batch = try XCTUnwrap(plan.batches?.first)
+            let days = Dictionary(uniqueKeysWithValues: MealPrep.prepDays(plan, from: monday, facts, book).map { ($0.at.box.id, $0.day) })
+            return PrepSay.over(batch, days, monday, plan, book)
+        }
+        XCTAssertNil(try over(3, of: dish.id, at: "18:00"), "one for tonight and two more")
+        XCTAssertEqual(try over(3, of: dish.id, at: "23:30"), "One box is left over. Eat it by Wednesday or give it away.")
+        XCTAssertEqual(try over(4, of: dish.id, at: "23:30"), "2 boxes are left over. Eat them by Wednesday or give them away.")
+        XCTAssertNil(try over(6, of: chili, at: "23:30"), "the freezer keeps them")
+    }
+
+    func testAPotThatNewAnswersTookOutIsNamedWithWhatItHolds() throws {
+        let book = try XCTUnwrap(Cookbook.shared), words = try XCTUnwrap(Cookbook.words(.english)), goal = MealPlan.DayGoal(kcal: 2_134, protein: 156, carbs: 245, fat: 59)
+        let facts = PlanFacts(goal: goal, lowest: 1_500, meals: [.init(meal: "dinner", time: "19:00")])
+        let before = try pot(6, on: "2027-01-03", waits: true, in: .draft(for: goal, in: .english, seed: 1), facts, book)
+        var now = before
+        now.answers.leaveOut = ["milk"]
+        XCTAssertTrue(PrepSay.gone(before, now, book, words).isEmpty, "it is still there")
+        now.batches = []
+        XCTAssertEqual(PrepSay.gone(before, now, book, words), ["The pot for Sunday is gone. It holds milk and lactose."])
+        (now.answers.leaveOut, now.answers.diet) = ([], .vegetarian)
+        XCTAssertEqual(PrepSay.gone(before, now, book, words), ["The pot for Sunday is gone. It holds turkey mince."])
+        var twice = before
+        twice.batches?[0].portions["me"] = [.init("gizzard_raw", 80), .init("gizzard", 40)]
+        XCTAssertEqual(PrepSay.gone(twice, now, book, words), ["The pot for Sunday is gone. It holds chicken gizzards."])
+        now.answers.diet = .everything
+        XCTAssertTrue(PrepSay.gone(before, now, book, words).isEmpty, "somebody took it out")
+        LanguageState.shared.language = .german
+        now.answers.leaveOut = ["milk"]
+        XCTAssertEqual(PrepSay.gone(before, now, book, words), ["Der Topf für Sonntag ist weg. Er enthält Milch und Laktose."])
     }
 
     // MARK: - The card
@@ -102,6 +235,20 @@ final class PrepScreenTests: XCTestCase {
         try await session.deleteLoggedMeal(meal, operation: operation)
         XCTAssertTrue(dinners(session).isEmpty)
         XCTAssertEqual(try count(session)?.left, 6)
+    }
+
+    func testOnlyAMealWithTheCaloriesOfTheBoxPutsItBack() async throws {
+        let (session, operation) = try await cooked(), day = session.data.accountDay(), book = try XCTUnwrap(session.planBook)
+        let portions = try XCTUnwrap(count(session)?.next?.batch.portions["me"])
+        try await session.changeBoxes { MealPrep.ate($0, .init(batch: "pot", id: "me-1"), on: day, as: "dinner") }
+        func deleteAfterLogging(_ portions: [MealPlan.Portion]) async throws {
+            try await session.logPlannedMeal(portions, named: "Something", as: "dinner", on: day, book.book, book.words)
+            try await session.deleteLoggedMeal(XCTUnwrap(dinners(session).first), operation: operation)
+        }
+        try await deleteAfterLogging([.init("banana", 120)])
+        XCTAssertEqual(try count(session)?.left, 5, "a banana is no box")
+        try await deleteAfterLogging(portions.map { .init($0.food, $0.grams * 0.8) })
+        XCTAssertEqual(try count(session)?.left, 6, "a little less of the same is still the box")
     }
 
     func testTheNextCardSaysWhereItIsAndItsTapTakesTheBox() async throws {
@@ -212,6 +359,16 @@ final class PrepScreenTests: XCTestCase {
         XCTAssertTrue(slots(data, menu).filter { $0.day == slot.day }.isEmpty)
     }
 
+    func testNothingIsSaidAboutTheLastBoxOfAPotTheyLeaveOutNow() throws {
+        let data = account(dinner: "19:00")
+        func said(_ edit: (inout MealPlan) -> Void) throws -> [String] {
+            let said = PrepSay.tonight([], [], again: "dinner", on: "2026-12-30", try evening(data, edit))
+            return [said.title, said.body]
+        }
+        XCTAssertEqual(try said { _ in }, ["Cook again tomorrow?", "You run out on Saturday. One tap, and the shopping list is ready."])
+        XCTAssertEqual(try said { $0.answers.leaveOut = ["milk"] }, ["Cook again tomorrow?", ""])
+    }
+
     func testTheReminderHasAPhotoAndTwoButtonsAndWaitsAnHourOnce() async throws {
         let data = account(dinner: "19:00"), menu = try evening(data), scheduler = RecordingNudgeNotificationScheduler(), suite = "PrepScreenTests.\(UUID().uuidString)"
         addTeardownBlock { UserDefaults.standard.removePersistentDomain(forName: suite) }
@@ -251,5 +408,14 @@ final class PrepScreenTests: XCTestCase {
             XCTAssertEqual(box("me-5")?.place, "freezer")
             XCTAssertEqual(box("me-6")?.place, "freezer")
         }
+    }
+
+    /// The reminder lay on the lock screen all night, and the box has been thawing since the evening.
+    func testDoneOnTheNextDayCountsFromTheEveningOfTheReminder() async throws {
+        let (session, operation) = try await cooked(), today = session.data.accountDay()
+        let topic = ReminderTopic(ownerID: owner, subject: .boxes(day: today, thaw: [.init(batch: "pot", id: "me-4")], freeze: []))
+        _ = try await session.saveReminderAnswer(topic, with: .done, body: "", at: noon(PlanNumbers.addDays(today, 1)), operation: operation)
+        let box = try XCTUnwrap(batch(session).boxes.first { $0.id == "me-4" })
+        XCTAssertEqual([box.place, box.thawed], ["fridge", today])
     }
 }

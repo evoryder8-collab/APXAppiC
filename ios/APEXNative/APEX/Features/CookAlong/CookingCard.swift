@@ -4,6 +4,7 @@ import SwiftUI
 /// someone who switched that card off, and in its place as long as a clock runs or a call waits.
 struct CookingCard<Other: View>: View {
     private struct Shown: Equatable { let dish: String?, language: AppLanguage }
+    private enum Page: Identifiable, Hashable { case stove, boxes(String); var id: Self { self } }
 
     @Environment(AppSession.self) private var session
     @State private var language = LanguageState.shared
@@ -11,7 +12,7 @@ struct CookingCard<Other: View>: View {
     @State private var table: CookTable?
     /// The dish in the boxes that cool.
     @State private var boxed: (dish: Cookbook.Dish, name: String, book: Cookbook)?
-    @State private var isOpen = false
+    @State private var page: Page?
     @ViewBuilder let other: Other
 
     var body: some View {
@@ -30,7 +31,9 @@ struct CookingCard<Other: View>: View {
             boxed = (dish, words.dish(id) ?? "", book)
         }
         // Here and not on the card, which is gone after "Let's eat" while the page still says that it is saved.
-        .fullScreenCover(isPresented: $isOpen) { CookAlong() }
+        .fullScreenCover(item: $page) { page in
+            if case .boxes(let batch) = page { CookAlong(boxes: batch) } else { CookAlong() }
+        }
     }
 
     private var isCalling: Bool {
@@ -39,18 +42,21 @@ struct CookingCard<Other: View>: View {
     }
 
     private func card(_ cooking: CookStove.Meal, _ table: CookTable) -> some View {
-        window(table.dish, table.name, title: "What is cooking", table.book, table.light) { if isCalling { CookTray(table: table, run: cooking.run) } }
+        window(table.dish, table.name, title: "What is cooking", opens: .stove, table.book, table.light) { if isCalling { CookTray(table: table, run: cooking.run) } }
             .accessibilityIdentifier("cooking-card")
     }
 
     private func card(_ cooling: CookStove.Cooling, _ dish: Cookbook.Dish, _ name: String, _ book: Cookbook) -> some View {
-        window(dish, name, title: "Your boxes", book, PlateLight(book.kitchens.first { $0.id == dish.kitchen })) { BoxClock(cooling: cooling) { stove.cooled() } }
+        window(dish, name, title: "Your boxes", opens: .boxes(cooling.batch), book, PlateLight(book.kitchens.first { $0.id == dish.kitchen })) {
+            BoxClock(cooling: cooling) { stove.cooled() }
+        }
             .accessibilityIdentifier("cooling-card")
     }
 
-    private func window(_ dish: Cookbook.Dish, _ name: String, title: String, _ book: Cookbook, _ light: PlateLight, @ViewBuilder clock: () -> some View) -> some View {
+    private func window(_ dish: Cookbook.Dish, _ name: String, title: String, opens: Page, _ book: Cookbook, _ light: PlateLight,
+                        @ViewBuilder clock: () -> some View) -> some View {
         VStack(alignment: .leading, spacing: 14) {
-            Button { isOpen = true } label: {
+            Button { page = opens } label: {
                 HStack(spacing: 12) {
                     DishPhoto(dish: dish.id, book: book, size: 54)
                     VStack(alignment: .leading, spacing: 2) {

@@ -16,9 +16,10 @@ struct CookAlong: View {
     /// The own share went into the day.
     let eaten: () -> Void
 
-    /// Without a dinner it opens what is on the stove.
-    init(_ dinner: CookDinner? = nil, eaten: @escaping () -> Void = {}) {
+    /// Without a dinner it opens what is on the stove, or the places of these boxes.
+    init(_ dinner: CookDinner? = nil, boxes: String? = nil, eaten: @escaping () -> Void = {}) {
         _asked = State(initialValue: dinner)
+        _boxes = State(initialValue: boxes)
         self.eaten = eaten
     }
 
@@ -31,7 +32,7 @@ struct CookAlong: View {
             if let plan, let batch, let (_, book, words) = session.planBook {
                 PrepFill(batch: batch, plan: plan, book: book, words: words) { if stove.cooking == nil { dismiss() } else { boxes = nil } }
             } else if let table {
-                CookScroll(table: table, other: other, back: { asked = nil }, fill: { boxes = $0 }, eaten: eaten).id(table.dish.id)
+                CookScroll(table: table, other: other, back: { asked = nil }, fill: { if isInPlan($0) { boxes = $0 } else { dismiss() } }, eaten: eaten).id(table.dish.id)
             } else {
                 MealPlanClose { dismiss() }.padding(.trailing, 18).padding(.top, 6)
             }
@@ -48,23 +49,34 @@ struct CookAlong: View {
             showCold()
             stove.wantsPage = false
         }
+        // The boxes were here, and their pot is gone.
+        .onChange(of: batch == nil) { _, isGone in if isGone, boxes != nil, table == nil { dismiss() } }
+        .onChange(of: showsCalls) { stove.isPageOpen = $1 }
         // The hands are wet, and a dark screen shows no call.
-        .onAppear { (UIApplication.shared.isIdleTimerDisabled, stove.isPageOpen) = (true, true) }
+        .onAppear { (UIApplication.shared.isIdleTimerDisabled, stove.isPageOpen) = (true, showsCalls) }
         .onDisappear { (UIApplication.shared.isIdleTimerDisabled, stove.isPageOpen) = (false, false) }
     }
+
+    /// The places say nothing of a pan that is still on, so its alarm has to ring.
+    private var showsCalls: Bool { boxes == nil || stove.cooking == nil }
 
     private func open() async {
         session.openStove()
         guard let (book, words) = await Cookbook.open(in: language.language) else { return dismiss() }
-        if asked == nil, table == nil { showCold() }
+        await session.readPlanMenu()
+        if asked == nil, table == nil, boxes == nil { showCold() }
+        if let pot = boxes, !isInPlan(pot) { boxes = nil }
         let cooking = session.cookDinner
         // Nothing is on the heat, only boxes that cool.
-        if cooking == nil, asked == nil, boxes != nil { return await session.readCookbook() }
+        if cooking == nil, asked == nil, boxes != nil { return }
         let isSame = cooking.map { on in asked.map { $0.meal.isSame(on.meal) } ?? true } ?? false
         guard let dinner = isSame ? cooking : asked, let made = CookTable(dinner, book, words, session) else { return dismiss() }
         other = isSame ? nil : cooking.flatMap { CookTable($0, book, words, session) }
         table = made
     }
+
+    /// A pot can leave the plan while somebody cooks it, on another device perhaps.
+    private func isInPlan(_ batch: String) -> Bool { session.mealPlan?.plan?.batches?.contains { $0.id == batch } == true }
 
     /// The boxes come first when nothing cooks, or when they have to go into the cold.
     private func showCold() {
