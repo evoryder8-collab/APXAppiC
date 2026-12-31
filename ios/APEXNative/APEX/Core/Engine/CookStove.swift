@@ -68,11 +68,23 @@ final class CookStove {
         if let calls { self.calls = calls }
     }
 
-    /// The app was started, perhaps only because someone answered on the lock screen. The last account counts until its sign-in is read.
+    /// The app was started, perhaps only because someone answered on the lock screen.
     func wake() {
-        NotificationCenter.default.addObserver(forName: .NSSystemClockDidChange, object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated { _ = CookStove.shared.renew(isAnew: true) }
+        let center = NotificationCenter.default
+        center.addObserver(forName: .NSSystemClockDidChange, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { _ = self?.renew(isAnew: true) }
         }
+        center.addObserver(forName: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.openLast() }
+        }
+        // The app does not exist yet where this is called.
+        Task { openLast() }
+    }
+
+    /// The last account counts until its sign-in is read. Before the first unlock after a restart nothing can be read at all, and an
+    /// empty stove would take the alarms away.
+    private func openLast() {
+        guard UIApplication.shared.isProtectedDataAvailable else { return }
         open(defaults.string(forKey: Self.lastOwner).flatMap(UUID.init(uuidString:)))
         // Without an account nothing may ring either.
         renew()
@@ -158,13 +170,15 @@ final class CookStove {
     private func tellEverybody() async {
         if isForgotten { finish() }
         let all = cooking == nil ? nil : await Cookbook.open(in: LanguageState.shared.language)
+        // Read here for the first time, away from the main actor.
+        let photoTable = cooking == nil ? nil : await Task.detached { Cooking.shared == nil ? nil : CookPhotos.shared }.value
         if let all { takeAnswers(all.book) }
         isStale = false
         var next: CookSign?
         if let owner, let cooking {
             // Without the cookbook nothing is known. What was set stays set.
             guard let all, let dish = Self.dish(cooking, all.book), let page = Self.page(cooking, all.book) else { return }
-            let photos = CookPhotos.shared?.of(page, dish, all.book) ?? []
+            let photos = photoTable?.of(page, dish, all.book) ?? []
             let open = cooking.run.openCalls(page).map { CookSign.Call($0, page, photos, cooking.pot, all.book, all.words) }
             if !open.isEmpty { next = CookSign(owner: owner, dish: all.words.dishes[dish.id] ?? "", calls: open) }
         }
