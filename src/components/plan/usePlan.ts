@@ -9,7 +9,7 @@ import { mealItems } from '../../lib/cookbook/serving'
 import type { Cookbook, MealPlan, PlanAnswers, PlanMeal } from '../../lib/cookbook/types'
 import { displayFoodName, foodNeedsPrivateMaterialization, isPlannedPrescriptionFood, rankFoods, type ComposerFoodItem, type FoodRecord } from '../../lib/food'
 import { useLanguage } from '../../lib/i18n'
-import { mealBlockIdempotencyKey, mealSlotForBlock } from '../../lib/mealBlocks'
+import { loggedKind, mealBlockIdempotencyKey, mealSlotForBlock } from '../../lib/mealBlocks'
 import { usualMeals, type UsualMeal } from '../../lib/usualMeal'
 import { useStore } from '../../store/AppStore'
 import { useFoodStore } from '../../store/FoodStore'
@@ -40,6 +40,11 @@ export function useFacts(foods: Cookbook['foods'] | undefined): KnownFacts | nul
   if (food.ready || had.current.owner !== owner) had.current = { owner, facts }
   return had.current.facts
 }
+
+/** The meal of this day that is this dish, logged on any page or in another language. Null when it is not in the day. */
+export const inTheDay = ({ meals, entries }: Pick<ReturnType<typeof useFoodStore>, 'meals' | 'entries'>, day: string, { name, meal, foods }: LoggedDish): string | null =>
+  meals.find((each) => each.local_date === day && loggedKind(each) === meal && (each.display_name === name
+    || foods.length > 0 && foods.every(({ row }) => entries.some((entry) => entry.meal_id === each.id && entry.food_id === row.id))))?.id ?? null
 
 /** What every place shares that shows the plan: the cookbook in this language, what the app knows about the person, and the plan
  * itself, which this keeps up to today. */

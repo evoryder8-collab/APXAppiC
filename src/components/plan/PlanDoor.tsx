@@ -6,6 +6,7 @@ import { useLanguage } from '../../lib/i18n'
 import { useStore } from '../../store/AppStore'
 import { ChevronRightIcon } from '../Icons'
 import { ErrorBoundary } from '../Recovery'
+import { COOK_PAGE, readStove } from './cookStove'
 import { DOOR } from './doorWords'
 import { planMark, savePlanMark } from './planMarks'
 import './door.css'
@@ -20,9 +21,11 @@ export function PlanDoor({ goal, place }: { goal: { kcal: number; protein_g: num
   if (!owner || !goal || isGrowing(data.profile!.birthdate, new Date()) || !clientPolicyForAccount(appAccess, coachContext).can_use_nutrition) return null
   const say = (value: number) => new Intl.NumberFormat(language === 'en' ? 'en-GB' : language).format(Math.round(value)), [warm, deep] = words.light
   const row = <Link to="/meal-plan" className="plan-row" data-no-translate lang={language}><b>{words.plan}</b><ChevronRightIcon className="door-more" /></Link>
+  const { cooking } = readStove(owner), stove = cooking && <Link to={COOK_PAGE} className="plan-row" data-no-translate lang={language}><b>{words.onNow(cooking.name)}</b><ChevronRightIcon className="door-more" /></Link>
   if (mealPlan.plan || mealPlan.needsNewerApp || mealPlan.isBroken) {
-    return <ErrorBoundary fallback={row}><Suspense fallback={<div className="plan-door plan-door-waits" />}><PlanNow /></Suspense></ErrorBoundary>
+    return <>{stove}<ErrorBoundary fallback={row}><Suspense fallback={<div className="plan-door plan-door-waits" />}><PlanNow /></Suspense></ErrorBoundary></>
   }
+  if (stove) return stove
   if (isAway || !mealPlan.isKnown) return place === 'nutrition' ? row : null
   return (
     <section className="plan-door" data-no-translate lang={language} aria-label={words.plan} style={{ '--a': warm, '--b': deep } as CSSProperties}>

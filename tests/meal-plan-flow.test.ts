@@ -297,3 +297,21 @@ test('someone who only plans dinner hears that it is half the day', () => {
   assert.equal(flow.halfADay({ ...facts, meals: mealsOf('lunch', 'dinner') }), undefined)
   assert.equal(flow.halfADay(facts), undefined)
 })
+
+test('the pot is for everybody who eats from it', () => {
+  const dinner: PlannedDish = { dish: 'PU072', foods: [['rice_dry', 80], ['egg', 55], ['greek2', 100]], sides: ['greek2'], way: 'tailored' }, spot = { day: today, meal: 'dinner' } as const
+  const plan: MealPlan = { ...newPlan(goal, { stop: 1 }) as MealPlan, days: { [today]: { dinner } } }, pot = (now: MealPlan) => flow.potOf(now, spot, dinner, facts, book)
+  assert.deepEqual(pot(plan), { pot: dinner, plates: 1 })
+
+  const later = { ...plan, days: { ...plan.days, [addDays(today, 2)]: { lunch: { ...dinner, from: today, foods: [...dinner.foods, ['bread_whole', 60]], sides: ['greek2', 'bread_whole'] } } } } as MealPlan
+  assert.deepEqual(pot(later), { pot: { ...dinner, foods: [['rice_dry', 160], ['egg', 110], ['greek2', 100]] }, plates: 2 }, 'the yoghurt and the bread beside it are not cooked')
+
+  const guest: Guest = { id: 'g', name: '', sex: 'male', kg: 85, goal: 'maintain', level: 'moderate' }, both = { ...plan, answers: { ...plan.answers, guests: [guest] } }
+  const { pot: { foods: [[, rice], [, egg], [, yoghurt]] }, plates } = pot(both)
+  assert.equal(plates, 2)
+  assert.ok(rice > 160 && yoghurt > 200, `someone of 85 kg eats more than this person: ${rice} g rice`)
+  assert.equal(egg % book.foods.egg.unitGrams!, 0, 'nobody boils half an egg')
+  assert.equal(pot({ ...later, answers: both.answers }).plates, 3)
+  assert.equal(flow.potOf(both, { day: today, meal: 'lunch' }, dinner, facts, book).plates, 1, 'guests eat dinner')
+  assert.equal(flow.potOf(both, spot, { ...dinner, dish: 'US132' }, facts, book).plates, 1, 'another dish than the planned one is for one')
+})

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import test from 'node:test'
+import { COOK_WORDS } from '../src/components/plan/cookWords.ts'
 import { DOOR } from '../src/components/plan/doorWords.ts'
 import { FLOW_WORDS } from '../src/components/plan/flowWords.ts'
 import { GUIDE_FRAME } from '../src/components/plan/guideWords.ts'
@@ -18,7 +19,7 @@ const leaves = (value: unknown, path = ''): [string, Leaf][] => typeof value ===
 test('every text of the plan is there in all three languages, translated', () => {
   // Units, and words that Romanian writes as English does.
   const same = /^(\W|\d|g|kg|kcal|min|h|ml|l)*$|^(normal|vegetarian|vegan|gluten|lupin|blender)$/i
-  for (const [name, table] of Object.entries({ DOOR, FLOW_WORDS, GUIDE_FRAME, PLATE_WORDS })) {
+  for (const [name, table] of Object.entries({ COOK_WORDS, DOOR, FLOW_WORDS, GUIDE_FRAME, PLATE_WORDS })) {
     const english = new Map(leaves(table.en))
     for (const language of ['ro', 'th'] as const) {
       const own = new Map(leaves(table[language]))
@@ -35,6 +36,7 @@ test('a counted word in Romanian takes "de" from twenty on', () => {
   assert.match(days(7), /^7 zile/)
   assert.match(days(20), /^20 de zile/)
   assert.match(days(101), /^101 zile/)
+  assert.match(COOK_WORDS.ro.taught(20), /20 de minute/)
 })
 
 test('the door shows the kitchen and the light a new plan starts with', () => {

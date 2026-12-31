@@ -294,7 +294,7 @@ final class MealPlanFlowTests: XCTestCase {
         later.from = today
         plan.days[day(2)] = ["lunch": later]
         XCTAssertEqual(pot(plan).plates, 2)
-        XCTAssertEqual(pot(plan).dish.foods, [.init("rice_dry", 160), .init("egg", 120), yogurt], "The yogurt next to it is not cooked")
+        XCTAssertEqual(pot(plan).dish.foods, [.init("rice_dry", 160), .init("egg", 110), yogurt], "The yogurt next to it is not cooked")
 
         plan.answers.guests = [.init(id: UUID(), name: "", sex: "male", kg: 85, goal: .maintain, level: .moderate)]
         let table = pot(plan)

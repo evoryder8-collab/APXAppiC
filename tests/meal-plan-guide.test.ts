@@ -54,3 +54,12 @@ test('the numbers in the examples are the ones of the cookbook', () => {
   assert.match(kitchens.text, /main meals at every stop/)
   for (const [kitchen, all] of mains) assert.equal(new Set(all.map(({ stop }) => stop)).size, 4, kitchen)
 })
+
+test('a button of the cooking page is quoted the way it is written there', () => {
+  for (const file of languages) {
+    const { topics: pages } = JSON.parse(read(`shared/guide/${file}`)) as typeof english, cook = Object.values(JSON.parse(read(`shared/cookbook/names/${file}`)).cook as Record<string, string>)
+    const quoted = ['cook_along', 'stove_calls', 'stove_learns'].flatMap((id) => [...`${pages[id].text} ${pages[id].example}`.matchAll(/["„“«「]([^"“”»」]+)["“”»」]/g)].map((match) => match[1]))
+    assert.equal(quoted.length, 5, file)
+    for (const words of quoted) assert.ok(cook.includes(words), `${file}: ${words}`)
+  }
+})
