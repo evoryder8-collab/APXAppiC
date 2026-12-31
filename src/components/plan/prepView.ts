@@ -76,9 +76,9 @@ export const boxOf = ({ box: ref }: Pick<PlannedDish, 'box'>, plan: Pick<MealPla
   return batch && box && box.place !== 'pot' ? { batch, box: { ...box, place: box.place } } : undefined
 }
 
-/** The meal of this box was logged. Whoever logs a meal of a pot nobody called cooked has cooked it. */
+/** The meal of this box was logged. Whoever logs a meal of a pot nobody called cooked has cooked it, on the day of that meal at the latest. */
 export const boxEaten = (plan: MealPlan, ref: BoxRef, to: { day: string; meal: PlanMeal }, today: string, facts: PlanFacts, book: Cookbook): MealPlan =>
-  ate(boxOf({ box: ref }, plan) ? plan : cooked(plan, ref.batch, today, facts, book), ref, to)
+  ate(boxOf({ box: ref }, plan) ? plan : to.day < today ? cooked(plan, ref.batch, to.day, { ...facts, now: undefined }, book) : cooked(plan, ref.batch, today, facts, book), ref, to)
 
 /** One box on the card: where it is, or what became of it, and the day it is for or was eaten. */
 export type BoxMark = BoxAt & { is: 'fridge' | 'freezer' | 'eaten' | 'away' | 'old'; day?: string }

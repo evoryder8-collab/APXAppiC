@@ -974,6 +974,7 @@ export function MealComposer({
       return
     }
     setSaving(true)
+    const takeBox = !replaceMealId && !planning && fromPlan?.takeBox && fromPlan.items.every(({ food }) => items.some((item) => item.food.id === food.id)) ? fromPlan.takeBox() : null
     try {
       const sourcePresetId = appliedPresetIds.length === 1 ? appliedPresetIds[0] : null
       const assignedBlock = mealIdentity ?? mealBlockId ?? (sourcePresetId ? mealBlockSettings.preset_assignments[sourcePresetId] : null)
@@ -990,9 +991,7 @@ export function MealComposer({
         idempotencyKey: mealBlockIdempotencyKey(crypto.randomUUID(), assignedBlock),
         eatenMinutes: startedTime === null ? undefined : minutesEating(startedTime, finishedTime),
       })
-      if (!replaceMealId && !planning && fromPlan?.takeBox && fromPlan.items.every(({ food }) => items.some((item) => item.food.id === food.id))) {
-        changeMealPlan((now) => now && fromPlan.takeBox!(now))
-      }
+      takeBox?.((edit) => changeMealPlan((now) => now && edit(now)))
       onLogged?.()
       onClose()
     } catch (error) {
