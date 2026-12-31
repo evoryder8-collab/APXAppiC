@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import test from 'node:test'
+import { simplePlate } from '../src/lib/cookbook/day.ts'
+import { findDish } from '../src/lib/cookbook/dish.ts'
+import { addDays } from '../src/lib/cookbook/numbers.ts'
+import { ate, batchOf, cooked, pot, prepDays, runsLow } from '../src/lib/cookbook/prep.ts'
+import type { Cookbook } from '../src/lib/cookbook/types.ts'
+import { mealsOf, newPlan } from '../tools/cookbook/people.mjs'
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
 type Topic = { title: string; text: string; example: string; moments?: Record<string, string> }
@@ -53,6 +59,28 @@ test('the numbers in the examples are the ones of the cookbook', () => {
   const mains = Map.groupBy(dishes.filter(({ meal }) => meal === 'lunch' || meal === 'dinner'), ({ kitchen }) => kitchen)
   assert.match(kitchens.text, /main meals at every stop/)
   for (const [kitchen, all] of mains) assert.equal(new Set(all.map(({ stop }) => stop)).size, 4, kitchen)
+})
+
+test('the pages of meal prep and of the simple plate say what the rules give', () => {
+  const data = (name: string) => JSON.parse(read(`shared/cookbook/${name}.json`)), sunday = '2027-01-03'
+  const book = Object.fromEntries(['foods', 'dishes', 'kitchens', 'steps', 'actions', 'keeping', 'simple'].map((name) => [name, data(name)])) as unknown as Cookbook, cooking = data('cooking')
+  const goal = { kcal: 2134, protein: 156, carbs: 245, fat: 59 }, facts = { goal, lowest: 1500, meals: mealsOf() }, plan = newPlan(goal, { kitchens: ['tex-mex'] })
+  const cook = (id: string, count: number) => pot(findDish(id, [], book)!, 'dinner', count, { plan, facts, book }, cooking), minutes = (count: number) => { const { dish } = cook('TX136', count); return dish.work + dish.wait }
+  const boxes = (id: string) => cooked({ ...plan, batches: [batchOf('b', cook(id, 6), 'dinner', sunday, 6)] }, 'b', sunday, facts, book)
+  const inFridge = (id: string) => boxes(id).batches![0].boxes.filter(({ place }) => place === 'fridge').length
+  const eaten = (count: number) => Array.from({ length: count }, (_, at) => at).reduce((now, at) => ate(now, { batch: 'b', id: `me-${at + 1}` }, { day: addDays(sunday, at), meal: 'dinner' }), boxes('TX136'))
+  const left = prepDays(eaten(4), addDays(sunday, 4), facts, book), again = runsLow(eaten(3), addDays(sunday, 2), facts, book)[0]
+  const protein = ['mexican', 'thai'].map((kitchen) => Math.round(simplePlate(newPlan(goal, { kitchens: ['mexican', 'thai'] }), sunday, 'dinner', { protein: 'chicken', side: 'rice', green: 'salad', kitchen, stop: 1 }, facts, book).totals.protein))
+  assert.deepEqual([inFridge('TX136'), inFridge('GB168')], [3, 2])
+  assert.deepEqual([left.length, left.at(-1)!.day, again.left, again.cook], [2, '2027-01-08', 3, '2027-01-09'])
+  assert.deepEqual(protein, [49, 49])
+  assert.ok(minutes(6) / 6 < 12)
+  const says = { meal_prep: [minutes(1), minutes(6), 12], fridge_or_freezer: [3, 2], boxes_left: [2], cook_again: [3], simple_plate: [49] }
+  for (const file of languages) {
+    const { topics: pages } = JSON.parse(read(`shared/guide/${file}`)) as typeof english
+    for (const [id, numbers] of Object.entries(says)) for (const number of numbers) assert.match(pages[id].example, new RegExp(`(?<!\\d)${number}(?!\\d)`), `${file} ${id}`)
+    for (const number of ['2', '90', '1', '70']) assert.match(pages.fridge_or_freezer.text, new RegExp(`(?<!\\d)${number}(?!\\d)`), file)
+  }
 })
 
 test('a button of the cooking page is quoted the way it is written there', () => {
