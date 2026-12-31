@@ -8,6 +8,9 @@ import type {
 
 export const SPONSORED_ACCESS_OFFLINE_MS = 24 * 60 * 60 * 1_000
 export const WEB_APP_BUILD_NUMBER = 0
+/** How far the wall clock may fall behind the steady one, as on the iPhone (Entitlement.swift). The two are read one after the
+ * other and drift apart during a long evening. Whoever turns the clock back by more is refused. */
+const CLOCK_DRIFT_MS = 300_000
 const ACCESS_CACHE_PREFIX = 'apex.account-access.v2'
 const LEGACY_ACCESS_CACHE_PREFIX = 'apex.account-access.v1'
 const WORKOUT_RECEIPT_ROUTE = /^\/(?:player|log)\/([^/]+)\/[^/]+\/*$/i
@@ -281,8 +284,8 @@ function estimatedServerTime(
     const monotonicDelta = Math.floor(monotonicNow - access.monotonic_anchor_ms)
     if (monotonicDelta < 0) return null
     const monotonicElapsed = access.elapsed_anchor_ms + monotonicDelta
-    // Whole-millisecond browser clocks can tick out of phase. Expiry still uses the later one.
-    if (!Number.isFinite(monotonicElapsed) || wallElapsed + 1 < monotonicElapsed) return null
+    // Expiry uses the later of the two, so the drift extends nothing.
+    if (!Number.isFinite(monotonicElapsed) || wallElapsed + CLOCK_DRIFT_MS < monotonicElapsed) return null
     elapsed = Math.max(wallElapsed, monotonicElapsed)
   }
   if (now > clockObservedAt) access.clock_observed_at = new Date(now).toISOString()
