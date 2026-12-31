@@ -183,7 +183,8 @@ describe('meal prep and the simple plate', () => {
     const { backend, saved } = planBackend(plannedWeek()), page = await open(backend, { hash: `/meal-plan/plate?day=${TODAY}&meal=dinner` }), simple = SIMPLE_WORDS.en
     await page.getByRole('button', { name: simple.plate, exact: true }).click()
     const { styles } = whole.simple.words.en, titles = new Set<string>()
-    for (const [id, name] of [['thai', 'Thai'], ['italian', 'Italian'], ['mexican', 'Mexican']]) {
+    for (const [id, name, region] of [['thai', 'Thai', 'Asian'], ['italian', 'Italian', 'European'], ['mexican', 'Mexican', 'Latin American']]) {
+      await page.getByRole('button', { name: region, exact: true }).click()
       await page.getByRole('button', { name, exact: true }).click()
       await page.locator('.seasoned').getByText(styles[id]).waitFor()
       titles.add(await page.locator('h1').innerText())

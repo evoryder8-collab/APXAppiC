@@ -26,9 +26,9 @@ describe('the way into the meal plan, the week and its pages', () => {
     const answer = async (name: string) => { await page.getByRole('button', { name, exact: true }).waitFor(); await page.waitForTimeout(550); await press(name) }
     return Object.assign(page, { errors, press, answer })
   }
-  const until = async (done: () => boolean) => {
-    for (let tries = 0; tries < 100 && !done(); tries++) await new Promise((resolve) => setTimeout(resolve, 100))
-    assert.ok(done())
+  const until = async (done: () => boolean | Promise<boolean>) => {
+    for (let tries = 0; tries < 100 && !await done(); tries++) await new Promise((resolve) => setTimeout(resolve, 100))
+    assert.ok(await done())
   }
 
   it('makes a week in six taps for someone who eats everything alone', async () => {
@@ -263,7 +263,7 @@ describe('the way into the meal plan, the week and its pages', () => {
     await page.getByRole('button', { name: /^Satay rice/ }).click()
     const find = `${words.recipe.findIt}: ${line}`, field = page.getByRole('searchbox', { name: words.recipe.find })
     await page.press(find)
-    assert.equal(await field.inputValue(), 'satay sauce')
+    await until(async () => await field.inputValue() === 'satay sauce')
     await page.press(/^Satay sauce, no salt told/)
     await page.getByRole('alert').getByText(words.recipe.noLabel).waitFor()
     await page.press(find)

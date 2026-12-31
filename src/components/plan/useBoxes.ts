@@ -36,6 +36,12 @@ export async function startPot(desk: PlanDesk, made: Pot, meal: PrepMeal, day: s
   return prepPage({ batch: batch.id })
 }
 
+/** Saving can take seconds, and somebody may have gone to another page meanwhile. Then nothing may pull them back. */
+export const staying = () => {
+  const from = window.location.hash
+  return () => window.location.hash === from
+}
+
 /** "Same again": the last pot once more, on the shopping list with one tap. When the dish no longer fits, the page to choose opens. */
 export async function sameAgain(desk: PlanDesk, plan: MealPlan, { batch, meal, cook }: RunsLow): Promise<string> {
   const { book } = desk.kit!, { facts } = desk.known!, table = setTable(plan, facts, book), dish = table.dish(batch.dish), size = mineOf(batch).length

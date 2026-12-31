@@ -284,7 +284,8 @@ html:has(.plan-sheet[open]) { overflow: hidden; }
   .plan-sheet { inset: 0; height: fit-content; margin: auto; border-bottom: 1px solid rgba(255, 255, 255, .18); border-radius: 30px; }
 }
 @media (max-width: 374px) { .stops button { padding: 0 2px; } }
-@media (max-width: 359px) { .stops button { font-size: 12px; } .stops button:nth-child(2) { translate: -39%; } .main-button { padding: 0 14px; } }
+/* Thai comes in the font of the phone, and in some the names are too long to stand exactly under their dots */
+@media (max-width: 359px) { .stops button { font-size: 12px; } .stops button:nth-child(n) { position: static; translate: none; } .main-button { padding: 0 14px; } }
 @media (prefers-reduced-motion: reduce) { .plate-room, .plate-room *, .plan-sheet { transition: none !important; animation: none !important; } }
 .plate-waiting { --a: #4fd0ff; --b: #4f7dff; --warm: 1; display: grid; justify-items: center; align-content: center; gap: 14px; min-height: 55dvh; text-align: center; }
 .plate-waiting h1 { max-width: 20ch; font-size: 24px; font-weight: 700; line-height: 1.2; letter-spacing: -.02em; text-wrap: balance; }

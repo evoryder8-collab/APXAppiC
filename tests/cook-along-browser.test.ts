@@ -41,6 +41,8 @@ describe('cooking along', () => {
 
   const open = async (backend: Backend, hash = '/meal-plan', { isAble = true, ...options }: { language?: string; storage?: Record<string, string>; isAble?: boolean } = {}) => {
     const page = await site.open(backend, { email, hash, ...options }), errors: string[] = []
+    // The test site holds no photographs, and a step without one is far shorter than what people see.
+    await page.route(/-photos\//, (route) => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="3"/>' }))
     await page.addInitScript(listen, isAble)
     await page.evaluate(listen, isAble)
     page.setDefaultTimeout(20_000)
@@ -142,13 +144,15 @@ describe('cooking along', () => {
     await page.bar.getByText(/^[12] min$/).waitFor()
     assert.equal(await page.card(6).locator('.cook-facts').innerText(), '25 min', 'the page stays the one that was begun')
     await page.press(cook.eat_off)
-    await page.getByRole('heading', { name: words.enjoy }).waitFor()
-    await page.evaluate(() => { location.hash = '/meal-plan' })
-    await page.cookDinner(JERK)
-    assert.equal(await page.card(6).locator('.cook-facts').innerText(), '27 min')
-    await page.card(6).getByText(cook.learned).waitFor()
-    assert.deepEqual(page.errors, [])
+    await page.locator('.cook-eaten').waitFor()
+    // The clock that jumps also holds the frames in which pages change, so the next dinner is cooked in a new window that knows the same.
+    const next = await open(backend, '/meal-plan', { storage: await page.evaluate(() => ({ ...localStorage })) })
+    await next.cookDinner(JERK)
+    assert.equal(await next.card(6).locator('.cook-facts').innerText(), '27 min')
+    await next.card(6).getByText(cook.learned).waitFor()
+    assert.deepEqual([...page.errors, ...next.errors], [])
     await page.context().close()
+    await next.context().close()
   })
 
   it('leads back to the stove, and asks before a second dish takes it', async () => {
@@ -262,6 +266,19 @@ describe('cooking along', () => {
     await page.context().close()
   })
 
+  it('stays where somebody went while the dinner was still being saved', async () => {
+    const { backend } = planBackend(withDinner(JERK)), page = await open(backend)
+    await page.route(/log_structured_meal/, async (route) => { await new Promise((resolve) => setTimeout(resolve, 1200)); await route.fallback() })
+    await page.cookDinner(JERK)
+    await page.press(cook.eat_off)
+    await page.evaluate(() => { location.hash = '/' })
+    assert.equal((await sent(backend)).length, 1)
+    await page.waitForTimeout(800)
+    assert.equal(await page.evaluate(() => location.hash), '#/')
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
   it("writes tomorrow's dinner into today when it is eaten today", async () => {
     const { backend } = planBackend(withDinner(JERK, '2026-12-15')), page = await open(backend)
     await page.locator('.day-card').nth(1).getByRole('button').first().click()
@@ -322,6 +339,7 @@ describe('cooking along', () => {
     await page.mouse.move(195, 300)
     await page.mouse.wheel(0, -4000)
     await page.isAt(0)
+    await page.waitForTimeout(700) // Chrome takes a wheel that turns again within half a second for the same movement.
     await page.evaluate((label) => {
       const button = [...document.querySelectorAll('button')].find((each) => each.textContent === label)!
       addEventListener('scroll', () => button.click(), { once: true })
@@ -329,7 +347,8 @@ describe('cooking along', () => {
     await page.mouse.wheel(0, 40)
     await page.card(1).locator('.cook-on').waitFor()
     await page.waitForTimeout(700)
-    assert.equal(await page.evaluate(() => scrollY), 40)
+    // The browser itself lets a wheel roll out a few points. The next step would be a thousand further down.
+    assert.ok(await page.evaluate(() => scrollY) < 100)
     await page.context().close()
   })
 
