@@ -22,6 +22,8 @@ struct CookStrip: View {
                 .padding(.vertical, 6)
             }
             .scrollIndicators(.hidden)
+            // The photos thin out before the button beside them. As wide as the space behind the last photo, so that one stays whole.
+            .mask { HStack(spacing: 0) { Color.black; LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 18) } }
             .onChange(of: place, initial: true) { _, now in
                 withAnimation(reduceMotion ? nil : .snappy) { row.scrollTo(now, anchor: .center) }
             }
