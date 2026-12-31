@@ -158,7 +158,7 @@ enum MealPrep {
     }
 
     /// Every box of a batch has the same foods.
-    private static func keeps(_ batch: Batch, _ book: Cookbook) -> Keeps { keeps(batch.dish, batch.portions[me] ?? [], book) }
+    static func keeps(_ batch: Batch, _ book: Cookbook) -> Keeps { keeps(batch.dish, batch.portions[me] ?? [], book) }
 
     /// What goes into each box. `part` is its share of the pot, for whoever has no scale, and `weighed` the grams of the cooked pot.
     static func fill(_ batch: Batch, _ book: Cookbook, weighed: Double? = nil) -> [String: (part: Double, grams: Double?)] {
@@ -285,13 +285,6 @@ enum MealPrep {
         return found
     }
 
-    /// A box was this meal, logged or only marked.
-    private static func isEaten(_ plan: MealPlan, _ day: String, _ meal: String) -> Bool {
-        (plan.batches ?? []).contains { batch in
-            batch.boxes.contains { $0.of == me && $0.gone?.how == "eaten" && $0.gone?.day == day && ($0.gone?.meal ?? batch.meal) == meal }
-        }
-    }
-
     private static func asMeal(_ at: BoxAt, _ plan: MealPlan) -> MealPlan.Dish {
         .init(dish: at.batch.dish, foods: at.batch.portions[me] ?? [], way: plan.answers.way, from: at.batch.day, instead: at.batch.instead, box: at.ref)
     }
@@ -345,16 +338,28 @@ enum MealPrep {
         }
     }
 
+    /// "Not cooked yet": the boxes are a pot again, on the day it was planned for.
+    static func uncooked(_ plan: MealPlan, _ id: String, on day: String) -> MealPlan {
+        var next = plan
+        for i in (plan.batches ?? []).indices where next.batches![i].id == id {
+            next.batches![i].day = day
+            for k in next.batches![i].boxes.indices { (next.batches![i].boxes[k].place, next.batches![i].boxes[k].thawed) = ("pot", nil) }
+        }
+        return next
+    }
+
     private static func number(of box: Box, in batch: Batch) -> Int { batch.boxes.filter { $0.of == box.of }.firstIndex { $0.id == box.id } ?? 0 }
     /// A box and those of the guests that go with it: the first with the first, and so on.
     static func along(_ at: BoxAt) -> [BoxAt] {
         at.batch.boxes.filter { number(of: $0, in: at.batch) == number(of: at.box, in: at.batch) }.map { BoxAt(batch: at.batch, box: $0) }
     }
 
-    private static func withGuests(_ plan: MealPlan, _ ref: MealPlan.BoxRef) -> [MealPlan.BoxRef] {
-        guard let batch = plan.batches?.first(where: { $0.id == ref.batch }), let box = batch.boxes.first(where: { $0.id == ref.id }) else { return [] }
-        return along(.init(batch: batch, box: box)).map(\.ref)
+    static func find(_ ref: MealPlan.BoxRef, in plan: MealPlan) -> BoxAt? {
+        guard let batch = plan.batches?.first(where: { $0.id == ref.batch }), let box = batch.boxes.first(where: { $0.id == ref.id }) else { return nil }
+        return BoxAt(batch: batch, box: box)
     }
+
+    private static func withGuests(_ plan: MealPlan, _ ref: MealPlan.BoxRef) -> [MealPlan.BoxRef] { find(ref, in: plan).map(along)?.map(\.ref) ?? [] }
 
     /// What to do in the evening: tomorrow's boxes go from the freezer into the fridge, and a box nobody will eat in time goes into
     /// the freezer. Rice must be frozen within the hour, and nothing is frozen twice. `again` is what to cook tomorrow, said once.
