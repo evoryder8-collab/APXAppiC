@@ -163,13 +163,15 @@ struct MealPlanWeek: View {
                             save: replace, log: { await log($0, $1, $2, on: spot.day) })
         case .simpler(let spot):
             PlateView(purpose: .single(day: spot.day, meal: spot.meal), plan: plan, facts: table.facts, book: table.book, words: table.words,
-                      today: today, save: replace, log: { await log($0, $1, $2, on: spot.day) }, done: { self.page = nil })
+                      today: today, simple: simplePick, save: replace, log: { await log($0, $1, $2, on: spot.day) }, done: { self.page = nil })
                 .apexTaskSheet()
         case .swap(let spot): MealPlanSwap(desk: desk, table: table, plan: plan, spot: spot)
         case .shopping: MealPlanShopping(desk: desk, table: table, plan: plan)
         case .settings: MealPlanSettings(desk: desk, table: table, plan: plan, close: close)
         }
     }
+
+    private var simplePick: Binding<SimplePick> { Binding { session.simplePick } set: { session.simplePick = $0 } }
 
     private func replace(_ next: MealPlan) {
         let (opened, today, facts, book) = (plan, session.data.accountDay(), table.facts, table.book)

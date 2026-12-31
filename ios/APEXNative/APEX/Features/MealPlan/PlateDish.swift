@@ -12,14 +12,26 @@ struct PlateDish: View {
 
     /// Another dish than the plan has for this one meal. The plan only takes what was weighed for the person themselves.
     private var other: MealPlan.Dish? {
-        guard model.isSingle, model.eats == .myself, let shown = dinner?.serving.chosen(isTonight: model.isTonight), shown.dish != model.planned?.dish else { return nil }
+        let isAsked = model.isSingle || isSimple && PlanGoal.stillToCome(model.day, model.meal, model.facts)
+        guard isAsked, model.eats == .myself, let shown = dinner?.serving.chosen(isTonight: model.isTonight),
+              shown.dish != model.plan.days[model.day]?[model.meal]?.dish else { return nil }
         return shown
     }
+
+    private var isSimple: Bool { dinner.map { SimplePlate.choice($0.serving.dish.id) != nil } ?? model.simple.isOn }
 
     private var dinner: PlateDinner? { model.shown }
 
     var body: some View {
         VStack(spacing: 0) {
+            if model.purpose != .setUp {
+                PlateSwitch(kitchen: say.words.kitchens[model.plan.answers.kitchens.first ?? ""] ?? "", isSimple: model.simple.isOn) {
+                    var next = model.simple
+                    next.isOn = $0
+                    model.choose(simple: next)
+                }
+                .padding(.bottom, 8)
+            }
             PlateStage(photo: dinner?.serving.dish.photo, stop: model.stop, size: size, near: model.near)
                 .frame(width: size, height: size)
                 .overlay {
@@ -42,9 +54,9 @@ struct PlateDish: View {
     /// As high as the longest of the four names, so the slider never moves away under the finger.
     private var title: some View {
         ZStack(alignment: .top) {
-            ForEach(Array(model.all.enumerated()), id: \.offset) { PlateTitle(dinner: $0.element, say: say).hidden() }
+            ForEach(Array(model.all.enumerated()), id: \.offset) { PlateTitle(dinner: $0.element, say: say, eats: model.eats).hidden() }
             if let dinner {
-                PlateTitle(dinner: dinner, say: say, recipes: model.plan.recipes, isLast: model.isLast, askedFor: askedFor)
+                PlateTitle(dinner: dinner, say: say, eats: model.eats, recipes: model.plan.recipes, isLast: model.isLast, askedFor: askedFor)
                     .id(dinner.serving.dish.id)
                     .transition(reduceMotion ? .opacity : .asymmetric(insertion: .opacity.combined(with: .offset(y: 6)), removal: .opacity))
             } else {
@@ -60,18 +72,26 @@ struct PlateDish: View {
     private var buttons: some View {
         FlowLayout(spacing: 10, isCentred: true) {
             if let other {
-                Button(language.text(model.isTonight ? "Take this one tonight" : "Take this one")) { take(other) }
+                Button(language.text(!model.isTonight ? "Take this one" : isSimple ? "Eat this tonight" : "Take this one tonight")) { take(other) }
                     .buttonStyle(PlateButton())
                     .accessibilityIdentifier("plate-take")
                     .transition(.opacity)
             }
-            Button(language.text("Ingredients")) { open(.ingredients) }
-                .buttonStyle(PlateButton(isMain: other == nil))
-                .accessibilityIdentifier("plate-ingredients")
-            if !model.isSingle { recommend.buttonStyle(PlateButton(isMain: false)) }
+            if !isSimple || other == nil { ingredients.buttonStyle(PlateButton(isMain: other == nil)) }
+            if let plate = dinner.flatMap({ SimplePlate.choice($0.serving.dish.id) }) {
+                Button(say.change(plate)) { open(.simple) }
+                    .buttonStyle(PlateButton(isMain: false))
+                    .accessibilityIdentifier("plate-simple-parts")
+            } else if !model.isSingle {
+                recommend.buttonStyle(PlateButton(isMain: false))
+            }
         }
         .disabled(dinner == nil)
         .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: other == nil)
+    }
+
+    private var ingredients: some View {
+        Button(language.text("Ingredients")) { open(.ingredients) }.accessibilityIdentifier("plate-ingredients")
     }
 
     private var recommend: some View {
@@ -89,8 +109,12 @@ struct PlateDish: View {
 
     private var links: some View {
         FlowLayout(spacing: 14, lineSpacing: 0, isCentred: true) {
-            if model.isSingle { recommend.buttonStyle(PlateLink()).disabled(dinner == nil) }
-            more
+            if isSimple {
+                if other != nil { ingredients.buttonStyle(PlateLink()) }
+            } else {
+                if model.isSingle { recommend.buttonStyle(PlateLink()).disabled(dinner == nil) }
+                more
+            }
         }
     }
 
@@ -111,15 +135,18 @@ struct PlateDish: View {
 }
 
 private struct PlateTitle: View {
+    @Environment(\.plateLight) private var light
     @State private var language = LanguageState.shared
     let dinner: PlateDinner
     let say: PlateSay
+    let eats: PlateEats
     var recipes: [MealPlan.Recipe] = []
     var isLast = false
     var askedFor: Int?
 
     var body: some View {
-        let dish = dinner.serving.dish, name = say.dish(dish, recipes: recipes), cautions = say.cautions(dinner.serving)
+        let dish = dinner.serving.dish, simple = SimplePlate.simpleTitle(dish.id, say.words), cautions = say.cautions(dinner.serving)
+        let name = simple?.name ?? say.dish(dish, recipes: recipes)
         VStack(spacing: 5) {
             GuideTitle(text: name, size: name.count > 58 ? 21 : name.count > 30 ? 25 : 30)
                 .accessibilityAddTraits(.isHeader)
@@ -127,12 +154,19 @@ private struct PlateTitle: View {
             if let native = say.native(dish) {
                 Text(native).font(APEXFont.body(14, weight: .medium, cap: 28)).foregroundStyle(PlateColor.soft)
             }
+            if let simple { Text(simple.style).font(APEXFont.body(16, weight: .semibold, cap: 32)).foregroundStyle(light.tint) }
+            let totals = simple == nil ? dinner.serving.totals : nil // a simple plate has them larger, below
             ViewThatFits(in: .horizontal) {
-                Text(say.facts(dish, dinner.serving.totals)).lineLimit(1)
-                VStack(spacing: 2) { ForEach(say.factLines(dish, dinner.serving.totals), id: \.self) { Text($0) } }
+                Text(say.facts(dish, totals)).lineLimit(1)
+                VStack(spacing: 2) { ForEach(say.factLines(dish, totals), id: \.self) { Text($0) } }
             }
             .font(APEXFont.body(14.5, weight: .medium, cap: 30))
             .foregroundStyle(PlateColor.words)
+            if simple != nil { PlateWorth(serving: dinner.serving, eats: eats).padding(.top, 6) }
+            if !dinner.without.isEmpty {
+                PlateLine(text: language.format("You leave this out: %@. So here it is only salt, pepper and lemon.", say.list(dinner.without.map { say.words.foods[$0] ?? $0 })),
+                          topic: "simple_plate")
+            }
             ToolLine(dish: dish, isSigned: dish.photo == nil, opens: true)
             PlateCautions(texts: cautions).padding(.top, 4)
             ForEach(dinner.reasons, id: \.self) { reason in

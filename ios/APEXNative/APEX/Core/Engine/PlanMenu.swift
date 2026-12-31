@@ -46,7 +46,7 @@ struct PlanMenu: Sendable {
     }
 
     private func name(of dish: String) -> String? {
-        guard dish.hasPrefix("own:") else { return words.dishes[dish] }
+        guard dish.hasPrefix("own:") else { return words.dish(dish) }
         return plan.recipes.first { "own:\($0.id)".lowercased() == dish.lowercased() }?.name ?? nameless
     }
 }

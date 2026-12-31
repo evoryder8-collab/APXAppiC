@@ -92,8 +92,18 @@ enum SimplePlate {
 
     /// "Chicken, rice and salad, seasoned the Thai way." Nil for any other dish: its name stands in names/<lang>.json.
     static func simpleName(_ id: String, _ words: Cookbook.Words) -> String? {
-        guard let simple = words.simple, let choice = choice(id), let style = simple.styles[choice.kitchen] else { return nil }
-        var name = simple.name.replacing("{style}", with: style)
+        choice(id).flatMap { choice in words.simple?.styles[choice.kitchen].flatMap { filled(words.simple?.name.replacing("{style}", with: $0), choice, words) } }
+    }
+
+    /// The same in two halves, where each has a line of its own: "Chicken, rice and salad" and "Seasoned the Thai way".
+    static func simpleTitle(_ id: String, _ words: Cookbook.Words) -> (name: String, style: String)? {
+        guard let choice = choice(id), let style = words.simple?.styles[choice.kitchen], let line = words.simple?.name.components(separatedBy: "{style}").first,
+              let name = filled(String(line.reversed().drop { " ,（".contains($0) }.reversed()), choice, words) else { return nil }
+        return (name, style.prefix(1).uppercased() + style.dropFirst())
+    }
+
+    private static func filled(_ line: String?, _ choice: Choice, _ words: Cookbook.Words) -> String? {
+        guard var name = line, let simple = words.simple else { return nil }
         for (key, part) in ["protein": choice.protein, "side": choice.side, "green": choice.green] {
             guard let word = simple.parts["\(part):\(choice.stop)"] ?? simple.parts[part] else { return nil }
             name = name.replacing("{\(key)}", with: word)

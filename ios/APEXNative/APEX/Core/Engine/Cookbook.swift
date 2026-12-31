@@ -211,6 +211,9 @@ struct Cookbook: Sendable {
         /// From simple.json, see SimplePlate.
         var simple: Simple.Words?
 
+        /// The name of a dish of the book, or of a simple plate.
+        func dish(_ id: String) -> String? { dishes[id] ?? SimplePlate.simpleName(id, self) }
+
         /// How people write a recipe in this language, for MealPlanFoodFinder. Words stand apart by a space, groups and names by a comma.
         struct Recipe: Decodable, Sendable {
             /// Words between words, which nobody needs to say: a, of, the.

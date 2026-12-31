@@ -96,7 +96,7 @@ struct MealPlanSettings: View {
         switch page {
         case .cooking:
             PlateView(purpose: .change, plan: changed ?? plan, facts: table.facts, book: table.book, words: table.words,
-                      today: session.data.accountDay(),
+                      today: session.data.accountDay(), simple: Binding { session.simplePick } set: { session.simplePick = $0 },
                       save: {
                           changed = $0
                           // The slider's last move is told once the page is gone, after `onDismiss`.
@@ -119,8 +119,12 @@ struct MealPlanSettings: View {
     private func apply() {
         guard let next = changed, let opened else { return }
         changed = nil
-        guard next.answers != plan.answers else { return }
         let (today, facts, book) = (session.data.accountDay(), table.facts, table.book)
+        guard next.answers != plan.answers else {
+            // "Eat this tonight" changes one meal and no answer.
+            if next.days != opened.days { Task { await desk.change(session) { PlanMerge.plan(from: opened, to: next, onto: $0, book: book) } } }
+            return
+        }
         Task { await desk.plan(session) { MealPlanFlow.answered($0, from: opened, to: next, today: today, facts, book) } }
     }
 

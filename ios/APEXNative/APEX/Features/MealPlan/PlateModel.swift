@@ -7,6 +7,8 @@ struct PlateDinner: Sendable {
     var reasons: [MealPlan.Reason] = []
     /// The other dishes this simple.
     var more: [Cookbook.Dish] = []
+    /// The foods of a kitchen's seasoning the person leaves out. A simple plate has salt, pepper and lemon then.
+    var without: [String] = []
 }
 
 /// One person's table for one meal. Everything here takes some milliseconds, so it runs away from the main actor.
@@ -20,8 +22,10 @@ struct PlateRoom: Sendable {
     var guest: PlanFacts?
     /// The dish of the plan this plate was opened on.
     var planned: MealPlan.Dish?
+    var simple = SimplePick()
 
     func dinner(at stop: Int) -> PlateDinner? {
+        if simple.isOn, let plate = simplePlate(at: stop) { return plate }
         if let planned, let dish = table.dish(planned.dish) {
             if dish.stop == stop {
                 guard eats == .myself else { return dinner(PlanPlate.changedDish(dish, planned, table.book)) }
@@ -33,6 +37,22 @@ struct PlateRoom: Sendable {
         }
         guard let shown = table.dishAt(stop, day, meal) else { return nil }
         return dinner(shown.dish, because: shown.from.map { [.init(kind: .secondKitchen, kitchen: $0)] } ?? [])
+    }
+
+    /// What the person can put on a simple plate at this stop, and what lies on it now.
+    func parts(_ pick: SimplePick, at stop: Int) -> (all: PlanDay.SimpleParts, chosen: SimplePlate.Choice?) {
+        let kitchen = pick.kitchen(table.plan), all = PlanDay.simpleParts(table.plan, kitchen: kitchen, stop: stop, table.facts, table.book)
+        return (all, pick.choice(all, kitchen, stop))
+    }
+
+    private func simplePlate(at stop: Int) -> PlateDinner? {
+        guard let choice = parts(simple, at: stop).chosen else { return nil }
+        // The plate the plan has here keeps its grams.
+        if let planned, planned.dish == choice.id, eats == .myself, let kept = table.servePlanned(planned, day, meal) {
+            return PlateDinner(serving: kept, reasons: planned.why ?? [])
+        }
+        guard let offer = PlanDay.simplePlate(table.plan, day, meal, choice, table.facts, table.book), let dish = table.dish(offer.planned.dish) else { return nil }
+        return PlateDinner(serving: table.serve(dish, day, meal, with: guest), reasons: offer.planned.why ?? [], without: offer.without ?? [])
     }
 
     func dinner(_ dish: Cookbook.Dish, because: [MealPlan.Reason] = []) -> PlateDinner {
@@ -74,6 +94,8 @@ final class PlateModel {
     /// "Another one" went past every dish that fits.
     private(set) var isLast = false
     private(set) var room: PlateRoom?
+    /// "Simple plate", for every kitchen.
+    private(set) var simple: SimplePick
     /// Dishes that went into the food log from here, with the grams they have there.
     private(set) var logged: [String: PlateServing] = [:]
 
@@ -81,21 +103,29 @@ final class PlateModel {
     private var dinners: [Int: PlateDinner?] = [:]
     /// It knows the plan its choices were made on, so every plan that comes back brings its own.
     @ObservationIgnored private var save: (MealPlan) -> Void
+    @ObservationIgnored private let keepSimple: (SimplePick) -> Void
     @ObservationIgnored private var laying: Task<Void, Never>?
     @ObservationIgnored private var resting: Task<Void, Never>?
     @ObservationIgnored private let someone = MealPlan.Guest.someone(onPlate: true)
 
-    init(_ purpose: PlateView.Purpose, _ plan: MealPlan, _ facts: PlanFacts, _ book: Cookbook, today: String, save: @escaping (MealPlan) -> Void) {
+    init(_ purpose: PlateView.Purpose, _ plan: MealPlan, _ facts: PlanFacts, _ book: Cookbook, today: String, simple: SimplePick = SimplePick(),
+         keepSimple: @escaping (SimplePick) -> Void = { _ in }, save: @escaping (MealPlan) -> Void) {
         (self.purpose, self.plan, self.facts, self.book, self.today, self.save, lasting) = (purpose, plan, facts, book, today, save, plan.answers)
+        (self.simple, self.keepSimple) = (simple, keepSimple)
         if case .single(let day, let meal) = purpose {
             (self.day, self.meal) = (day, meal)
             let planned = plan.days[day]?[meal]
             stop = planned.flatMap { book.findDish($0.dish) }?.stop ?? plan.answers.stop
+            if let has = planned.flatMap({ SimplePlate.choice($0.dish) }) {
+                self.simple = SimplePick(isOn: true, protein: has.protein, side: has.side, green: has.green, isPlain: has.kitchen == "plain")
+                if !self.simple.isPlain { self.plan.answers.kitchens = [has.kitchen] }
+            }
         } else {
             (day, meal) = (today, ["dinner", "lunch"].first(where: facts.enabled.contains) ?? facts.enabled.first ?? "dinner")
             stop = plan.answers.stop
         }
         stop = min(3, max(0, stop))
+        if purpose == .setUp { self.simple.isOn = false } // a week is filled with the dishes of its kitchens
     }
 
     /// Sets the table for the first time.
@@ -163,6 +193,14 @@ final class PlateModel {
     func choose(kitchens: [String]) {
         unpick()
         change(isLasting: !isSingle) { $0.kitchens = kitchens }
+    }
+
+    func choose(simple next: SimplePick) {
+        guard next != simple || picked != nil else { return }
+        unpick()
+        simple = next
+        keepSimple(next)
+        lay()
     }
 
     func choose(_ next: PlateEats) {
@@ -233,11 +271,12 @@ final class PlateModel {
     private struct Asked: Equatable {
         var answers: MealPlan.Answers
         let eats: PlateEats
+        let simple: SimplePick
     }
 
     /// What a recommendation is for.
     private var asked: Asked {
-        var now = Asked(answers: plan.answers, eats: eats)
+        var now = Asked(answers: plan.answers, eats: eats, simple: simple)
         now.answers.stop = stop
         return now
     }
@@ -257,10 +296,10 @@ final class PlateModel {
     private func lay() {
         laying?.cancel()
         let (plan, facts, book, day, meal) = (plan, eats == .guest ? theirs : facts, book, day, meal)
-        let eats = eats, guest = eats == .both ? theirs : nil, planned = planned, first = stop, old = picked
+        let eats = eats, guest = eats == .both ? theirs : nil, planned = planned, first = stop, old = picked, simple = simple
         laying = Task { [weak self] in
             let room = await Task.detached(priority: .userInitiated) {
-                PlateRoom(table: PlanTable(plan, facts, book), day: day, meal: meal, eats: eats, guest: guest, planned: planned)
+                PlateRoom(table: PlanTable(plan, facts, book), day: day, meal: meal, eats: eats, guest: guest, planned: planned, simple: simple)
             }.value
             if let old {
                 let again = await Task.detached(priority: .userInitiated) { room.dinner(old.dinner.serving.dish, because: old.dinner.reasons) }.value

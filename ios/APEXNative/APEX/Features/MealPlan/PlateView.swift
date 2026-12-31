@@ -14,7 +14,7 @@ struct PlateView: View {
     }
 
     enum Sheet: Identifiable {
-        case ingredients, dishes, moods, eater, equipment, advantage
+        case ingredients, dishes, moods, eater, equipment, advantage, simple
         var id: Self { self }
     }
 
@@ -46,11 +46,14 @@ struct PlateView: View {
     @State private var isPlateGone = false
     @State private var language = LanguageState.shared
 
-    init(purpose: Purpose, plan: MealPlan, facts: PlanFacts, book: Cookbook, words: Cookbook.Words, today: String, save: @escaping (MealPlan) -> Void,
-         log: @escaping Log, done: @escaping () -> Void) {
+    /// `simple` is what this phone remembers of the simple plate.
+    init(purpose: Purpose, plan: MealPlan, facts: PlanFacts, book: Cookbook, words: Cookbook.Words, today: String, simple: Binding<SimplePick>? = nil,
+         save: @escaping (MealPlan) -> Void, log: @escaping Log, done: @escaping () -> Void) {
         (self.purpose, self.plan, self.facts, self.book, self.words, self.today) = (purpose, plan, facts, book, words, today)
         (self.save, self.log, self.done) = (save, log, done)
-        _model = State(initialValue: PlateModel(purpose, plan, facts, book, today: today, save: save))
+        _model = State(initialValue: PlateModel(
+            purpose, plan, facts, book, today: today, simple: simple?.wrappedValue ?? SimplePick(), keepSimple: { simple?.wrappedValue = $0 }, save: save
+        ))
     }
 
     private var say: PlateSay { PlateSay(words: words) }
@@ -61,7 +64,7 @@ struct PlateView: View {
         GeometryReader { room in
             // On a short phone the plate gives way, so the slider that changes it is in sight.
             // In the setup the button is always there, and the plate leaves it room above the first kitchens.
-            let size = min(room.size.width * 0.9, room.size.height * 0.36, max(168, room.size.height - (purpose == .setUp ? 560 : 420)), 420)
+            let size = min(room.size.width * 0.9, room.size.height * 0.36, max(168, room.size.height - (purpose == .setUp ? 560 : model.simple.isOn ? 530 : 476)), 420)
             ScrollViewReader { page in
                 ScrollView {
                     VStack(spacing: 0) {

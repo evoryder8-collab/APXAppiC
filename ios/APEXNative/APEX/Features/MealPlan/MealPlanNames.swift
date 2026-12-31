@@ -12,7 +12,7 @@ struct MealPlanNames {
     private var language: LanguageState { .shared }
 
     func dish(_ id: String) -> String {
-        words.dishes[id] ?? plan?.recipes.first { "own:\($0.id)".lowercased() == id.lowercased() }?.name
+        words.dish(id) ?? plan?.recipes.first { "own:\($0.id)".lowercased() == id.lowercased() }?.name
             ?? language.text(id.hasPrefix("own:") ? "Your recipe" : "A dish from a newer app")
     }
 

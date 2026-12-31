@@ -12,19 +12,20 @@ final class PlateScreenTests: XCTestCase {
     )
     private var book: Cookbook!
     private var saved: [MealPlan] = []
+    private var kept: [SimplePick] = []
     private let language = LanguageState.shared
     private var before = AppLanguage.english
 
     override func setUp() async throws {
         book = try XCTUnwrap(Cookbook.shared)
-        (saved, before, language.language) = ([], language.language, .english)
+        (saved, kept, before, language.language) = ([], [], language.language, .english)
     }
 
     override func tearDown() async throws { language.language = before }
 
-    private func model(_ purpose: PlateView.Purpose = .setUp, _ plan: MealPlan? = nil) async -> PlateModel {
+    private func model(_ purpose: PlateView.Purpose = .setUp, _ plan: MealPlan? = nil, simple: SimplePick = SimplePick()) async -> PlateModel {
         let start = plan ?? MealPlan(answers: .init(kitchens: ["mediterranean"]), madeFor: Self.facts.goal, seed: 1)
-        let model = PlateModel(purpose, start, Self.facts, book, today: Self.day) { self.saved.append($0) }
+        let model = PlateModel(purpose, start, Self.facts, book, today: Self.day, simple: simple, keepSimple: { self.kept.append($0) }) { self.saved.append($0) }
         model.open()
         await laid(model)
         return model
@@ -154,6 +155,65 @@ final class PlateScreenTests: XCTestCase {
     }
 
     // MARK: - Kitchens
+
+    // MARK: - The simple plate
+
+    func testASimplePlateStaysThroughEveryKitchenAndTheSliderOnlyChangesTheWork() async throws {
+        let model = await model(.change)
+        var pick = SimplePick(isOn: true)
+        (pick.protein, pick.side, pick.green) = ("chicken", "rice", "salad")
+        model.choose(simple: pick)
+        var worked: [Int] = []
+        for kitchen in ["mediterranean", "thai", "lebanese-syrian"] {
+            if model.plan.answers.kitchens != [kitchen] { model.choose(kitchens: [kitchen]) }
+            for stop in 0...3 {
+                model.move(to: stop)
+                let wanted = "simple:chicken:rice:salad:\(kitchen):\(stop)"
+                await laid(model) { $0.shown?.serving.dish.id == wanted }
+                XCTAssertEqual(model.shown?.serving.dish.id, wanted)
+                if kitchen == "thai", let work = model.shown?.serving.dish.work { worked.append(work) }
+            }
+        }
+        XCTAssertEqual(worked.count, 4)
+        XCTAssertLessThan(try XCTUnwrap(worked.first), try XCTUnwrap(worked.last))
+        XCTAssertEqual(kept, [pick], "One choice for every kitchen, kept once")
+        let again = await self.model(.change, simple: pick)
+        XCTAssertEqual(again.shown?.serving.dish.id.hasPrefix("simple:chicken:rice:salad:mediterranean:"), true, "And it is there when the app comes back")
+    }
+
+    func testASeasoningTheyLeaveOutGivesWayAndThePlateSaysWhy() async throws {
+        let plan = MealPlan(answers: .init(leaveOut: ["fish"], stop: 1, kitchens: ["thai"]), madeFor: Self.facts.goal, seed: 1)
+        let model = await model(.change, plan, simple: SimplePick(isOn: true, protein: "chicken", side: "rice", green: "salad"))
+        let shown = try XCTUnwrap(model.shown)
+        XCTAssertEqual(shown.without, ["fish_sauce"])
+        XCTAssertEqual(SimplePlate.choice(shown.serving.dish.id)?.kitchen, "plain")
+        XCTAssertFalse(shown.serving.planned.foods.contains { $0.food == "fish_sauce" })
+    }
+
+    func testTheNameOfASimplePlateIsTheFoodAndThenTheSeasoningInEveryLanguage() throws {
+        let id = "simple:chicken:rice:salad:thai:1"
+        for language in AppLanguage.allCases {
+            let words = try XCTUnwrap(Cookbook.words(language)), title = try XCTUnwrap(SimplePlate.simpleTitle(id, words)), whole = try XCTUnwrap(words.dish(id))
+            XCTAssertTrue(whole.hasPrefix(title.name), "\(language): \(title)")
+            XCTAssertFalse(try XCTUnwrap(title.style).isEmpty)
+            if language == .english { XCTAssertEqual([title.name, title.style], ["Chicken, rice and salad", "Seasoned the Thai way"]) }
+        }
+    }
+
+    func testAPlannedSimplePlateOpensAsOneAndTheFirstWeekHasNone() async throws {
+        let id = "simple:tofu:potato:peas:thai:2", dish = try XCTUnwrap(book.findDish(id))
+        var plan = MealPlan(answers: .init(kitchens: ["mediterranean"]), madeFor: Self.facts.goal, seed: 1)
+        let planned = PlanTable(plan, Self.facts, book).serve(dish, Self.day, "dinner").chosen()
+        plan.days = [Self.day: ["dinner": planned]]
+        let model = await model(.single(day: Self.day, meal: "dinner"), plan)
+        XCTAssertEqual(model.shown?.serving.dish.id, id)
+        XCTAssertEqual(model.shown?.serving.planned.foods, planned.foods, "It keeps the grams it has in the plan")
+        XCTAssertTrue(model.simple.isOn)
+        XCTAssertTrue(kept.isEmpty, "Looking at it is no choice")
+        let first = await self.model(.setUp, simple: SimplePick(isOn: true))
+        XCTAssertFalse(first.simple.isOn)
+        XCTAssertNil(first.shown.flatMap { SimplePlate.choice($0.serving.dish.id) })
+    }
 
     func testTheFirstKitchenCountsMostAndPureStandsAlone() {
         XCTAssertEqual(PlateKitchens.regions(book.kitchens).first, "pure")

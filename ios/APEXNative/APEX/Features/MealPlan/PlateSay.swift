@@ -14,7 +14,7 @@ struct PlateSay {
     // MARK: - Names
 
     func dish(_ dish: Cookbook.Dish, recipes: [MealPlan.Recipe] = []) -> String {
-        words.dishes[dish.id] ?? recipes.first { dish.id.hasSuffix($0.id) }?.name ?? dish.own ?? dish.id
+        words.dish(dish.id) ?? recipes.first { dish.id.hasSuffix($0.id) }?.name ?? dish.own ?? dish.id
     }
 
     /// How the kitchen itself calls it, when that says something new.
@@ -41,6 +41,14 @@ struct PlateSay {
         "Asian", "Brazil", "Brussels", "Chinese", "Danish", "Finnish", "Greek", "Italian", "Japanese", "Korean", "Monterey", "North", "Oaxaca",
         "Savoy", "Spanish", "Swedish", "Swiss", "Thai", "Vietnamese", "Worcestershire",
     ]
+
+    /// "Change chicken, rice or salad"
+    func change(_ plate: SimplePlate.Choice) -> String {
+        let parts = [plate.protein, plate.side, plate.green].compactMap { words.simple?.parts["\($0):\(plate.stop)"] ?? words.simple?.parts[$0] }
+        // German begins with the food, every other sentence with "Change".
+        let isFirst = [.german, .swissGerman, .japanese].contains(language.language)
+        return language.format("Change %@", parts.map { isFirst ? $0 : inside($0) }.formatted(.list(type: .or).locale(language.language.locale)))
+    }
 
     func list(_ names: [String]) -> String { names.formatted(.list(type: .and).locale(language.language.locale)) }
 

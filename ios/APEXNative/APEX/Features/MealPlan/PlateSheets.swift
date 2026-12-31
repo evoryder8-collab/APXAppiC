@@ -19,12 +19,13 @@ struct PlateSheets: View {
         case .moods: PlateSheet { PlateMoods(model: model) }.apexTransientSheet(.fraction(0.76))
         case .eater: PlateSheet { PlateEater(model: model, say: say) }.apexTransientSheet(.fraction(0.76))
         case .equipment: PlateSheet { PlateEquipment(model: model) }.apexTransientSheet(.fraction(0.86))
+        case .simple: PlateSheet { PlateSimpleParts(model: model, say: say) }.apexTaskSheet()
         case .advantage: PlateSheet { PlateAdvantage(index: $advantage) }.apexTaskSheet()
         }
     }
 }
 
-/// "Recommend me" asks one question with at most five answers. The ones that fit are worked out while the sheet comes up.
+/// "Recommend me" asks one question with at most six answers. The ones that fit are worked out while the sheet comes up.
 struct PlateMoods: View {
     @Environment(\.dismiss) private var dismiss
     @State private var language = LanguageState.shared
@@ -42,6 +43,14 @@ struct PlateMoods: View {
                 Button(language.text("Surprise me")) { pick(nil) }
                     .buttonStyle(PlateAnswer(isMain: true))
                     .accessibilityIdentifier("plate-mood-any")
+                Button(language.text("Something plain")) {
+                    var next = model.simple
+                    next.isOn = true
+                    model.choose(simple: next)
+                    dismiss()
+                }
+                .buttonStyle(PlateAnswer())
+                .accessibilityIdentifier("plate-mood-plain")
                 ForEach(moods, id: \.self) { mood in
                     Button(language.text(Self.names[mood] ?? mood)) { pick(mood) }
                         .buttonStyle(PlateAnswer())
