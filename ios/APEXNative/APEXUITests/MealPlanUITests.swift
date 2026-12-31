@@ -87,7 +87,7 @@ final class MealPlanUITests: XCTestCase {
         XCTAssertTrue(app.buttons["meal-plan-cards"].waitForExistence(timeout: 12))
         tap("meal-plan-week")
         let day = calendarKey(offset: 1), dinner = app.buttons["meal-plan-meal-\(day)-dinner"]
-        tap("meal-plan-day-\(day)")
+        if !dinner.waitForExistence(timeout: 2) { tap("meal-plan-day-\(day)") }
         tap("meal-plan-meal-\(day)-dinner")
         XCTAssertFalse(dinner.label.contains(needs), "The app never plans a dish nobody here can cook")
         tap("meal-plan-swap")
@@ -327,8 +327,10 @@ final class MealPlanUITests: XCTestCase {
 
     /// The shortest way to a running week, with the dinner of `day` open.
     private func openWeek(_ app: XCUIApplication, _ day: String) {
-        tap(["meal-plan-door", "meal-plan-next", "meal-plan-next", "meal-plan-none", "meal-plan-next", "plate-done", "meal-plan-week",
-             "meal-plan-day-\(day)", "meal-plan-meal-\(day)-dinner"], in: app)
+        tap(["meal-plan-door", "meal-plan-next", "meal-plan-next", "meal-plan-none", "meal-plan-next", "plate-done", "meal-plan-week"], in: app)
+        // Late in the evening today is over, and the week opens tomorrow by itself.
+        if !app.buttons["meal-plan-meal-\(day)-dinner"].waitForExistence(timeout: 2) { tap(["meal-plan-day-\(day)"], in: app) }
+        tap(["meal-plan-meal-\(day)-dinner"], in: app)
     }
 
     /// Past the kitchen and the diet.
