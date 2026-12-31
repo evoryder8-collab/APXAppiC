@@ -69,8 +69,9 @@ struct PlanSearch {
         eatsFish = table.offered.contains { $0.foods.contains { book.foods[$0.food]?.tags.contains("oily") == true } }
         pick = Array(repeating: 0, count: slots.count)
         laid = slots.map(\.kept)
-        // Room for the whole cookbook: a plate that is weighed again may bring something new to lie next to it.
-        let dishes = book.dishes.count + table.plan.recipes.count, foods = book.foods.count
+        // Room for the whole cookbook: a plate that is weighed again may bring something new to lie next to it. The
+        // simple plate stands in no book.
+        let dishes = book.dishes.count + table.plan.recipes.count + slots.count, foods = book.foods.count
         (uses, fresh, lastDay) = (Array(repeating: 0, count: dishes), Array(repeating: 0, count: dishes), Array(repeating: 0, count: dishes))
         (left, opened) = (Array(repeating: 0, count: foods), Array(repeating: 0, count: foods))
         inBasket = Array(repeating: false, count: foods)

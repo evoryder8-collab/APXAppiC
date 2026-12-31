@@ -145,6 +145,44 @@ struct Cookbook: Sendable {
         let dishes: [String: Rule]
     }
 
+    /// The parts and seasonings of the simple plate (shared/cookbook/simple.json, which says what each word means).
+    struct Simple: Decodable, Sendable {
+        struct Part: Decodable, Sendable {
+            struct Box: Decodable, Sendable { var freezes: Bool?; var why: String? }
+
+            let foods: [MealPlan.Portion]
+            let steps: [Step]
+            let work: Int
+            let wait: Int
+            let head: Int
+            var shown: Bool?
+            var raw: Bool?
+            var box: Box?
+        }
+
+        struct Style: Decodable, Sendable {
+            let foods: [MealPlan.Portion]
+            let salt: Double
+            var prep: [Step]?
+            var rub: [String]?
+            var dress: [String]?
+            var quick: [MealPlan.Portion]?
+            let marinade: [MealPlan.Portion]
+        }
+
+        struct Words: Decodable, Sendable { let name: String; let parts: [String: String]; let styles: [String: String] }
+
+        /// Four ways of making each part, one for every stop.
+        let proteins: [String: [Part]]
+        let sides: [String: [Part]]
+        let greens: [String: [Part]]
+        let kitchens: [String: Style]
+        let order: [String]
+        let pure: [String: String]
+        let also: [String: [String]]
+        let words: [String: Words]
+    }
+
     struct Kitchen: Decodable, Identifiable, Sendable {
         let id: String
         let region: String
@@ -168,6 +206,8 @@ struct Cookbook: Sendable {
         /// What a dish says to those it could harm, such as "broad_beans".
         var cautions: [String: String]?
         let recipe: Recipe
+        /// From simple.json, see SimplePlate.
+        var simple: Simple.Words?
 
         /// How people write a recipe in this language, for MealPlanFoodFinder. Words stand apart by a space, groups and names by a comma.
         struct Recipe: Decodable, Sendable {
@@ -231,6 +271,7 @@ struct Cookbook: Sendable {
     let steps: [String: [Step]]
     let actions: [String: Action]
     var keeping: Keeping?
+    var simple: Simple?
 
     static let allergens = ["gluten", "crustacean", "egg", "fish", "peanut", "soy", "milk", "nuts", "celery", "mustard",
                             "sesame", "sulphite", "lupin", "mollusc"]
@@ -271,14 +312,16 @@ struct Cookbook: Sendable {
     /// English stands in for a name a language does not have yet, and German for Swiss German.
     static func words(_ language: AppLanguage) -> Words? {
         let files = language == .swissGerman ? ["de-CH", "de", "en"] : language == .english ? ["en"] : [language.rawValue, "en"]
-        return files.compactMap { read("names/\($0)") }.reduce(nil) { (words: Words?, next: Words) in words?.filled(from: next) ?? next }
+        var words = files.compactMap { read("names/\($0)") }.reduce(nil) { (words: Words?, next: Words) in words?.filled(from: next) ?? next }
+        words?.simple = files.lazy.compactMap { shared?.simple?.words[$0] }.first
+        return words
     }
 
     private static func load() -> Cookbook? {
         guard let foods: [String: Ingredient] = read("foods"), let dishes: [Dish] = read("dishes"),
               let kitchens: [Kitchen] = read("kitchens"), let steps: [String: [Step]] = read("steps"),
               let actions: [String: Action] = read("actions") else { return nil }
-        return Cookbook(foods: foods, dishes: dishes, kitchens: kitchens, steps: steps, actions: actions, keeping: read("keeping"))
+        return Cookbook(foods: foods, dishes: dishes, kitchens: kitchens, steps: steps, actions: actions, keeping: read("keeping"), simple: read("simple"))
     }
 
     static func read<Value: Decodable>(_ name: String) -> Value? {

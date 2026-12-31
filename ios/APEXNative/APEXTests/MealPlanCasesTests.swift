@@ -399,6 +399,7 @@ final class MealPlanCasesTests: XCTestCase {
     private struct SharedBook {
         typealias Fields = [String: Any]
         let foods: [String: Fields], dishes: [Fields], kitchens: [Fields], steps: [String: [Cookbook.Step]], actions: [String: Cookbook.Action]
+        let simple: Cookbook.Simple
 
         init() throws {
             func read<Value>(_ name: String, _ type: Value.Type) throws -> Value {
@@ -407,6 +408,7 @@ final class MealPlanCasesTests: XCTestCase {
             (foods, dishes, kitchens) = try (read("foods", [String: Fields].self), read("dishes", [Fields].self), read("kitchens", [Fields].self))
             steps = try JSONDecoder().decode([String: [Cookbook.Step]].self, from: data("steps"))
             actions = try JSONDecoder().decode([String: Cookbook.Action].self, from: data("actions"))
+            simple = try JSONDecoder().decode(Cookbook.Simple.self, from: data("simple"))
         }
 
         func book(with set: JSONValue?) throws -> Cookbook {
@@ -423,7 +425,7 @@ final class MealPlanCasesTests: XCTestCase {
                 try JSONDecoder().decode(Value.self, from: JSONSerialization.data(withJSONObject: value))
             }
             return try Cookbook(foods: decoded(foods), dishes: decoded(mine), kitchens: decoded(first + rest), steps: steps, actions: actions,
-                                keeping: set["keeping"].map(decoded))
+                                keeping: set["keeping"].map(decoded), simple: simple)
         }
     }
 
@@ -452,7 +454,7 @@ final class MealPlanCasesTests: XCTestCase {
     static func json(_ offer: PlanDay.Offer?) throws -> JSONValue {
         guard let offer else { return .null }
         return try .object(["planned": json(offer.planned), "stop": json(offer.stop), "totals": json(offer.totals), "hit": json(offer.hit.rawValue),
-                            "missing": json(offer.missing)])
+                            "missing": json(offer.missing), "without": json(offer.without)])
     }
 
     static func json(_ gave: PlanLimits.GaveWay) throws -> JSONValue {

@@ -29,7 +29,7 @@ enum PlanTools {
         var lost: [String: [Cookbook.StandIn]] = [:], madeWith: [String: String] = [:]
         var soFar: [String] = [], cut: Set<String> = [], boiled: Set<String> = []
         var work = 0, wait = 0
-        var steps = (book.steps[dish.id] ?? []).flatMap { step -> [Cookbook.Step] in
+        var steps = (dish.steps ?? book.steps[dish.id] ?? []).flatMap { step -> [Cookbook.Step] in
             for food in step.foods where !soFar.contains(food) { soFar.append(food) }
             if cuts.contains(step.action) { cut.formUnion(step.foods) }
             guard let action = book.actions[step.action], let needs = action.needs, !appliances.contains(needs) else { return [step] }

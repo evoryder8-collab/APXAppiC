@@ -26,7 +26,7 @@ struct PlanTable {
 
     init(_ plan: MealPlan, _ facts: PlanFacts, _ book: Cookbook) {
         let answers = plan.answers, swaps = PlanLearn.learnSwaps(plan), hidden = Set(facts.hidden + swaps.foods)
-        var mine = book.dishes.map { PlanTools.inKitchen(PlanEater.dishFor($0, answers, book), answers.appliances, book) }
+        var mine = book.dishes.map { Self.madeHere($0, answers, book) }
         var place = Dictionary(mine.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
         for dish in plan.recipes.map(Self.ownDish) {
             if let known = place[dish.id] { mine[known] = dish } else {
@@ -50,7 +50,13 @@ struct PlanTable {
         )
     }
 
-    func dish(_ id: String) -> Cookbook.Dish? { place[id].map { mine[$0] } }
+    private static func madeHere(_ dish: Cookbook.Dish, _ answers: MealPlan.Answers, _ book: Cookbook) -> Cookbook.Dish {
+        PlanTools.inKitchen(PlanEater.dishFor(dish, answers, book), answers.appliances, book)
+    }
+
+    func dish(_ id: String) -> Cookbook.Dish? {
+        SimplePlate.simpleDish(id, book).map { Self.madeHere($0, plan.answers, book) } ?? place[id].map { mine[$0] }
+    }
 
     /// Pure offers its own dishes and every pure one of the others.
     func isOf(_ dish: Cookbook.Dish, _ kitchen: String) -> Bool {
@@ -183,9 +189,9 @@ struct PlanTable {
 }
 
 extension Cookbook {
-    /// Every place that knows a dish only by its id asks here. The recipes of the person answer to `own:`. The same as `findDish`
-    /// in src/lib/cookbook/dish.ts.
+    /// Every place that knows a dish only by its id asks here. The recipes of the person answer to `own:`, the simple plate to
+    /// `simple:`. The same as `findDish` in src/lib/cookbook/dish.ts.
     func findDish(_ id: String, _ recipes: [MealPlan.Recipe] = []) -> Dish? {
-        id.hasPrefix("own:") ? recipes.map(PlanTable.ownDish).first { $0.id == id } : dishes.first { $0.id == id }
+        id.hasPrefix("own:") ? recipes.map(PlanTable.ownDish).first { $0.id == id } : SimplePlate.simpleDish(id, self) ?? dishes.first { $0.id == id }
     }
 }

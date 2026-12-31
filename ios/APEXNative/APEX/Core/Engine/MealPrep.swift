@@ -37,7 +37,7 @@ enum MealPrep {
 
     /// How long a cooked dish keeps in its box. The strictest food decides, and a food nobody knows is the strictest there is.
     static func keeps(_ dish: String, _ foods: [Amount], _ book: Cookbook) -> Keeps {
-        let own = book.keeping?.dishes[dish], all = foods.map(\.food)
+        let own = book.keeping?.dishes[dish] ?? SimplePlate.simpleKeeps(dish, book), all = foods.map(\.food)
         func isFresh(_ food: String) -> Bool { book.keeping?.foods[food]?.fresh == true || own?.fresh?.contains(food) == true }
         var rules: [(days: Int, freezes: Bool, by: Keeps.Reason)] = [(own?.days ?? fridge, own?.freezes ?? true, .init(why: own?.why))]
         for food in all where !isFresh(food) {
@@ -55,8 +55,11 @@ enum MealPrep {
     /// How many meals one pot is good for. What cannot be frozen ends with its days in the fridge.
     static func mostBoxes(_ keeps: Keeps, _ meal: String) -> Int { keeps.freezes ? mostBoxes : keeps.days + (meal == "dinner" ? 1 : 0) }
 
-    /// Whether a dish suits a big pot and boxes: somebody has read it and said so.
-    static func suitsBoxes(_ dish: Cookbook.Dish, _ book: Cookbook) -> Bool { book.keeping?.dishes[dish.id] != nil }
+    /// Whether a dish suits a big pot and boxes: somebody has read it and said so. Every simple plate that is cooked does.
+    static func suitsBoxes(_ dish: Cookbook.Dish, _ book: Cookbook) -> Bool {
+        guard let keeping = book.keeping else { return false }
+        return keeping.dishes[dish.id] != nil || SimplePlate.simpleKeeps(dish.id, book) != nil
+    }
 
     /// What each box is eaten on decides where it goes: into the fridge while that is safe, else into the freezer.
     static func split(_ days: [String], cooked: String, _ keeps: Keeps) -> [String] {

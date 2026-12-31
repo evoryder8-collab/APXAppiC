@@ -69,6 +69,9 @@ enum PlanDay {
         let hit: PlanPlate.Hit
         /// Tools this kitchen lacks for it.
         var missing: [String]?
+        /// Of a simple plate: what the person leaves out and its seasoning holds. Then it is salt, pepper and lemon instead, and the
+        /// app says so.
+        var without: [String]?
     }
 
     private static func offer(_ dish: Cookbook.Dish, _ goal: Goal, _ why: [MealPlan.Reason], _ table: PlanTable) -> Offer {
@@ -112,13 +115,62 @@ enum PlanDay {
         return (hero, sorts.first { food?.tags.contains($0) == true } ?? food?.kind.rawValue ?? "")
     }
 
-    /// The nearest dish at another stop: the same kitchen and the same main protein if possible. Only this one meal changes.
+    /// These foods the way the person gets them, when they may have all of them.
+    private static func asEaten(_ foods: [MealPlan.Portion], _ table: PlanTable) -> [MealPlan.Portion]? {
+        let own = Cookbook.Dish(id: "own:", kitchen: "own", stop: 0, score: 0, work: 0, wait: 0, serves: 1, meal: "dinner", foods: foods, contains: [])
+        let made = PlanEater.dishFor(own, table.plan.answers, table.book)
+        return PlanEater.mayEat(made, table.plan.answers, hidden: table.hidden, table.book) ? made.foods : nil
+    }
+
+    struct SimpleParts: Equatable, Sendable { var proteins: [String] = [], sides: [String] = [], greens: [String] = [] }
+
+    /// What this person can choose for a simple plate with this seasoning at this stop. What they eat most comes first.
+    static func simpleParts(_ plan: MealPlan, kitchen: String, stop: Int, _ facts: PlanFacts, _ book: Cookbook) -> SimpleParts {
+        guard let simple = book.simple else { return SimpleParts() }
+        let table = PlanTable(plan, facts, book), isPure = kitchen == "pure"
+        func list(_ parts: [String: [SimplePlate.Part]]) -> [String] {
+            let often = SimplePlate.oftenEaten(facts.eaten, parts, simple)
+            let mine = simple.order.filter { part in
+                guard let way = parts[part]?[stop],
+                      let foods = asEaten(way.foods.map { .init((isPure ? simple.pure[$0.food] : nil) ?? $0.food, $0.grams) }, table) else { return false }
+                return !isPure || foods.allSatisfy { book.foods[$0.food]?.pure == true }
+            }
+            return mine.enumerated().sorted { a, b in
+                let (first, second) = (often[a.element] ?? 0, often[b.element] ?? 0)
+                return first == second ? a.offset < b.offset : first > second
+            }.map(\.element)
+        }
+        return SimpleParts(proteins: list(simple.proteins), sides: list(simple.sides), greens: list(simple.greens))
+    }
+
+    /// A simple plate, weighed like every other dish. Nil when they cannot have one of the three parts.
+    static func simplePlate(
+        _ plan: MealPlan, _ day: String, _ meal: String, _ choice: SimplePlate.Choice, _ facts: PlanFacts, _ book: Cookbook, why: [MealPlan.Reason] = []
+    ) -> Offer? {
+        let table = PlanTable(plan, facts, book)
+        func isFine(_ dish: Cookbook.Dish) -> Bool { PlanEater.mayEat(dish, plan.answers, hidden: table.hidden, book) }
+        guard let asked = table.dish(choice.id) else { return nil }
+        var plain = choice
+        plain.kitchen = "plain"
+        guard let dish = isFine(asked) ? asked : table.dish(plain.id), isFine(dish) else { return nil }
+        var made = offer(dish, PlanGoal.goalOf(day, meal, facts), why, table)
+        let without = dish.id == asked.id ? [] : asked.foods.map(\.food).filter { asEaten([.init($0, 1)], table) == nil }
+        made.without = without.isEmpty ? nil : without
+        return made
+    }
+
+    /// The nearest dish at another stop: the same kitchen and the same main protein if possible, and a simple plate stays the same
+    /// plate. Only this one meal changes.
     static func tonight(
         _ plan: MealPlan, _ day: String, _ meal: String, stop: Int, _ facts: PlanFacts, _ book: Cookbook,
         because: MealPlan.Reason = .init(kind: .tonightOnly)
     ) -> Offer? {
-        let table = PlanTable(plan, facts, book), goal = PlanGoal.goalOf(day, meal, facts), kind = table.kind(of: meal)
-        let now = plan.days[day]?[meal], hero = hero(of: now?.foods ?? [], book)
+        let now = plan.days[day]?[meal]
+        if var simple = now.flatMap({ SimplePlate.choice($0.dish) }), simple.stop != stop {
+            simple.stop = stop
+            if let same = simplePlate(plan, day, meal, simple, facts, book, why: [because]), same.missing == nil { return same }
+        }
+        let table = PlanTable(plan, facts, book), goal = PlanGoal.goalOf(day, meal, facts), kind = table.kind(of: meal), hero = hero(of: now?.foods ?? [], book)
         let around = PlanTable.kitchensAround(plan.answers, book)
         let own = now.flatMap { table.dish($0.dish)?.kitchen }.flatMap { $0 == "own" ? nil : $0 }
         let home = around.chosen.first == "pure" ? "pure" : own ?? around.chosen.first ?? ""

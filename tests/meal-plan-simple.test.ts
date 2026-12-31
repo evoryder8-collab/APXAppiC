@@ -31,6 +31,7 @@ const minutesOf = (steps: CookbookStep[]) => steps.map(([, , minutes]) => minute
 test('every kitchen has a seasoning, and every plate obeys the rules of the cookbook', () => {
   assert.deepEqual(KITCHENS.filter((id) => id !== 'plain').sort(), book.kitchens.map(({ id }) => id).sort())
   assert.equal(plates.length, 4 * 4 * 4 * 32 * 4)
+  assert.deepEqual(simple.order, [simple.proteins, simple.sides, simple.greens].flatMap((parts) => Object.keys(parts)))
   for (const { id, stop, steps: made, ...dish } of plates) {
     const steps = made!, on = dish.foods.map(([food]) => food), tags = new Set(on.flatMap((food) => foods[food].tags)), done = cookedIn(steps), named = new Set(steps.flatMap(([, list]) => list))
     assert.equal(new Set(on).size, on.length, `${id} has a food twice`)

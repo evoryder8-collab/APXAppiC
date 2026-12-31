@@ -1,20 +1,25 @@
-/** Writes shared/cookbook/prep-cases.json: what the functions of meal prep give, and the plan around the boxes. The iPhone must give the
- * same. How food keeps stands in the file itself, so that a new line in keeping.json changes no case.
+/** Writes shared/cookbook/prep-cases.json: what the functions of meal prep and of the simple plate give, and the plan around them. The
+ * iPhone must give the same. How food keeps stands in the file itself, so that a new line in keeping.json changes no case. The simple
+ * plate comes from simple.json, so run this again whenever that file changes.
  *
  *   node tools/cookbook/prep-cases.mjs */
 import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { recommend } from '../../src/lib/cookbook/day.ts'
+import { recommend, simpleParts, simplePlate } from '../../src/lib/cookbook/day.ts'
+import { findDish } from '../../src/lib/cookbook/dish.ts'
 import { withPot } from '../../src/lib/cookbook/flow.ts'
 import { habit } from '../../src/lib/cookbook/learn.ts'
 import { brokenWeek } from '../../src/lib/cookbook/limits.ts'
 import { addDays } from '../../src/lib/cookbook/numbers.ts'
 import * as prep from '../../src/lib/cookbook/prep.ts'
+import { simpleDish, simpleId, simpleName } from '../../src/lib/cookbook/simple.ts'
 import { bookOf, CALLS as PLAN_CALLS, short } from './cases.mjs'
 import { mealsOf, newPlan } from './people.mjs'
 
 const file = new URL('../../shared/cookbook/prep-cases.json', import.meta.url)
 const cooking = JSON.parse(readFileSync(new URL('../../shared/cookbook/cooking.json', import.meta.url)))
+
+const simple = JSON.parse(readFileSync(new URL('../../shared/cookbook/simple.json', import.meta.url)))
 
 const refs = (all) => all.map(({ batch, box }) => `${batch.id} ${box.id}`)
 /** Boxes are named by batch and id. */
@@ -23,7 +28,25 @@ const boxesOf = (plan, names) => plan.batches.flatMap((batch) => batch.boxes.map
 const places = ({ batches = [] }) => batches.map(({ id, day, boxes }) => ({ id, day, boxes }))
 const madeOf = ({ dish, foods, portions, totals, hit }) => ({ work: dish.work, wait: dish.wait, foods, portions, totals, hit })
 
+/** One line that says everything about a simple plate. */
+function said(id, book) {
+  const dish = simpleDish(id, book)
+  if (!dish) return null
+  const { days, freezes, fresh } = prep.keeps(dish, book), foods = dish.foods.map(([food, grams]) => `${food} ${Math.round(grams * 10)}`), steps = dish.steps.map(([action, list, minutes, degrees]) => `${action} ${list} ${minutes ?? ''} ${degrees ?? ''}`)
+  return [id, dish.kitchen, dish.stop, dish.score, dish.work, dish.wait, dish.serves, dish.meal, foods, dish.contains, dish.needs, dish.diet ?? '', dish.photo ?? '', !!dish.alcohol, !!dish.airFryer, steps, prep.suitsBoxes(dish, book), days, freezes, fresh].join('|')
+}
+const everyId = (stop) => simple.order.filter((each) => simple.proteins[each]).flatMap((protein) => simple.order.filter((each) => simple.sides[each]).flatMap((side) =>
+  simple.order.filter((each) => simple.greens[each]).flatMap((green) => Object.keys(simple.kitchens).sort().map((kitchen) => simpleId({ protein, side, green, kitchen, stop })))))
+/** One number for many lines (FNV-1a), so that no line can differ. */
+const sumOf = (lines) => new TextEncoder().encode(lines.join('\n')).reduce((sum, byte) => Math.imul(sum ^ byte, 16777619) >>> 0, 2166136261)
+
 export const CALLS = {
+  simpleDish: ({ ids }, { book }) => ids.map((id) => said(id, book)),
+  everySimpleDish: ({ stops }, { book }) => stops.map((stop) => sumOf(everyId(stop).map((id) => said(id, book)))),
+  simpleName: ({ ids }) => Object.fromEntries(Object.entries(simple.words).map(([language, words]) => [language,
+    { names: ids.map((id) => simpleName(id, { simple: words }) ?? null), every: sumOf([0, 1, 2, 3].flatMap(everyId).map((id) => simpleName(id, { simple: words }))) }])),
+  simpleParts: ({ plan, asks, facts }, { book }) => asks.map((ask) => simpleParts(plan, ask, facts, book)),
+  simplePlate: ({ plan, day, meal, choices, facts }, { book }) => choices.map((choice) => simplePlate(plan, day, meal, choice, facts, book)),
   keeps: ({ dishes }, { book, find }) => dishes.map((each) => prep.keeps(typeof each === 'string' ? find(each) : each, book)),
   mostBoxes: ({ keeps, meals }) => keeps.map((each) => meals.map((meal) => prep.mostBoxes(each, meal))),
   split: ({ days, cooked, keeps }) => keeps.map((each) => prep.split(days, cooked, each)),
@@ -58,12 +81,12 @@ export const CALLS = {
   forBoxes: ({ meal, counts, plan, facts }, { book }) => counts.map((count) => { const { dishes, kitchens } = prep.forBoxes(meal, count, plan, facts, book); return [...dishes.map(({ id }) => id), ...kitchens.flatMap(({ sides }) => sides)] }),
   recommendBoxes: ({ plan, day, meal, seen, count, facts }, { book }) => recommend(plan, day, meal, undefined, seen, facts, prep.forBoxes(meal, count, plan, facts, book), count),
   boxHabit: ({ plan, history, meal }) => [habit(history, meal), habit(prep.besideBoxes(plan, history), meal)],
-  ...Object.fromEntries(['aheadOf', 'openPacks', 'shoppingList', 'startsAgain', 'tended'].map((call) => [call, PLAN_CALLS[call]])),
+  ...Object.fromEntries(['aheadOf', 'openPacks', 'shoppingList', 'startsAgain', 'tended', 'tonight'].map((call) => [call, PLAN_CALLS[call]])),
 }
 
 export function run({ call, book = 'boxes', in: given }, books) {
-  const mine = { ...bookOf(books[book]), keeping: books[book].keeping }
-  return short(CALLS[call](given, { book: mine, find: (id) => mine.dishes.find((dish) => dish.id === id) }))
+  const mine = { ...bookOf(books[book]), keeping: books[book].keeping, simple }
+  return short(CALLS[call](given, { book: mine, find: (id) => findDish(id, [], mine) }))
 }
 
 const RICE = { days: 1, freezes: true, why: 'bacillus' }, FRESH = { days: 0, freezes: false, fresh: true, why: 'raw' }
@@ -81,7 +104,7 @@ const guest = { id: 'B6B1C1D0-0000-4000-8000-000000000001', name: 'Mia', sex: 'f
 
 /** The questions. What is right about the answers is checked in tests/meal-plan-prep.test.ts; here they only have to stay the same. */
 function questions() {
-  const all = [], ask = (name, call, given) => all.push({ name, call, in: given }), book = { ...bookOf(), keeping: books.boxes.keeping }, find = (id) => book.dishes.find((dish) => dish.id === id)
+  const all = [], ask = (name, call, given) => all.push({ name, call, in: given }), book = { ...bookOf(), keeping: books.boxes.keeping, simple }, find = (id) => findDish(id, [], book)
   const alone = newPlan(MAN, { kitchens: ['italian', 'british'] }), two = newPlan(MAN, { kitchens: ['italian', 'british'], guests: [guest] })
   const made = (id, dish, meal, day, count, plan = alone) => prep.batchOf(id, prep.pot(find(dish), meal, count, { plan, facts: facts(), book }, cooking), meal, day, count)
   const withBatches = (plan, ...batches) => ({ ...plan, batches })
@@ -165,12 +188,38 @@ function questions() {
   ask('Recommend me: other ones', 'recommendBoxes', { plan: week, day: on(1), meal: 'lunch', seen: ['GB168', 'IT20'], count: 5, facts: facts() })
   const fromBoxes = eatenUntil(stands, 'b1', 5)
   ask('five days from one pot are no habit', 'boxHabit', { plan: fromBoxes, meal: 'lunch', history: [1, 2, 3, 4, 5].map((at) => ({ ...lunchAt(on(at)), foods: ragu.portions.me })) })
+
+  const at = (protein, side, green, kitchen, stop) => ({ protein, side, green, kitchen, stop }), thai = at('chicken', 'rice', 'salad', 'thai', 1)
+  ask('a simple plate from its id', 'simpleDish', { ids: [thai, { ...thai, stop: 0 }, { ...thai, stop: 3 }, { ...thai, kitchen: 'pure', stop: 0 }, at('tofu', 'potato', 'roast', 'turkish', 2), at('salmon', 'sweet', 'peas', 'indian', 3),
+    at('steak', 'couscous', 'broccoli', 'swiss', 1), at('steak', 'potato', 'roast', 'plain', 0)].map(simpleId) })
+  ask('ids that stand for no dish', 'simpleDish', { ids: ['simple:chicken:rice:salad:thai:4', 'simple:chicken:rice:salad:thai:01', 'simple:chicken:rice:salad:thai', 'simple:chicken:rice:salad:thai:1:1', 'simple:rice:chicken:salad:thai:1', 'simple:chicken:rice:salad:atlantis:1', 'TH08'] })
+  ask('every simple plate there is', 'everySimpleDish', { stops: [0, 1, 2, 3] })
+  ask('its name in every language', 'simpleName', { ids: [thai, at('steak', 'potato', 'roast', 'plain', 0), at('salmon', 'sweet', 'peas', 'west-african', 2), at('tofu', 'couscous', 'broccoli', 'pure', 3)].map(simpleId).concat('TH08') })
+  const vegan = newPlan(MAN, { kitchens: ['indian', 'japanese'], diet: 'vegan', leaveOut: ['gluten'] }), pure = newPlan(MAN, { kitchens: ['pure'] })
+  const plate = (day, ...foods) => ({ day: on(day), meal: 'dinner', kcal: 600, protein: 40, carbs: 60, fat: 15, foods: foods.map((food) => [food, 150]) })
+  const history = [plate(-1, 'salmon_cooked', 'potato_raw'), plate(-2, 'salmon_raw', 'broccoli', 'potato'), plate(-3, 'rot_breast', 'rice_cooked', 'lettuce')]
+  ask('what can be chosen, the usual first', 'simpleParts', { plan: alone, asks: [{ kitchen: 'thai', stop: 1 }, { kitchen: 'pure', stop: 0 }], facts: facts({ eaten: history }) })
+  ask('what a vegan without gluten can choose', 'simpleParts', { plan: vegan, asks: [{ kitchen: 'indian', stop: 0 }, { kitchen: 'plain', stop: 2 }], facts: facts() })
+  ask('the plate for this dinner', 'simplePlate', { plan: alone, day: SUNDAY, meal: 'dinner', choices: [thai, { ...thai, kitchen: 'german', stop: 2 }, at('salmon', 'potato', 'broccoli', 'nordic', 0)], facts: facts({ eaten: history }) })
+  ask('a seasoning they leave out', 'simplePlate', { plan: vegan, day: SUNDAY, meal: 'lunch', choices: [at('tofu', 'rice', 'peas', 'indian', 1), at('tofu', 'rice', 'peas', 'japanese', 1), at('tofu', 'couscous', 'peas', 'indian', 1), thai], facts: facts({ hidden: ['chile'] }) })
+  ask('Pure', 'simplePlate', { plan: pure, day: SUNDAY, meal: 'dinner', choices: [at('salmon', 'rice', 'salad', 'pure', 0), { ...thai, kitchen: 'pure', stop: 3 }], facts: facts() })
+  ask('no hob and no oven', 'simplePlate', { plan: { ...alone, answers: { ...alone.answers, appliances: ['microwave', 'air_fryer'] } }, day: SUNDAY, meal: 'dinner', choices: [thai, at('steak', 'sweet', 'roast', 'plain', 2)], facts: facts() })
+  const dinner = (choice, over = {}) => { const plan = { ...alone, answers: { ...alone.answers, ...over } }; return { ...plan, days: { [SUNDAY]: { dinner: simplePlate(plan, SUNDAY, 'dinner', choice, facts(), book).planned } } } }
+  ask('tonight almost no work, the same plate', 'tonight', { plan: dinner({ ...thai, stop: 2 }), day: SUNDAY, meal: 'dinner', stop: 0, facts: facts() })
+  ask('and more work', 'tonight', { plan: dinner(thai), day: SUNDAY, meal: 'dinner', stop: 3, facts: facts() })
+  mornings('a week around a simple plate', dinner(thai), SUNDAY)
+  const bowls = made('b5', simpleId({ ...thai, stop: 2 }), 'lunch', SUNDAY, 4), jackets = made('b6', simpleId(at('salmon', 'potato', 'peas', 'nordic', 1)), 'dinner', SUNDAY, 2)
+  ask('a big pot of a simple plate', 'pot', { dish: bowls.dish, meal: 'lunch', count: 4, plan: alone, facts: facts() })
+  ask('the salad and the sauce are not in the box', 'fill', { batch: bowls, weighed: [1800] })
+  ask('rice and potatoes in their boxes', 'cooked', { plan: withBatches(alone, bowls, jackets), id: 'b5', today: SUNDAY, facts: facts() })
+  ask('potatoes stay out of the freezer', 'cooked', { plan: withBatches(alone, jackets), id: 'b6', today: SUNDAY, facts: facts() })
+  ask('who may not have these boxes by now', 'notFor', { batches: [bowls, jackets], people: [who({ leaveOut: ['fish'] }), who({ leaveOut: ['milk'] }), who({ diet: 'vegan' })] })
   return all
 }
 
 export function write() {
   const line = JSON.stringify, cases = questions().map((each) => ({ ...each, out: run(each, books) }))
-  const about = 'Written by tools/cookbook/prep-cases.mjs, never by hand. The same as cases.json, for meal prep and the plan around its boxes.'
+  const about = 'Written by tools/cookbook/prep-cases.mjs, never by hand. The same as cases.json, for meal prep, the simple plate and the plan around them.'
   return `{\n"about": ${line(about)},\n"books": {\n${Object.entries(books).map(([name, book]) => `  ${line(name)}: ${line(book)}`).join(',\n')}\n},\n"cases": [\n${cases.map(({ name, call, in: given, out }) =>
     `{ "name": ${line(name)}, "call": ${line(call)}, "book": "boxes",\n  "in": ${line(given)},\n  "out": ${line(out ?? null)} }`).join(',\n')}\n]\n}\n`
 }

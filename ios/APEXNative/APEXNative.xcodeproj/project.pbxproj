@@ -119,6 +119,7 @@
 		E147D81CB5422759412225CE /* PlanDay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 030A5E88819A0FD961678362 /* PlanDay.swift */; };
 		E0A24FA126DAA92617C5F3B0 /* PlanWeek.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7C6886D19B1AE96D3CAA75F9 /* PlanWeek.swift */; };
 		4D800322454B3517C0488B58 /* MealPrep.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A43473144109F72E6AF69A4 /* MealPrep.swift */; };
+		65B06DF7C2773BB9E030AA16 /* SimplePlate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 56AE28012DC4527B2731E102 /* SimplePlate.swift */; };
 		17017F6B3ADC5299907CBCB8 /* PlanSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6826C1D44F079CEF2DEDE0D1 /* PlanSearch.swift */; };
 		3F5399386D9B3A127BC9E09E /* PlanShelf.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA4B76BFA130D009EB969DF1 /* PlanShelf.swift */; };
 		4BB585A9FC79B415D2FF3E02 /* PlanTable.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A6D4881486A6E153AD2458A /* PlanTable.swift */; };
@@ -823,6 +824,7 @@
 		030A5E88819A0FD961678362 /* PlanDay.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanDay.swift; sourceTree = "<group>"; };
 		7C6886D19B1AE96D3CAA75F9 /* PlanWeek.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanWeek.swift; sourceTree = "<group>"; };
 		7A43473144109F72E6AF69A4 /* MealPrep.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MealPrep.swift; sourceTree = "<group>"; };
+		56AE28012DC4527B2731E102 /* SimplePlate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SimplePlate.swift; sourceTree = "<group>"; };
 		6826C1D44F079CEF2DEDE0D1 /* PlanSearch.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanSearch.swift; sourceTree = "<group>"; };
 		CA4B76BFA130D009EB969DF1 /* PlanShelf.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanShelf.swift; sourceTree = "<group>"; };
 		9A6D4881486A6E153AD2458A /* PlanTable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanTable.swift; sourceTree = "<group>"; };
@@ -1804,6 +1806,7 @@
 				030A5E88819A0FD961678362 /* PlanDay.swift */,
 				7C6886D19B1AE96D3CAA75F9 /* PlanWeek.swift */,
 				7A43473144109F72E6AF69A4 /* MealPrep.swift */,
+				56AE28012DC4527B2731E102 /* SimplePlate.swift */,
 				6826C1D44F079CEF2DEDE0D1 /* PlanSearch.swift */,
 				CA4B76BFA130D009EB969DF1 /* PlanShelf.swift */,
 				9A6D4881486A6E153AD2458A /* PlanTable.swift */,
@@ -2394,6 +2397,7 @@
 				E147D81CB5422759412225CE /* PlanDay.swift in Sources */,
 				E0A24FA126DAA92617C5F3B0 /* PlanWeek.swift in Sources */,
 				4D800322454B3517C0488B58 /* MealPrep.swift in Sources */,
+				65B06DF7C2773BB9E030AA16 /* SimplePlate.swift in Sources */,
 				17017F6B3ADC5299907CBCB8 /* PlanSearch.swift in Sources */,
 				3F5399386D9B3A127BC9E09E /* PlanShelf.swift in Sources */,
 				4BB585A9FC79B415D2FF3E02 /* PlanTable.swift in Sources */,

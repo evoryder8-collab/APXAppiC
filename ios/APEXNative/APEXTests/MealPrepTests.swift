@@ -1,7 +1,7 @@
 import XCTest
 @testable import APEX
 
-/// shared/cookbook/prep-cases.json holds meal prep and the plan around its boxes to the same answers as the website, which writes it
+/// shared/cookbook/prep-cases.json holds meal prep, the simple plate and the plan around them to the same answers as the website, which writes it
 /// (tools/cookbook/prep-cases.mjs) and checks it in tests/meal-plan-prep.test.ts.
 final class MealPrepTests: XCTestCase {
     private typealias Cases = MealPlanCasesTests
@@ -112,9 +112,56 @@ final class MealPrepTests: XCTestCase {
         case "boxHabit":
             let history = try given.history(), meal: String = try given.read("meal")
             return try json([PlanLearn.habit(history, meal), PlanLearn.habit(MealPrep.besideBoxes(given.read("plan"), history), meal)])
+        case "simpleDish": return try json(given.read("ids", [String].self).map { said($0, book) })
+        case "everySimpleDish":
+            return try json(given.read("stops", [Int].self).map { stop in sum(of: everyId(at: stop, book.simple!).compactMap { said($0, book) }) })
+        case "simpleName":
+            let simple = book.simple!, ids: [String] = try given.read("ids"), all = (0...3).flatMap { everyId(at: $0, simple) }
+            var words = try XCTUnwrap(Cookbook.words(.english))
+            return try .object(simple.words.mapValues { own in
+                words.simple = own
+                return try .object(["names": json(ids.map { SimplePlate.simpleName($0, words) }), "every": json(sum(of: all.compactMap { SimplePlate.simpleName($0, words) }))])
+            })
+        case "simpleParts":
+            let plan: MealPlan = try given.read("plan"), facts = try given.facts()
+            return try .array(given.read("asks", [Ask].self).map { ask in
+                let parts = PlanDay.simpleParts(plan, kitchen: ask.kitchen, stop: ask.stop, facts, book)
+                return try .object(["proteins": json(parts.proteins), "sides": json(parts.sides), "greens": json(parts.greens)])
+            })
+        case "simplePlate":
+            let plan: MealPlan = try given.read("plan"), facts = try given.facts(), day: String = try given.read("day"), meal: String = try given.read("meal")
+            return try .array(given.read("choices", [Ask].self).map { ask in
+                let choice = SimplePlate.Choice(protein: ask.protein ?? "", side: ask.side ?? "", green: ask.green ?? "", kitchen: ask.kitchen, stop: ask.stop)
+                return try Cases.json(PlanDay.simplePlate(plan, day, meal, choice, facts, book))
+            })
         default: return nil
         }
     }
+
+    /// One line that says everything about a simple plate, as in prep-cases.mjs.
+    private static func said(_ id: String, _ book: Cookbook) -> String? {
+        guard let dish = SimplePlate.simpleDish(id, book) else { return nil }
+        let keeps = MealPrep.keeps(id, dish.foods, book), foods = dish.foods.map { "\($0.food) \(Int(($0.grams * 10).rounded()))" }
+        let steps = (dish.steps ?? []).map { "\($0.action) \($0.foods.joined(separator: ",")) \($0.minutes.map(String.init) ?? "") \($0.degrees.map(String.init) ?? "")" }
+        let numbers = [dish.stop, dish.score, dish.work, dish.wait, dish.serves].map(String.init), lists = [foods, dish.contains, dish.needs ?? []].map { $0.joined(separator: ",") }
+        let marks = [dish.diet ?? "", dish.photo ?? "", "\(dish.alcohol == true)", "\(dish.airFryer == true)", steps.joined(separator: ",")]
+        let boxes = ["\(MealPrep.suitsBoxes(dish, book))", String(keeps.days), "\(keeps.freezes)", keeps.fresh.joined(separator: ",")]
+        return ([id, dish.kitchen] + numbers + [dish.meal] + lists + marks + boxes).joined(separator: "|")
+    }
+
+    private static func everyId(at stop: Int, _ simple: Cookbook.Simple) -> [String] {
+        let kitchens = simple.kitchens.keys.sorted()
+        return simple.order.filter { simple.proteins[$0] != nil }.flatMap { protein in simple.order.filter { simple.sides[$0] != nil }.flatMap { side in
+            simple.order.filter { simple.greens[$0] != nil }.flatMap { green in
+                kitchens.map { SimplePlate.Choice(protein: protein, side: side, green: green, kitchen: $0, stop: stop).id }
+            }
+        } }
+    }
+
+    /// One number for many lines (FNV-1a), so that no line can differ.
+    private static func sum(of lines: [String]) -> UInt32 { lines.joined(separator: "\n").utf8.reduce(2_166_136_261) { ($0 ^ UInt32($1)) &* 16_777_619 } }
+
+    private struct Ask: Decodable { let kitchen: String, stop: Int; var protein: String?, side: String?, green: String? }
 
     private static func name(_ at: MealPrep.BoxAt) -> String { "\(at.batch.id) \(at.box.id)" }
 

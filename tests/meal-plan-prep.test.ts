@@ -16,7 +16,7 @@ import { CALLS, run, write } from '../tools/cookbook/prep-cases.mjs'
 const read = (name: string) => JSON.parse(readFileSync(new URL(`../shared/cookbook/${name}.json`, import.meta.url), 'utf8'))
 const text = readFileSync(new URL('../shared/cookbook/prep-cases.json', import.meta.url), 'utf8'), { books, cases } = JSON.parse(text)
 const cooking: Cooking = read('cooking')
-const book: Cookbook = { foods: read('foods'), dishes: read('dishes'), kitchens: read('kitchens'), steps: read('steps'), actions: read('actions'), keeping: books.boxes.keeping }
+const book: Cookbook = { foods: read('foods'), dishes: read('dishes'), kitchens: read('kitchens'), steps: read('steps'), actions: read('actions'), keeping: books.boxes.keeping, simple: read('simple') }
 const find = (id: string) => book.dishes.find((dish) => dish.id === id)!
 const sunday = '2027-01-03', on = (by: number) => addDays(sunday, by)
 const { goal, lowest } = dayOf({ sex: 'man', kg: 80, cm: 179, age: 32, level: 'light', goal: 'lose' })

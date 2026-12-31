@@ -200,6 +200,7 @@ export type SimpleBook = {
   sides: Record<string, SimplePart[]>
   greens: Record<string, SimplePart[]>
   kitchens: Record<string, SimpleStyle>
+  order: string[]
   pure: Record<string, string>
   also: Record<string, string[]>
   words: Record<string, SimpleWords>

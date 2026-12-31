@@ -108,11 +108,11 @@ function asEaten(foods: PlannedDish['foods'], { plan: { answers }, hidden, book 
 export type SimpleParts = Record<'proteins' | 'sides' | 'greens', string[]>
 /** What this person can choose for a simple plate with this seasoning at this stop. What they eat most comes first. */
 export function simpleParts(plan: MealPlan, { kitchen, stop }: Pick<SimpleChoice, 'kitchen' | 'stop'>, facts: PlanFacts, book: Cookbook): SimpleParts {
-  const table = setTable(plan, facts, book), { proteins, sides, greens, pure } = book.simple!
+  const table = setTable(plan, facts, book), { proteins, sides, greens, pure, order } = book.simple!
   const list = (parts: Record<string, SimplePart[]>) => {
     const often = oftenEaten(facts.eaten ?? [], parts, book)
-    return Object.keys(parts).filter((part) => {
-      const foods = asEaten(parts[part][stop].foods.map(([food, grams]) => [(kitchen === 'pure' && pure[food]) || food, grams]), table)
+    return order.filter((part) => {
+      const foods = parts[part] && asEaten(parts[part][stop].foods.map(([food, grams]) => [(kitchen === 'pure' && pure[food]) || food, grams]), table)
       return foods && (kitchen !== 'pure' || foods.every(([food]) => book.foods[food].pure))
     }).sort((a, b) => often.get(b)! - often.get(a)!)
   }
