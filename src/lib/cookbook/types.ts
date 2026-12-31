@@ -144,6 +144,8 @@ export type RecipeWords = {
   kinds: string
   /** Patterns that only sound like a food: "cream the butter", or a "nuez de mantequilla", which is a knob. */
   fakes?: string
+  /** The last word of a name says what the food is: peanut butter. Elsewhere it is the first one. */
+  headLast?: boolean
   /** Endings that one word takes in one and many, "-" for none: "- s es, y ies". */
   endings: string
   /** Writes words together, so the end of one names the food too: Käse, Hüttenkäse. */

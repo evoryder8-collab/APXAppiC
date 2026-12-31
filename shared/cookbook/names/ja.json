@@ -4294,6 +4294,7 @@
 "cup": "カップ コップ 杯",
 "kinds": "ナッツ nuts, 麺 gluten, 生地 gluten, 小麦 gluten, クッキー gluten, 魚 fish, かに crustacean, カニ crustacean, 貝 mollusc, あさり mollusc, 豆腐 soy, みそ soy, ごま sesame, ゴマ sesame, 落花生 peanut, マヨ egg, 牛肉 beef, 豚肉 pork, 鶏肉 meat, 肉 meat",
 "fakes": "(?<=[ぁ-ん])たら",
+"headLast": true,
 "endings": "-",
 "same": "缶詰 缶, 胡椒 こしょう, コショウ こしょう, 玉葱 玉ねぎ, たまねぎ 玉ねぎ, 人参 にんじん, ニンジン にんじん, ニンニク にんにく, 大蒜 にんにく, 生姜 しょうが, ショウガ しょうが, 醤油 しょうゆ, 味噌 みそ, 胡瓜 きゅうり, キュウリ きゅうり, 茄子 なす, ナス なす, 胡麻 ごま, 牛蒡 ごぼう, 南瓜 かぼちゃ, ジャガイモ じゃがいも, 馬鈴薯 じゃがいも, 卵 卵, 玉子 卵, たまご 卵",
 "also": {

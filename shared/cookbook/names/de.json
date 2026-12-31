@@ -4294,6 +4294,7 @@
 "cup": "glas glaser tasse tassen",
 "kinds": "kase milk, rahm milk, molke milk, pesto milk, nuss nuts, marzipan nuts, nougat nuts, krokant nuts, nutella nuts, nudel gluten, teig gluten, toast gluten, crouton gluten, semmel gluten, brosel gluten, keks gluten, weizen gluten, roggen gluten, gerste gluten, dinkel gluten, fisch fish, krabbe crustacean, krebs crustacean, hummer crustacean, muschel mollusc, soja soy, sesam sesame, mayo egg, aioli egg, hahnchen meat, hack meat",
 "fakes": "rein",
+"headLast": true,
 "endings": "- n en e s, e er es en em, - e er es en em",
 "same": "ei eier, eigelbe eigelb, blatt blatter, sosse sauce, sossen sauce, saucen sauce, joghurt joghurt, jogurt joghurt, pilze champignons",
 "compounds": true,

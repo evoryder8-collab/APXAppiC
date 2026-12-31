@@ -306,7 +306,7 @@ describe('the way into the meal plan, the week and its pages', () => {
     // The food someone finds takes the place of the wrong one, and is not weighed next to it.
     await reopen()
     await page.press(`${words.recipe.findIt}: ${line}`)
-    assert.equal(await page.getByRole('searchbox', { name: words.recipe.find }).inputValue(), 'rice')
+    await page.waitForFunction((label) => document.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)?.value === 'rice', words.recipe.find)
     await page.getByRole('searchbox', { name: words.recipe.find }).fill('rice noodles')
     await page.locator('.rows button').first().click()
     assert.equal(await foods.count(), 2)

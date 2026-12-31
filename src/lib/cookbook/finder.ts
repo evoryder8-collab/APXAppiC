@@ -305,19 +305,20 @@ export function foodFinder({ foods, dishes }: Pick<Cookbook, 'foods' | 'dishes'>
     return named
   }
 
-  const called = new Map<string, string | undefined>()
+  const known = new Map<string, Found | undefined>()
   /** What a line of only these words is read as: "chicken" is a breast, not the marinated one from the shop. */
-  const foodOf = ({ words, keys }: Named) => {
+  function alone({ words }: Named): Found | undefined {
     const name = words.join(' ')
-    if (!called.has(name)) called.set(name, foodIn(name, {})?.key ?? keys[0])
-    return called.get(name)
+    if (!known.has(name)) known.set(name, foodIn(name, {}))
+    return known.get(name)
   }
+  const foodOf = (named: Named) => alone(named)?.key ?? [...named.keys].sort()[0]
   /** "Käse" is a part of Hüttenkäse where words are written together. */
   const isPart = (word: string, each: string) => isSame(word, each) || (recipe.compounds || !isSpaced) && [...forms(word)].some((form) => each.endsWith(form) || each.startsWith(form))
 
   /** Peanut butter is made of peanuts, and peanuts on top are another food. The name of a food ends with what it is, or begins with it. */
-  const isMadeOf = (named: Named, key: string) => !foodIn(named.words.join(' '), {})?.isUnsure && foods[foodOf(named) ?? '']?.tags.some((tag) => ANYTHING.includes(tag))
-    && !own.get(key)?.some(({ core }) => named.words.some((word) => isPart(word, (['en', 'de', 'de-CH', 'ja'].includes(language) ? core.at(-1) : core[0]) ?? '')))
+  const isMadeOf = (named: Named, key: string) => !alone(named)?.isUnsure && foods[foodOf(named) ?? '']?.tags.some((tag) => ANYTHING.includes(tag))
+    && !own.get(key)?.some(({ core }) => named.words.some((word) => isPart(word, (recipe.headLast ? core.at(-1) : core[0]) ?? '')))
 
   /** Whether a food of the list is this one, or goes by the same words and holds as much: "the chicken" is the chicken breast, and
    * the fried onion is the onion. */
@@ -398,7 +399,9 @@ export function foodFinder({ foods, dishes }: Pick<Cookbook, 'foods' | 'dishes'>
     const starts = tokens.flatMap(({ word, from }, i) => {
       const isJoin = ands.has(word) || ends.has(word) && !ors.has(word) && !heads.has(word), next = tokens[i + 1]
       if (isJoin && next) return [{ end: from, from: next.from }]
-      const at = i ? text.slice(tokens[i - 1].to, from).search(/[;|•&+，、・]|,(?!\d)/) : -1
+      const gap = i ? text.slice(tokens[i - 1].to, from) : '', sign = gap.search(/[;|•&+，、・]|,(?!\d)/)
+      // Thai parts two foods by a space: "peanuts 2 spoons fish sauce 1 spoon".
+      const at = sign < 0 && !isSpaced && hasAmounts && gap && /^\D*\p{L}/u.test(word) && !saysNothing(word) ? 0 : sign
       return at < 0 ? [] : [{ end: tokens[i - 1].to + at, from }]
     })
     const pieces: string[] = [], hasFood = (piece: string) => namesIn(piece).some(({ keys }) => keys.length)
@@ -436,9 +439,12 @@ export function foodFinder({ foods, dishes }: Pick<Cookbook, 'foods' | 'dishes'>
       const { head, body } = headOf(line), hasAmount = AMOUNT.test(body)
       if (!line || line.endsWith(':') || title === line || isMethodHead && !behind || isMethod && !STARTS_WITH_AMOUNT.test(body) || !head && !hasAmount && heads.has(wordsOf(line)[0])) return (title === line || line.endsWith(':') ? names : steps).push(line)
       const isRead = (found: RecipeLine[]) => found.length > 0 && found.every(({ food, isUnsure }) => food && !isUnsure), whole = hasAmount ? [] : rowsOf(body, serves)
-      const rows = isRead(whole) ? whole : piecesOf(body).flatMap((piece) => rowsOf(piece, serves)), words = wordsOf(body.replace(BRACKETS, ' ')), { unit } = amountIn(body)
-      const isSure = isRead(rows), isStep = !isSure && (words.length > most || words.length > 2 && !unit && line.endsWith('.')) && !STARTS_WITH_AMOUNT.test(body)
-      if (isStep || isMethod && !isSure && (!unit || line.endsWith('.'))) return steps.push(line)
+      const rows = isRead(whole) ? whole : piecesOf(body).flatMap((piece) => rowsOf(piece, serves))
+      if (!isRead(rows)) {
+        const { length } = wordsOf(body.replace(BRACKETS, ' ')), { unit } = amountIn(body), isSentence = line.endsWith('.')
+        const isStep = (length > most || length > 2 && !unit && isSentence) && !STARTS_WITH_AMOUNT.test(body)
+        if (isStep || isMethod && (!unit || isSentence)) return steps.push(line)
+      }
       lines.push(...rows)
       names.push(rows.length ? head ?? '' : line)
     })
