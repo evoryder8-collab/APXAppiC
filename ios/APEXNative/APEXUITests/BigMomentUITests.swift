@@ -258,14 +258,16 @@ final class BigMomentUITests: XCTestCase {
                 sleep(3)
                 capture("big-\(name)-\(kind)")
                 let said = moment(in: app).frame, share = app.buttons["big-moment-share"], end = app.buttons["big-moment-continue"]
+                // iOS 27 calls the button of a ShareLink not hittable even while it takes taps, so only the test that taps it can tell.
+                XCTAssertTrue(end.isHittable, "\(name) \(kind)")
                 for button in [share, end] {
-                    XCTAssertTrue(button.isHittable, "\(name) \(kind)")
                     XCTAssertGreaterThanOrEqual(button.frame.height, 44, "\(name) \(kind)")
                     XCTAssertGreaterThanOrEqual(button.frame.minX, 0, "\(name) \(kind)")
                     XCTAssertLessThanOrEqual(button.frame.maxX, app.frame.maxX, "\(name) \(kind)")
                     XCTAssertLessThanOrEqual(button.frame.maxY, app.frame.maxY, "\(name) \(kind)")
                 }
                 XCTAssertLessThanOrEqual(said.maxY, share.frame.minY + 1, "The words end above the buttons: \(name) \(kind)")
+                XCTAssertLessThanOrEqual(share.frame.maxY, end.frame.minY + 1, "Neither button lies on the other: \(name) \(kind)")
                 XCTAssertGreaterThanOrEqual(said.minX, 0, "\(name) \(kind)")
                 XCTAssertLessThanOrEqual(said.maxX, app.frame.maxX, "\(name) \(kind)")
                 moment(in: app).swipeUp()
