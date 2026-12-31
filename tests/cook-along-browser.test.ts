@@ -50,7 +50,11 @@ describe('cooking along', () => {
     const card = (at: number) => page.locator(`#cook-${at}`), bar = page.locator('.cook-bar')
     return Object.assign(page, {
       errors, card, bar,
-      press: (name: string) => page.getByRole('button', { name, exact: true }).first().click(),
+      /** While the bar jumps in, Playwright tries again and again, and scrolls the page to another step in between. A finger does not. */
+      async press(name: string) {
+        const button = page.getByRole('button', { name, exact: true }).first()
+        await button.click({ force: await button.evaluate((it) => it.closest('.cook-bar') !== null) })
+      },
       /** From the week over the dish page to the stove. */
       async cookDinner(dish: string) {
         await page.getByRole('button', { name: dishes[dish] }).first().click()
