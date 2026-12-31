@@ -82,6 +82,6 @@ test('the boxes have one message an evening, with the last reminder of the day, 
   assert.equal(boxes({}, [logged('dinner')])[0].minute, 1140, 'a logged dinner does not move it')
   assert.equal(boxes({ supplements: [dose('Zinc', { group_label: 'Evening' })] })[0].minute, 1230)
   const blocks = { version: 1, blocks: [{ id: 'dinner', kind: 'dinner', time: '16:30', enabled: true }] }
-  assert.ok(boxes({ settings: { user_id: 'sam', addons: { meal_blocks: blocks } } as unknown as AppData['settings'] })[0].minute >= 1080, 'not before the evening')
+  assert.ok(boxes({ settings: { user_id: 'sam', addons: { meal_blocks: blocks } } as unknown as AppData['settings'] })[0].minute === 1170, 'half past seven when nobody is reminded after five')
   assert.deepEqual(openReminders({ ...EMPTY_DATA }, { entries: [], foods: [], preferences: [], meals: [] } as ReminderFoods, DAY, 'en', (text) => text).filter(({ key }) => key === 'boxes'), [], 'without a pot nothing is said')
 })

@@ -170,7 +170,7 @@ function AnimatedRoutes() {
 
 /* Meal + supplement reminders run whenever the app is open and signed in */
 function Reminders() {
-  const { data, mealPlan: { plan } } = useStore()
+  const { data, mealPlan: { plan, allowed } } = useStore()
   const store = useFoodStore()
   const { language } = useLanguage()
   const food = {
@@ -178,7 +178,7 @@ function Reminders() {
     fromPlan: (day: string, meal: MealBlockKind) => plan?.batches?.length || plan?.days[day]?.[meal]
       ? import('./components/plan/plannedMeal').then(({ mealFromPlan }) => mealFromPlan(plan, { day, meal }, language, { data, meals: store.meals, foods: store.foods })) : null,
     evening: plan?.batches?.length && (data.settings?.addons.simple_show_boxes ?? true)
-      ? () => import('./components/plan/plannedMeal').then(({ eveningFromPlan }) => eveningFromPlan(plan, language, { data, meals: store.meals, foods: store.foods })) : undefined,
+      ? () => import('./components/plan/plannedMeal').then(({ eveningFromPlan }) => eveningFromPlan(plan, language, allowed, { data, meals: store.meals, foods: store.foods })) : undefined,
   }
   const latest = useRef({ data, food, language })
   latest.current = { data, food, language }

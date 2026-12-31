@@ -102,7 +102,7 @@ const ro: PrepWords = {
   freezeWell: (count) => count === 1 ? 'Încă un fel care se congelează bine' : `Încă ${count} care se congelează bine`, keepToo: (count) => count === 1 ? 'Încă un fel care ține la fel' : `Încă ${count} care țin la fel`, choose: 'Alege pentru mine',
   none: 'Încă nu e niciun fel pentru o oală mare aici', noneText: 'O a doua bucătărie, sub farfurie, aduce mai multe.',
   fromOne: (meals, day) => `${meals} dintr-o oală: ${day}`, onList: 'Toată oala e pe ea', isCooked: 'E gătit', isOff: 'Totul e oprit, e gătit',
-  notNow: 'Până la urmă, nu asta', drop: 'Scoți oala asta din plan?', dropText: 'Alimentele ei ies de pe listă, iar în săptămâna ta revin alte feluri.', dropIt: 'Scoate-o', keepIt: 'Păstreaz-o',
+  notNow: 'Până la urmă, nu asta', drop: 'Scoți oala asta din plan?', dropText: 'Alimentele ei ies de pe listă, iar în săptămâna ta revin alte feluri.', dropIt: 'Scoate-o', keepIt: 'Păstrează',
   fill: 'Umple cutiile', holds: (grams) => `În oala ta sunt ${grams}`, weigh: 'Câtă mâncare e în oală?', weighHint: 'În grame, fără oală. Nu ai cântar? Lasă gol.',
   inBox: { one: 'în fiecare cutie', mine: 'în fiecare cutie a ta', theirs: (name) => name ? `în fiecare cutie pentru ${name}` : 'în fiecare dintre celelalte' }, ofPot: (where) => `din oală ${where}`,
   fresh: (foods) => `Nu în cutii, ci proaspăt în ziua aceea: ${foods}.`,
@@ -110,10 +110,7 @@ const ro: PrepWords = {
   steam: 'Lasă aburul să iasă, cu capacele deschise.', callYou: 'Te chem când cutiile trebuie puse la rece.', shallow: 'Mai multe cutii joase, capacele puse când s-au răcit.',
   cold: 'Acum cutiile merg la rece', lids: 'Pune capacele.', away: (count) => count === 1 ? 'Cutia e la rece' : `Toate cele ${roCount(count, 'o cutie', 'cutii')} sunt la rece`, notYet: 'Încă nu e gătit', showMe: 'Arată-mi care',
   place: { fridge: 'în frigider', freezer: 'în congelator', eaten: 'mâncată', away: 'aruncată', old: 'prea veche' },
-  left: (fridge, freezer) => {
-    const has = fridge + freezer === 1 ? 'a rămas' : 'au rămas'
-    return !freezer ? `${has} în frigider` : !fridge ? `${has} în congelator` : `${has}, ${fridge} în frigider și ${freezer} în congelator`
-  },
+  left: (fridge, freezer) => !freezer ? 'încă în frigider' : !fridge ? 'încă în congelator' : `încă aici, ${fridge} în frigider și ${freezer} în congelator`,
   enough: (day) => `Ai până ${day}`, enoughToday: 'Ai pentru azi',
   ateOne: 'Am mâncat una', change: 'Schimbă', logs: (kcal, protein, meal) => `O atingere notează și ${kcal} cu ${protein}${meal ? `, la ${meal}` : ''}`,
   heat: 'Încălzește până iese abur din toată mâncarea, 70 °C timp de 2 minute, și o singură dată.', frozen: 'Încălzește direct din congelator, durează doar de două ori mai mult.',
@@ -156,7 +153,7 @@ const th: PrepWords = {
   place: { fridge: 'ในตู้เย็น', freezer: 'ในช่องแช่แข็ง', eaten: 'กินแล้ว', away: 'ทิ้งแล้ว', old: 'เก่าเกินไป' },
   left: (fridge, freezer) => !freezer ? 'เหลือในตู้เย็น' : !fridge ? 'เหลือในช่องแช่แข็ง' : `กล่องที่เหลือ ตู้เย็น ${fridge} ช่องแช่แข็ง ${freezer}`,
   enough: (day) => `พอถึง${day}`, enoughToday: 'พอสำหรับวันนี้',
-  ateOne: 'กินไปหนึ่งกล่อง', change: 'แก้ไข', logs: (kcal, protein, meal) => `แตะครั้งเดียว บันทึก ${kcal} กับ ${protein} ให้ด้วย${meal ? ` เป็น${meal}` : ''}`,
+  ateOne: 'กินไปหนึ่งกล่อง', change: 'เปลี่ยน', logs: (kcal, protein, meal) => `แตะครั้งเดียว บันทึก ${kcal} กับ ${protein} ให้ด้วย${meal ? ` เป็น${meal}` : ''}`,
   heat: 'อุ่นจนไอน้ำขึ้นทั่วทั้งกล่อง 70 °C นาน 2 นาที และอุ่นแค่ครั้งเดียว', frozen: 'อุ่นจากที่แช่แข็งได้เลย แค่ใช้เวลานานขึ้นสองเท่า',
   which: 'กล่องไหน', ate: 'กินแล้ว', there: 'ยังอยู่', thrown: 'ทิ้งแล้ว', onlyCount: 'แก้แค่จำนวนกล่อง สิ่งที่บันทึกไว้ยังอยู่',
   tooOld: (count) => `มี ${count} กล่องที่เก่าเกินไปแล้ว`, throwIt: (count) => count === 1 ? 'ทิ้งกล่องนี้' : 'ทิ้งกล่องเหล่านี้',
@@ -164,7 +161,7 @@ const th: PrepWords = {
   again: { on: (weekday) => `ทำอีกครั้ง${weekday}ไหม`, today: 'ทำอีกครั้งวันนี้ไหม', tomorrow: 'ทำอีกครั้งพรุ่งนี้ไหม' }, out: (day) => `กล่องสุดท้ายคือ${day} แตะครั้งเดียว รายการซื้อของก็พร้อม`,
   outNow: 'ไม่เหลือกล่องแล้ว แตะครั้งเดียว รายการซื้อของก็พร้อม', same: 'แบบเดิมอีกครั้ง', other: 'อย่างอื่น',
   thaw: (weekday) => `กล่องของ${weekday}ยังแช่แข็งอยู่`, thawNow: () => 'คืนนี้ย้ายลงตู้เย็นนะ',
-  late: (count) => `มี ${count} กล่องที่จะกินไม่ทัน`, freezeNow: () => 'คืนนี้ย้ายเข้าช่องแช่แข็ง แล้วจะเก็บไว้ได้ต่อ', done: 'เรียบร้อย',
+  late: (count) => `มี ${count} กล่องที่จะกินไม่ทัน`, freezeNow: () => 'คืนนี้ย้ายเข้าช่องแช่แข็ง แล้วจะเก็บไว้ได้ต่อ', done: 'เสร็จ',
   takeOut: (dish) => `เอากล่องของพรุ่งนี้ออกมา: ${dish}`, takeOutNow: 'ย้ายจากช่องแช่แข็งลงตู้เย็นตอนนี้ พรุ่งนี้แค่อุ่น', still: (meals, day) => `เหลือ${meals} พอถึง${day}`,
   from: { fridge: 'จากตู้เย็น', freezer: 'จากช่องแช่แข็ง' },
 }

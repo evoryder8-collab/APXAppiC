@@ -25,8 +25,8 @@ export interface Reminder {
   body: () => string | Promise<string | { title: string; text: string } | null>
 }
 
-/** "Tonight" is not said at noon to someone who has no dinner in the plan. */
-const EVENING = 18 * 60
+/** When nobody is reminded after five, half past seven, as on the iPhone. */
+const FIVE = 17 * 60, EVENING = 19.5 * 60
 const minutes = (clock: string): number => Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3, 5))
 const list = (names: string[]): string => names.slice(0, 3).join(', ') + (names.length > 3 ? ` +${names.length - 3}` : '')
 
@@ -96,6 +96,6 @@ export function openReminders(data: AppData, food: ReminderFoods, day: string, l
     return open.length ? [{ key: `supplements-${minute}`, minute, title: t('Supplements'), body: () => list(open.map((item) => t(item.name))) }] : []
   })
   // Once an evening, at the time of the last reminder this person has, answered or not.
-  const last = Math.max(EVENING, ...theirs.map(({ time }) => minutes(time)), ...supplementTimes(data).keys())
-  return [...meals, ...supplements, ...(food.evening ? [{ key: 'boxes', minute: last, title: '', body: food.evening }] : [])]
+  const last = Math.max(...theirs.map(({ time }) => minutes(time)), ...supplementTimes(data).keys())
+  return [...meals, ...supplements, ...(food.evening ? [{ key: 'boxes', minute: last >= FIVE ? last : EVENING, title: '', body: food.evening }] : [])]
 }

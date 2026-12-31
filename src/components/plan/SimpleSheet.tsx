@@ -3,6 +3,8 @@ import type { SimpleParts } from '../../lib/cookbook/day'
 import type { Stop } from '../../lib/cookbook/types'
 import type { PlateKit } from './kit'
 import { PlanSheet } from './PlanSheet'
+import { PREP_WORDS } from './prepWords'
+import { ReasonLine } from './ReasonLine'
 import { capital, partName } from './say'
 import { PURE, type Parts } from './simpleParts'
 import type { SimplePlateWords } from './simpleWords'
@@ -11,8 +13,8 @@ import { SmallPlate } from './Tools'
 const ROWS = [['protein', 'proteins'], ['side', 'sides'], ['green', 'greens']] as const
 
 /** "Your simple plate": a protein, a side and a green, picked once for every kitchen. Each photo is the whole plate this tap makes. */
-export function SimpleSheet({ kit, words, close, can, now, kitchen, stop, onUse, onClose }: {
-  kit: PlateKit; words: SimplePlateWords; close: string; can: SimpleParts; now: Parts; kitchen: string; stop: Stop; onUse: (parts: Parts) => void; onClose: () => void
+export function SimpleSheet({ kit, words, close, can, now, kitchen, stop, onUse, onReason, onClose }: {
+  kit: PlateKit; words: SimplePlateWords; close: string; can: SimpleParts; now: Parts; kitchen: string; stop: Stop; onUse: (parts: Parts) => void; onReason: (topic: string) => void; onClose: () => void
 }) {
   const [parts, setParts] = useState(now)
   return (
@@ -35,6 +37,7 @@ export function SimpleSheet({ kit, words, close, can, now, kitchen, stop, onUse,
         {capital(kit.names.simple!.styles.plain, kit.language)}<i aria-hidden><svg viewBox="0 0 16 16"><path d="m2.6 8.6 3.6 3.6 7.2-8" /></svg></i>
       </button>}
       <p className="simple-weighed"><b>{words.weighed}</b> {words.weighedText}</p>
+      <ReasonLine topic="simple_plate" text={PREP_WORDS[kit.language].how} onOpen={onReason} />
     </PlanSheet>
   )
 }

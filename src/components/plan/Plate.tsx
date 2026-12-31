@@ -185,7 +185,7 @@ export function Plate({ kit, plan, facts, wants, day, meal, onAnswers, diary, pl
             </motion.div>
           </AnimatePresence>
           {noneLeft && <p className="reason">{words.noneLeft}</p>}
-          {isSimple && simple.offer?.without && <p className="reason">{simpleWords.without(simple.offer.without.map((food) => midSentence(names.foods[food] ?? food)).join(', '))}</p>}
+          {isSimple && simple.offer?.without && <ReasonLine topic="simple_plate" text={simpleWords.without(simple.offer.without.map((food) => midSentence(names.foods[food] ?? food)).join(', '))} onOpen={onReason} />}
           {isSimple && !dish && <p className="reason">{simpleWords.none}</p>}
         </div>
         {plain && serving && (
@@ -235,7 +235,7 @@ export function Plate({ kit, plan, facts, wants, day, meal, onAnswers, diary, pl
       {sheet === 'dishes' && <DishesSheet kit={kit} words={words} dishes={more} title={answers.kitchens.map((id) => names.kitchens[id] ?? id).join(', ')} kicker={words.stops[stop]}
         weigh={weigh} onOpen={(each) => setOpen({ at: Date.now(), start: logged(each.dish.id) ?? weighed(each.dish, mealOf(each)), meal: mealOf(each), back: words.allDishes })} onClose={() => setSheet(null)} />}
       {sheet === 'simple' && simple.can && simple.parts && <SimpleSheet kit={kit} words={simpleWords} close={words.close} can={simple.can} now={simple.parts} kitchen={simple.home} stop={stop}
-        onUse={(parts) => { simple.pick(parts); setSheet(null) }} onClose={() => setSheet(null)} />}
+        onUse={(parts) => { simple.pick(parts); setSheet(null) }} onReason={onReason} onClose={() => setSheet(null)} />}
       {sheet === 'moods' && <MoodSheet words={words} plain={simpleWords.plain} onPlain={() => turn(true)} findMoods={() => recommend(planNow, day, meal, undefined, [], eaterFacts, book).moods}
         onPick={(mood) => { setSheet(null); pick(mood, dish ? [dish.id] : []) }} onClose={() => setSheet(null)} />}
       {sheet === 'equipment' && <EquipmentSheet words={words} has={answers.appliances} onChange={(has, isClosing) => onAnswers({ appliances: has, stop }, isClosing)} onClose={() => setSheet(null)} />}

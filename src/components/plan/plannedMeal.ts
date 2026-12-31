@@ -52,8 +52,8 @@ export async function mealFromPlan(plan: MealPlan, { day, meal }: Spot, language
   }
 }
 
-/** What the reminder of the evening says about the boxes. Null when nothing is to be done. */
-export async function eveningFromPlan(plan: MealPlan, language: IntroLanguage, { data, meals, foods: rows }: Asking): Promise<{ title: string; text: string } | null> {
+/** What the reminder of the evening says about the boxes. Null when nothing is to be done. Without access to the plan nobody is asked for a new pot. */
+export async function eveningFromPlan(plan: MealPlan, language: IntroLanguage, mayCook: boolean, { data, meals, foods: rows }: Asking): Promise<{ title: string; text: string } | null> {
   const [book, names] = await Promise.all([loadCookbook(), loadWords(language)]), { today, facts } = boxFacts(data, meals, new Date())
-  return eveningSays(plan, today, facts, knowing({ book, names, language }, plan, rows), language, planMark('not-again', data.profile?.user_id)?.split(' '))
+  return eveningSays(plan, today, facts, knowing({ book, names, language }, plan, rows), language, mayCook ? planMark('not-again', data.profile?.user_id)?.split(' ') : plan.batches?.map(({ id }) => id))
 }
