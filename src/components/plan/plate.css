@@ -54,6 +54,9 @@ body:has(.plate-room) header .glass { background: rgba(22, 27, 36, .95); border-
 .plate[data-photo] .plate-empty { opacity: 1; }
 .plate::before { content: ''; position: absolute; inset: 5%; border-radius: 50%; box-shadow: 12px 20px 38px 6px rgba(0, 0, 0, .55); opacity: 0; transition: opacity .4s; }
 .plate[data-photo]::before { opacity: 1; }
+/* A long recipe needs more room than the plate. Then the plate grows, so that no word lies on the name or the button. */
+.plate:not([data-photo]) { display: grid; }
+.plate:not([data-photo]) > .plate-lines { position: relative; inset: auto; margin: 0 -4%; }
 .plate-lines { position: absolute; inset: 0 -4%; display: flex; flex-direction: column; justify-content: center; margin: 0; padding: 0; list-style: none; }
 .plate-lines li { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; padding: 7px 0; border-bottom: 1px solid var(--line); font-size: clamp(17px, 2.5dvh, 22px); font-weight: 640; line-height: 1.2; letter-spacing: -.015em; }
 .plate-lines li:last-child { border: 0; }
