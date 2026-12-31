@@ -33,6 +33,7 @@ struct PlanFacts: Equatable, Sendable {
     var eaten: [Eaten] = []
 
     var enabled: [String] { meals.map(\.meal) }
+    var withoutTime: PlanFacts { var facts = self; facts.now = nil; return facts }
 }
 
 /// What one meal should bring. The same as src/lib/cookbook/goal.ts.

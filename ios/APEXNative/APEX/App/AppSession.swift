@@ -348,7 +348,7 @@ final class AppSession {
             tendMealPlanSoon()
         }
     }
-    /// Written by AppSession+MealPlan.swift, like the four below it.
+    /// Written by AppSession+MealPlan.swift, like the six below it.
     var mealPlanMemory: MealPlanMemory? {
         didSet {
             let now = mealPlanMemory?.shown, before = oldValue?.shown
@@ -359,6 +359,10 @@ final class AppSession {
     /// Changes with the plan and with the words of the cookbook, so a view can wait for both.
     var planRevision = 0
     @ObservationIgnored var planTending: Task<Void, Never>?
+    /// Another device saved the plan on screen, and brought it up to today with what it knows.
+    @ObservationIgnored var isPlanHeard = false
+    /// What this phone knew when it last looked at the plan.
+    @ObservationIgnored var planTendedWith: (at: Date, facts: PlanFacts)?
     @ObservationIgnored let mealPlanQueue = SupplementMutationQueue()
     /// The app's own session writes for the home screen and the lock screen. No other one has this.
     @ObservationIgnored var widgets: WidgetWriter?

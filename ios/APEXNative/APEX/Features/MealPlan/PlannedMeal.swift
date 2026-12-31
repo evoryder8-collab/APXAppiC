@@ -45,6 +45,10 @@ extension AppSession {
         let today = data.accountDay()
         let tended = await Task.detached(priority: .userInitiated) { MealPlanFlow.tended(plan, today: today, facts, book) }.value
         guard mealPlan?.plan == plan else { return nil }
+        // Another device has done this. Two devices that know different meals would correct each other for ever. What this phone
+        // learned since is a reason to look again, and so are ten minutes, because a meal can have passed.
+        if isPlanHeard, let last = planTendedWith, last.at.timeIntervalSinceNow > -600, last.facts.withoutTime == facts.withoutTime { return tended }
+        planTendedWith = (.now, facts)
         if tended.plan != plan { try await changeMealPlan { $0 == plan ? tended.plan : nil } }
         if let until = tended.goesOnUntil { setPlanMark(.goesOn, until) }
         return tended
