@@ -42,8 +42,8 @@ struct MealPlanWeek: View {
                     if day == days.first { MealPlanNotes(desk: desk, table: table, plan: plan) }
                 }
                 if !isWhole {
-                    MealPlanLine(symbol: "lock", text: language.text("The other days are part of the paid plan."))
-                        .mealPlanGlass(padding: 14)
+                    PlateLine(symbol: "lock", text: language.text("The other days are part of the paid plan."))
+                        .plateGlass(padding: 14)
                 }
             }
             .frame(maxWidth: 560, alignment: .leading)
@@ -53,7 +53,7 @@ struct MealPlanWeek: View {
             .frame(maxWidth: .infinity)
         }
         .scrollIndicators(.hidden)
-        .mealPlanFade()
+        .plateFade()
         .accessibilityIdentifier("meal-plan-week-page")
         .opacity(desk.isPlanning ? 0 : 1)
         .accessibilityHidden(desk.isPlanning)
@@ -74,8 +74,7 @@ struct MealPlanWeek: View {
 
     private var header: some View {
         HStack(alignment: .top, spacing: 10) {
-            MealPlanTitle(text: language.text("Your week"))
-            Spacer(minLength: 0)
+            PlateHead(title: language.text("Your week"))
             MealPlanClose(symbol: "slider.horizontal.3", label: "Your plan") { page = .settings }
                 .accessibilityIdentifier("meal-plan-settings")
             MealPlanClose(action: close)
@@ -88,18 +87,18 @@ struct MealPlanWeek: View {
         let ahead = MealPlanFlow.aheadOf(plan, today: today, table.facts, table.book)
         if let back = MealPlanFlow.startsAgain(plan, today: today, table.facts) {
             VStack(alignment: .leading, spacing: 12) {
-                MealPlanLine(symbol: "pause.circle", text: language.format("Your plan takes a break. It goes on by itself: %@.", MealPlanNames.day(back, today: today)))
+                PlateLine(symbol: "pause.circle", text: language.format("Your plan takes a break. It goes on by itself: %@.", MealPlanNames.day(back, today: today)))
                 Button(language.text("Go on now")) {
                     let (today, facts, book) = (today, table.facts, table.book)
                     Task { await desk.plan(session) { MealPlanFlow.resumed($0, today: today, facts, book) } }
                 }
                 .buttonStyle(PlateButton())
             }
-            .mealPlanGlass()
+            .plateGlass()
         }
         if let goesOnUntil {
             HStack(alignment: .top, spacing: 6) {
-                MealPlanLine(symbol: "calendar.badge.plus", text: language.format("The plan went on by itself, until %@.", MealPlanNames.weekday(goesOnUntil)), topic: "whole_week")
+                PlateLine(symbol: "calendar.badge.plus", text: language.format("The plan went on by itself, until %@.", MealPlanNames.weekday(goesOnUntil)), topic: "whole_week")
                 Button {
                     session.setPlanMark(.goesOn, nil)
                     change { self.goesOnUntil = nil }
@@ -109,23 +108,23 @@ struct MealPlanWeek: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel(language.text("Close"))
             }
-            .mealPlanGlass(padding: 14)
+            .plateGlass(padding: 14)
         }
         if asksForSimple, let night = PlanFacts.shortNight(session.data) {
             VStack(alignment: .leading, spacing: 12) {
-                MealPlanLine(symbol: "moon.zzz", text: language.text("Short night. Would you like the simplest dinner this evening?"), topic: "short_night")
+                PlateLine(symbol: "moon.zzz", text: language.text("Short night. Would you like the simplest dinner this evening?"), topic: "short_night")
                 FlowLayout(spacing: 10) {
                     Button(language.text("Yes, keep it simple")) { simplify(night) }.buttonStyle(PlateButton())
                     Button(language.text("Leave it as it is")) { answered() }.buttonStyle(PlateButton(isMain: false))
                 }
             }
-            .mealPlanGlass()
+            .plateGlass()
         }
         if !ahead.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
-                ForEach(ahead, id: \.dish) { MealPlanLine(symbol: "moon.stars", text: MealPlanNames(plan, table.words, foods: session.planFoods).tonight($0)) }
+                ForEach(ahead, id: \.dish) { PlateLine(symbol: "moon.stars", text: MealPlanNames(plan, table.words, foods: session.planFoods).tonight($0)) }
             }
-            .mealPlanGlass(padding: 14)
+            .plateGlass(padding: 14)
         }
     }
 
@@ -151,7 +150,7 @@ struct MealPlanWeek: View {
             detail: open.first.map { language.format("Still open: %@", names.pack($0, table.book)) }
                 ?? (start == today ? language.text("Everything for the days you choose") : language.format("The list from %@", MealPlanNames.weekday(start)))
         ) { page = .shopping }
-            .mealPlanGlass(padding: 16)
+            .plateGlass(padding: 16)
             .accessibilityIdentifier("meal-plan-shopping")
     }
 
@@ -246,7 +245,7 @@ struct MealPlanDayCard: View {
                 }
             }
         }
-        .mealPlanGlass()
+        .plateGlass()
     }
 
     private func name(_ spot: MealPlanFlow.Spot) -> String {
@@ -290,7 +289,7 @@ struct MealPlanMealRow: View {
                     .accessibilityValue(language.text(isOpen ? "Expanded" : "Collapsed"))
                     .accessibilityIdentifier("meal-plan-meal-\(spot.day)-\(spot.meal)")
                 if isOpen {
-                    if !isPast { MealPlanCaution(foods: planned.foods, table: table) }
+                    if !isPast { PlateCautions(texts: table.cautions(planned.foods)) }
                     reasons(planned)
                     if !isPast { actions(planned) }
                 }
@@ -302,7 +301,7 @@ struct MealPlanMealRow: View {
             }
         } else if let planned = plan.days[spot.day]?[spot.meal] {
             quiet(names.dish(planned.dish), nil) {
-                MealPlanLine(symbol: "questionmark.circle", text: language.text("This phone does not know everything in here yet. The dish stays as it is."))
+                PlateLine(symbol: "questionmark.circle", text: language.text("This phone does not know everything in here yet. The dish stays as it is."))
             }
         }
     }
@@ -384,7 +383,7 @@ struct MealPlanMealRow: View {
         if again != nil || planned.why?.isEmpty == false {
             VStack(alignment: .leading, spacing: 0) {
                 if let again {
-                    MealPlanLine(symbol: "square.stack.3d.up", text: language.format(
+                    PlateLine(symbol: "square.stack.3d.up", text: language.format(
                         "One pot, two meals. The other half is for %1$@: %2$@.", MealPlanNames.weekday(again.day), language.text(MealBlocks.label(for: again.meal))
                     ), topic: "cook_twice")
                 }

@@ -58,7 +58,7 @@ struct PlateDish: View {
     private var askedFor: Int? { model.picked.flatMap { $0.dinner.serving.dish.stop == model.stop ? nil : model.stop } }
 
     private var buttons: some View {
-        PlateWrap(spacing: 10) {
+        FlowLayout(spacing: 10, isCentred: true) {
             if let other {
                 Button(language.text(model.isTonight ? "Take this one tonight" : "Take this one")) { take(other) }
                     .buttonStyle(PlateButton())
@@ -88,7 +88,7 @@ struct PlateDish: View {
     }
 
     private var links: some View {
-        PlateWrap(spacing: 14, lineSpacing: 0) {
+        FlowLayout(spacing: 14, lineSpacing: 0, isCentred: true) {
             if model.isSingle { recommend.buttonStyle(PlateLink()).disabled(dinner == nil) }
             more
         }
@@ -134,7 +134,7 @@ private struct PlateTitle: View {
             .font(APEXFont.body(14.5, weight: .medium, cap: 30))
             .foregroundStyle(PlateColor.words)
             ToolLine(dish: dish, isSigned: dish.photo == nil, opens: true)
-            if !cautions.isEmpty { PlateCautions(texts: cautions).padding(.top, 4) }
+            PlateCautions(texts: cautions).padding(.top, 4)
             ForEach(dinner.reasons, id: \.self) { reason in
                 // The line fills its row. Under a centred name it only gets the row it needs.
                 ViewThatFits(in: .horizontal) {
@@ -143,9 +143,9 @@ private struct PlateTitle: View {
                 }
             }
             if let askedFor {
-                PlateReasonLine(topic: "recommend_me", text: language.format(
+                PlateLine(text: language.format(
                     "Nothing else fits at “%1$@”, so this one is from “%2$@”.", language.text(PlateSlider.names[askedFor]), language.text(PlateSlider.names[dish.stop])
-                ))
+                ), topic: "recommend_me")
             }
             if isLast {
                 Text(language.text("That was the last one that fits. Another kitchen has more."))
@@ -196,54 +196,5 @@ private struct PlateFoods: View {
         }
         .padding(.horizontal, 6)
         .fixedSize(horizontal: false, vertical: true)
-    }
-}
-
-/// One line for each group of people a food on the plate could harm. Always in sight, never behind a tap.
-struct PlateCautions: View {
-    let texts: [String]
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            ForEach(texts, id: \.self) { text in
-                HStack(alignment: .firstTextBaseline, spacing: 8) {
-                    Image(systemName: "exclamationmark.triangle").accessibilityHidden(true)
-                    Text(text).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityIdentifier("plate-caution")
-                .transition(.opacity)
-            }
-        }
-        .font(APEXFont.body(13.5, weight: .medium, cap: 30))
-        .foregroundStyle(PlateColor.soft)
-    }
-}
-
-/// A line that says why, and opens its page of the guide. `PlanReasonLine` does the same for what the plan did by itself.
-struct PlateReasonLine: View {
-    @Environment(\.plateLight) private var light
-    @State private var language = LanguageState.shared
-    @State private var isOpen = false
-    let topic: String
-    let text: String
-
-    var body: some View {
-        Button { isOpen = true } label: {
-            HStack(spacing: 8) {
-                Text(text)
-                    .font(APEXFont.body(14, weight: .semibold, cap: 34))
-                    .multilineTextAlignment(.leading)
-                    .fixedSize(horizontal: false, vertical: true)
-                Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).accessibilityHidden(true)
-            }
-            .foregroundStyle(PlateColor.soft)
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityHint(language.text("Shows why"))
-        .accessibilityIdentifier("plate-reason-\(topic)")
-        .sheet(isPresented: $isOpen) { GuideView(topic: topic) }
     }
 }

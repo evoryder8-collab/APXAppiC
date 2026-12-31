@@ -164,7 +164,7 @@ struct GuideView: View {
             GuideText(text: text)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .modifier(GuideGlass())
+        .padding(18).modifier(PlateGlass(radius: 24))
     }
 }
 
@@ -187,23 +187,6 @@ struct GuideBackdrop: View {
             RadialGradient(colors: [APEXColor.teal.opacity(0.16), .clear], center: .bottomLeading, startRadius: 0, endRadius: 400)
         }
         .ignoresSafeArea()
-    }
-}
-
-/// `GlassCard` for both schemes: its white rim would shine on a dark page.
-struct GuideGlass: ViewModifier {
-    @Environment(\.colorScheme) private var scheme
-    var radius: CGFloat = 24
-    var padding: CGFloat = 18
-
-    func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
-        content
-            .padding(padding)
-            .background(.white.opacity(scheme == .dark ? 0 : 0.45), in: shape)
-            .background(.ultraThinMaterial, in: shape)
-            .overlay { shape.stroke(.white.opacity(scheme == .dark ? 0.12 : 0.82), lineWidth: 1) }
-            .shadow(color: .black.opacity(scheme == .dark ? 0.3 : 0.06), radius: 18, y: 9)
     }
 }
 
@@ -264,7 +247,7 @@ struct GuideStory: View {
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .modifier(GuideGlass(radius: 28, padding: 22))
+        .padding(22).modifier(PlateGlass(radius: 28))
         .accessibilityElement(children: .combine)
     }
 }
@@ -304,7 +287,7 @@ struct GuideRow: View {
                 .accessibilityHidden(true)
         }
         .multilineTextAlignment(.leading)
-        .modifier(GuideGlass(radius: 22, padding: 14))
+        .padding(14).modifier(PlateGlass(radius: 22))
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityValue(isNew ? language.text("New") : "")

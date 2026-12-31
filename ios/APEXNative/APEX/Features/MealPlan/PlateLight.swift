@@ -60,18 +60,23 @@ struct PlateBackdrop: View {
     }
 }
 
-/// A sheet of dark glass with a thin edge that catches the light at the top.
+/// A sheet of dark glass with a thin edge that catches the light at the top. The guide also opens from light pages, where it is frosted white.
 struct PlateGlass: ViewModifier {
+    @Environment(\.colorScheme) private var scheme
     var radius: CGFloat = 26
 
     func body(content: Content) -> some View {
-        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous), isDark = scheme == .dark
         content
             .background {
-                shape.fill(LinearGradient(colors: [.white.opacity(0.11), .white.opacity(0.05)], startPoint: .top, endPoint: .bottom))
-                    .shadow(color: .black.opacity(0.36), radius: 20, y: 14)
+                shape.fill(isDark ? AnyShapeStyle(LinearGradient(colors: [.white.opacity(0.11), .white.opacity(0.05)], startPoint: .top, endPoint: .bottom))
+                                  : AnyShapeStyle(.ultraThinMaterial))
+                    .shadow(color: .black.opacity(isDark ? 0.36 : 0.06), radius: 20, y: isDark ? 14 : 9)
+                if !isDark { shape.fill(.white.opacity(0.45)) }
             }
-            .overlay { PlateEdge(shape: shape, top: 0.36) }
+            .overlay {
+                if isDark { PlateEdge(shape: shape, top: 0.36) } else { shape.strokeBorder(.white.opacity(0.82)) }
+            }
     }
 }
 

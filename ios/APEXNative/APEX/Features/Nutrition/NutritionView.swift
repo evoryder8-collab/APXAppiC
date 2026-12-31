@@ -1553,40 +1553,51 @@ struct WholeWordText: View {
     }
 }
 
+/// Lines of buttons, from the left or around the middle. Nothing gets wider than the page, however large the text is.
 struct FlowLayout: Layout {
     var spacing: CGFloat = 8
+    var lineSpacing: CGFloat?
+    var isCentred = false
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        layout(proposal: proposal, subviews: subviews).size
+        let lines = lines(proposal.width ?? .infinity, subviews)
+        return CGSize(width: proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? lines.map(\.width).max() ?? 0,
+                      height: lines.map(\.height).reduce(0, +) + CGFloat(max(0, lines.count - 1)) * (lineSpacing ?? spacing))
     }
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let result = layout(proposal: proposal, subviews: subviews)
-        for (index, point) in result.points.enumerated() {
-            subviews[index].place(at: CGPoint(x: bounds.minX + point.x, y: bounds.minY + point.y), proposal: result.proposals[index])
+        var y = bounds.minY
+        for line in lines(bounds.width, subviews) {
+            var x = bounds.minX + (isCentred ? (bounds.width - line.width) / 2 : 0)
+            for (index, size) in line.items {
+                subviews[index].place(at: CGPoint(x: x, y: isCentred ? y + (line.height - size.height) / 2 : y), proposal: ProposedViewSize(size))
+                x += size.width + spacing
+            }
+            y += line.height + (lineSpacing ?? spacing)
         }
     }
 
-    private func layout(proposal: ProposedViewSize, subviews: Subviews) -> (size: CGSize, points: [CGPoint], proposals: [ProposedViewSize]) {
-        let maxWidth = proposal.width ?? 320
-        var x: CGFloat = 0
-        var y: CGFloat = 0
-        var lineHeight: CGFloat = 0
-        var points: [CGPoint] = []
-        // Words wider than the whole row wrap instead of running over its edge.
-        let proposals = subviews.map { $0.sizeThatFits(.unspecified).width > maxWidth ? ProposedViewSize(width: maxWidth, height: nil) : .unspecified }
-        for (subview, proposal) in zip(subviews, proposals) {
-            let size = subview.sizeThatFits(proposal)
-            if x > 0, x + size.width > maxWidth {
-                x = 0
-                y += lineHeight + spacing
-                lineHeight = 0
-            }
-            points.append(CGPoint(x: x, y: y))
-            x += size.width + spacing
-            lineHeight = max(lineHeight, size.height)
+    private struct Line {
+        var items: [(index: Int, size: CGSize)] = []
+        var width: CGFloat = 0
+        var height: CGFloat = 0
+    }
+
+    private func lines(_ width: CGFloat, _ subviews: Subviews) -> [Line] {
+        var lines = [Line()]
+        for (index, subview) in subviews.enumerated() {
+            var size = subview.sizeThatFits(.unspecified)
+            // Words wider than the whole row wrap instead of running over its edge.
+            if size.width > width { size = subview.sizeThatFits(ProposedViewSize(width: width, height: nil)) }
+            let wider = lines[lines.count - 1].width + (lines[lines.count - 1].items.isEmpty ? 0 : spacing) + size.width
+            if wider > width, !lines[lines.count - 1].items.isEmpty { lines.append(Line()) }
+            var line = lines[lines.count - 1]
+            line.width += (line.items.isEmpty ? 0 : spacing) + size.width
+            line.height = max(line.height, size.height)
+            line.items.append((index, size))
+            lines[lines.count - 1] = line
         }
-        return (CGSize(width: maxWidth, height: y + lineHeight), points, proposals)
+        return lines
     }
 }
 

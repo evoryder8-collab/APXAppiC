@@ -3,6 +3,7 @@ import SwiftUI
 /// All other dishes this simple. Names, minutes and scores stand there at once, and the plates are weighed behind them, so that
 /// scrolling never waits.
 struct PlateDishes: View {
+    @Environment(\.plateLight) private var light
     @State private var language = LanguageState.shared
     @State private var weighed: [String: PlanPlate.Totals] = [:]
     @State private var opened: Cookbook.Dish?
@@ -19,6 +20,7 @@ struct PlateDishes: View {
             LazyVStack(alignment: .leading, spacing: 0) {
                 PlateHead(title: say.list(model.plan.answers.kitchens.map { say.words.kitchens[$0] ?? $0 }),
                           kicker: language.text(PlateSlider.names[model.shown?.serving.dish.stop ?? model.stop]))
+                    .padding(.bottom, 14)
                 ToolOrder(dishes: dishes)
                 ForEach(Self.groups, id: \.name) { group in
                     let rows = dishes.filter { group.meals.contains($0.meal) }
@@ -37,9 +39,9 @@ struct PlateDishes: View {
             .padding(.bottom, 24)
             .frame(maxWidth: .infinity)
         }
-        .modifier(PlateUnderBar())
+        .plateFade(below: PlateFade.bar)
         .navigationBarTitleDisplayMode(.inline)
-        .background { PlatePageGround() }
+        .background { PlateBackdrop(light: light, stop: 0) }
         .navigationDestination(isPresented: Binding { opened != nil } set: { if !$0 { opened = nil } }) {
             if let opened { PlateIngredients(dish: opened, model: model, say: say, log: log, take: take) }
         }
@@ -89,6 +91,7 @@ private struct PlateDishRow: View {
 
 /// The ingredients of one dish of the plate.
 struct PlateIngredients: View {
+    @Environment(\.plateLight) private var light
     @State private var start: PlateServing?
     let dish: Cookbook.Dish
     let model: PlateModel
@@ -98,7 +101,7 @@ struct PlateIngredients: View {
 
     var body: some View {
         ZStack {
-            PlatePageGround()
+            PlateBackdrop(light: light, stop: 0)
             if let start, let room = model.room {
                 let dish = start.dish, meal = room.meal(of: dish)
                 IngredientPage(

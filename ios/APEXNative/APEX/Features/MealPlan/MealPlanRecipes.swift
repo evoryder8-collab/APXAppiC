@@ -13,7 +13,7 @@ struct MealPlanRecipes: View {
     let plan: MealPlan
 
     var body: some View {
-        MealPlanPage(title: language.text("Your own recipes"), hint: language.text("The plan fits the amounts to you and offers them when you swap.")) {
+        PlatePage(title: language.text("Your own recipes"), hint: language.text("The plan fits the amounts to you and offers them when you swap."), opensAlone: true) {
             ForEach(plan.recipes) { recipe in
                 VStack(alignment: .leading, spacing: 10) {
                     MealPlanRow(symbol: "book.closed", title: recipe.name, detail: detail(recipe)) { editing = recipe }
@@ -25,16 +25,14 @@ struct MealPlanRecipes: View {
                         Button(language.text("Delete"), role: .destructive) { leaving = recipe }.buttonStyle(PlateLink())
                     }
                 }
-                .mealPlanGlass()
+                .plateGlass()
             }
         } footer: {
-            MealPlanFooter {
-                Button(language.text("Add a recipe")) {
-                    editing = .init(id: UUID().uuidString.lowercased(), name: "", serves: 2, meal: "dinner", foods: [])
-                }
-                .buttonStyle(PlateButton(isWide: true))
-                .accessibilityIdentifier("meal-plan-add-recipe")
+            Button(language.text("Add a recipe")) {
+                editing = .init(id: UUID().uuidString.lowercased(), name: "", serves: 2, meal: "dinner", foods: [])
             }
+            .buttonStyle(PlateButton(isWide: true))
+            .accessibilityIdentifier("meal-plan-add-recipe")
         }
         .sheet(item: $editing) { recipe in
             MealPlanRecipeEditor(desk: desk, table: table, answers: plan.answers, recipe: recipe, isNew: !plan.recipes.contains { $0.id == recipe.id })
@@ -137,7 +135,7 @@ struct MealPlanRecipeEditor: View {
     }
 
     var body: some View {
-        MealPlanPage(title: language.text(isNew ? "Add a recipe" : "Your recipe"), isUnsaved: isChanged) {
+        PlatePage(title: language.text(isNew ? "Add a recipe" : "Your recipe"), opensAlone: true, isUnsaved: isChanged) {
             VStack(alignment: .leading, spacing: 16) {
                 TextField(language.text("What is it called?"), text: Binding(get: { name }, set: { name = String($0.prefix(80)) }), prompt: .mealPlanHint("What is it called?"))
                     .font(APEXFont.body(18, weight: .semibold, cap: 34))
@@ -155,7 +153,7 @@ struct MealPlanRecipeEditor: View {
                     }
                 }
             }
-            .mealPlanGlass()
+            .plateGlass()
 
             VStack(alignment: .leading, spacing: 14) {
                 Text(language.text("What goes in")).font(APEXFont.display(20, cap: 32)).accessibilityAddTraits(.isHeader)
@@ -183,14 +181,12 @@ struct MealPlanRecipeEditor: View {
                 }
                 .buttonStyle(PlateButton(isMain: false))
             }
-            .mealPlanGlass()
+            .plateGlass()
         } footer: {
-            MealPlanFooter {
-                Button(language.text("Save"), action: save)
-                    .buttonStyle(PlateButton(isWide: true))
-                    .disabled(!isComplete || isSaving)
-                    .accessibilityIdentifier("meal-plan-save-recipe")
-            }
+            Button(language.text("Save"), action: save)
+                .buttonStyle(PlateButton(isWide: true))
+                .disabled(!isComplete || isSaving)
+                .accessibilityIdentifier("meal-plan-save-recipe")
         }
         .sheet(item: $way) { way in
             switch way {
@@ -402,22 +398,20 @@ private struct MealPlanPasteSheet: View {
     private var isEmpty: Bool { text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     var body: some View {
-        MealPlanPage(title: language.text("Paste a recipe"), hint: language.text("One food on each line, like \"200 g rice\". It is read on this phone."),
-                     isUnsaved: !isEmpty) {
+        PlatePage(title: language.text("Paste a recipe"), hint: language.text("One food on each line, like \"200 g rice\". It is read on this phone."),
+                  opensAlone: true, isUnsaved: !isEmpty) {
             TextEditor(text: $text)
                 .font(APEXFont.body(17, cap: 34))
                 .scrollContentBackground(.hidden)
                 .focused($isTyping)
                 .frame(minHeight: 220)
-                .mealPlanGlass(padding: 12)
+                .plateGlass(padding: 12)
                 .accessibilityLabel(language.text("Recipe"))
                 .accessibilityIdentifier("meal-plan-recipe-text")
         } footer: {
-            MealPlanFooter {
-                Button(language.text("Read it")) { read(text) }
-                    .buttonStyle(PlateButton(isWide: true))
-                    .disabled(isEmpty)
-            }
+            Button(language.text("Read it")) { read(text) }
+                .buttonStyle(PlateButton(isWide: true))
+                .disabled(isEmpty)
         }
         .onAppear { isTyping = true }
     }

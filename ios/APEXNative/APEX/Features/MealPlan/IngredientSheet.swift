@@ -18,7 +18,7 @@ struct IngredientSheet: View {
         let light = PlateLight(book.kitchens.first { $0.id == opened?.serving.dish.kitchen })
         PlateSheet {
             ZStack {
-                PlatePageGround()
+                PlateBackdrop(light: light, stop: 0)
                 if let opened {
                     IngredientPage(
                         start: opened.serving, table: opened.table, day: day, meal: meal, eats: .myself, say: PlateSay(words: words), recipes: plan.recipes,

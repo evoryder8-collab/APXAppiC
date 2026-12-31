@@ -38,7 +38,7 @@ struct PlateEater: View {
                     PlateChoice(options: [(ActivityLevel.sedentary, "Little"), (.light, "Some"), (.moderate, "A lot")], chosen: guest.level) { change(\.level, $0) }
                 }
                 meal("Their meal", model.theirs).padding(.top, 8)
-                PlateReasonLine(topic: "someone_else", text: language.text("You set this once. Their food does not go into your own day."))
+                PlateLine(text: language.text("You set this once. Their food does not go into your own day."), topic: "someone_else")
             }
         } footer: {}
     }

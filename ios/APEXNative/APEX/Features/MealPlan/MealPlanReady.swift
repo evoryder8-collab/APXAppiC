@@ -17,7 +17,7 @@ struct MealPlanReady: View {
         let today = session.data.accountDay()
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
-                MealPlanTitle(text: language.text("Your plan is ready"),
+                PlateHead(title: language.text("Your plan is ready"),
                               hint: session.mealPlan?.allowed == false ? language.text("The other days are part of the paid plan.")
                                   : language.format("%d days, and it goes on by itself.", MealPlanFlow.daysAhead(plan, today: today).count))
                 if let spot = MealPlanFlow.next(plan, today: today, table.facts), let meal = session.plannedMeal(spot.meal, on: spot.day, table.book, table.words) {
@@ -32,9 +32,9 @@ struct MealPlanReady: View {
             .frame(maxWidth: .infinity)
         }
         .scrollIndicators(.hidden)
-        .mealPlanFade()
+        .plateFade()
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            MealPlanFooter {
+            PlateFooter {
                 Button(language.text("Show me how it works"), action: showCards)
                     .buttonStyle(PlateButton(isWide: true))
                     .accessibilityIdentifier("meal-plan-cards")
@@ -57,11 +57,11 @@ struct MealPlanReady: View {
                 .fixedSize(horizontal: false, vertical: true)
             MealPlanFigures(meal: meal)
             if let cooked = PlanTools.cooked(meal.dish, plan, table.book) { ToolLine(dish: cooked, isSigned: true, opens: true) }
-            MealPlanCaution(foods: meal.portions, table: table)
+            PlateCautions(texts: table.cautions(meal.portions))
         }
         .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)
-        .mealPlanGlass(padding: 22)
+        .plateGlass(padding: 22)
         .accessibilityElement(children: .combine)
     }
 }
@@ -104,14 +104,14 @@ struct MealPlanNotes: View {
         if given != nil || half != nil {
             VStack(alignment: .leading, spacing: 8) {
                 if let given {
-                    MealPlanLine(symbol: given.limit == .variety ? "arrow.triangle.2.circlepath" : "scalemass",
+                    PlateLine(symbol: given.limit == .variety ? "arrow.triangle.2.circlepath" : "scalemass",
                                  text: MealPlanLimitWords.sentence(given, today: session.data.accountDay()), topic: "limits")
                 }
                 if let half {
-                    MealPlanLine(symbol: "circle.lefthalf.filled", text: language.format("%@ is half your day. The rest is yours.", language.text(MealBlocks.label(for: half))))
+                    PlateLine(symbol: "circle.lefthalf.filled", text: language.format("%@ is half your day. The rest is yours.", language.text(MealBlocks.label(for: half))))
                 }
             }
-            .mealPlanGlass(padding: 14)
+            .plateGlass(padding: 14)
         }
     }
 }

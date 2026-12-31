@@ -23,14 +23,14 @@ struct MealPlanSwap: View {
 
     var body: some View {
         let names = MealPlanNames(plan, table.words)
-        MealPlanPage(title: language.text("Take another dish"),
-                     hint: plan.days[spot.day]?[spot.meal].map { language.format("In place of %@", names.dish($0.dish)) }) {
+        PlatePage(title: language.text("Take another dish"),
+                  hint: plan.days[spot.day]?[spot.meal].map { language.format("In place of %@", names.dish($0.dish)) }, opensAlone: true) {
             if let offers {
                 if offers.isEmpty {
                     Text(language.text("No other dish fits everything you told us. A second kitchen or a hidden food would open more."))
                         .font(APEXFont.body(16, cap: 32))
                         .foregroundStyle(PlateColor.words)
-                        .mealPlanGlass()
+                        .plateGlass()
                 }
                 ToolOrder(dishes: offers.compactMap { PlanTools.cooked($0.planned.dish, plan, table.book) })
                 LazyVStack(spacing: 12) {
@@ -79,14 +79,14 @@ struct MealPlanSwap: View {
                 if offer.hit == .cannot {
                     Text(language.text("A little off your numbers")).font(APEXFont.body(14, weight: .medium, cap: 28)).foregroundStyle(PlateColor.words)
                 }
-                MealPlanCaution(foods: offer.planned.foods, table: table)
+                PlateCautions(texts: table.cautions(offer.planned.foods))
             }
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, alignment: .leading)
             DishPhoto(dish: offer.planned.dish, book: table.book, size: 72).toolSign(cooked, on: 72)
         }
-        .mealPlanGlass(padding: 16)
+        .plateGlass(padding: 16)
         .contentShape(Rectangle())
     }
 

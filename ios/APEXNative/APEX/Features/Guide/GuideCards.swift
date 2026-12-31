@@ -148,7 +148,7 @@ struct GuideCards: View {
                         mealRow(meal)
                     }
                 }
-                .modifier(GuideGlass(radius: 26, padding: 16))
+                .padding(16).modifier(PlateGlass())
             }
         case .topic(let id):
             if let topic = guide.topic(id) {

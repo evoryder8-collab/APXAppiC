@@ -96,7 +96,7 @@ struct IngredientPage: View {
     }
 
     private var ways: some View {
-        PlateWrap(isCentred: false) {
+        FlowLayout() {
             ForEach([(MealPlan.Way.original, "Original recipe"), (.tailored, "Goal tailored")], id: \.0) { way, name in
                 Button(language.text(name)) { choose(way) }
                     .buttonStyle(PlateChip(isChosen: now.way == way))
@@ -132,7 +132,7 @@ struct IngredientPage: View {
     @ViewBuilder
     private func shares(_ pot: PlateServing.Pot) -> some View {
         let whole = now.foods.first?.grams ?? 1, mine = Int((100 * (pot.mine.first?.grams ?? 0) / max(1, whole)).rounded())
-        PlateReasonLine(topic: "both_of_us", text: language.format("One pot. %1$d %% of it is yours, %2$d %% is for the other one.", mine, 100 - mine))
+        PlateLine(text: language.format("One pot. %1$d %% of it is yours, %2$d %% is for the other one.", mine, 100 - mine), topic: "both_of_us")
         PlateHeading(text: "In the pot")
     }
 
@@ -151,7 +151,7 @@ struct IngredientPage: View {
         }
         if let first = beside.first.flatMap({ now.book.foods[$0.food] }) {
             PlateHeading(text: "Next to it")
-            PlateReasonLine(topic: "next_to_it", text: say.brings(first))
+            PlateLine(text: say.brings(first), topic: "next_to_it")
             rows(beside)
         }
         if !taste.isEmpty {

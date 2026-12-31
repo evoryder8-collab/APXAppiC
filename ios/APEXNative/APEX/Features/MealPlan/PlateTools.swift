@@ -70,8 +70,7 @@ struct ToolQuestion: View {
 
     private var page: some View {
         VStack(alignment: .leading, spacing: 0) {
-            PlateHead(title: language.text("What's in your kitchen?")).padding(.bottom, -8)
-            Text(language.text(hint)).font(APEXFont.body(16, weight: .medium, cap: 32)).foregroundStyle(PlateColor.words)
+            PlateHead(title: language.text("What's in your kitchen?"), hint: language.text(hint))
             ToolTiles(has: $has).padding(.top, 16)
         }
         .frame(maxWidth: 560, alignment: .leading)
@@ -291,7 +290,7 @@ struct ToolLook: View {
             if isQuestion {
                 Color.clear.frame(height: 60)
                 ToolQuestion(has: $has, hint: "The usual things are ticked. Tap to change.").frame(maxHeight: .infinity)
-                PlateSheetEnd {
+                PlateFooter {
                     Button(LanguageState.shared.text("That's my kitchen")) {}
                     Text(LanguageState.shared.text("Asked once. You can change it under the plate.")).font(APEXFont.body(13.5, weight: .medium, cap: 28)).foregroundStyle(PlateColor.soft).multilineTextAlignment(.center)
                 }
