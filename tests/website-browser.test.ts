@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import type { Locator, Page } from '@playwright/test'
 import { EXERCISE_CATALOG } from '../src/data/exerciseCatalog.ts'
 import { COMMON_FOODS } from '../src/data/foodSeeds.ts'
+import { eatingMinutes, nextMinutes, type EatingTimes } from '../src/lib/eatingTime.ts'
 import { todaysNutrition } from '../src/lib/todaysNutrition.ts'
 import { UI_TRANSLATIONS } from '../src/lib/translations.ts'
 import { EMPTY_DATA, type AppData } from '../src/lib/types.ts'
@@ -287,6 +288,30 @@ describe('the website for a stranger', () => {
     assert.equal(sent(), false)
     backend.latency = 0
     await waitFor(sent)
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
+  it('a meal shows about when it started, and a typed start is kept with the settings', async () => {
+    const backend = new Backend({ [first]: accountWithPreset() })
+    const page = await open(backend, { email: first, hash: '/nutrition' })
+    const meal = await openBreakfast(page)
+    const about = meal.getByLabel('You started about')
+    assert.equal(await about.count(), 0, 'an empty meal has no start')
+    await meal.getByRole('button', { name: /My eggs/ }).click()
+    await page.getByRole('button', { name: /^Add preset items/ }).click()
+    await meal.getByLabel('Meal finished at').fill('07:45')
+    const eggs = { kind: 'breakfast' as const, kcal: Math.round(egg.kcal_100! * 1.2), drink: false }
+    assert.equal(await about.inputValue(), `07:${45 - eatingMinutes(eggs, 1)}`)
+    await about.fill('07:50')
+    await meal.getByText('This start does not fit the finish time.').waitFor()
+    await about.fill('07:25')
+    await meal.getByText(`Next time the app counts on about ${nextMinutes({}, eggs, 20)} min for a meal like this.`).waitFor()
+    assert.equal(await meal.getByLabel('You started at').inputValue(), '07:25')
+    await meal.getByRole('button', { name: /^Save meal/ }).click()
+    const kept = () => Object.values((backend.rows('settings')[0].addons as { eating_times?: EatingTimes }).eating_times ?? {})
+    await waitFor(() => kept().length > 0)
+    assert.deepEqual(kept().map(({ minutes }) => minutes), [20])
     assert.deepEqual(page.errors, [])
     await page.context().close()
   })

@@ -133,7 +133,27 @@ test('the website shows the start beside the finish, always with "about" until i
   const [composer, line, food, app] = ['components/food/MealComposer.tsx', 'components/food/MealStartLine.tsx', 'store/FoodStore.tsx', 'store/AppStore.tsx'].map((path) => read(`src/${path}`))
   assert.match(composer, /!planning && mealKind !== 'snack' && totals\.kcal > 0 && !eaten\.drink && finishedTime && \(\s*<MealStartLine/)
   assert.match(composer, /eatenMinutes: startedTime === null \? undefined : minutesEating\(startedTime, finishedTime\)/)
-  assert.match(line, /'You started about \{time\}'\)\.replace\('\{time\}', guess\)/)
+  assert.match(line, /minutes = started === null \? null : minutesEating\(started, finished\)\n  const label = t\(minutes \? 'You started at' : 'You started about'\)/)
   assert.equal(food.match(/\n {4}keepEatingTime\(/g)?.length, 2, 'logging a meal and moving its finish')
   assert.equal(app.match(/keepingEatingTimes\(/g)?.length, 2, 'the load and the live update')
+})
+
+test('the iPhone shows it the same way, and joins the starts at a load', () => {
+  const [composer, app, card] = ['Features/Nutrition/MealComposerView.swift', 'App/AppSession.swift', 'Features/Nutrition/NutritionParityViews.swift'].map((path) => read(`ios/APEXNative/APEX/${path}`))
+  assert.match(composer, /if draft\.mealSlot != "snack", eaten\.kcal > 0, !eaten\.drink \{ mealStart \}/)
+  assert.match(composer, /language\.text\(minutes == nil \? "You started about" : "You started at"\)/)
+  assert.match(app, /if !keptCachedDashboard, let settings = next\.settings \{[^}]*EatingTime\.keepingEatingTimes\(/)
+  assert.match(app, /\?\? settingsWithEatingTimes \{\s*await persistUpsert\(/)
+  assert.match(card, /eatingTimes: session\.data\.settings\?\.addons\[EatingTime\.key\]/)
+})
+
+test('the guide explains it in every language with the numbers of the rule', () => {
+  const lunch = { kind: 'lunch' as const, kcal: 500, drink: false }
+  for (const language of ['en', 'de', 'de-CH', 'es', 'it', 'ja', 'pt', 'ro', 'th']) {
+    const { text, example } = JSON.parse(read(`shared/guide/${language}.json`)).topics.eating_time as { text: string; example: string }
+    const [finished, guess, typed] = example.match(/\d\d:\d\d/g)!
+    assert.equal(minutesEating(guess, finished), eatingMinutes(lunch, 1), language)
+    assert.match(text, new RegExp(`500 \\D*\\b${eatingMinutes(lunch, 1)}\\D`), language)
+    assert.match(example, new RegExp(`${nextMinutes({}, lunch, minutesEating(typed, finished)!)} ?\\D+$`), language)
+  }
 })
