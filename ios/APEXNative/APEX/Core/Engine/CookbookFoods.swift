@@ -24,7 +24,8 @@ extension Cookbook {
     /// for one that came from the search or a scan. A food that nobody knows is left out, as it is in the sums of the plate.
     func items(_ plate: [MealPlan.Portion], _ words: Words, others: [Food] = []) -> [MealComposerItem] {
         plate.compactMap { each in
-            guard let food = food(each.food, words) ?? others.first(where: { $0.id.lowercased() == each.food.lowercased() }) else { return nil }
+            // First, because the cookbook of a plan with such a food knows its numbers and not its name.
+            guard let food = others.first(where: { $0.id.lowercased() == each.food.lowercased() }) ?? food(each.food, words) else { return nil }
             if foods[each.food]?.whole == true, let piece = food.pieceGramsOrML {
                 let count = (each.grams / piece).rounded()
                 if count >= 1, abs(count * piece - each.grams) < 0.01 { return MealComposerItem(food: food, quantity: count, unit: "piece") }

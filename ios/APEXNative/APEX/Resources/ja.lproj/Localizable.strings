@@ -6879,6 +6879,9 @@
 "Blender" = "ミキサー";
 "What do you feel like?" = "今、何の気分？";
 "Surprise me" = "なんでもいい";
+"Allow this, and your iPhone calls you when the food needs you." = "許可すると、料理に手が必要なときにiPhoneがお知らせします。";
+"On silent, your iPhone only vibrates, and a Focus such as Do Not Disturb holds my calls back. Turn the sound on and the Focus off while you cook." = "消音モードではiPhoneは振動するだけで、おやすみモードなどの集中モード中はお知らせが届きません。料理中は音をオン、集中モードをオフにしてください。";
+"Your iPhone may not call you yet. Keep this page open, or allow it in Settings." = "iPhoneからのお知らせがまだ許可されていません。このページを開いたままにするか、設定で許可してください。";
 "Soup" = "スープ";
 "Something fresh" = "さっぱりしたもの";
 "From the grill" = "焼きもの";
@@ -6998,3 +7001,13 @@
 "Searching" = "検索中";
 "Nothing found. Try a shorter word." = "見つかりませんでした。もっと短い言葉で試してください。";
 "Back to the plate" = "お皿に戻る";
+"How this works" = "使い方";
+"These amounts are for %d plates." = "この量は%d皿分です。";
+"For: %@" = "使うもの：%@";
+"Something is still cooking" = "まだ火にかけているものがあります";
+"I still have to call you for this: %@. If you start the new dish, those clocks stop." = "「%@」でまだお知らせすることがあります。新しい料理を始めると、そのタイマーは止まります。";
+"Back to what is cooking" = "調理中の料理に戻る";
+"Stop those clocks and start this" = "そのタイマーを止めて、これを始める";
+"Enjoy your meal" = "召し上がれ";
+"It was in your day already." = "もう今日の記録に入っています。";
+"What is cooking" = "いま調理中";

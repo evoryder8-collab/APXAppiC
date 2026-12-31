@@ -28,6 +28,23 @@ test('every call of every dish says what it is about, how it looks and both answ
   }
 })
 
+test('words about fish stand beside the fish, not beside the potato that is heavier', () => {
+  const words = JSON.parse(readFileSync(new URL('../shared/cookbook/names/en.json', import.meta.url), 'utf8')) as CookbookWords
+  const wrong: string[] = []
+  for (const dish of book.dishes) {
+    const page = cookPage(dish, dish, book, cooking), shown = cookPhotos(page, dish, book, photos)
+    const fish = dish.foods.map(([food]) => food).filter((food) => book.foods[food]?.tags.includes('fish')).map((food) => shortName(words.foods[food]))
+    page.cards.forEach((card, at) => {
+      if (card.start?.look !== 'flakes') return
+      for (const call of openCalls(page, startClock({}, at, 0)).filter(({ what }) => ['check', 'off', 'out'].includes(what.do))) {
+        const { food } = sayCall(call, page, shown, dish, book, words)
+        if (fish.length && !fish.includes(food)) wrong.push(`${dish.id} ${food}`)
+      }
+    })
+  }
+  assert.deepEqual(wrong, [])
+})
+
 test('the short name leaves out how it lay in the shop', () => {
   assert.deepEqual(['Rice, dry', 'Chicken leg, no skin', '鶏むね肉（皮なし）', 'Cod fillet'].map(shortName), ['Rice', 'Chicken leg', '鶏むね肉', 'Cod fillet'])
 })

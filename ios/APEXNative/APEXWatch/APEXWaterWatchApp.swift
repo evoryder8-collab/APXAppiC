@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 import HealthKit
+import UserNotifications
 import WatchKit
 
 @MainActor
@@ -318,6 +319,10 @@ extension WatchWorkoutSessionController: HKLiveWorkoutBuilderDelegate {
 }
 
 final class APEXWatchApplicationDelegate: NSObject, WKApplicationDelegate {
+    func applicationDidFinishLaunching() {
+        UNUserNotificationCenter.current().delegate = WatchHydrationStore.shared.cook
+    }
+
     func handle(_ workoutConfiguration: HKWorkoutConfiguration) {
         Task { @MainActor in
             await WatchWorkoutSessionController.shared.receive(workoutConfiguration)
@@ -328,7 +333,7 @@ final class APEXWatchApplicationDelegate: NSObject, WKApplicationDelegate {
 @main
 struct APEXWaterWatchApp: App {
     @WKApplicationDelegateAdaptor(APEXWatchApplicationDelegate.self) private var appDelegate
-    @StateObject private var hydration = WatchHydrationStore()
+    @StateObject private var hydration = WatchHydrationStore.shared
     @StateObject private var workout = WatchWorkoutSessionController.shared
 
     var body: some Scene {
@@ -338,7 +343,9 @@ struct APEXWaterWatchApp: App {
             }
             .environmentObject(hydration)
             .environmentObject(hydration.meals)
+            .environmentObject(hydration.cook)
             .environmentObject(workout)
         }
+        .backgroundTask(.watchConnectivity) { await WatchHydrationStore.shared.finishReceiving() }
     }
 }

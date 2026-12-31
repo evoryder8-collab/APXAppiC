@@ -115,7 +115,8 @@ struct CookPage: Sendable {
             let lasts = follow(steps, order, start, ahead: ahead) { weighed.insert($0).inserted ? grams[$0] : nil }
             if !ahead { minutes = lasts }
         }
-        let cooked = steps.reduce(into: Set<String>()) { if $1.how.isHot { $0.formUnion($1.plain.holds) } }
+        // Warm is not cooked: chicken that only gets hot in the microwave is still raw.
+        let cooked = steps.reduce(into: Set<String>()) { if book.actions[$1.plain.action]?.cooks == true { $0.formUnion($1.plain.holds) } }
         unsure = steps.contains(where: \.plain.unsure)
         uncooked = dish.raw == true ? [] : names.filter { food in
             let isEgg = book.foods[food].map { $0.state == "raw" && $0.tags.contains("egg") } ?? false
@@ -163,7 +164,7 @@ private extension CookPage {
             var step = step
             if let minutes = step.minutes, how.isHot { step.minutes = minutes + max(0, min(learned[key] ?? 0, (minutes + 1) / 2)) }
             let minutes = step.minutes ?? 0, time = step.minutes.map { $0 * 10 } ?? (how.isHot ? 20 : 0)
-            let isWhole = !small.contains(form[food] ?? "") && (form[food] == "shape" || (foods[food]?.kind == .protein && !food.contains("mince")))
+            let isWhole = !small.contains(form[food] ?? "") && (form[food] == "shape" || (foods[food]?.kind == .protein && !CookSteps.like(food, foods).contains("mince")))
             if let into = how.form { for each in named { form[each] = into } }
 
             let turn = how.turns == true && isWhole && minutes >= 8 && (look == "no_pink" || isLast) ? minutes / 2 : nil
@@ -201,7 +202,7 @@ private extension CookPage {
         let cooks = plain.map { book.actions[$0.action]?.cooks == true }
         for food in dish.raw == true ? [] : Array(grams.keys) {
             let tags = book.foods[food]?.tags ?? []
-            let isPink = !tags.contains("red") || isMince(food) || (tags.contains("pork") && !tags.contains("processed"))
+            let isPink = !tags.contains("red") || isMince(CookSteps.like(food, book.foods)) || (tags.contains("pork") && !tags.contains("processed"))
             guard CookSteps.isRaw(food, book.foods), tags.contains("meat"), isPink else { continue }
             let named = plain.indices.last { at in
                 cooks[at] && plain[at].minutes != nil && (plain[at].foods.contains(food) || (plain[at].foods.isEmpty && plain[at].holds.contains(food)))
@@ -224,7 +225,7 @@ private extension CookPage {
     }
 
     static func isEgg(_ food: String, _ book: Cookbook) -> Bool {
-        book.foods[food]?.state == "raw" && (food.hasSuffix("egg") || food.hasSuffix("egg_white"))
+        book.foods[food]?.state == "raw" && ["egg", "egg_white"].contains { CookSteps.like(food, book.foods).hasSuffix($0) }
     }
 
     /// A cake or a tart, not a pie brushed with egg: a tenth of it is egg.
@@ -236,16 +237,16 @@ private extension CookPage {
 
     static func look(_ step: CookSteps.Step, _ how: Cooking.Action, _ food: String, _ grams: [String: Double], _ book: Cookbook,
                      _ cooking: Cooking) -> String {
-        let raw = step.foods.filter { CookSteps.isRaw($0, book.foods) }
+        let raw = (step.foods.isEmpty ? step.holds : step.foods).filter { CookSteps.isRaw($0, book.foods) }
         func has(_ tag: String) -> Bool { raw.contains { book.foods[$0]?.tags.contains(tag) == true } }
-        if raw.contains(where: cooking.shells.contains) { return "open" }
+        if raw.contains(where: { cooking.shells.contains(CookSteps.like($0, book.foods)) }) { return "open" }
         if has("fish") { return "flakes" }
         if has("crustacean") || has("mollusc") { return "firm" }
         if step.action == "bake", isEggy(step, grams, book) { return "clean" }
         if let look = how.look { return look }
         let state = book.foods[food]?.state, tags = book.foods[food]?.tags ?? []
         if isEgg(food, book) { return step.action == "boil" ? "peel" : "set" }
-        if cooking.noodles.contains(food) { return "bite" }
+        if cooking.noodles.contains(CookSteps.like(food, book.foods)) { return "bite" }
         if tags.contains("red"), state == "raw", (step.minutes ?? 0) >= 40 { return "tender" }
         return (state == "raw" || state == "dry") && book.foods[food]?.kind != .other ? "soft" : "hot"
     }

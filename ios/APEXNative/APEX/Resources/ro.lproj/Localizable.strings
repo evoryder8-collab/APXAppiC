@@ -6858,6 +6858,9 @@
 "Blender" = "Blender";
 "What do you feel like?" = "De ce ai poftă?";
 "Surprise me" = "Surprinde-mă";
+"Allow this, and your iPhone calls you when the food needs you." = "Permite, iar iPhone-ul tău te cheamă când mâncarea are nevoie de tine.";
+"On silent, your iPhone only vibrates, and a Focus such as Do Not Disturb holds my calls back. Turn the sound on and the Focus off while you cook." = "Pe silențios, iPhone-ul tău doar vibrează, iar un mod de concentrare precum Nu deranjați îmi oprește apelurile. Pornește sunetul și oprește modul acela cât gătești.";
+"Your iPhone may not call you yet. Keep this page open, or allow it in Settings." = "iPhone-ul tău nu te poate chema încă. Lasă pagina aceasta deschisă sau permite din Setări.";
 "Soup" = "Supă";
 "Something fresh" = "Ceva proaspăt";
 "From the grill" = "De la grătar";
@@ -6977,3 +6980,13 @@
 "Searching" = "Căutăm";
 "Nothing found. Try a shorter word." = "Nu am găsit nimic. Încearcă un cuvânt mai scurt.";
 "Back to the plate" = "Înapoi la farfurie";
+"How this works" = "Cum merge";
+"These amounts are for %d plates." = "Cantitățile sunt pentru %d porții.";
+"For: %@" = "Pentru: %@";
+"Something is still cooking" = "Încă se gătește ceva";
+"I still have to call you for this: %@. If you start the new dish, those clocks stop." = "Mai am să te chem pentru asta: %@. Dacă începi felul nou, ceasurile acelea se opresc.";
+"Back to what is cooking" = "Înapoi la ce se gătește";
+"Stop those clocks and start this" = "Oprește ceasurile și începe felul nou";
+"Enjoy your meal" = "Poftă bună";
+"It was in your day already." = "Era deja în ziua ta.";
+"What is cooking" = "Ce se gătește";

@@ -4257,6 +4257,7 @@
 "kettle_on": "Fierbe apă în fierbător"
 },
 "cook": {
+"now": "Gătește acum",
 "ahead": "Cu o zi înainte",
 "scroll": "Doar derulează",
 "scroll_why": "Am nevoie de o atingere doar când pui ceva pe foc sau în cuptor.",
@@ -4291,6 +4292,7 @@
 "look_tender": "Furculița intră ușor în carne.",
 "turn_look": "Rumenit dedesubt, și se desprinde singur.",
 "again": "Încă {n} minute. Te chem din nou.",
+"learned": "Puțin mai mult decât în rețetă, pentru că data trecută aragazul tău a avut nevoie.",
 "call_turn": "Întoarce",
 "yes_turn": "Am întors",
 "no_turn": "Încă palid",

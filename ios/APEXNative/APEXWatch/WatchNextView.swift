@@ -58,7 +58,7 @@ struct WatchNextPage: View {
         .padding(.horizontal, 6)
         // Lower than the system puts it, for the room, and still clear of the round corners of the larger screens.
         .padding(.bottom, -10)
-        .background { light }
+        .background { WatchLight(tint: tint, strength: isStep ? 0.34 : 0.5) }
         .animation(reduceMotion ? nil : .smooth(duration: 0.35), value: face)
         .task(id: receipt) {
             guard receipt != nil else { return }
@@ -225,10 +225,17 @@ struct WatchNextPage: View {
         }
     }
 
-    /// Light from below that thins out to nothing, stronger once something is logged.
-    private var light: some View {
-        let strength = if case .step = face { 0.34 } else { 0.5 }
-        return GeometryReader { screen in
+    private var isStep: Bool { if case .step = face { true } else { false } }
+}
+
+/// Light from below that thins out to nothing, stronger once something is logged. Off with the wrist down.
+struct WatchLight: View {
+    let tint: Color
+    let strength: Double
+    @Environment(\.isLuminanceReduced) private var isDimmed
+
+    var body: some View {
+        GeometryReader { screen in
             RadialGradient(
                 stops: (0...12).map { step in
                     let distance = Double(step) / 12

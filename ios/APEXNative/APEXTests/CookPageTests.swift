@@ -18,6 +18,7 @@ final class CookPageTests: XCTestCase {
             var appliances: [String]?
             var plates: Int?
             var instead: [String: String]?
+            var scanned: String?
             var off: [String]?
             var learned: CookPage.Learned?
         }
@@ -56,8 +57,9 @@ final class CookPageTests: XCTestCase {
             var pot = Self.pot(dish)
             pot.foods = dish.foods.filter { given.off?.contains($0.food) != true }.map { .init(given.instead?[$0.food] ?? $0.food, $0.grams * Double(given.plates ?? 1)) }
             pot.instead = given.instead
-            let page = CookPage(dish, pot, book, cooking, learned: given.learned ?? [:])
-            let web = each.out.objectValue ?? [:], phone = Self.json(page, photos.of(page, dish, book)).objectValue ?? [:]
+            let known = (given.scanned.map { book.adding(Self.scanned($0)) } ?? book).standingIn(for: pot)
+            let page = CookPage(dish, pot, known, cooking, learned: given.learned ?? [:])
+            let web = each.out.objectValue ?? [:], phone = Self.json(page, photos.of(page, dish, known)).objectValue ?? [:]
             for part in Set(web.keys).union(phone.keys).sorted() { XCTAssertEqual(phone[part], web[part], "\(given.name), \(part)") }
         }
     }
@@ -81,9 +83,17 @@ final class CookPageTests: XCTestCase {
         XCTAssertGreaterThan(file.evenings.count, 10)
         for evening in file.evenings {
             let dish = try XCTUnwrap(book.dishes.first { $0.id == evening.dish }), page = CookPage(dish, Self.pot(dish), book, cooking)
-            var run = CookRun()
+            let shown = photos.of(page, dish, book), words = try XCTUnwrap(Cookbook.words(.english))
+            var run = CookRun(), calls: [String] = []
             for (tap, said) in zip(evening.taps, evening.said) {
-                if let call = tap.call { run.answer(page, card: tap.card, call: call, isDone: tap.isDone == true, tap.at * 1000) } else { run.start(tap.card, tap.at * 1000) }
+                if let call = tap.call {
+                    let open = try XCTUnwrap(run.openCalls(page).first { $0.card == tap.card && $0.call == call })
+                    let words = CookSign.Call(open, page, shown, Self.pot(dish), book, words)
+                    calls.append([words.food, words.title, words.look, words.late, words.yes, words.no, words.photo].compactMap(\.self).joined(separator: "|"))
+                    run.answer(page, card: tap.card, call: call, isDone: tap.isDone == true, tap.at * 1000)
+                } else {
+                    run.start(tap.card, tap.at * 1000)
+                }
                 let now = run.callNow(page, tap.at * 1000).map { "\($0.card).\($0.call)" } ?? ""
                 XCTAssertEqual(([now] + run.openCalls(page).map { "\($0.card).\($0.call)@\($0.from / 1000)-\($0.at / 1000)" }).joined(separator: " "), said, "\(evening.dish) at \(tap.at)")
             }
@@ -121,7 +131,13 @@ final class CookPageTests: XCTestCase {
         XCTAssertEqual(try look(CookPage.learnMore(CookPage.learnMore([:], first), first)).minutes, first.minutes + 4)
     }
 
-    private static func pot(_ dish: Cookbook.Dish) -> MealPlan.Dish { .init(dish: dish.id, foods: dish.foods, way: .original) }
+    /// A food from a search or a scan, of which nobody knows more than its label.
+    static func scanned(_ id: String) -> Food {
+        Food(id: id, ownerUserID: nil, name: "Village meat, frozen", namesI18n: [:], source: "open_food_facts", nutritionBasis: "per_100g",
+             preparationState: "as_sold", kcal100: 200, protein100: 20, carbs100: 0, fat100: 13, salt100: 1, confidence: "complete")
+    }
+
+    static func pot(_ dish: Cookbook.Dish) -> MealPlan.Dish { .init(dish: dish.id, foods: dish.foods, way: .original) }
 
     // MARK: - The page as the website writes it
 

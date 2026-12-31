@@ -6858,6 +6858,9 @@
 "Blender" = "เครื่องปั่น";
 "What do you feel like?" = "วันนี้อยากกินอะไร";
 "Surprise me" = "เลือกให้เลย";
+"Allow this, and your iPhone calls you when the food needs you." = "อนุญาตแล้ว iPhone จะเรียกคุณเมื่ออาหารต้องการคุณ";
+"On silent, your iPhone only vibrates, and a Focus such as Do Not Disturb holds my calls back. Turn the sound on and the Focus off while you cook." = "เมื่อปิดเสียง iPhone จะสั่นอย่างเดียว และโฟกัสอย่างห้ามรบกวนจะกั้นการเรียกของฉันไว้ เปิดเสียงและปิดโฟกัสระหว่างทำอาหาร";
+"Your iPhone may not call you yet. Keep this page open, or allow it in Settings." = "iPhone ยังเรียกคุณไม่ได้ เปิดหน้านี้ค้างไว้ หรืออนุญาตในการตั้งค่า";
 "Soup" = "ซุป";
 "Something fresh" = "อะไรสดชื่น";
 "From the grill" = "ของย่าง";
@@ -6977,3 +6980,13 @@
 "Searching" = "กำลังค้นหา";
 "Nothing found. Try a shorter word." = "ไม่พบ ลองใช้คำที่สั้นกว่านี้";
 "Back to the plate" = "กลับไปที่จาน";
+"How this works" = "ใช้งานอย่างไร";
+"These amounts are for %d plates." = "ปริมาณนี้สำหรับ %d จาน";
+"For: %@" = "สำหรับ: %@";
+"Something is still cooking" = "ยังมีอะไรอยู่บนเตา";
+"I still have to call you for this: %@. If you start the new dish, those clocks stop." = "เรายังต้องเรียกคุณสำหรับจานนี้: %@ ถ้าเริ่มจานใหม่ การจับเวลาเดิมจะหยุด";
+"Back to what is cooking" = "กลับไปจานที่ทำอยู่";
+"Stop those clocks and start this" = "หยุดเวลาเดิมแล้วเริ่มจานนี้";
+"Enjoy your meal" = "กินให้อร่อยนะ";
+"It was in your day already." = "จานนี้อยู่ในวันของคุณแล้ว";
+"What is cooking" = "กำลังทำอยู่";

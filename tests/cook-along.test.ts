@@ -73,6 +73,13 @@ test('nothing raw is left uncooked, and a swap that leaves something raw is name
   const salad = book.dishes.find(({ foods: own, needs }) => !needs && own.some(([food]) => food === 'rot_breast'))!
   const swapped = { ...salad, instead: { rot_breast: 'chicken_breast_raw' }, foods: salad.foods.map(([food, grams]): [string, number] => [food === 'rot_breast' ? 'chicken_breast_raw' : food, grams]) }
   assert.deepEqual(page(swapped).uncooked, ['chicken_breast_raw'])
+  // Raw chicken in the place of something cooked is looked at, or named. A pot that only gets warm does neither by itself.
+  for (const each of book.dishes) for (const [old] of each.raw || each.foods.some(([food]) => food === 'chicken_breast_raw') ? [] : each.foods) {
+    if (foods[old].kind !== 'protein') continue
+    const own = { foods: each.foods.map(([food, grams]): [string, number] => [food === old ? 'chicken_breast_raw' : food, grams]), instead: { [old]: 'chicken_breast_raw' } }
+    const { cards, uncooked } = cookPage(each, own, book, cooking)
+    assert.ok(uncooked.includes('chicken_breast_raw') || cards.some(({ start }) => start?.look === 'no_pink'), `${each.id}: ${old}`)
+  }
 })
 
 test('what is eaten as it is comes onto the board before raw meat and fish, and the hands are washed after them', () => {
@@ -118,6 +125,8 @@ test('the look belongs to the food: noodles with egg are no eggs, and a pie brus
   assert.deepEqual(looks('GB199', 'bake'), ['golden'], 'beef in ale under pastry')
   assert.deepEqual(looks('IT129', 'bake'), ['golden'], 'gnocchi')
   assert.deepEqual(looks('CH151', 'bake'), ['clean'], 'cheese tart')
+  assert.deepEqual(['BA142', 'FR152', 'GB195'].flatMap((id) => looks(id, 'bake')), ['flakes', 'flakes', 'flakes'], 'fish the last step does not name')
+  assert.deepEqual(looks('TH119', 'steam'), ['firm'], 'prawns the last step does not name')
   const peeled = made.flatMap(({ name, page }) => parts(page).filter(({ card, foods }) => card.start?.look === 'peel' && !foods.some(([food]) => food.endsWith('egg'))).map(() => name))
   assert.deepEqual(peeled, [])
 })

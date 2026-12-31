@@ -291,13 +291,15 @@ struct SimpleHomeView: View {
                        AttributeGraph layout cycle. This screen has only a handful
                        of cards, so eager layout is both bounded and stable. */
                     VStack(spacing: 0) {
-                        if showNextCard {
-                            // It keeps its own space below, because a card with nothing to offer takes none.
-                            NextStepCard(
-                                date: selectedDate,
-                                open: open
-                            )
-                            .id("\(profile?.userID.uuidString ?? "") \(today)")
+                        CookingCard {
+                            if showNextCard {
+                                // It keeps its own space below, because a card with nothing to offer takes none.
+                                NextStepCard(
+                                    date: selectedDate,
+                                    open: open
+                                )
+                                .id("\(profile?.userID.uuidString ?? "") \(today)")
+                            }
                         }
                         VStack(spacing: 15) {
                             // A card for each day, so nothing typed or loaded for one day is saved on another.

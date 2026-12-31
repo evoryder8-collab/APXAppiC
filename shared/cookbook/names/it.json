@@ -4257,6 +4257,7 @@
 "kettle_on": "Far bollire l'acqua nel bollitore"
 },
 "cook": {
+"now": "Cucina ora",
 "ahead": "Il giorno prima",
 "scroll": "Scorri e basta",
 "scroll_why": "Mi serve un tocco solo quando qualcosa va sul fuoco o in forno.",
@@ -4291,6 +4292,7 @@
 "look_tender": "La forchetta entra facilmente nella carne.",
 "turn_look": "Dorato sotto, e si stacca da solo.",
 "again": "Ancora {n} minuti. Ti richiamo io.",
+"learned": "Un po' più della ricetta, perché l'ultima volta il tuo fornello ne ha avuto bisogno.",
 "call_turn": "Girare",
 "yes_turn": "Girato",
 "no_turn": "Ancora pallido",

@@ -129,6 +129,7 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         SUPABASE_URL: $(SUPABASE_URL)
         SUPABASE_ANON_KEY: $(SUPABASE_ANON_KEY)
+        NSAlarmKitUsageDescription: FITR MAX calls you when the food in the pan or the oven needs you, also on silent.
         NSCameraUsageDescription: FITR MAX uses the camera to scan food barcodes and capture private visual-progress photos.
         NSPhotoLibraryUsageDescription: FITR MAX can import a progress photo that you choose.
         NSPhotoLibraryAddUsageDescription: FITR MAX can save route posters and progress exports that you request.
@@ -173,6 +174,9 @@ targets:
       - path: APEX/Core/Engine/WatchHydrationAmountAdjustment.swift
       - path: APEX/Core/Engine/WatchSupplementState.swift
       - path: APEX/Core/Engine/WatchMealState.swift
+      - path: APEX/Core/Engine/CookSign.swift
+      - path: APEX/Core/Engine/CookRing.swift
+      - path: APEX/Core/Engine/WatchCook.swift
       - path: APEX/Core/Engine/WatchNextStep.swift
       - path: APEX/Core/Engine/NextStepDay.swift
       - path: APEX/Core/Engine/HydrationLedger.swift
@@ -256,6 +260,9 @@ targets:
     sources:
       - path: APEXWidgets
       - path: APEX/Core/DesignSystem/APEXColor.swift
+      - path: APEX/Core/Engine/CookActivity.swift
+      - path: APEX/Core/Engine/CookPhoto.swift
+      - path: APEX/Core/Engine/CookSign.swift
       - path: APEX/Core/Engine/NextStepDay.swift
       - path: APEX/Core/Engine/WidgetAnswer.swift
       - path: APEX/Core/Engine/WidgetDay.swift
@@ -289,6 +296,7 @@ targets:
     platform: iOS
     sources:
       - path: APEXTests
+      - path: APEXWidgets/CookFaces.swift
       - path: APEXWidgets/DayFaces.swift
       - path: APEXWidgets/WorkoutFaces.swift
     dependencies:

@@ -21,14 +21,19 @@ final class ReminderRouter: NSObject, UNUserNotificationCenterDelegate {
             guard let topic = ReminderTopic(topic) else { return }
             await self.inTurn { [session = self.session] in await session?.answerWidget(topic, undo: undo, after: $0) }
         }
+        CookAnswer.tell = { call, owner, isDone in await CookStove.shared.answer(call, of: owner, isDone: isDone) }
+        CookStove.shared.wake()
     }
 
-    /// With the app open a reminder goes to the notification list and never over what the person is doing.
+    /// With the app open a reminder goes to the notification list and never over what the person is doing. A call from the stove does,
+    /// unless its own page shows it already.
     nonisolated func userNotificationCenter(
         _ center: UNUserNotificationCenter, willPresent notification: UNNotification,
         withCompletionHandler present: @escaping (UNNotificationPresentationOptions) -> Void
     ) {
-        present(.list)
+        guard CookCalls.call(in: notification.request.content.userInfo) != nil else { return present(.list) }
+        nonisolated(unsafe) let present = present
+        Task { @MainActor in present(CookStove.shared.isPageSeen ? [.list, .sound] : [.banner, .list, .sound]) }
     }
 
     nonisolated func userNotificationCenter(
@@ -38,8 +43,13 @@ final class ReminderRouter: NSObject, UNUserNotificationCenterDelegate {
         let content = response.notification.request.content
         let topic = ReminderTopic(userInfo: content.userInfo), action = ReminderAction(rawValue: response.actionIdentifier)
         let title = content.title, body = content.body
+        let call = CookCalls.call(in: content.userInfo), cooked = CookCalls.Answer(rawValue: response.actionIdentifier)
         nonisolated(unsafe) let finished = finished
         Task { @MainActor in
+            if let call {
+                if let cooked { await CookStove.shared.answer(call.id, of: call.owner, isDone: cooked == .yes) }
+                else { self.session?.openStovePage() }
+            }
             if let topic { await self.answer(topic, with: action, title: title, body: body) }
             finished()
         }

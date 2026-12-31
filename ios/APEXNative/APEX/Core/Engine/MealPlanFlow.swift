@@ -354,11 +354,35 @@ enum MealPlanFlow {
         guard !guests.isEmpty else { return next }
         for (day, meals) in next.days {
             guard let dinner = meals["dinner"] else { continue }
-            let mine = PlanGoal.goalOf(day, "dinner", facts).kcal
-            let share = guests.reduce(1) { $0 + PlanGoal.goalOf(day, "dinner", facts.of($1)).kcal / max(1, mine) }
+            let share = share(of: guests, day, facts)
             next.days[day]?["dinner"]?.foods = dinner.foods.map { .init($0.food, $0.grams * share) }
         }
         return next
+    }
+
+    /// The dinner for everybody at the table, counted in plates of this person.
+    private static func share(of guests: [MealPlan.Guest], _ day: String, _ facts: PlanFacts) -> Double {
+        let mine = PlanGoal.goalOf(day, "dinner", facts).kcal
+        return guests.reduce(1) { $0 + PlanGoal.goalOf(day, "dinner", facts.of($1)).kcal / max(1, mine) }
+    }
+
+    /// Everything that is cooked at once: the plan holds the person's own plate, but whoever eats dinner along takes from the same pot, and
+    /// so does the later meal that finishes it.
+    static func pot(_ plan: MealPlan, _ spot: Spot, _ dish: MealPlan.Dish, _ facts: PlanFacts, _ book: Cookbook) -> (dish: MealPlan.Dish, plates: Int) {
+        guard let planned = plan.days[spot.day]?[spot.meal], planned.dish == dish.dish, planned.from == nil else { return (dish, 1) }
+        let guests = spot.meal == "dinner" ? plan.answers.guests.eatAlong : [], later = again(plan, spot).flatMap { plan.days[$0.day]?[$0.meal] }
+        guard !guests.isEmpty || later != nil else { return (dish, 1) }
+        let share = share(of: guests, spot.day, facts)
+        // What lies next to it is not cooked, so the later meal brings its own.
+        let kept = later?.foods.filter { later?.sides?.contains($0.food) != true } ?? []
+        var whole = dish
+        whole.foods = dish.foods.map { each in
+            let grams = each.grams * share + (kept.first { $0.food == each.food }?.grams ?? 0), food = book.foods[each.food]
+            // Nobody weighs 329 g or boils three and a half eggs.
+            let step = food?.whole == true ? food?.unitGrams ?? 1 : food?.step ?? 1
+            return .init(each.food, grams < step ? grams : PlanNumbers.round(grams / step) * step)
+        }
+        return (whole, 1 + guests.count + (later == nil ? 0 : 1))
     }
 
     // MARK: - The evening before

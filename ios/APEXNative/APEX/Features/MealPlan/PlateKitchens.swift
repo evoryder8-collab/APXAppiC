@@ -31,7 +31,7 @@ struct PlateKitchens: View {
 
     var body: some View {
         VStack(spacing: 6) {
-            PlateWrap(spacing: 18, lineSpacing: 0) {
+            FlowLayout(spacing: 18, lineSpacing: 0, isCentred: true) {
                 ForEach(Self.regions(kitchens), id: \.self) { each in
                     Button { show(each) } label: {
                         Text(words.regions[each] ?? each)
@@ -50,7 +50,7 @@ struct PlateKitchens: View {
                 }
             }
             if open != Self.pure {
-                PlateWrap(spacing: 8) {
+                FlowLayout(isCentred: true) {
                     ForEach(kitchens.filter { $0.region == open }) { each in
                         let place = chosen.firstIndex(of: each.id)
                         Button { choose(Self.tapped(each.id, chosen, isAdding: isAdding)) } label: {
@@ -95,52 +95,5 @@ struct PlateKitchens: View {
         guard next == Self.pure || !isAdding, !kitchens.contains(where: { $0.region == next && chosen.contains($0.id) }),
               let first = kitchens.first(where: { $0.region == next }) else { return }
         choose([first.id])
-    }
-}
-
-/// Lines of buttons, around the middle or from the left. Nothing gets wider than the page, however large the text is.
-struct PlateWrap: Layout {
-    var spacing: CGFloat = 8
-    var lineSpacing: CGFloat?
-    var isCentred = true
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let lines = lines(proposal.width ?? .infinity, subviews)
-        return CGSize(width: proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? lines.map(\.width).max() ?? 0,
-                      height: lines.map(\.height).reduce(0, +) + CGFloat(max(0, lines.count - 1)) * (lineSpacing ?? spacing))
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        var y = bounds.minY
-        for line in lines(bounds.width, subviews) {
-            var x = bounds.minX + (isCentred ? (bounds.width - line.width) / 2 : 0)
-            for (index, size) in line.items {
-                subviews[index].place(at: CGPoint(x: x, y: y + (line.height - size.height) / 2), proposal: ProposedViewSize(size))
-                x += size.width + spacing
-            }
-            y += line.height + (lineSpacing ?? spacing)
-        }
-    }
-
-    private struct Line {
-        var items: [(index: Int, size: CGSize)] = []
-        var width: CGFloat = 0
-        var height: CGFloat = 0
-    }
-
-    private func lines(_ width: CGFloat, _ subviews: Subviews) -> [Line] {
-        var lines = [Line()]
-        for (index, subview) in subviews.enumerated() {
-            var size = subview.sizeThatFits(.unspecified)
-            if size.width > width { size = subview.sizeThatFits(ProposedViewSize(width: width, height: nil)) }
-            let wider = lines[lines.count - 1].width + (lines[lines.count - 1].items.isEmpty ? 0 : spacing) + size.width
-            if wider > width, !lines[lines.count - 1].items.isEmpty { lines.append(Line()) }
-            var line = lines[lines.count - 1]
-            line.width += (line.items.isEmpty ? 0 : spacing) + size.width
-            line.height = max(line.height, size.height)
-            line.items.append((index, size))
-            lines[lines.count - 1] = line
-        }
-        return lines
     }
 }

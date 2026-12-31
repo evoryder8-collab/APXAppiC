@@ -4257,6 +4257,7 @@
 "kettle_on": "Wasser im Wasserkocher kochen"
 },
 "cook": {
+"now": "Jetzt kochen",
 "ahead": "Am Tag davor",
 "scroll": "Einfach scrollen",
 "scroll_why": "Tippen musst du nur, wenn etwas auf den Herd oder in den Ofen kommt.",
@@ -4291,6 +4292,7 @@
 "look_tender": "Eine Gabel gleitet leicht ins Fleisch.",
 "turn_look": "Unten goldbraun, und es löst sich von selbst.",
 "again": "Noch {n} Minuten. Ich rufe dich wieder.",
+"learned": "Etwas länger als im Rezept, weil dein Herd das letzte Mal so lange gebraucht hat.",
 "call_turn": "Wenden",
 "yes_turn": "Gewendet",
 "no_turn": "Noch blass",

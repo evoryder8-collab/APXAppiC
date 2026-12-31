@@ -8,8 +8,9 @@ import { cookPage } from '../../src/lib/cookbook/cook.ts'
 import { answer, callNow, openCalls, startClock } from '../../src/lib/cookbook/cookRun.ts'
 import { sayCall } from '../../src/lib/cookbook/cookSay.ts'
 import { cookPhotos } from '../../src/lib/cookbook/cookPhotos.ts'
+import { bookOf } from '../../src/lib/cookbook/cookSteps.ts'
 import { inKitchen } from '../../src/lib/cookbook/tools.ts'
-import { APPLIANCES } from '../../src/lib/cookbook/types.ts'
+import { ANYTHING, APPLIANCES } from '../../src/lib/cookbook/types.ts'
 
 const file = new URL('../../shared/cookbook/cook-cases.json', import.meta.url)
 const read = (name) => JSON.parse(readFileSync(new URL(`../../shared/cookbook/${name}.json`, import.meta.url)))
@@ -24,7 +25,9 @@ export const KITCHENS = {
   'no oven': all.filter((each) => each !== 'oven'), 'no microwave and no kettle': all.filter((each) => !['microwave', 'kettle'].includes(each)),
 }
 
-/** `plates` is how many equal portions go into the pot, `instead` a swap, `off` what was taken off. */
+/** `plates` is how many equal portions go into the pot, `instead` a swap, `scanned` a food of it that came from a search or a scan,
+ * `off` what was taken off. */
+export const SCANNED = 'a5ca44ed-0000-4000-8000-000000000001'
 const QUESTIONS = [
   { name: 'a marinade, the oven and the grill side by side', dish: 'PU072' },
   { name: 'beans from the day before, and rice while the stew simmers', dish: 'BR151' },
@@ -43,15 +46,21 @@ const QUESTIONS = [
   { name: 'a stove that browns slowly', dish: 'TX145', learned: { 'fry_through no_pink': 4 } },
   { name: 'pork in the place of beef is looked at', dish: 'NO145', instead: { sirloin_raw: 'pork_loin_raw' } },
   { name: 'raw chicken in a dish that cooks nothing', dish: 'AR103', instead: { rot_breast: 'chicken_breast_raw' } },
+  { name: 'raw chicken that only gets warm is not cooked', dish: 'US101', instead: { rot_breast: 'chicken_breast_raw' } },
+  { name: 'pork from a scan is turned and looked at like the pork of the recipe', dish: 'TX145', instead: { pork_loin_raw: SCANNED }, scanned: SCANNED },
+  { name: 'beef mince from a scan is looked at like the mince of the recipe', dish: 'US138', instead: { beef_mince_lean_raw: SCANNED }, scanned: SCANNED },
+  { name: 'raw chicken from a scan that no step cooks', dish: 'AR103', instead: { rot_breast: SCANNED, chicken_breast_raw: SCANNED }, scanned: SCANNED },
   { name: 'without the onion', dish: 'ET116', off: ['onion'] },
 ]
 
 /** The dish as it is on the plate of this question. */
-export function asked({ dish: id, appliances = all, plates = 1, instead, off = [], learned }) {
+export function asked({ dish: id, appliances = all, plates = 1, instead, scanned, off = [], learned }) {
   const dish = book.dishes.find((each) => each.id === id)
   const foods = dish.foods.filter(([food]) => !off.includes(food)).map(([food, grams]) => [instead?.[food] ?? food, grams * plates])
-  const mine = inKitchen(dish, { appliances }, book), page = cookPage(mine, { foods, instead }, book, cooking, learned)
-  return { ...page, photos: cookPhotos(page, mine, book, photos) }
+  const added = scanned && { [scanned]: { ...book.foods.ham, id: scanned, state: 'ready', kind: 'other', tags: [...ANYTHING] } }
+  const known = bookOf({ instead }, { ...book, foods: { ...book.foods, ...added } })
+  const mine = inKitchen(dish, { appliances }, known), page = cookPage(mine, { foods, instead }, known, cooking, learned)
+  return { ...page, photos: cookPhotos(page, mine, known, photos) }
 }
 
 /** Everything a page says, in one line. */

@@ -37,7 +37,7 @@ struct MealPlanSetup: View {
                     ToolQuestion(has: Binding(get: { draft.answers.appliances }, set: { (draft.answers.appliances, hasTicked) = ($0, true) }),
                                  hint: isKnown ? "This is what you told us last time. Tap to change." : "The usual things are ticked. Tap to change.")
                         .safeAreaInset(edge: .bottom, spacing: 0) {
-                            MealPlanFooter {
+                            PlateFooter {
                                 next("That's my kitchen")
                                 if !isKnown {
                                     Text(language.text("Asked once. You can change it under the plate."))
@@ -59,7 +59,7 @@ struct MealPlanSetup: View {
                 }
             }
             .frame(maxHeight: .infinity)
-            .mealPlanFade()
+            .plateFade()
             .id(step)
             .transition(.opacity)
         }
@@ -96,7 +96,7 @@ struct MealPlanSetup: View {
         }
         .scrollIndicators(.hidden)
         .scrollDismissesKeyboard(.interactively)
-        .safeAreaInset(edge: .bottom, spacing: 0) { MealPlanFooter(content: footer) }
+        .safeAreaInset(edge: .bottom, spacing: 0) { PlateFooter(content: footer) }
     }
 
     private func next(_ text: String = "Continue") -> some View {
@@ -151,7 +151,7 @@ struct MealPlanDietQuestion: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 26) {
-            if isTitled { MealPlanTitle(text: language.text("What do you eat?")) }
+            if isTitled { PlateHead(title: language.text("What do you eat?")) }
             FlowLayout(spacing: 10) {
                 ForEach(Self.diets, id: \.0) { diet, name in
                     chip(name, isOn: answers.diet == diet) { answers.diet = diet }
@@ -177,7 +177,7 @@ struct MealPlanDietQuestion: View {
                             }
                         }
                     }
-                    .mealPlanGlass()
+                    .plateGlass()
                 }
                 Text(language.text("We check the ingredients we know. Products change. If a food can make you seriously ill, read the label every time."))
                     .font(APEXFont.body(14, cap: 30))
@@ -233,15 +233,15 @@ struct MealPlanSafetyQuestion: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
                 if let group {
-                    MealPlanTitle(text: language.text("This is not for an app to plan"), hint: language.text(group.words))
+                    PlateHead(title: language.text("This is not for an app to plan"), hint: language.text(group.words))
                 } else {
-                    MealPlanTitle(text: language.text("Does any of this apply to you?"), hint: language.text("We ask once and do not save your answer."))
+                    PlateHead(title: language.text("Does any of this apply to you?"), hint: language.text("We ask once and do not save your answer."))
                     VStack(spacing: 0) {
                         ForEach(Self.groups) { each in
                             MealPlanAnswer(title: language.text(each.name), isOn: false) { choose(each.id) }
                         }
                     }
-                    .mealPlanGlass()
+                    .plateGlass()
                 }
             }
             .frame(maxWidth: 560, alignment: .leading)
@@ -251,7 +251,7 @@ struct MealPlanSafetyQuestion: View {
         }
         .scrollIndicators(.hidden)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            MealPlanFooter {
+            PlateFooter {
                 if group == nil {
                     Button(language.text("None of these")) { if question.takesAnswer() { next() } }
                         .buttonStyle(PlateButton(isWide: true))
@@ -295,7 +295,7 @@ struct MealPlanGuestQuestion: View {
     var body: some View {
         let together = guests.eatAlong
         VStack(alignment: .leading, spacing: 22) {
-            if isTitled { MealPlanTitle(text: language.text("Who else eats dinner?")) }
+            if isTitled { PlateHead(title: language.text("Who else eats dinner?")) }
             VStack(spacing: 0) {
                 MealPlanAnswer(title: language.text("Just me"), isOn: together.isEmpty) { change { guests.removeAll { $0.onPlate != true } } }
                 MealPlanAnswer(title: language.text("Someone eats with me"), detail: language.text("One dish, and each of you gets the right amount"),
@@ -303,7 +303,7 @@ struct MealPlanGuestQuestion: View {
                     if together.isEmpty { change { guests = Self.together(guests) } }
                 }
             }
-            .mealPlanGlass()
+            .plateGlass()
             if let guest = $guests.first(where: { $0.wrappedValue.onPlate != true }) { form(guest) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -357,7 +357,7 @@ struct MealPlanGuestQuestion: View {
                 .foregroundStyle(PlateColor.soft)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .mealPlanGlass()
+        .plateGlass()
     }
 
     private func choice(_ name: String, isOn: Bool, _ choose: @escaping () -> Void) -> some View {

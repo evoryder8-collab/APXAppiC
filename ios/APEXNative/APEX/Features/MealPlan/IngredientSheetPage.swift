@@ -20,6 +20,8 @@ struct IngredientPage: View {
     var changed: ((PlateServing) -> Void)?
     /// Comes back once the plate is in the day, or when that failed.
     let add: @MainActor (PlateServing) async -> Void
+    /// Somebody cooked along, and the page they cooked from put the plate into the day.
+    let eaten: (PlateServing) -> Void
     /// Puts the dish into the plan for this one meal.
     var take: ((MealPlan.Dish) -> Void)?
     var isTonight = true
@@ -35,6 +37,7 @@ struct IngredientPage: View {
     @State private var isTakenAnyway = false
     /// On its way into the day. Nothing moves until it is there.
     @State private var isAdding = false
+    @State private var cooks: CookDinner?
     /// Foods from the search or a scan, by the key they have on this plate.
     @State private var others: [String: Food] = [:]
 
@@ -42,11 +45,11 @@ struct IngredientPage: View {
 
     init(start: PlateServing, table: PlanTable, day: String, meal: String, eats: PlateEats, guest: PlanFacts? = nil, say: PlateSay,
          recipes: [MealPlan.Recipe] = [], isAdded: Bool, changeWay: ((MealPlan.Way) -> Void)? = nil, have: (([String]) -> Void)? = nil,
-         changed: ((PlateServing) -> Void)? = nil, add: @escaping @MainActor (PlateServing) async -> Void,
+         changed: ((PlateServing) -> Void)? = nil, add: @escaping @MainActor (PlateServing) async -> Void, eaten: @escaping (PlateServing) -> Void,
          take: ((MealPlan.Dish) -> Void)? = nil, isTonight: Bool = true) {
         (self.start, self.table, self.day, self.meal, self.eats, self.guest) = (start, table, day, meal, eats, guest)
         (self.say, self.recipes, self.isAdded, self.changeWay, self.changed) = (say, recipes, isAdded, changeWay, changed)
-        (self.add, self.take, self.isTonight, self.have) = (add, take, isTonight, have)
+        (self.add, self.eaten, self.take, self.isTonight, self.have) = (add, eaten, take, isTonight, have)
         _now = State(initialValue: start)
         _dish = State(initialValue: start.dish)
     }
@@ -96,7 +99,7 @@ struct IngredientPage: View {
     }
 
     private var ways: some View {
-        PlateWrap(isCentred: false) {
+        FlowLayout() {
             ForEach([(MealPlan.Way.original, "Original recipe"), (.tailored, "Goal tailored")], id: \.0) { way, name in
                 Button(language.text(name)) { choose(way) }
                     .buttonStyle(PlateChip(isChosen: now.way == way))
@@ -132,7 +135,7 @@ struct IngredientPage: View {
     @ViewBuilder
     private func shares(_ pot: PlateServing.Pot) -> some View {
         let whole = now.foods.first?.grams ?? 1, mine = Int((100 * (pot.mine.first?.grams ?? 0) / max(1, whole)).rounded())
-        PlateReasonLine(topic: "both_of_us", text: language.format("One pot. %1$d %% of it is yours, %2$d %% is for the other one.", mine, 100 - mine))
+        PlateLine(text: language.format("One pot. %1$d %% of it is yours, %2$d %% is for the other one.", mine, 100 - mine), topic: "both_of_us")
         PlateHeading(text: "In the pot")
     }
 
@@ -151,7 +154,7 @@ struct IngredientPage: View {
         }
         if let first = beside.first.flatMap({ now.book.foods[$0.food] }) {
             PlateHeading(text: "Next to it")
-            PlateReasonLine(topic: "next_to_it", text: say.brings(first))
+            PlateLine(text: say.brings(first), topic: "next_to_it")
             rows(beside)
         }
         if !taste.isEmpty {
@@ -186,6 +189,16 @@ struct IngredientPage: View {
         let steps = PlanTools.stepsFor(dish, now.planned, table.book)
         if !steps.isEmpty {
             PlateHeading(text: "How to cook it")
+            // What finishes an earlier pot only has to get warm.
+            if now.planned.from == nil {
+                Button { cooks = dinner } label: { Label(say.words.cook["now"] ?? "", systemImage: "flame") }
+                    .buttonStyle(PlateButton(isMain: false, isWide: true))
+                    .padding(.vertical, 8)
+                    .accessibilityIdentifier("ingredients-cook")
+                    .fullScreenCover(isPresented: Binding { cooks != nil } set: { if !$0 { cooks = nil } }) {
+                        CookAlong(cooks) { eaten(now) }
+                    }
+            }
             ForEach(Array(steps.enumerated()), id: \.offset) { index, step in IngredientStep(number: index + 1, line: say.step(step, name)) }
         } else if let how = say.words.how[dish.id] {
             PlateHeading(text: "How to cook it")
@@ -201,6 +214,15 @@ struct IngredientPage: View {
                 .padding(.leading, -10)
                 .accessibilityAddTraits(.isLink)
         }
+    }
+
+    private var dinner: CookDinner {
+        let plan = table.plan
+        let whole = now.pot == nil ? MealPlanFlow.pot(plan, .init(day: day, meal: meal), now.planned, table.facts, now.book) : (dish: now.planned, plates: 2)
+        return CookDinner(
+            meal: .init(day: day, meal: meal, pot: whole.dish, appliances: plan.answers.appliances, learned: CookStove.shared.learned, touched: .now),
+            mine: eats == .guest ? [] : now.mine, plates: whole.plates
+        )
     }
 
     private func note(_ text: String) -> some View {

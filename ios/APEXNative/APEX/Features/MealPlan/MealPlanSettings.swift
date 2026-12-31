@@ -21,7 +21,7 @@ struct MealPlanSettings: View {
 
     var body: some View {
         let answers = plan.answers, names = MealPlanNames(plan, table.words, foods: session.planFoods), away = PlanLearn.learnSwaps(plan)
-        MealPlanPage(title: language.text("Your plan")) {
+        PlatePage(title: language.text("Your plan"), opensAlone: true) {
             VStack(spacing: 14) {
                 MealPlanRow(symbol: "frying.pan", title: language.text("How you cook"),
                             detail: answers.kitchens.compactMap { table.words.kitchens[$0] }.formatted(.list(type: .and).locale(language.language.locale))) { page = .cooking }
@@ -37,15 +37,15 @@ struct MealPlanSettings: View {
                 MealPlanRow(symbol: "questionmark.circle", title: language.text("How the plan works")) { page = .guide }
                 MealPlanSourcesRow()
             }
-            .mealPlanGlass()
+            .plateGlass()
 
             if !away.foods.isEmpty || !away.dishes.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
-                    MealPlanLine(symbol: "arrow.uturn.backward", text: language.text("You swapped these away twice, so they stay away."), topic: "swapped_away")
+                    PlateLine(symbol: "arrow.uturn.backward", text: language.text("You swapped these away twice, so they stay away."), topic: "swapped_away")
                     ForEach(away.foods, id: \.self) { food in back(names.food(food)) { MealPlanFlow.broughtBack($0, food: food) } }
                     ForEach(away.dishes, id: \.self) { dish in back(names.dish(dish)) { MealPlanFlow.broughtBack($0, dish: dish) } }
                 }
-                .mealPlanGlass()
+                .plateGlass()
             }
 
             VStack(alignment: .leading, spacing: 12) {
@@ -59,7 +59,7 @@ struct MealPlanSettings: View {
                     Button(language.text("1 week")) { pause(7) }.buttonStyle(PlateButton(isMain: false))
                 }
             }
-            .mealPlanGlass()
+            .plateGlass()
 
             Button(language.text("End this plan"), role: .destructive) { asksToEnd = true }
                 .buttonStyle(PlateLink())
@@ -105,12 +105,12 @@ struct MealPlanSettings: View {
                       log: { await desk.log(session, $0, named: $2, as: $1, on: session.data.accountDay()) }, done: { self.page = nil })
                 .apexTaskSheet()
         case .tools:
-            MealPlanPage(title: language.text("What's in your kitchen?"),
-                         hint: language.text("Dishes you can cook with these come first. The others stay further down, with a small yellow sign.")) {
+            PlatePage(title: language.text("What's in your kitchen?"),
+                      hint: language.text("Dishes you can cook with these come first. The others stay further down, with a small yellow sign."), opensAlone: true) {
                 ToolTiles(has: answers.appliances, height: 104)
             }
-        case .diet: MealPlanPage(title: language.text("What you eat")) { MealPlanDietQuestion(answers: answers, isTitled: false) }
-        case .guests: MealPlanPage(title: language.text("Who else eats dinner?")) { MealPlanGuestQuestion(guests: answers.guests, isTitled: false) }
+        case .diet: PlatePage(title: language.text("What you eat"), opensAlone: true) { MealPlanDietQuestion(answers: answers, isTitled: false) }
+        case .guests: PlatePage(title: language.text("Who else eats dinner?"), opensAlone: true) { MealPlanGuestQuestion(guests: answers.guests, isTitled: false) }
         case .recipes: MealPlanRecipes(desk: desk, table: table, plan: plan)
         case .guide: GuideView()
         }

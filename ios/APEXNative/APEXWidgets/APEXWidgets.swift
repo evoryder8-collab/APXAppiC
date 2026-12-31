@@ -7,6 +7,7 @@ struct APEXWidgets: WidgetBundle {
         NextStepWidget()
         WaterWidget()
         WorkoutLiveActivity()
+        CookLiveActivity()
     }
 }
 

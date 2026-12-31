@@ -22,7 +22,7 @@ struct MealPlanShopping: View {
         let items = PlanShopping.shoppingList(shop, from: start, days: until, table.book).filter { table.book.foods[$0.food] != nil }
         let crossed = Set(plan.bought[start] ?? []), buy = items.filter { $0.buy > 0 }, open = PlanShopping.openPacks(shop, start, table.book)
         let isWhole = !days.prefix(until).contains { plan.days[$0]?.values.contains { MealPlanFlow.isUnknown($0, plan, table.book) } == true }
-        MealPlanPage(title: language.text("Shopping list"), hint: hint(buy, crossed)) {
+        PlatePage(title: language.text("Shopping list"), hint: hint(buy, crossed), opensAlone: true) {
             VStack(alignment: .leading, spacing: 10) {
                 Text(language.text("How far should it reach?")).font(APEXFont.body(16, weight: .semibold, cap: 32))
                 FlowLayout(spacing: 8) {
@@ -43,15 +43,15 @@ struct MealPlanShopping: View {
             }
             if !open.isEmpty {
                 VStack(alignment: .leading, spacing: 10) {
-                    ForEach(open, id: \.food) { MealPlanLine(symbol: "shippingbox", text: language.format("Still open: %@", names.pack($0, table.book)), topic: "leftovers") }
+                    ForEach(open, id: \.food) { PlateLine(symbol: "shippingbox", text: language.format("Still open: %@", names.pack($0, table.book)), topic: "leftovers") }
                 }
-                .mealPlanGlass(padding: 16)
+                .plateGlass(padding: 16)
             }
             if !plan.answers.guests.eatAlong.isEmpty {
-                MealPlanLine(symbol: "person.2", text: language.text("Dinner is counted for both of you."), topic: "both_of_us")
+                PlateLine(symbol: "person.2", text: language.text("Dinner is counted for both of you."), topic: "both_of_us")
             }
             if !isWhole {
-                MealPlanLine(symbol: "exclamationmark.circle", text: language.text("This phone does not know every food of these days yet, so the list may miss one."))
+                PlateLine(symbol: "exclamationmark.circle", text: language.text("This phone does not know every food of these days yet, so the list may miss one."))
             }
             ForEach(Self.aisles, id: \.0) { aisle, name in
                 let here = buy.filter { $0.aisle == aisle }
@@ -64,26 +64,24 @@ struct MealPlanShopping: View {
                             }
                         }
                     }
-                    .mealPlanGlass()
+                    .plateGlass()
                 }
             }
             let home = items.filter { $0.buy <= 0 && $0.aisle != .saucesSpices }, cupboard = items.filter { $0.buy <= 0 && $0.aisle == .saucesSpices }
             if !home.isEmpty {
-                MealPlanLine(symbol: "house", text: language.format("Enough at home: %@", names.list(home.map(\.food))))
+                PlateLine(symbol: "house", text: language.format("Enough at home: %@", names.list(home.map(\.food))))
             }
             if !cupboard.isEmpty {
-                MealPlanLine(symbol: "cabinet", text: language.format("Should still be in your cupboard: %@", names.list(cupboard.map(\.food))))
+                PlateLine(symbol: "cabinet", text: language.format("Should still be in your cupboard: %@", names.list(cupboard.map(\.food))))
             }
             ForEach(table.meals(plan, start).compactMap { if case .usual(let usual) = table.there(plan, $0) { usual } else { nil } }) {
-                MealPlanLine(symbol: "repeat", text: language.format("Not on this list, because you always eat it: %@", names.usual($0)), topic: "habit")
+                PlateLine(symbol: "repeat", text: language.format("Not on this list, because you always eat it: %@", names.usual($0)), topic: "habit")
             }
         } footer: {
             let left = buy.filter { !crossed.contains($0.food) }
             if !left.isEmpty {
-                MealPlanFooter {
-                    ShareLink(item: Self.text(left, names, table.book)) { Text(language.text("Share the list")) }
-                        .buttonStyle(PlateButton(isWide: true))
-                }
+                ShareLink(item: Self.text(left, names, table.book)) { Text(language.text("Share the list")) }
+                    .buttonStyle(PlateButton(isWide: true))
             }
         }
         .accessibilityIdentifier("meal-plan-list")

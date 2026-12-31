@@ -75,3 +75,32 @@ private struct PopUpFlow: ViewModifier {
 extension View {
     func popUpFlow() -> some View { modifier(PopUpFlow()) }
 }
+
+extension AppSession {
+    /// Someone tapped a call of the stove. Its page lies over whatever is open, because a pan can burn. It only waits for the app to
+    /// start and for the answer to an alert.
+    func openStovePage() {
+        let stove = CookStove.shared
+        stove.wantsPage = true
+        Task {
+            // A minute later it would only startle.
+            for _ in 0..<200 where stove.wantsPage {
+                // An open page of the stove goes to the call by itself.
+                if stove.isPageOpen { return }
+                if UIApplication.shared.applicationState == .active, route == .portal, accountOperationLease() != nil {
+                    openStove()
+                    guard stove.cooking != nil else { break }
+                    if let top = UIApplication.shared.topPage {
+                        stove.wantsPage = false
+                        let page = UIHostingController(rootView: CookAlong().environment(self).environment(\.calendar, .apexGregorian)
+                            .environment(\.locale, LanguageState.shared.language.locale).preferredColorScheme(.light))
+                        page.modalPresentationStyle = .fullScreen
+                        return top.present(page, animated: true)
+                    }
+                }
+                try? await Task.sleep(for: .milliseconds(300))
+            }
+            stove.wantsPage = false
+        }
+    }
+}

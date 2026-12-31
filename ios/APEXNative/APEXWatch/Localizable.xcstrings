@@ -5169,6 +5169,124 @@
           }
         }
       }
+    },
+    "Nothing is on a clock right now. Your iPhone shows the next step.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing is on a clock right now. Your iPhone shows the next step."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gerade läuft keine Uhr. Dein iPhone zeigt den nächsten Schritt."
+          }
+        },
+        "de-CH": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grad lauft kei Uhr. Dis iPhone zeigt de nöchscht Schritt."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ahora no hay ningún reloj en marcha. Tu iPhone muestra el siguiente paso."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adesso non c’è nessun timer. Il tuo iPhone mostra il prossimo passo."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "いま動いているタイマーはありません。次の手順はiPhoneに出ています。"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agora não há nenhum relógio a contar. O teu iPhone mostra o próximo passo."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Acum nu merge niciun ceas. iPhone-ul tău arată pasul următor."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ตอนนี้ไม่มีอะไรจับเวลาอยู่ ดูขั้นตอนต่อไปได้ที่ iPhone"
+          }
+        }
+      }
+    },
+    "Notifications are off. I can only tap your wrist while this is open.": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notifications are off. I can only tap your wrist while this is open."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mitteilungen sind aus. Ich kann dich nur antippen, solange das hier offen ist."
+          }
+        },
+        "de-CH": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mitteilige sind us. Ich cha di nume aatippe, solang das da offe isch."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Las notificaciones están desactivadas. Solo puedo avisarte en la muñeca mientras esto esté abierto."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Le notifiche sono disattivate. Posso avvisarti al polso solo finché questa pagina è aperta."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "通知がオフです。この画面を開いている間だけ手首に知らせます。"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "As notificações estão desligadas. Só te posso avisar no pulso enquanto isto estiver aberto."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notificările sunt oprite. Te pot anunța la încheietură doar cât timp e deschis aici."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "การแจ้งเตือนปิดอยู่ จะสะกิดที่ข้อมือได้เฉพาะตอนเปิดหน้านี้ไว้"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

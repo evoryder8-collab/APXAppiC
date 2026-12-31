@@ -7,13 +7,13 @@ import { goalOf, inTime, mealShare, stillToCome, type PlanFacts } from './goal.t
 import { eatAlong } from './guest.ts'
 import { habit } from './learn.ts'
 import { isMain, type GaveWay } from './limits.ts'
-import { addDays, daysBetween, inOrder, minuteOfDay } from './numbers.ts'
+import { addDays, daysBetween, inOrder, minuteOfDay, round } from './numbers.ts'
 import { besideBoxes, tidied, withBoxes } from './prep.ts'
 import { guestFacts, otherFood } from './serving.ts'
 import { MEALS } from './shopping.ts'
 import { setTable, swappedAway, weighAgain } from './table.ts'
 import { cookedAt, isOvernight, keepsDishes, stepsFor } from './tools.ts'
-import { ANYTHING, type Batch, type Cookbook, type CookbookWords, type MealPlan, type OwnRecipe, type PlanAnswers, type PlanMeal, type PlannedDish } from './types.ts'
+import { ANYTHING, type Batch, type Cookbook, type CookbookWords, type Guest, type MealPlan, type OwnRecipe, type PlanAnswers, type PlanMeal, type PlannedDish } from './types.ts'
 import { clearPlan, fillPlan } from './week.ts'
 
 /** What the screens around the plate decide: which meal comes next, when the plan goes on by itself, and what a swap or a break
@@ -293,11 +293,33 @@ export function forTheShop(plan: MealPlan, facts: PlanFacts, book: Pick<Cookbook
   const guests = eatAlong(plan.answers.guests)
   for (const [day, meals] of Object.entries(days)) {
     if (!meals.dinner || !guests.length) continue
-    const mine = goalOf(day, 'dinner', facts).kcal
-    const share = guests.reduce((sum, guest) => sum + goalOf(day, 'dinner', guestFacts(guest, facts)).kcal / Math.max(1, mine), 1)
+    const share = shareOf(guests, day, facts)
     meals.dinner.foods = meals.dinner.foods.map(([food, grams]) => [food, grams * share])
   }
   return { ...plan, days }
+}
+
+/** The dinner for everybody at the table, counted in plates of this person. */
+function shareOf(guests: readonly Guest[], day: string, facts: PlanFacts): number {
+  const mine = goalOf(day, 'dinner', facts).kcal
+  return guests.reduce((sum, guest) => sum + goalOf(day, 'dinner', guestFacts(guest, facts)).kcal / Math.max(1, mine), 1)
+}
+
+/** Everything that is cooked at once: the plan holds the person's own plate, but whoever eats dinner along takes from the same pot,
+ * and so does the later meal that finishes it. */
+export function potOf(plan: MealPlan, { day, meal }: Spot, dish: PlannedDish, facts: PlanFacts, book: Pick<Cookbook, 'foods'>): { pot: PlannedDish; plates: number } {
+  const planned = plan.days[day]?.[meal]
+  if (planned?.dish !== dish.dish || planned.from) return { pot: dish, plates: 1 }
+  const guests = meal === 'dinner' ? eatAlong(plan.answers.guests) : [], again = againOn(plan, { day, meal }), later = again && plan.days[again.day][again.meal]
+  if (!guests.length && !later) return { pot: dish, plates: 1 }
+  // What lies next to it is not cooked, so the later meal brings its own.
+  const share = shareOf(guests, day, facts), kept = new Map(later?.foods.filter(([food]) => !later.sides?.includes(food)))
+  const foods = dish.foods.map(([food, mine]): [string, number] => {
+    const grams = mine * share + (kept.get(food) ?? 0), { whole, unitGrams = 1, step = 1 } = book.foods[food] ?? {}, by = whole ? unitGrams : step
+    // Nobody weighs 329 g or boils three and a half eggs.
+    return [food, grams < by ? grams : round(grams / by) * by]
+  })
+  return { pot: { ...dish, foods }, plates: 1 + guests.length + (later ? 1 : 0) }
 }
 
 export type Ahead = { dish: string; what: 'soak' | 'marinate' | 'start'; foods: string[] }

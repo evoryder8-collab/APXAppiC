@@ -413,6 +413,65 @@
           }
         }
       }
+    },
+    "NSAlarmKitUsageDescription": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX calls you when the food in the pan or the oven needs you, also on silent."
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX ruft dich, wenn das Essen in der Pfanne oder im Ofen dich braucht, auch im Lautlosmodus."
+          }
+        },
+        "de-CH": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX ruft dich, wenn das Essen in der Pfanne oder im Ofen dich braucht, auch im Lautlosmodus."
+          }
+        },
+        "es": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX te llama cuando la comida en la sartén o en el horno te necesita, también en silencio."
+          }
+        },
+        "it": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX ti chiama quando il cibo in padella o in forno ha bisogno di te, anche in modalità silenziosa."
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "フライパンやオーブンの料理に手が必要になると、FITR MAXがお知らせします。消音モードでも鳴ります。"
+          }
+        },
+        "pt": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "O FITR MAX chama-te quando a comida na frigideira ou no forno precisa de ti, mesmo em silêncio."
+          }
+        },
+        "ro": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX te cheamă când mâncarea din tigaie sau din cuptor are nevoie de tine, chiar și pe silențios."
+          }
+        },
+        "th": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "FITR MAX จะเรียกคุณเมื่ออาหารในกระทะหรือเตาอบต้องการคุณ แม้ปิดเสียงอยู่"
+          }
+        }
+      }
     }
   },
   "version": "1.0"

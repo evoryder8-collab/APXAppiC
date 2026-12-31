@@ -134,14 +134,14 @@ struct MealPlanStop: View {
 
     var body: some View {
         ScrollView {
-            MealPlanTitle(text: language.text(title), hint: language.text(text))
+            PlateHead(title: language.text(title), hint: language.text(text))
                 .frame(maxWidth: 560, alignment: .leading)
                 .apexPageMargins()
                 .padding(.top, 60)
                 .frame(maxWidth: .infinity)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            MealPlanFooter { Button(language.text("Back to my day")) { dismiss() }.buttonStyle(PlateButton(isWide: true)) }
+            PlateFooter { Button(language.text("Back to my day")) { dismiss() }.buttonStyle(PlateButton(isWide: true)) }
         }
     }
 }

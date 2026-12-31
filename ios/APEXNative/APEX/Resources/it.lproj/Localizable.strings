@@ -6880,6 +6880,9 @@
 "Blender" = "Frullatore";
 "What do you feel like?" = "Di cosa hai voglia?";
 "Surprise me" = "Sorprendimi";
+"Allow this, and your iPhone calls you when the food needs you." = "Consentilo e il tuo iPhone ti chiama quando il cibo ha bisogno di te.";
+"On silent, your iPhone only vibrates, and a Focus such as Do Not Disturb holds my calls back. Turn the sound on and the Focus off while you cook." = "In modalità silenziosa il tuo iPhone vibra soltanto, e una Full Immersion come Non disturbare trattiene le mie chiamate. Attiva l'audio e disattiva la Full Immersion mentre cucini.";
+"Your iPhone may not call you yet. Keep this page open, or allow it in Settings." = "Il tuo iPhone non può ancora chiamarti. Tieni aperta questa pagina o consentilo nelle impostazioni.";
 "Soup" = "Zuppa";
 "Something fresh" = "Qualcosa di fresco";
 "From the grill" = "Dalla griglia";
@@ -6999,3 +7002,13 @@
 "Searching" = "Ricerca in corso";
 "Nothing found. Try a shorter word." = "Nessun risultato. Prova con una parola più corta.";
 "Back to the plate" = "Torna al piatto";
+"How this works" = "Come funziona";
+"These amounts are for %d plates." = "Le quantità sono per %d piatti.";
+"For: %@" = "Per: %@";
+"Something is still cooking" = "C’è ancora qualcosa sul fuoco";
+"I still have to call you for this: %@. If you start the new dish, those clocks stop." = "Devo ancora chiamarti per questo: %@. Se inizi il nuovo piatto, quei timer si fermano.";
+"Back to what is cooking" = "Torna a quello che cuoce";
+"Stop those clocks and start this" = "Ferma quei timer e inizia questo";
+"Enjoy your meal" = "Buon appetito";
+"It was in your day already." = "Era già nella tua giornata.";
+"What is cooking" = "Sul fuoco adesso";

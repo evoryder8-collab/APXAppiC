@@ -39,6 +39,7 @@ struct APEXApp: App {
                 .onOpenURL { session.open($0) }
                 .onChange(of: language.language) {
                     session.publishNextStep()
+                    CookStove.shared.renew()
                     Task { await session.readCookbook() }
                 }
                 // Midnight with the app open: a screen left on today moves to the new day.
@@ -48,6 +49,8 @@ struct APEXApp: App {
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
+                // Calls can have been allowed or forbidden in Settings meanwhile.
+                CookStove.shared.renew()
                 Task { await session.onAppBecameActive() }
             } else {
                 if phase == .background { session.onAppEnteredBackground() }

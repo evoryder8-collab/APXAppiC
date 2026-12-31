@@ -8,9 +8,9 @@ actor PlatePhotos {
     static let shared = PlatePhotos()
 
     /// No larger than it is shown, and drawn once into the form the screen takes, so that no frame of an animation has to decode it.
-    /// Nil for a photo the app does not have.
+    /// The photos of the steps come with their folder. Nil for a photo the app does not have.
     func photo(_ name: String, pixels: Int) -> CGImage? {
-        guard !Task.isCancelled, let url = Bundle.main.url(forResource: name, withExtension: "avif", subdirectory: "meal-photos"),
+        guard !Task.isCancelled, let url = Bundle.main.url(forResource: name.contains("/") ? name : "meal-photos/" + name, withExtension: "avif"),
               let source = CGImageSourceCreateWithURL(url as CFURL, nil),
               let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
                 kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: pixels,

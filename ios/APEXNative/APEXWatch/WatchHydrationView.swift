@@ -5,6 +5,7 @@ struct WatchHydrationView: View {
     @EnvironmentObject private var hydration: WatchHydrationStore
     @EnvironmentObject private var workout: WatchWorkoutSessionController
     @EnvironmentObject private var meals: WatchMealStore
+    @EnvironmentObject private var cook: WatchCookStore
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.isLuminanceReduced) private var isLuminanceReduced
     @Environment(\.scenePhase) private var scenePhase
@@ -62,6 +63,8 @@ struct WatchHydrationView: View {
 
     private var showsMeals: Bool { meals.state.snapshot != nil }
 
+    private var showsCook: Bool { cook.state.face(at: now) != nil }
+
     private var nextFace: WatchNextFace? {
         #if DEBUG
         if let preview = WatchNextFace.preview, receipt == nil { return preview }
@@ -93,8 +96,11 @@ struct WatchHydrationView: View {
     }
 
     private var pages: some View {
-        // One thing per page, turned with the Digital Crown: what is next, water, meals, supplements, then history and settings.
+        // One thing per page, turned with the Digital Crown: the stove while something is on, what is next, water, meals, supplements, then history and settings.
         TabView(selection: $page) {
+            if showsCook {
+                WatchCookPage().tag(WatchPage.cook)
+            }
             if let nextFace {
                 WatchNextPage(face: nextFace, receipt: $receipt, drink: drink)
                     .tag(WatchPage.next)
@@ -129,7 +135,11 @@ struct WatchHydrationView: View {
             }
             #endif
         }
-        .onAppear(perform: arrive)
+        .onAppear {
+            cook.isCovered = false
+            arrive()
+        }
+        .onDisappear { cook.isCovered = true }
         .onOpenURL { _ in
             // The water on the watch face was tapped.
             isArriving = false
@@ -148,6 +158,11 @@ struct WatchHydrationView: View {
                 let second = Calendar.current.component(.second, from: now)
                 do { try await Task.sleep(for: .seconds(60 - second)) } catch { return }
             }
+        }
+        .task(id: scenePhase == .active ? cook.state : nil) { await followStove() }
+        .onChange(of: showsCook) { _, shown in
+            if !shown, page == .cook { page = .water }
+            if shown, !showsCustomAmount { page = .cook }
         }
         .onChange(of: page) { old, _ in
             if old == .next, case .step(let step, _) = nextFace { turnedFrom = step.title }
@@ -184,6 +199,21 @@ struct WatchHydrationView: View {
         }
     }
 
+    // MARK: Cook along
+
+    /// The open app taps at the second of a call and turns to it, whatever page is up.
+    private func followStove() async {
+        guard scenePhase == .active else { return }
+        now = .now
+        for ring in cook.state.rings(after: .now) {
+            do { try await Task.sleep(for: .seconds(ring.at.timeIntervalSinceNow)) } catch { return }
+            showsCustomAmount = false
+            page = .cook
+            // After a pause of the app the notification was there first.
+            if ring.at.timeIntervalSinceNow > -2 { cook.ring(ring) }
+        }
+    }
+
     // MARK: Next
 
     /// The app opens on the step that waits for a yes. Someone who came for something else turns the page once.
@@ -191,7 +221,9 @@ struct WatchHydrationView: View {
         now = .now
         guard isArriving else { return }
         isArriving = false
-        if case .step(let step, _) = nextFace, step.isDue, step.yes != nil, step.title != turnedFrom, WatchPage.initial == .water {
+        if !cook.state.calls.isEmpty, showsCook, WatchPage.initial == .water {
+            page = .cook
+        } else if case .step(let step, _) = nextFace, step.isDue, step.yes != nil, step.title != turnedFrom, WatchPage.initial == .water {
             page = .next
         }
     }
@@ -596,6 +628,7 @@ struct WatchHydrationView: View {
 }
 
 private enum WatchPage: Hashable {
+    case cook
     case next
     case water
     case meals

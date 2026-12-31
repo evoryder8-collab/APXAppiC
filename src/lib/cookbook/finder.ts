@@ -388,7 +388,7 @@ export function foodFinder({ foods, dishes }: Pick<Cookbook, 'foods' | 'dishes'>
 
   /** "For the sauce: 2 tbsp honey" is a heading with a food behind it. "Rice: 200 g" is a food. */
   function headOf(line: string): { head?: string; body: string } {
-    const isHeading = heads.has(wordsOf(line)[0]), [, head, body] = (isHeading ? /^([^:：,\d½¼¾⅓⅔]*?)(?:[:：,]|\s[-–—]\s)(.*)$/ : /^([^:：\d½¼¾⅓⅔]*?)(?:[:：]|\s[-–—]\s(?=\d))(.*)$/).exec(line) ?? []
+    const isHeading = heads.has(wordsOf(line)[0]), [, head, body] = (isHeading ? /^([^:：,\d½¼¾⅓⅔]*?)(?:[:：,]|\s[-–\u2014]\s)(.*)$/ : /^([^:：\d½¼¾⅓⅔]*?)(?:[:：]|\s[-–\u2014]\s(?=\d))(.*)$/).exec(line) ?? []
     const isBody = head && body && (isHeading ? wordsOf(body).some((word) => !saysNothing(word)) : namesIn(body).length > 0)
     return isBody ? { head, body: body.trim() } : { body: line }
   }

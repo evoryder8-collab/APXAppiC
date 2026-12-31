@@ -18,6 +18,9 @@ struct PlateView: View {
         var id: Self { self }
     }
 
+    /// The room its `PlateFooter` with one button takes.
+    private nonisolated static let footer: CGFloat = 82
+
     /// Puts a plate into the food log as this meal, under the name of its dish. False when that did not work.
     typealias Log = @MainActor (_ portions: [MealPlan.Portion], _ meal: String, _ name: String) async -> Bool
 
@@ -67,7 +70,7 @@ struct PlateView: View {
                         PlatePanel(model: model, openEater: { sheet = .eater }) { move(to: $0) }
                             .padding(.top, 4)
                             .onGeometryChange(for: Bool.self) { [height = room.size.height] in
-                                $0.frame(in: .scrollView).maxY < height - PlateFooter.height
+                                $0.frame(in: .scrollView).maxY < height - Self.footer
                             } action: { isSliderClear = $0 }
                         PlateKitchens(kitchens: book.kitchens, words: words, chosen: model.plan.answers.kitchens) { choose($0) }
                             .padding(.top, 14)
@@ -77,7 +80,7 @@ struct PlateView: View {
                     .frame(maxWidth: 560)
                     .apexPageMargins()
                     .padding(.top, top)
-                    .padding(.bottom, PlateFooter.height + 12)
+                    .padding(.bottom, Self.footer + 12)
                     .frame(maxWidth: .infinity)
                     .id("page")
                 }
@@ -99,7 +102,9 @@ struct PlateView: View {
         }
         .overlay(alignment: .bottom) {
             if isSliderClear || purpose == .setUp {
-                PlateFooter(text: purpose == .setUp ? "Make my week" : "Done", done: finish)
+                PlateFooter {
+                    Button(language.text(purpose == .setUp ? "Make my week" : "Done"), action: finish).accessibilityIdentifier("plate-done")
+                }
                     .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
             }
         }
@@ -150,28 +155,5 @@ struct PlateRoomLight: ViewModifier {
             .environment(\.colorScheme, .dark)
             .toolbarColorScheme(.dark, for: .navigationBar)
             .preferredColorScheme(.dark)
-    }
-}
-
-/// The way on. It stays in reach while someone goes through the kitchens.
-private struct PlateFooter: View {
-    static let height: CGFloat = 82
-    let text: String
-    let done: () -> Void
-    @State private var language = LanguageState.shared
-
-    var body: some View {
-        Button(language.text(text), action: done)
-        .accessibilityIdentifier("plate-done")
-        .buttonStyle(PlateButton(isWide: true))
-        .frame(maxWidth: 560)
-        .apexPageMargins()
-        .padding(.top, 22)
-        .padding(.bottom, 8)
-        .background {
-            LinearGradient(colors: [PlateColor.night.opacity(0), PlateColor.night.opacity(0.92)], startPoint: .top, endPoint: UnitPoint(x: 0.5, y: 0.45))
-                .ignoresSafeArea()
-                .allowsHitTesting(false)
-        }
     }
 }
