@@ -209,7 +209,7 @@ final class SystemCookBell: CookBell {
 
     nonisolated private static func play() -> Bool {
         let session = AVAudioSession.sharedInstance()
-        guard session.outputVolume > 0, let file = Bundle.main.url(forResource: "week", withExtension: "m4a", subdirectory: "MomentSounds"),
+        guard session.outputVolume > 0, let file = Trophy.week([]).chime,
               let bell = try? AVAudioPlayer(contentsOf: file), (try? session.setCategory(.playback, options: .duckOthers)) != nil,
               (try? session.setActive(true)) != nil else { return false }
         bell.numberOfLoops = 11

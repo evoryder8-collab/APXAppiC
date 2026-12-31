@@ -28,8 +28,8 @@ struct CookAnswer: LiveActivityIntent {
     /// The app says here who takes the answer. In the widgets it stays empty.
     @MainActor static var tell: (@MainActor (_ call: String, _ owner: UUID, _ isDone: Bool) async -> Void)?
 
-    @Parameter(title: "Next step") var call: String
-    @Parameter(title: "Next step") var owner: String
+    @Parameter(title: "Done") var call: String
+    @Parameter(title: "Done") var owner: String
     @Parameter(title: "Done") var isDone: Bool
 
     init() {}
