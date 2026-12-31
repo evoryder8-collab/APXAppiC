@@ -4,14 +4,24 @@ import Foundation
  * Cook along on the Watch. The phone says what is on at the stove, the Watch counts by itself and sends the answers back.
  *
  * An answer names the call it was given to: the card, the place on it and its time. "Not yet" moves a call, so an answer that comes
- * twice, or after somebody answered on the phone, names a call that is no longer there and changes nothing. The Watch keeps an answer
- * for as long as the phone's news still holds its call.
+ * after somebody answered on the phone names a call that is no longer there and changes nothing. A tap that was taken back brings its
+ * call back, so the phone also knows each answer it has heard. The Watch keeps an answer until the phone has heard it, or its call is gone.
  */
 enum WatchCook {
     static let news = "fitr.cook.news.v1"
     static let answer = "fitr.cook.answer.v1"
     /// The name of a photo that travels as a file.
     static let photo = "fitr.cook.photo.v1"
+    private static let heardKey = "fitr.cook.heard.v1"
+
+    /// The answers this phone has heard, the newest last. More than a dinner has.
+    static func heard(in defaults: UserDefaults = .standard) -> [UUID] {
+        (defaults.stringArray(forKey: heardKey) ?? []).compactMap(UUID.init(uuidString:))
+    }
+
+    static func hear(_ answer: WatchCookAnswer, in defaults: UserDefaults = .standard) {
+        defaults.set((heard(in: defaults) + [answer.id]).suffix(20).map(\.uuidString), forKey: heardKey)
+    }
 
     static func state(ownerID: UUID) -> String {
         "fitr.watch.cook.state.v1.\(ownerID.uuidString.lowercased())"
@@ -27,12 +37,14 @@ struct WatchCookNews: Codable, Equatable, Sendable {
     let sign: CookSign?
     /// An alarm of the phone reaches the wrist by itself, so this Watch stays quiet.
     let isRungByPhone: Bool
+    /// The answers of the Watch that are in `sign` already, or were taken back since.
+    let heard: [UUID]
 
     /// What goes out now: the news the Watch was sent last, or newer ones once something changed.
-    static func next(after held: WatchCookNews?, ownerID: UUID, sign: CookSign?, isRungByPhone: Bool, now: Date = .now) -> WatchCookNews {
-        if let held, (held.ownerID, held.sign, held.isRungByPhone) == (ownerID, sign, isRungByPhone) { return held }
+    static func next(after held: WatchCookNews?, ownerID: UUID, sign: CookSign?, isRungByPhone: Bool, heard: [UUID] = [], now: Date = .now) -> WatchCookNews {
+        if let held, (held.ownerID, held.sign, held.isRungByPhone, held.heard) == (ownerID, sign, isRungByPhone, heard) { return held }
         let clock = Int(now.timeIntervalSince1970 * 1000)
-        return WatchCookNews(ownerID: ownerID, revision: max(clock, (held?.revision ?? 0) + 1), sign: sign, isRungByPhone: isRungByPhone)
+        return WatchCookNews(ownerID: ownerID, revision: max(clock, (held?.revision ?? 0) + 1), sign: sign, isRungByPhone: isRungByPhone, heard: heard)
     }
 
     /// Compressed like the meals, for the same small package.
@@ -127,7 +139,7 @@ struct WatchCookState: Codable, Equatable, Sendable {
         // One after another: the second "Not yet" belongs to the call the first one moved.
         var calls = incoming.sign?.calls ?? []
         pending = pending.filter { answer in
-            guard let next = answer.applied(to: calls) else { return false }
+            guard !incoming.heard.contains(answer.id), let next = answer.applied(to: calls) else { return false }
             calls = next
             return true
         }

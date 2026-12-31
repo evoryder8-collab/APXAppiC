@@ -4930,7 +4930,11 @@ final class AppSession {
             guard self.companionOwnerID() == answer.ownerID,
                   let (book, _) = await Cookbook.open(in: LanguageState.shared.language) else { return }
             CookStove.shared.open(answer.ownerID)
-            CookStove.shared.take(answer, book)
+            // Each answer comes twice, and the second may come after the tap was taken back.
+            if !WatchCook.heard().contains(answer.id) {
+                CookStove.shared.take(answer, book)
+                WatchCook.hear(answer)
+            }
             self.publishStove()
             await self.watchCookTask?.value
         }
