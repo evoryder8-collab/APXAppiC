@@ -19,6 +19,8 @@ enum MealPrep {
     private static let forgotten = 7
     /// As far ahead as boxes are given a day.
     private static let ahead = 28
+    /// Minutes around a mealtime that still belong to it.
+    private static let atTable = 60
 
     static let meals = ["breakfast", "lunch", "dinner"]
     private static let me = "me"
@@ -248,6 +250,11 @@ enum MealPrep {
         let at: BoxAt
     }
 
+    /// A box was this meal, logged or only marked.
+    private static func isEaten(_ plan: MealPlan, _ day: String, _ meal: String) -> Bool {
+        plan.batches?.contains { batch in batch.mine.contains { $0.gone?.how == "eaten" && $0.gone?.day == day && ($0.gone?.meal ?? batch.meal) == meal } } == true
+    }
+
     /// The coming meals these boxes are for. What the person chose for a meal goes first, and the box waits for the next day. On its
     /// last day it goes to the next lunch or dinner instead, so that nobody has to throw it away.
     static func prepDays(_ plan: MealPlan, from: String, _ facts: PlanFacts, _ book: Cookbook) -> [BoxMeal] {
@@ -259,7 +266,7 @@ enum MealPrep {
             let boxes = open(mine, day, book).filter { day >= firstDay($0.at.batch) && ($0.at.box.place != "pot" || $0.at.batch.day >= from) }
             let free = enabled.filter { meal in
                 let planned = plan.days[day]?[meal]
-                return planned?.mine != true && planned?.hand?.isEmpty != false && (i > 0 || PlanGoal.stillToCome(day, meal, facts))
+                return planned?.mine != true && planned?.hand?.isEmpty != false && (i > 0 || PlanGoal.stillToCome(day, meal, facts) && !isEaten(plan, day, meal))
             }
             func take(_ meal: String, _ now: BoxAt) {
                 taken.insert(now.ref)
@@ -343,7 +350,7 @@ enum MealPrep {
 
     private static func number(of box: Box, in batch: Batch) -> Int { batch.boxes.filter { $0.of == box.of }.firstIndex { $0.id == box.id } ?? 0 }
     /// A box and those of the guests that go with it: the first with the first, and so on.
-    private static func along(_ at: BoxAt) -> [BoxAt] {
+    static func along(_ at: BoxAt) -> [BoxAt] {
         at.batch.boxes.filter { number(of: $0, in: at.batch) == number(of: at.box, in: at.batch) }.map { BoxAt(batch: at.batch, box: $0) }
     }
 
@@ -403,7 +410,7 @@ enum MealPrep {
             let left = open(allowed(plan, book), today, book).count { $0.at.batch.meal == meal }, size = batch.boxes.count { $0.of == me }
             let over = batch.boxes.compactMap(\.gone?.day).max() ?? batch.day
             if left > 3 || left * 2 > size || (left == 0 && PlanNumbers.daysBetween(over, today) > forgotten) { return nil }
-            let last = coming.last { $0.meal == meal }?.day ?? PlanNumbers.addDays(today, -1), until = meal == "dinner" ? PlanNumbers.addDays(last, 1) : last
+            let last = coming.last { $0.meal == meal }?.day ?? (isEaten(plan, today, meal) ? today : PlanNumbers.addDays(today, -1)), until = meal == "dinner" ? PlanNumbers.addDays(last, 1) : last
             let isRhythm = pots.dropLast().last.map { PlanNumbers.daysBetween($0.day, batch.day) % 7 == 0 } ?? false
             var cook = PlanNumbers.addDays(batch.day, 7)
             while cook < today { cook = PlanNumbers.addDays(cook, 7) }
@@ -423,6 +430,15 @@ enum MealPrep {
         changed(plan, withGuests(plan, ref)) { box, batch in
             if box.gone == nil { box.gone = .init(day: day, how: "eaten", meal: meal == batch.meal ? nil : meal) }
         }
+    }
+
+    /// Which meal of today a box is eaten as. A dinner box at the time of lunch is lunch, as long as nobody logged one.
+    static func eatenAs(_ at: BoxAt, _ plan: MealPlan, today: String, _ facts: PlanFacts, _ book: Cookbook) -> String {
+        if let now = facts.now.map(PlanNumbers.minuteOfDay), at.batch.meal != "breakfast", let near = facts.meals.first(where: { each in
+            ["lunch", "dinner"].contains(each.meal) && abs(PlanNumbers.minuteOfDay(each.time) - now) <= atTable
+                && !facts.eaten.contains { $0.day == today && $0.meal == each.meal }
+        }) { return near.meal }
+        return prepDays(plan, from: today, facts, book).first { $0.day == today && $0.at.ref == at.ref }?.meal ?? at.batch.meal
     }
 
     /// Undo, or a tap on a mark: the box is there again.
@@ -454,4 +470,11 @@ enum MealPrep {
             return box.protein >= PlanLimits.mealProtein && against(keep, box, meal, count) == nil
         }, kitchens: book.kitchens.map { .init(id: $0.id, region: $0.region, light: $0.light, sides: []) }, steps: book.steps, actions: book.actions, keeping: book.keeping)
     }
+}
+
+extension MealPlan.Batch {
+    /// The boxes of the person themselves, without those of the guests.
+    var mine: [Box] { boxes.filter { $0.of == "me" } }
+    /// Nobody has cooked it yet.
+    var isWaiting: Bool { boxes.contains { $0.place == "pot" } }
 }

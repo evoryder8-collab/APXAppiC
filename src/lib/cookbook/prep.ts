@@ -4,7 +4,7 @@ import { dishFor, isLeftOut, mayEat } from './eater.ts'
 import { inTime, mealGoal, stillToCome, type EatenMeal, type PlanFacts } from './goal.ts'
 import { eatAlong, guestDay } from './guest.ts'
 import { countPlate, LIMITS } from './limits.ts'
-import { addDays, daysBetween, inOrder, round } from './numbers.ts'
+import { addDays, daysBetween, inOrder, minuteOfDay, round } from './numbers.ts'
 import { servePlate, sharePlate, type Amount, type Totals } from './plate.ts'
 import { simpleKeeps } from './simple.ts'
 import type { Table } from './table.ts'
@@ -27,6 +27,8 @@ export const MOST_BOXES = 7
 const FORGOTTEN = 7
 /** As far ahead as boxes are given a day. */
 const AHEAD = 28
+/** Minutes around a mealtime that still belong to it. */
+const NEAR = 60
 
 export type PrepMeal = Batch['meal']
 export const PREP_MEALS: readonly PrepMeal[] = ['breakfast', 'lunch', 'dinner']
@@ -216,6 +218,10 @@ export const next = (plan: MealPlan, day: string, book: Cookbook, meal?: PrepMea
 
 export type BoxMeal = BoxAt & { day: string; meal: PlanMeal }
 
+/** A box was this meal, logged or only marked. */
+const isEaten = (plan: MealPlan, day: string, meal: PlanMeal): boolean => !!plan.batches?.some((batch) =>
+  batch.boxes.some(({ of, gone }) => of === ME && gone?.how === 'eaten' && gone.day === day && (gone.meal ?? batch.meal) === meal))
+
 /** The coming meals these boxes are for. What the person chose for a meal goes first, and the box waits for the next day. On its last
  * day it goes to the next lunch or dinner instead, so that nobody has to throw it away. */
 export function prepDays(plan: MealPlan, from: string, facts: PlanFacts, book: Cookbook): BoxMeal[] {
@@ -226,7 +232,7 @@ export function prepDays(plan: MealPlan, from: string, facts: PlanFacts, book: C
     const day = addDays(from, at), boxes = open(mine, day, book).filter(({ batch, box }) => day >= firstDay(batch) && (box.place !== 'pot' || batch.day >= from))
     const isFree = ({ meal }: { meal: PlanMeal }) => {
       const planned = plan.days[day]?.[meal]
-      return !planned?.mine && !planned?.hand?.length && (day !== from || stillToCome(day, meal, facts))
+      return !planned?.mine && !planned?.hand?.length && (day !== from || (stillToCome(day, meal, facts) && !isEaten(plan, day, meal)))
     }
     const free = inTime(facts).filter(isFree), take = (meal: PlanMeal, { batch, box }: BoxAt) => { taken.add(box); found.push({ day, meal, batch, box }) }
     for (const { meal } of free) {
@@ -243,7 +249,8 @@ export function prepDays(plan: MealPlan, from: string, facts: PlanFacts, book: C
   return found
 }
 
-const asMeal = ({ batch, box }: BoxAt, plan: MealPlan): PlannedDish => ({
+/** A box as the meal it is. */
+export const asMeal = ({ batch, box }: BoxAt, plan: MealPlan): PlannedDish => ({
   dish: batch.dish, foods: batch.portions[ME] ?? [], way: plan.answers.way, from: batch.day, ...(batch.instead && { instead: batch.instead }),
   box: { batch: batch.id, id: box.id },
 })
@@ -282,7 +289,7 @@ export function cooked(plan: MealPlan, id: string, today: string, facts: PlanFac
 
 const numberOf = (box: Box, batch: Batch): number => batch.boxes.filter(({ of }) => of === box.of).indexOf(box)
 /** A box and those of the guests that go with it: the first with the first, and so on. */
-const along = ({ batch, box }: BoxAt): BoxAt[] => batch.boxes.filter((each) => numberOf(each, batch) === numberOf(box, batch)).map((each) => ({ batch, box: each }))
+export const along = ({ batch, box }: BoxAt): BoxAt[] => batch.boxes.filter((each) => numberOf(each, batch) === numberOf(box, batch)).map((each) => ({ batch, box: each }))
 
 /** Where a box is found in the plan. */
 export type BoxRef = NonNullable<PlannedDish['box']>
@@ -326,7 +333,7 @@ export function runsLow(plan: MealPlan, today: string, facts: PlanFacts, book: C
     const left = open(allowed(plan, book), today, book).filter((each) => each.batch.meal === meal).length, size = batch.boxes.filter(({ of }) => of === ME).length
     const over = batch.boxes.map(({ gone }) => gone?.day ?? '').sort(inOrder).at(-1)!
     if (left > 3 || left > size / 2 || (!left && daysBetween(over || batch.day, today) > FORGOTTEN)) return []
-    const last = coming.filter((each) => each.meal === meal).at(-1)?.day ?? addDays(today, -1), until = meal === 'dinner' ? addDays(last, 1) : last
+    const last = coming.filter((each) => each.meal === meal).at(-1)?.day ?? (isEaten(plan, today, meal) ? today : addDays(today, -1)), until = meal === 'dinner' ? addDays(last, 1) : last
     const before = pots.at(-2), isRhythm = !!before && daysBetween(before.day, batch.day) % 7 === 0
     let cook = addDays(batch.day, 7)
     while (cook < today) cook = addDays(cook, 7)
@@ -343,6 +350,13 @@ export const cookDay = (plan: MealPlan, meal: PrepMeal, today: string, facts: Pl
 export const ate = (plan: MealPlan, ref: BoxRef, { day, meal }: { day: string; meal: PlanMeal }): MealPlan => {
   const all = withGuests(plan, ref)
   return changed(plan, (box, batch) => all.includes(box) && !box.gone ? { ...box, gone: { day, how: 'eaten', ...(meal !== batch.meal && { meal }) } } : box)
+}
+
+/** Which meal of today a box is eaten as. A dinner box at the time of lunch is lunch, as long as nobody logged one. */
+export function eatenAs({ batch, box }: BoxAt, plan: MealPlan, today: string, facts: PlanFacts, book: Cookbook): PlanMeal {
+  const { now, meals, eaten } = facts, near = now && batch.meal !== 'breakfast' && meals.find(({ meal, time }) => (meal === 'lunch' || meal === 'dinner')
+    && Math.abs(minuteOfDay(time) - minuteOfDay(now)) <= NEAR && !eaten?.some((each) => each.day === today && each.meal === meal))
+  return near ? near.meal : prepDays(plan, today, facts, book).find((each) => each.day === today && each.batch.id === batch.id && each.box.id === box.id)?.meal ?? batch.meal
 }
 
 /** Undo, or a tap on a mark: the box is there again. */

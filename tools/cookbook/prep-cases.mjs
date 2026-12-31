@@ -64,6 +64,7 @@ export const CALLS = {
   state: ({ batch, days }, { book }) => batch.boxes.map((box) => days.map((day) => prep.state(box, batch, day, book))),
   notFor: ({ batches, people }, { book }) => people.map((answers) => batches.map((batch) => prep.notFor(batch, { answers, recipes: [] }, book))),
   next: ({ plan, days, meals }, { book }) => days.map((day) => meals.map((meal) => refs([prep.next(plan, day, book, meal ?? undefined)].filter(Boolean))[0] ?? null)),
+  eatenAs: ({ plan, today, meals, times, facts }, { book }) => times.map((now) => meals.map((meal) => prep.eatenAs(prep.next(plan, today, book, meal), plan, today, { ...facts, now }, book))),
   prepDays: ({ plan, from, facts }, { book }) => prep.prepDays(plan, from, facts, book).map(({ day, meal, ...at }) => `${day} ${meal} ${refs([at])[0]}`),
   withBoxes: ({ plan, from, facts }, { book }) => prep.withBoxes(plan, from, facts, book).days,
   cooked: ({ plan, id, today, facts }, { book }) => places(prep.cooked(plan, id, today, facts, book)),
@@ -147,6 +148,9 @@ function questions() {
     people: [who(), who({ leaveOut: ['milk', 'fish'] }), who({ leaveOut: ['mustard'] }), who({ diet: 'vegetarian' }), who({ diet: 'no_pork', leaveOut: ['nuts'] })] })
 
   ask('the box to take', 'next', { plan: both, days: [on(0), on(1), on(2), on(3), on(4)], meals: [null, 'lunch', 'dinner', 'breakfast'] })
+  const times = ['08:00', '11:59', '12:00', '14:00', '14:01', '17:59', '18:00', '20:00', '20:01']
+  ask('a box at the time of another meal is that meal', 'eatenAs', { plan: both, today: on(0), meals: ['lunch', 'dinner'], times, facts: facts() })
+  ask('unless that one was eaten', 'eatenAs', { plan: both, today: on(0), meals: ['lunch', 'dinner'], times, facts: facts({ eaten: [{ day: on(0), meal: 'lunch', kcal: 600, protein: 40, carbs: 60, fat: 20, foods: [] }] }) })
   const days = (name, plan, from, given = facts()) => { ask(name, 'prepDays', { plan, from, facts: given }); ask(`${name}, as meals`, 'withBoxes', { plan, from, facts: given }) }
   days('five lunches and three dinners', both, SUNDAY)
   days('a pot that is only cooked on Monday', withBatches(alone, { ...ragu, day: on(1) }), SUNDAY)
@@ -175,6 +179,11 @@ function questions() {
   ask('the evening before cooking again', 'evening', { plan: eatenUntil(stands, 'b1', 4), today: on(4), facts: facts({ now: '21:00' }) })
   ask('which day a new pot is for', 'cookDay', { plan: eatenUntil(stands, 'b1', 3), days: [on(0), on(3), on(4)], meals: ['lunch', 'dinner'], facts: facts() })
   ask('all eaten', 'runsLow', { plan: eatenUntil(stands, 'b1', 5), days: [on(5), on(6), on(12), on(13)], facts: facts() })
+  const dinners = isCooked(withBatches(two, curry), 'b2', SUNDAY), eatenDinners = [0, 1, 2].reduce((now, at) => prep.ate(now, { batch: 'b2', id: `me-${at + 1}` }, { day: on(at), meal: 'dinner' }), dinners)
+  ask('the last dinner is eaten, so cook tomorrow', 'runsLow', { plan: eatenDinners, days: [on(2), on(3)], facts: facts() })
+  ask('and that is said on this evening', 'evening', { plan: eatenDinners, today: on(2), facts: facts({ now: '21:00' }) })
+  ask('but not on the next one', 'evening', { plan: eatenDinners, today: on(3), facts: facts({ now: '21:00' }) })
+  ask('a dinner that was only marked leaves the next box for tomorrow', 'prepDays', { plan: prep.ate(dinners, { batch: 'b2', id: 'me-1' }, { day: on(0), meal: 'dinner' }), from: on(0), facts: facts({ now: '19:30' }) })
   const before = { ...eatenUntil(stands, 'b1', 5).batches[0], id: 'b0', day: on(-7) }
   ask('whoever cooks on Sundays cooks on Sunday', 'runsLow', { plan: { ...eatenUntil(stands, 'b1', 3), batches: [before, ...eatenUntil(stands, 'b1', 3).batches] }, days: [on(3), on(4)], facts: facts() })
   ask('nobody is told to cook while a pot waits', 'runsLow', { plan: withBatches(alone, before, ragu), days: [on(0)], facts: facts() })
