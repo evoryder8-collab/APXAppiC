@@ -51,14 +51,14 @@ export function ToolLine({ dish, words, sign, onOpen }: { dish: Cooked; words: P
   )
 }
 
-/** The whole dish, small. One without a photo leaves its plate empty. */
-export const SmallPlate = ({ dish }: { dish: Pick<CookbookDish, 'photo' | 'missing'> | undefined }) => (
+/** The whole dish, small. One without a photo has none, and its name begins the row. */
+export const SmallPlate = ({ dish }: { dish: Pick<CookbookDish, 'photo' | 'missing'> | undefined }) => dish?.photo ? (
   <span className="small-plate" aria-hidden>
     <img src={photoAddress('plate.webp')} alt="" onError={stayAway} />
-    {dish?.photo && <img key={dish.photo} src={photoAddress(`${dish.photo}.avif`)} alt="" loading="lazy" decoding="async" onError={stayAway} />}
-    {dish?.missing && <ToolSign />}
+    <img key={dish.photo} src={photoAddress(`${dish.photo}.avif`)} alt="" loading="lazy" decoding="async" onError={stayAway} />
+    {dish.missing && <ToolSign />}
   </span>
-)
+) : null
 
 /** What can be cooked comes first in every list. That is worth a sentence only when something further down cannot. */
 export const SortedHint = ({ dishes, words }: { dishes: readonly CookbookDish[]; words: PlateWords }) =>

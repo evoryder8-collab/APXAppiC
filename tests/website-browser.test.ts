@@ -303,6 +303,8 @@ describe('the website for a stranger', () => {
     await meal.getByLabel('Meal finished at').fill('07:45')
     const eggs = { kind: 'breakfast' as const, kcal: Math.round(egg.kcal_100! * 1.2), drink: false }
     assert.equal(await about.inputValue(), `07:${45 - eatingMinutes(eggs, 1)}`)
+    const [finish, start] = [await meal.getByText('This time places the meal on your Dayline').boundingBox(), await about.boundingBox()]
+    assert.ok(finish!.y + finish!.height <= start!.y, 'the sentence about the finish time stands with it, not under the start')
     await about.fill('07:50')
     await meal.getByText('This start does not fit the finish time.').waitFor()
     await about.fill('07:25')

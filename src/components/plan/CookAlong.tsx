@@ -19,7 +19,7 @@ import { PREP_WORDS } from './prepWords'
 import { ReasonLine } from './ReasonLine'
 import { PageTop, Room, Waiting } from './Room'
 import { stayAway } from './Tools'
-import { takeOff } from './useBoxes'
+import { staying, takeOff } from './useBoxes'
 import { inTheDay, usePlan, type PlanDesk } from './usePlan'
 import { useBell, useCalls, useStove } from './useStove'
 import { PLATE_WORDS } from './words'
@@ -100,6 +100,7 @@ function Kitchen({ desk, kit, tables, owner }: { desk: PlanDesk; kit: PlateKit; 
     goOn(stove.start(shown, card))
   }
   const eat = async () => {
+    const isHere = staying()
     setBusy(true)
     setFailed(false)
     const { logged, day, meal, pot } = shown, today = known ? eatenOn(day, known.today) : day, wasIn = !!logged && !!inTheDay(food, today, logged)
@@ -113,7 +114,7 @@ function Kitchen({ desk, kit, tables, owner }: { desk: PlanDesk; kit: PlateKit; 
       const more = isOther ? 0 : Object.entries(learned).reduce((all, [key, minutes]) => all + minutes - (shown.learned[key] ?? 0), 0)
       setEaten({ view, line: wasIn ? words.wasIn : logged ? words.eaten(sum('kcal_100'), sum('protein_100')) : '', more })
       if (!isOther) stove.finish()
-      navigate(COOK_PAGE, { replace: true })
+      if (isHere()) navigate(COOK_PAGE, { replace: true })
     } catch { setFailed(true) }
     setBusy(false)
   }
@@ -204,9 +205,11 @@ function useHere(count: number): [here: number, follow: (card: number | null, ho
     const look = () => {
       // A finger or a wheel moved a moment ago, or the page still rolls from it. A tap that trembles does not scroll.
       if (Date.now() - Math.max(moved.current, byHand.current) < 150) byHand.current = Date.now()
-      const { scrollHeight } = document.documentElement, isEnd = window.scrollY > 0 && window.scrollY + window.innerHeight >= scrollHeight - 4
-      const tops = Array.from({ length: count + 1 }, (_, card) => document.getElementById(`cook-${card}`)?.getBoundingClientRect().top ?? Infinity)
-      now.current = isEnd ? count : Math.max(0, tops.filter((top) => top <= window.innerHeight * 0.45).length - 1)
+      const cards = Array.from({ length: count + 1 }, (_, card) => document.getElementById(`cook-${card}`)).filter((card) => card !== null), tops = cards.map((card) => card.getBoundingClientRect().top)
+      // The first card whose title is still in sight counts, also when it is short and the next one follows close behind. `follow` puts a card at its
+      // scroll margin, and 44 points further up its title is gone.
+      const line = cards.length ? parseFloat(getComputedStyle(cards[0]).scrollMarginTop) - 44 : 0
+      now.current = Math.max(0, Math.min(tops.filter((top) => top < line).length, tops.filter((top) => top <= window.innerHeight * 0.45).length - 1))
       setHere(now.current)
     }
     const move = () => { moved.current = Date.now() }

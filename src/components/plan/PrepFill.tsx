@@ -49,12 +49,12 @@ export function PrepFill({ desk, plan, batch }: { desk: PlanDesk; plan: MealPlan
         <h2><span>{words[place]}</span><small>{place === 'fridge' ? words.eatBy(weekday(until, language)) : words.bestBy(dayOfMonth(until, language))}</small></h2>
         <ul className="boxes">
           {some.map((box) => {
-            // Nothing waits in the fridge for later: without a meal it has its last day.
-            const day = days.get(box.id) ?? (place === 'fridge' ? goodUntil(box, batch, book) : undefined)
+            const day = days.get(box.id)
             return (
               <li key={box.id}>
                 <span className="box">{photo && <img src={photoAddress(`${photo}.avif`)} alt="" loading="lazy" decoding="async" draggable={false} onError={stayAway} />}</span>
-                <b>{day ? dayName(day, today, language, flow) : words.later}</b>
+                {/* nothing waits in the fridge for later: a box without a meal says until when it is good */}
+                <b>{day ? dayName(day, today, language, flow) : place === 'fridge' ? words.eatBy(weekday(goodUntil(box, batch, book), language)) : words.later}</b>
                 {eaters.length > 1 && <span>{words.boxes(eaters.length)}</span>}
               </li>
             )

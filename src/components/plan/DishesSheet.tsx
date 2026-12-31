@@ -44,7 +44,7 @@ export function DishesSheet({ kit, words, dishes, title, kicker, weigh, onOpen, 
                     <SmallPlate dish={dish} />
                     <b>{dishTitle(dish, kit.names)}</b>
                     <span>{plate ? facts(dish, plate, words) : words.work(words.time(dish.work), dish.serves)}</span>
-                    <ToolLine dish={dish} words={words} />
+                    <ToolLine dish={dish} words={words} sign={!dish.photo} />
                     <i>{dish.score}</i>
                   </button>
                 </li>

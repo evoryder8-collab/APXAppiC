@@ -41,6 +41,8 @@ describe('cooking along', () => {
 
   const open = async (backend: Backend, hash = '/meal-plan', { isAble = true, ...options }: { language?: string; storage?: Record<string, string>; isAble?: boolean } = {}) => {
     const page = await site.open(backend, { email, hash, ...options }), errors: string[] = []
+    // The test site holds no photographs, and a step without one is far shorter than what people see.
+    await page.route(/-photos\//, (route) => route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="4" height="3"/>' }))
     await page.addInitScript(listen, isAble)
     await page.evaluate(listen, isAble)
     page.setDefaultTimeout(20_000)
@@ -142,13 +144,15 @@ describe('cooking along', () => {
     await page.bar.getByText(/^[12] min$/).waitFor()
     assert.equal(await page.card(6).locator('.cook-facts').innerText(), '25 min', 'the page stays the one that was begun')
     await page.press(cook.eat_off)
-    await page.getByRole('heading', { name: words.enjoy }).waitFor()
-    await page.evaluate(() => { location.hash = '/meal-plan' })
-    await page.cookDinner(JERK)
-    assert.equal(await page.card(6).locator('.cook-facts').innerText(), '27 min')
-    await page.card(6).getByText(cook.learned).waitFor()
-    assert.deepEqual(page.errors, [])
+    await page.locator('.cook-eaten').waitFor()
+    // The clock that jumps also holds the frames in which pages change, so the next dinner is cooked in a new window that knows the same.
+    const next = await open(backend, '/meal-plan', { storage: await page.evaluate(() => ({ ...localStorage })) })
+    await next.cookDinner(JERK)
+    assert.equal(await next.card(6).locator('.cook-facts').innerText(), '27 min')
+    await next.card(6).getByText(cook.learned).waitFor()
+    assert.deepEqual([...page.errors, ...next.errors], [])
     await page.context().close()
+    await next.context().close()
   })
 
   it('leads back to the stove, and asks before a second dish takes it', async () => {
@@ -262,6 +266,19 @@ describe('cooking along', () => {
     await page.context().close()
   })
 
+  it('stays where somebody went while the dinner was still being saved', async () => {
+    const { backend } = planBackend(withDinner(JERK)), page = await open(backend)
+    await page.route(/log_structured_meal/, async (route) => { await new Promise((resolve) => setTimeout(resolve, 1200)); await route.fallback() })
+    await page.cookDinner(JERK)
+    await page.press(cook.eat_off)
+    await page.evaluate(() => { location.hash = '/' })
+    assert.equal((await sent(backend)).length, 1)
+    await page.waitForTimeout(800)
+    assert.equal(await page.evaluate(() => location.hash), '#/')
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
   it("writes tomorrow's dinner into today when it is eaten today", async () => {
     const { backend } = planBackend(withDinner(JERK, '2026-12-15')), page = await open(backend)
     await page.locator('.day-card').nth(1).getByRole('button').first().click()
@@ -322,6 +339,7 @@ describe('cooking along', () => {
     await page.mouse.move(195, 300)
     await page.mouse.wheel(0, -4000)
     await page.isAt(0)
+    await page.waitForTimeout(700) // Chrome takes a wheel that turns again within half a second for the same movement.
     await page.evaluate((label) => {
       const button = [...document.querySelectorAll('button')].find((each) => each.textContent === label)!
       addEventListener('scroll', () => button.click(), { once: true })
@@ -329,7 +347,8 @@ describe('cooking along', () => {
     await page.mouse.wheel(0, 40)
     await page.card(1).locator('.cook-on').waitFor()
     await page.waitForTimeout(700)
-    assert.equal(await page.evaluate(() => scrollY), 40)
+    // The browser itself lets a wheel roll out a few points. The next step would be a thousand further down.
+    assert.ok(await page.evaluate(() => scrollY) < 100)
     await page.context().close()
   })
 
@@ -379,6 +398,44 @@ describe('cooking along', () => {
       await page.context().close()
     })
   }
+
+  it('looks the same however it was opened, shows the whole plate, and lets nothing cover a call', async () => {
+    const now = Date.parse('2026-12-14T10:00:00Z'), storage = cooking(FEIJOADA, { 3: { from: now - 86 * 60_000, shift: 0, answered: [0] } }, now)
+    const looks: string[][] = []
+    for (const hash of ['/meal-plan/cook', '/meal-plan']) {
+      const page = await open(planBackend(withDinner(FEIJOADA)).backend, hash, { storage })
+      // The test website serves no files of public/, and a photo that fails once is gone.
+      await page.route('**/{meal,cook}-photos/**', (route) => route.fulfill({ path: `public${new URL(route.request().url()).pathname}` }))
+      await page.reload()
+      await page.getByRole('heading', { name: cook.call_check }).waitFor()
+      await page.evaluate(() => { location.hash = '/meal-plan/cook' })
+      await page.card(0).waitFor()
+      looks.push(await page.evaluate(() => [...document.querySelectorAll('.cook :is(h1, h2, p)')].map((each) => `${each.textContent!.slice(0, 20)}: ${getComputedStyle(each).margin}`)))
+
+      const plate = page.locator('.cook-photos[data-plate] img').last()
+      await plate.scrollIntoViewIfNeeded()
+      await page.waitForFunction(() => [...document.querySelectorAll<HTMLImageElement>('.cook-photos[data-plate] img')].at(-1)!.naturalWidth > 0)
+      const [photo, frame] = [await plate.boundingBox(), await page.locator('.cook-photos[data-plate]').last().boundingBox()]
+      assert.ok(photo!.height <= frame!.height + 1, `${photo!.height} in ${frame!.height}`)
+
+      // Long words on a small screen: the call grows up to the photos of the steps.
+      await page.addStyleTag({ content: '.cook-bar { min-height: 96dvh; }' })
+      assert.equal(await page.evaluate(() => {
+        const { left, top, width, height } = document.querySelector('.cook-map')!.getBoundingClientRect(), bar = document.querySelector('.cook-bar')!.getBoundingClientRect()
+        return !!document.elementFromPoint(left + width / 2, Math.max(top + height / 2, bar.top + 20))!.closest('.cook-bar')
+      }), true)
+
+      // On a desk the steps stand beside the call, and its dark ground stays behind them.
+      await page.setViewportSize({ width: 1280, height: 800 })
+      await page.addStyleTag({ content: '.flow-ends { pointer-events: auto !important; }' })
+      assert.deepEqual(await page.locator('.cook-map button').evaluateAll((all) => all.map((each) => [each, each.getBoundingClientRect()] as const)
+        .filter(([, { bottom }]) => bottom <= innerHeight)
+        .filter(([each, { right, top, height }]) => !each.contains(document.elementsFromPoint(right - 20, top + height / 2)[0])).map(([{ textContent }]) => textContent)), [])
+      assert.deepEqual(page.errors, [])
+      await page.context().close()
+    }
+    assert.deepEqual(looks[0], looks[1])
+  })
 
   it('says so when it is over for the day it was cooked, and opens nothing without a dish', async () => {
     const page = await open(planBackend(withDinner(JERK)).backend, '/meal-plan/cook', { storage: cooking(JERK, { 1: { from: 0, shift: 0, answered: [] } }, 0) })

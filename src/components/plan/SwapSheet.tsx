@@ -38,7 +38,7 @@ export function SwapSheet({ desk, plan, spot, onClose }: { desk: PlanDesk; plan:
             <SmallPlate dish={dishes[index]} />
             <b>{dishName(each.planned.dish, plan, names, words)}</b>
             <span>{figures(minutesOf(each.planned, plan, book), each.totals, plate)}</span>
-            <ToolLine dish={dishes[index]} words={plate} />
+            <ToolLine dish={dishes[index]} words={plate} sign={!dishes[index]?.photo} />
             {each.hit === 2 && <span>{words.off}</span>}
           </button></li>
         ))}

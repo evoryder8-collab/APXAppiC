@@ -5,7 +5,6 @@
   button { cursor: pointer; transition: scale .15s; }
   button:active { scale: .97; }
   :is(button, a):focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
-  .plan-sheet p { margin: 0; }
 }
 .box-card {
   justify-items: stretch;
@@ -24,8 +23,8 @@
 }
 .box-marks {
   /* the marks touch, so that a thumb always hits one, and six stand in a row on the smallest phone */
-  display: grid; grid-template-columns: repeat(auto-fill, minmax(42px, 1fr)); gap: 8px 0; margin: 14px -2.5px 0; padding: 0; list-style: none;
-  button { position: relative; display: grid; gap: 4px; width: 100%; padding: 0 2.5px; justify-items: center; }
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(max(42px, 2.7em), 1fr)); align-items: start; gap: 8px 0; margin: 14px -3px 0; padding: 0; list-style: none;
+  button { position: relative; display: grid; grid-template-columns: 100%; gap: 4px; width: 100%; padding: 0 3px; justify-items: center; }
   button > span:last-child { color: #cdd4de; font-size: 13px; font-weight: 560; line-height: 1.15; }
   .box { border-width: 1.5px; border-radius: 13px !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .24); }
   .tick { position: absolute; top: calc((100% - 19px) / 2); width: 22px; height: 22px; translate: 0 -50%; }
@@ -38,16 +37,17 @@
   .main-button { display: grid; place-items: center; min-height: 52px; padding: 4px 12px; border-radius: 26px; font-size: 17px; line-height: 1.12; text-align: center; }
   .main-button:only-child { grid-column: 1 / -1; }
 }
-.box-again .box-ends { grid-template-columns: 1fr 1fr; }
+.box-again .box-ends { grid-template-columns: repeat(auto-fit, minmax(8.6em, 1fr)); }
 .box-again h2 { padding-right: 34px; }
 .box-card .box-note { margin-top: 10px; font-size: 14px; color: #c3cbd6; }
 .box-old { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-top: 12px; }
 .box-tonight {
-  grid-template-columns: 58px 1fr auto; align-items: center; column-gap: 14px; padding: 16px; border-color: color-mix(in oklab, var(--ice) 50%, transparent);
+  display: flex; flex-wrap: wrap; align-items: center; gap: 12px 14px; padding: 16px; border-color: color-mix(in oklab, var(--ice) 50%, transparent);
   h2 { font-size: 17.5px; letter-spacing: -.01em; }
   p { margin-top: 2px; font-size: 14.5px; }
-  .box { border-radius: 16px !important; }
-  .main-button { min-height: 46px; }
+  > div { flex: 99 1 9em; }
+  .box { width: 58px; border-radius: 16px !important; }
+  .main-button { flex: 1 0 auto; min-height: 46px; }
 }
 .box-pot {
   display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 68px; padding: 12px 18px;
@@ -55,5 +55,4 @@
   span span { color: #d3dae4; font-size: 14.5px; }
 }
 @media (min-width: 700px) { .box-marks { grid-template-columns: repeat(auto-fill, 69px); } .box-ends { max-width: 460px; } }
-@media (max-width: 359px) { .box-tonight { grid-template-columns: 48px 1fr; } .box-tonight .main-button { grid-column: 1 / -1; margin-top: 12px; } }
 @media (prefers-reduced-motion: reduce) { .box-cards button { transition: none; } }

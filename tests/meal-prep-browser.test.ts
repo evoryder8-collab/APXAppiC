@@ -179,11 +179,31 @@ describe('meal prep and the simple plate', () => {
     await page.context().close()
   })
 
+  it('a box no meal is left for says until when it is good, and not a day it would be eaten on', async () => {
+    const first = planBackend(plannedWeek()), page = await open(first.backend, { hash: '/meal-plan/prep?dish=FR144&meal=dinner' })
+    await page.locator('.flow-ends').getByRole('button', { name: /^Cook/ }).click()
+    await page.getByRole('button', { name: words.isCooked, exact: true }).click()
+    await page.locator('.boxes li').first().waitFor()
+    assert.deepEqual(await page.locator('.boxes li b').allTextContents(), ['Today', 'Tomorrow', 'Wednesday'])
+    await until(() => boxesOf(first.saved).length === 3)
+    await page.context().close()
+
+    const plan = first.saved.at(-1)!
+    const days = Object.fromEntries(Object.entries(plan.days).map(([day, meals]) => [day, day > TODAY && meals.dinner ? { ...meals, dinner: { ...meals.dinner, mine: true as const } } : meals]))
+    const again = await open(planBackend({ ...plan, days }).backend, { hash: `/meal-plan/prep?batch=${plan.batches![0].id}` })
+    await again.locator('.boxes li').first().waitFor()
+    assert.deepEqual(await again.locator('.boxes li b').allTextContents(), ['Today', 'eat by Wednesday', 'eat by Wednesday'])
+    await again.getByText(words.leftOver(2, 'Wednesday'), { exact: true }).waitFor()
+    assert.deepEqual([...page.errors, ...again.errors], [])
+    await again.context().close()
+  })
+
   it('the simple plate stays the same in three kitchens, and only its seasoning changes', async () => {
     const { backend, saved } = planBackend(plannedWeek()), page = await open(backend, { hash: `/meal-plan/plate?day=${TODAY}&meal=dinner` }), simple = SIMPLE_WORDS.en
     await page.getByRole('button', { name: simple.plate, exact: true }).click()
     const { styles } = whole.simple.words.en, titles = new Set<string>()
-    for (const [id, name] of [['thai', 'Thai'], ['italian', 'Italian'], ['mexican', 'Mexican']]) {
+    for (const [id, name, region] of [['thai', 'Thai', 'Asian'], ['italian', 'Italian', 'European'], ['mexican', 'Mexican', 'Latin American']]) {
+      await page.getByRole('button', { name: region, exact: true }).click()
       await page.getByRole('button', { name, exact: true }).click()
       await page.locator('.seasoned').getByText(styles[id]).waitFor()
       titles.add(await page.locator('h1').innerText())
@@ -191,6 +211,50 @@ describe('meal prep and the simple plate', () => {
     assert.equal(titles.size, 1, [...titles].join(' | '))
     await page.getByRole('button', { name: simple.tonight, exact: true }).click()
     await until(() => /^simple:.*:mexican:\d$/.test(saved.at(-1)?.days[TODAY].dinner?.dish ?? ''))
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
+  it('the smallest phone shows six boxes in a row, whole names of days, and every plate in its place', async () => {
+    const { backend, saved } = planBackend(plannedWeek()), page = await open(backend)
+    await choose(page)
+    await page.press(words.cook.today)
+    await page.press(words.isCooked)
+    await until(() => boxesOf(saved).some(({ place }) => place === 'freezer'))
+    await page.setViewportSize({ width: 320, height: 568 })
+    const frozen = await page.locator('[data-place=freezer] .boxes li').evaluateAll((all) => all.map((each) => {
+      const box = each.querySelector('.box')!.getBoundingClientRect(), name = each.querySelector('b')!
+      return { left: box.left, right: box.right, lines: Math.round(name.getBoundingClientRect().height / parseFloat(getComputedStyle(name).lineHeight)) }
+    }))
+    assert.equal(frozen.length, 3)
+    assert.ok(frozen.every(({ left, lines }, at) => lines === 1 && (!at || left > frozen[at - 1].right)), JSON.stringify(frozen))
+    await goTo(page, '/')
+    await page.locator('.box-marks li').first().waitFor()
+    const rows = await page.locator('.box-marks li').evaluateAll((all) => all.map((each) => each.getBoundingClientRect().top))
+    assert.equal(rows.length, 6)
+    assert.equal(new Set(rows).size, 1, rows.join(', '))
+
+    await goTo(page, `/meal-plan/plate?day=${addDays(TODAY, 6)}&meal=dinner`)
+    await page.getByRole('button', { name: SIMPLE_WORDS.en.plate, exact: true }).click()
+    await page.getByRole('button', { name: /^Change / }).click()
+    await page.locator('.simple-row').first().waitFor()
+    assert.deepEqual(await page.locator('.simple-row button').evaluateAll((all) => all.filter((each) => {
+      const own = each.getBoundingClientRect(), plate = each.querySelector('.small-plate')!.getBoundingClientRect()
+      return each.scrollWidth > each.clientWidth + 1 || plate.left < own.left || plate.right > own.right
+    }).map(({ textContent }) => textContent)), [])
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
+  it('a kitchen without a simple plate leads back to its dishes, and Thai titles have room for their marks', async () => {
+    const { backend } = planBackend(plannedWeek({ kitchens: ['thai'], stop: 1, diet: 'vegan', leaveOut: ['soy', 'sesame', 'gluten'] })), simple = SIMPLE_WORDS.th
+    const page = await open(backend, { hash: `/meal-plan/plate?day=${TODAY}&meal=dinner`, language: 'th' })
+    await page.getByRole('button', { name: simple.plate, exact: true }).click()
+    await page.getByText(simple.none).waitFor()
+    assert.equal(await page.locator('.plate, .dish-ends button:disabled').count(), 0, 'no empty place and nothing that cannot be pressed')
+    await page.locator('.dish-ends').getByRole('button', { name: simple.dishes(read('names/th').kitchens.thai), exact: true }).click()
+    await page.locator('.plate').waitFor()
+    assert.ok(await page.locator('h1').evaluate((title) => { const { lineHeight, fontSize } = getComputedStyle(title); return parseFloat(lineHeight) / parseFloat(fontSize) >= 1.3 }))
     assert.deepEqual(page.errors, [])
     await page.context().close()
   })

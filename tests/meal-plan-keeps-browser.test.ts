@@ -377,6 +377,23 @@ describe('the meal plan keeps what a person did', () => {
     await page.context().close()
   })
 
+  it('moves the keyboard to "Undo" also when "Log it" is pressed the moment it appears', async () => {
+    const { backend } = planBackend(week), page = await open(backend)
+    await prepared(page, () => {
+      const seen = new MutationObserver(() => {
+        const button = [...document.querySelectorAll<HTMLButtonElement>('.meal-ends button')].find(({ textContent }) => textContent === 'Log it')
+        if (!button) return
+        seen.disconnect()
+        button.focus()
+        button.click()
+      })
+      seen.observe(document, { subtree: true, childList: true })
+    })
+    await until(() => page.evaluate((undo) => document.activeElement!.textContent === undo, words.undo))
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
   it('makes no new week when a food is unticked by mistake and ticked again', async () => {
     const { backend } = planBackend(plannedWeek({ leaveOut: ['milk', 'nuts'] })), page = await open(backend)
     await prepared(page, slowly)

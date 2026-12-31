@@ -18,7 +18,7 @@ import { boxCards, isWaiting, mineOf, prepPage, type BoxCard, type BoxMark } fro
 import { PREP_WORDS } from './prepWords'
 import { capital } from './say'
 import { stayAway } from './Tools'
-import { logMeal, sameAgain, shownBox } from './useBoxes'
+import { logMeal, sameAgain, shownBox, staying } from './useBoxes'
 import type { PlanDesk } from './usePlan'
 import { PLATE_WORDS } from './words'
 import './plate.css'
@@ -141,7 +141,14 @@ function Correct({ desk: { known, language, change }, mark, onDone }: { desk: Pl
 function CookAgain({ desk, plan, low, until, onAway }: { desk: PlanDesk; plan: MealPlan; low: RunsLow; until?: string; onAway: () => void }) {
   const { kit, known, language } = desk, { today } = known!, words = PREP_WORDS[language], flow = FLOW_WORDS[language], navigate = useNavigate(), [busy, setBusy] = useState(false), [reason, onReason] = useReason()
   const fits = !notFor(low.batch, plan, kit!.book).length, out = runsOut(low, until, plan, kit!.book, language)
-  const same = async () => { setBusy(true); try { navigate(await sameAgain(desk, plan, low)) } finally { setBusy(false) } }
+  const same = async () => {
+    const isHere = staying()
+    setBusy(true)
+    try {
+      const to = await sameAgain(desk, plan, low)
+      if (isHere()) navigate(to)
+    } finally { setBusy(false) }
+  }
   return (
     <section className="box-card box-again">
       <h2>{low.cook === today ? words.again.today : low.cook === addDays(today, 1) ? words.again.tomorrow : words.again.on(weekday(low.cook, language))}</h2>

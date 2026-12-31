@@ -22,7 +22,7 @@ import { capital, dishTitle } from './say'
 import { Rail } from './SimpleSlider'
 import { think } from './think'
 import { SmallPlate, ToolLine } from './Tools'
-import { startPot } from './useBoxes'
+import { startPot, staying } from './useBoxes'
 import type { PlanDesk } from './usePlan'
 import { PLATE_WORDS } from './words'
 
@@ -89,8 +89,12 @@ export function PrepChoose({ desk, plan, cooking }: { desk: PlanDesk; plan: Meal
   const more = (found?.dishes ?? []).filter((each) => each !== id), says = (wanted > 3 ? words.freezeWell : words.keepToo)(more.length)
   const shown = plannedMeal(kit!, { ...plan, days: { [cook]: { [meal]: { dish: id, foods: made.portions.me, way: plan.answers.way } } } }, cook, meal, food.foods)
   const start = async () => {
+    const isHere = staying()
     setBusy(true)
-    try { navigate(await startPot(desk, made, meal, cook, count), { replace: true }) } finally { setBusy(false) }
+    try {
+      const to = await startPot(desk, made, meal, cook, count)
+      if (isHere()) navigate(to, { replace: true })
+    } finally { setBusy(false) }
   }
   return (
     <Room desk={desk} kitchen={made.dish.kitchen} className="prep" footer={(

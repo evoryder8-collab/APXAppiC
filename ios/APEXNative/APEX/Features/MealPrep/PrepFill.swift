@@ -173,11 +173,11 @@ struct PrepFill: View {
                 }
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Self.gap, alignment: .top), count: columns), spacing: Self.gap) {
                     ForEach(here) { box in
-                        // In the fridge nothing waits for later: without a meal it has its last day.
-                        let day = days[box.id] ?? (place == "fridge" ? MealPrep.goodUntil(box, batch, book) : nil)
                         VStack(spacing: 5) {
                             PrepBox(dish: batch.dish, book: book, look: place == "fridge" ? .fridge : .freezer, size: min(size, 170))
-                            Text(day.map { MealPlanNames.day($0, today: today) } ?? language.text("Later"))
+                            // In the fridge nothing waits for later: a box without a meal says until when it is good.
+                            Text(days[box.id].map { MealPlanNames.day($0, today: today) }
+                                ?? (place == "fridge" ? language.format("eat by %@", MealPlanNames.weekday(MealPrep.goodUntil(box, batch, book))) : language.text("Later")))
                                 .font(APEXFont.body(14, weight: .semibold, cap: 28))
                             if eaters.count > 1 {
                                 Text(language.format("%d boxes", eaters.count)).font(APEXFont.body(13, weight: .medium, cap: 26)).foregroundStyle(PlateColor.soft)
