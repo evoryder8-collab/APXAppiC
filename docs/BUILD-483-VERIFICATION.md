@@ -20,11 +20,13 @@ Base build 482, commit `ef83e530`. Build 483 is the meal plan builder: thirty ki
 
 Three migrations, additive only.
 
-- `20261230120000_meal_plans.sql`: the table `meal_plans`, read by its owner only and written only through `save_meal_plan` and `end_meal_plan`.
-- `20261230131000_search_leaves_out_kitchen_rows.sql`: the food search leaves the new rows out, so it finds what it found before.
-- `20261230130000_cookbook_foods.sql`: the 968 foods of the cookbook as shared rows. It changes no row that is not its own.
+- `20261231101859_meal_plans.sql`: the table `meal_plans`, read by its owner only and written only through `save_meal_plan` and `end_meal_plan`.
+- `20261231101912_search_leaves_out_kitchen_rows.sql`: the food search leaves the new rows out, so it finds what it found before.
+- `20261231102000_cookbook_foods.sql`: the 968 foods of the cookbook as shared rows. It changes no row that is not its own.
 
 The search goes first, so that nobody sees a food twice in between.
+
+All three ran on the live server on 31 December 2026 at 11:18 to 11:20, in this order. The catalogue grew from 1,672 to 2,640 foods, 968 of them from the cookbook, each with its name in nine languages. The same 24 searches in several languages return exactly the same rows in the same order as before. None of the new rows is among the 250 newest foods that every app loads at its start. `meal_plans` can be read by the owner of a plan only, and nobody can write into it directly.
 
 ## Checks
 

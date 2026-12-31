@@ -208,7 +208,7 @@ export function leftRaw({ dish, book, planned: { foods, instead = {} } }: Servin
 /** The state a shop's food is weighed in, as in the rows of the cookbook on the server. */
 const STATES = { raw: 'as_sold', ready: 'as_sold', dry: 'dry', cooked: 'cooked', drained: 'drained' } as const
 
-/** The row of a cookbook food as the server holds it (supabase/migrations/20261230130000), so a dish is logged like any other. */
+/** The row of a cookbook food as the server holds it (supabase/migrations/20261231102000), so a dish is logged like any other. */
 export function foodRow(key: string, food: CookbookFood, name: string): FoodRecord {
   return {
     id: food.id, owner_user_id: null, name, names_i18n: {}, brand: null, barcode: null, source: 'apex_cache', provider_product_id: `fitr-kitchen:${key}`,
