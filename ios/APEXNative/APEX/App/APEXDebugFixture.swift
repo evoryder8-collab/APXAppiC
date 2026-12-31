@@ -459,7 +459,13 @@ enum APEXDebugFixture {
     @MainActor static func planMeals(in session: AppSession) async {
         guard let book = Cookbook.shared, var facts = await session.planFacts(book) else { return }
         facts.now = nil
-        let week = MealPlanFlow.tended(.draft(for: facts.goal, in: .english, seed: 1), today: session.data.accountDay(), facts, book).plan
+        let today = session.data.accountDay()
+        var week = MealPlanFlow.tended(.draft(for: facts.goal, in: .english, seed: 1), today: today, facts, book).plan
+        // Launch with `-fitr-ui-test-dinner PU072` to have that one tonight.
+        if let dish = UserDefaults.standard.string(forKey: "fitr-ui-test-dinner").flatMap({ id in book.dishes.first { $0.id == id } }) {
+            let tonight = PlanTable(week, facts, book).serve(dish, today, "dinner").chosen()
+            week.days[today]?["dinner"] = tonight
+        }
         try? await session.changeMealPlan { _ in week }
     }
 

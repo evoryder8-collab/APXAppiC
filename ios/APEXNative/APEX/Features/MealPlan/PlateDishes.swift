@@ -112,6 +112,7 @@ struct PlateIngredients: View {
                     add: { serving in
                         if await log(serving.mine, meal, say.dish(dish, recipes: model.plan.recipes)) { model.added(serving, as: dish.id) }
                     },
+                    eaten: { model.added($0, as: dish.id) },
                     take: model.isSingle && model.eats == .myself && meal == model.meal ? take : nil, isTonight: model.isTonight
                 )
             }
