@@ -16,18 +16,17 @@ final class MealPlanDesk {
         /// What the person always has in a meal. The plan leaves that meal empty on purpose.
         let usual: [String: UsualMeal.Suggestion]
 
-        /// The meals of a day in the order they are eaten, planned or usual.
+        /// The meals of a day in the order they are eaten.
         func meals(_ plan: MealPlan, _ day: String) -> [MealPlanFlow.Spot] {
-            PlanGoal.inTime(facts).map(\.meal).filter { plan.days[day]?[$0] != nil || usual[$0] != nil }.map { .init(day: day, meal: $0) }
+            PlanGoal.inTime(facts).map { .init(day: day, meal: $0.meal) }.filter { there(plan, $0) != nil }
+        }
+
+        func there(_ plan: MealPlan, _ spot: MealPlanFlow.Spot) -> MealPlanFlow.There<UsualMeal.Suggestion>? {
+            MealPlanFlow.there(plan, spot, usual: usual, book)
         }
 
         /// What the foods on this plate say to those they could harm.
         func cautions(_ foods: [MealPlan.Portion]) -> [String] { book.cautions(of: foods.map(\.food)).compactMap { words.cautions?[$0] } }
-
-        /// The usual meal here, unless the plan has one.
-        func usual(_ plan: MealPlan, _ spot: MealPlanFlow.Spot) -> UsualMeal.Suggestion? {
-            plan.days[spot.day]?[spot.meal] == nil ? usual[spot.meal] : nil
-        }
     }
 
     /// Nil until it is read, and while the app shows no daily target.

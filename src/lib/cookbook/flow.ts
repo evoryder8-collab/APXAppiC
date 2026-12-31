@@ -39,6 +39,16 @@ export function isUnknown({ dish, foods }: PlannedDish, plan: Pick<MealPlan, 're
   return foods.some(([food]) => !book.foods[food])
 }
 
+/** What stands in one meal of a day. Every screen asks here, so none can forget a case. `Usual` is what the person always has,
+ * in the form of the screen. */
+export type There<Usual> = { kind: 'planned' | 'unknown'; planned: PlannedDish } | { kind: 'usual'; usual: Usual }
+
+export function there<Usual>(plan: MealPlan, { day, meal }: Spot, usual: ReadonlyMap<PlanMeal, Usual>, book: Pick<Cookbook, 'dishes' | 'foods'>): There<Usual> | undefined {
+  const planned = plan.days[day]?.[meal], always = usual.get(meal)
+  if (planned) return { kind: isUnknown(planned, plan, book) ? 'unknown' : 'planned', planned }
+  return always && { kind: 'usual', usual: always }
+}
+
 /** Where the plan is filled from: today, or the day a break ends. A break ends with a whole day of the plan, so a later day with
  * nothing but what the person chose is none. */
 const fillsFrom = (plan: MealPlan, today: string, book: Cookbook): string => {

@@ -106,6 +106,19 @@ enum MealPlanFlow {
         }
     }
 
+    // MARK: - What stands in a meal
+
+    /// What stands in one meal of a day. Every screen asks here, so none can forget a case. `Usual` is what the person always
+    /// has, in the form of the screen.
+    enum There<Usual> {
+        case planned(MealPlan.Dish), unknown(MealPlan.Dish), usual(Usual)
+    }
+
+    static func there<Usual>(_ plan: MealPlan, _ spot: Spot, usual: [String: Usual], _ book: Cookbook) -> There<Usual>? {
+        if let planned = plan.days[spot.day]?[spot.meal] { return isUnknown(planned, plan, book) ? .unknown(planned) : .planned(planned) }
+        return usual[spot.meal].map { .usual($0) }
+    }
+
     // MARK: - What this version does not know
 
     /// A dish or a food that a newer version of the app, or a scan on another phone, brought into the plan.

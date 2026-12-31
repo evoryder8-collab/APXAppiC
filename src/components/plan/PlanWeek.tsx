@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { aheadOf, daysAhead, forTheShop, isUnknown, listStart, mealsOn, minutesOf, nextMeal, placed, remembered, startsAgain, type Spot } from '../../lib/cookbook/flow'
+import { aheadOf, daysAhead, forTheShop, listStart, mealsOn, minutesOf, nextMeal, placed, remembered, startsAgain, type Spot } from '../../lib/cookbook/flow'
 import { isMain } from '../../lib/cookbook/limits'
 import { totals } from '../../lib/cookbook/plate'
 import { forTonight, guestFacts, servePlanned } from '../../lib/cookbook/serving'
@@ -111,12 +111,12 @@ export function PlanWeek({ desk, plan }: { desk: PlanDesk; plan: MealPlan }) {
 function DayCard({ desk, plan, day, isOpen, open, onTurn, onPick, onReason, detail }: {
   desk: PlanDesk; plan: MealPlan; day: string; isOpen: boolean; open: Spot | null; onTurn: () => void; onPick: (spot: Spot) => void; onReason: (topic: string) => void; detail: ReactNode
 }) {
-  const { kit, known, usual, language } = desk, { today, facts } = known!, { book, names } = kit!, words = FLOW_WORDS[language], plate = PLATE_WORDS[language]
-  const meals = mealsOfDay(plan, day, desk), planned = mealsOn(plan, day, facts), left = meals.filter((meal) => !isOver({ day, meal }, desk))
+  const { kit, known, language } = desk, { today, facts } = known!, { book, names } = kit!, words = FLOW_WORDS[language], plate = PLATE_WORDS[language]
+  const meals = mealsOfDay(plan, day, desk), planned = mealsOn(plan, day, facts), left = meals.filter(({ meal }) => !isOver({ day, meal }, desk))
   // A dish this version does not know has no figures.
-  const seen = left.flatMap((meal) => { const dish = plan.days[day][meal]; return dish && !isUnknown(dish, plan, book) ? [dish] : [] })
+  const seen = left.flatMap((each) => each.kind === 'planned' ? [each.planned] : [])
   const time = plate.time(seen.reduce((sum, dish) => sum + (minutesOf(dish, plan, book) ?? 0), 0))
-  const kcal = count(seen.reduce((sum, { foods }) => sum + totals(foods, book).kcal, 0) + left.reduce((sum, meal) => sum + (plan.days[day][meal] ? 0 : usual.get(meal)!.kcal), 0), language)
+  const kcal = count(seen.reduce((sum, { foods }) => sum + totals(foods, book).kcal, 0) + left.reduce((sum, each) => sum + (each.kind === 'usual' ? each.usual.kcal : 0), 0), language)
   const main = planned.filter((meal) => isMain(meal, planned)).at(-1) ?? planned.at(-1)
   const says = !left.length ? words.allDone : left.length < meals.length ? words.toCome(time, kcal) : words.cooking(time, kcal)
   return (
@@ -131,21 +131,22 @@ function DayCard({ desk, plan, day, isOpen, open, onTurn, onPick, onReason, deta
       </h2>
       {isOpen && (
         <ul className="day-meals">
-          {meals.map((meal) => {
-            const spot = { day, meal }, shown = shownMeal(desk, plan, spot), isPicked = isAt(open, spot), isEaten = facts.eaten?.some((each) => each.day === day && each.meal === meal)
-            if (!shown && plan.days[day][meal]) {
+          {meals.map((here) => {
+            const { meal } = here, spot = { day, meal }, isPicked = isAt(open, spot), isEaten = facts.eaten?.some((each) => each.day === day && each.meal === meal)
+            if (here.kind === 'usual') return <li key={meal}><UsualRow desk={desk} usual={here.usual} spot={spot} isEaten={isEaten} onReason={onReason} /></li>
+            const shown = shownMeal(desk, plan, spot)
+            if (!shown) {
               return (
                 <li key={meal}>
                   <div className="meal-row">
                     <span className="kicker">{timeOf(spot, desk)}</span>
-                    <b>{dishName(plan.days[day][meal].dish, plan, names, words)}</b>
+                    <b>{dishName(here.planned.dish, plan, names, words)}</b>
                     {isEaten && <Tick label={words.eaten} />}
                   </div>
                   <p className="reason">{words.newerDishText}</p>
                 </li>
               )
             }
-            if (!shown) return <li key={meal}><UsualRow desk={desk} usual={usual.get(meal)!} spot={spot} isEaten={isEaten} onReason={onReason} /></li>
             return (
               <li key={meal} data-over={(isOver(spot, desk) && !isPicked) || undefined}>
                 <button type="button" className="meal-row" aria-expanded={isPicked} data-picked={isPicked || undefined} onClick={() => onPick(spot)}>

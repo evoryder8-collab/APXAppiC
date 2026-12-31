@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { againOn, halfADay, type Spot } from '../../lib/cookbook/flow'
+import { againOn, halfADay, there, type Spot, type There } from '../../lib/cookbook/flow'
 import { inTime, stillToCome } from '../../lib/cookbook/goal'
 import type { GaveWay } from '../../lib/cookbook/limits'
 import { setTable } from '../../lib/cookbook/table'
@@ -67,9 +67,12 @@ export function useReason() {
 
 export const isOver = ({ day, meal }: Spot, { known }: PlanDesk): boolean => day === known!.today && !stillToCome(day, meal, known!.facts)
 
-/** The meals of a day in the order they are eaten, with the ones the plan leaves to a habit of the person. */
-export const mealsOfDay = (plan: MealPlan, day: string, { known, usual }: PlanDesk): PlanMeal[] =>
-  inTime(known!.facts).map(({ meal }) => meal).filter((meal) => plan.days[day]?.[meal] || usual.has(meal))
+/** The meals of a day in the order they are eaten, and what stands in each. */
+export const mealsOfDay = (plan: MealPlan, day: string, { kit, known, usual }: PlanDesk): ({ meal: PlanMeal } & There<UsualMeal>)[] =>
+  inTime(known!.facts).flatMap(({ meal }) => {
+    const here = there(plan, { day, meal }, usual, kit!.book)
+    return here ? [{ meal, ...here }] : []
+  })
 
 /** What a habit is made of, and what it brings. */
 export const usualSays = (usual: UsualMeal, { language }: PlanDesk) => {

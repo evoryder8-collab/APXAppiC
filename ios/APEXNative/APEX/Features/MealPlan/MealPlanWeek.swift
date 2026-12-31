@@ -251,16 +251,27 @@ struct MealPlanDayCard: View {
 
     private func name(_ spot: MealPlanFlow.Spot) -> String {
         let names = MealPlanNames(plan, table.words, foods: session.planFoods)
-        return plan.days[spot.day]?[spot.meal].map { names.dish($0.dish) } ?? table.usual(plan, spot).map(names.usual) ?? ""
+        return switch table.there(plan, spot) {
+        case .planned(let planned), .unknown(let planned): names.dish(planned.dish)
+        case .usual(let usual): names.usual(usual)
+        case nil: ""
+        }
     }
 
     /// Minutes and calories of the day, for today of what is still to come.
     private func facts(_ spots: [MealPlanFlow.Spot], _ today: String) -> String {
         let left = spots.filter { day != today || PlanGoal.stillToCome(day, $0.meal, table.facts) }
         guard !left.isEmpty else { return language.text("All done for today.") }
-        let planned = left.compactMap { plan.days[day]?[$0.meal] }
-        let minutes = planned.compactMap { MealPlanFlow.minutes($0, plan, table.book) }.reduce(0, +)
-        let kcal = planned.reduce(0) { $0 + PlanPlate.totals($1.foods, table.book).kcal } + left.compactMap { table.usual(plan, $0)?.kcal }.reduce(0, +)
+        var minutes = 0, kcal = 0.0
+        for spot in left {
+            switch table.there(plan, spot) {
+            case .planned(let planned), .unknown(let planned):
+                minutes += MealPlanFlow.minutes(planned, plan, table.book) ?? 0
+                kcal += PlanPlate.totals(planned.foods, table.book).kcal
+            case .usual(let usual): kcal += usual.kcal
+            case nil: break
+            }
+        }
         return language.format(day == today && left.count < spots.count ? "Still to come: %1$@ of cooking, %2$@ kcal" : "%1$@ of cooking, %2$@ kcal",
                                PlateSay(words: table.words).time(minutes).unbroken, MealPlanNames.number(kcal))
     }
@@ -280,31 +291,36 @@ struct MealPlanMealRow: View {
     let open: (MealPlanWeek.Page) -> Void
 
     var body: some View {
-        if let planned = plan.days[spot.day]?[spot.meal], let meal = session.plannedMeal(spot.meal, on: spot.day, table.book, table.words) {
-            let isPast = spot.day == session.data.accountDay() && !PlanGoal.stillToCome(spot.day, spot.meal, table.facts)
-            VStack(alignment: .leading, spacing: 12) {
-                Button(action: toggle) { head(meal, isPast: isPast, isPast || isEaten ? nil : PlanTools.cooked(planned.dish, plan, table.book)) }
-                    .buttonStyle(.plain)
-                    .accessibilityElement(children: .combine)
-                    .accessibilityAddTraits(.isButton)
-                    .accessibilityValue(language.text(isOpen ? "Expanded" : "Collapsed"))
-                    .accessibilityIdentifier("meal-plan-meal-\(spot.day)-\(spot.meal)")
-                if isOpen {
-                    if !isPast { MealPlanCaution(foods: planned.foods, table: table) }
-                    reasons(planned)
-                    if !isPast { actions(planned) }
-                }
-            }
-            .opacity(isPast && !isOpen ? 0.6 : 1)
-        } else if let usual = table.usual(plan, spot) {
+        switch table.there(plan, spot) {
+        case .planned(let planned): if let meal = session.plannedMeal(spot.meal, on: spot.day, table.book, table.words) { row(planned, meal) }
+        case .usual(let usual):
             quiet(names.usual(usual), figures(nil, Int(usual.kcal.rounded()), usual.protein)) {
                 PlanReasonLine(reason: .init(kind: .yourHabit), names: table.words)
             }
-        } else if let planned = plan.days[spot.day]?[spot.meal] {
+        case .unknown(let planned):
             quiet(names.dish(planned.dish), nil) {
                 MealPlanLine(symbol: "questionmark.circle", text: language.text("This phone does not know everything in here yet. The dish stays as it is."))
             }
+        case nil: EmptyView()
         }
+    }
+
+    private func row(_ planned: MealPlan.Dish, _ meal: PlannedMeal) -> some View {
+        let isPast = spot.day == session.data.accountDay() && !PlanGoal.stillToCome(spot.day, spot.meal, table.facts)
+        return VStack(alignment: .leading, spacing: 12) {
+            Button(action: toggle) { head(meal, isPast: isPast, isPast || isEaten ? nil : PlanTools.cooked(planned.dish, plan, table.book)) }
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isButton)
+                .accessibilityValue(language.text(isOpen ? "Expanded" : "Collapsed"))
+                .accessibilityIdentifier("meal-plan-meal-\(spot.day)-\(spot.meal)")
+            if isOpen {
+                if !isPast { MealPlanCaution(foods: planned.foods, table: table) }
+                reasons(planned)
+                if !isPast { actions(planned) }
+            }
+        }
+        .opacity(isPast && !isOpen ? 0.6 : 1)
     }
 
     private var names: MealPlanNames { MealPlanNames(plan, table.words, foods: session.planFoods) }

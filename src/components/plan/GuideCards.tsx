@@ -37,9 +37,9 @@ export function GuideCards({ desk, plan, onClose, onOpen }: { desk: PlanDesk; pl
         <section tabIndex={-1}>
           <h3>{day === today ? words.todaysMeals : words.mealsOf(dayName(day, today, language, words).toLocaleLowerCase(language))}</h3>
           <ul className="card-meals">
-            {mealsOfDay(plan, day, desk).map((each) => {
-              const planned = plan.days[day]?.[each], meal = planned ? shownMeal(desk, plan, { day, meal: each }) : usualSays(desk.usual.get(each)!, desk), [kcal, ...macros] = meal ? plate.numbers(round(meal.totals)) : []
-              return <li key={each}><span className="kicker">{timeOf({ meal: each }, desk)}</span><b>{meal?.name ?? dishName(planned!.dish, plan, kit!.names, words)}</b>{meal && <span><strong>{kcal}</strong> {macros.join(' ')}</span>}</li>
+            {mealsOfDay(plan, day, desk).map((here) => {
+              const meal = here.kind === 'usual' ? usualSays(here.usual, desk) : shownMeal(desk, plan, { day, meal: here.meal }), [kcal, ...macros] = meal ? plate.numbers(round(meal.totals)) : []
+              return <li key={here.meal}><span className="kicker">{timeOf(here, desk)}</span><b>{meal?.name ?? (here.kind !== 'usual' && dishName(here.planned.dish, plan, kit!.names, words))}</b>{meal && <span><strong>{kcal}</strong> {macros.join(' ')}</span>}</li>
             })}
           </ul>
         </section>

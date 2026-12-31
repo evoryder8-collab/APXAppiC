@@ -93,9 +93,14 @@ struct MealPlanHome: View {
         let names = MealPlanNames(plan, table.words, foods: session.planFoods)
         return table.meals(plan, next.day).compactMap { spot in
             guard next.day != today || PlanGoal.stillToCome(today, spot.meal, table.facts) else { return nil }
-            let meal = session.plannedMeal(spot.meal, on: spot.day, table.book, table.words), usual = table.usual(plan, spot)
-            guard let dish = meal?.name ?? usual.map(names.usual), let kcal = meal?.kcal ?? usual.map({ Int($0.kcal.rounded()) }),
-                  let protein = meal?.protein ?? usual.map(\.protein) else { return nil }
+            let dish: String, kcal: Int, protein: Int
+            switch table.there(plan, spot) {
+            case .planned:
+                guard let meal = session.plannedMeal(spot.meal, on: spot.day, table.book, table.words) else { return nil }
+                (dish, kcal, protein) = (meal.name, meal.kcal, meal.protein)
+            case .usual(let usual): (dish, kcal, protein) = (names.usual(usual), Int(usual.kcal.rounded()), usual.protein)
+            case .unknown, nil: return nil
+            }
             let time = table.facts.meals.first { $0.meal == spot.meal }?.time
             return .init(id: spot.meal, name: language.text(MealBlocks.label(for: spot.meal)),
                          time: next.day == today ? time : [MealPlanNames.day(next.day, today: today), time].compactMap(\.self).joined(separator: ", "),
