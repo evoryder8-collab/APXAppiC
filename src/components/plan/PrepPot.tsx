@@ -45,7 +45,7 @@ export function PrepPot({ desk, plan, batch, tables }: { desk: PlanDesk; plan: M
         <p className="lead">{words.fromOne(words.meals[batch.meal](mineOf(batch).length), dayName(batch.day, today, language, flow))}</p>
       </div>
       {shown && <><MealPicture meal={shown} desk={desk} /><MealCautions meal={shown} plan={plan} desk={desk} /></>}
-      {dish && <div className="glassy"><div className="prep-numbers one"><p><b>{time(dish.work)}</b><span>{words.ready(time(dish.wait))}</span></p></div></div>}
+      {dish && <div className="glassy"><div className="prep-numbers"><p><b>{time(dish.work)}</b><span>{words.ready(time(dish.wait))}</span></p></div></div>}
       <Link to="/meal-plan/shopping" className="shop-row"><BasketIcon /><span><b>{flow.list}</b><span>{words.onList}</span></span><ChevronRightIcon className="link-arrow" /></Link>
       <button type="button" className="quiet-link prep-drop" aria-haspopup="dialog" onClick={() => setAsks(true)}>{words.notNow}</button>
       {asks && (

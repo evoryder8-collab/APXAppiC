@@ -1069,11 +1069,11 @@ export function MealComposer({
                 />
               </label>
             </div>
+            <p className="mt-2 text-xs font-semibold text-ink-soft">{t('This time places the meal on your Dayline and updates timing trends.')}</p>
             {!planning && mealKind !== 'snack' && totals.kcal > 0 && !eaten.drink && finishedTime && (
               <MealStartLine meal={eaten} finished={finishedTime} started={startedTime} saved={savedStart} mealId={replaceMealId}
                 times={eatingTimes} day={mealDate} onChange={setStartedTime} t={t} />
             )}
-            <p className="mt-2 text-[9px] font-semibold text-ink-faint">{t('This time places the meal on your Dayline and updates timing trends.')}</p>
             <div className="mt-3 flex items-center justify-between gap-3 border-t border-ink/8 pt-3">
               <div>
                 <p className="font-mono text-xl font-black text-ink">{totals.kcal} <span className="text-[10px] text-ink-faint">kcal</span></p>

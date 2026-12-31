@@ -399,6 +399,44 @@ describe('cooking along', () => {
     })
   }
 
+  it('looks the same however it was opened, shows the whole plate, and lets nothing cover a call', async () => {
+    const now = Date.parse('2026-12-14T10:00:00Z'), storage = cooking(FEIJOADA, { 3: { from: now - 86 * 60_000, shift: 0, answered: [0] } }, now)
+    const looks: string[][] = []
+    for (const hash of ['/meal-plan/cook', '/meal-plan']) {
+      const page = await open(planBackend(withDinner(FEIJOADA)).backend, hash, { storage })
+      // The test website serves no files of public/, and a photo that fails once is gone.
+      await page.route('**/{meal,cook}-photos/**', (route) => route.fulfill({ path: `public${new URL(route.request().url()).pathname}` }))
+      await page.reload()
+      await page.getByRole('heading', { name: cook.call_check }).waitFor()
+      await page.evaluate(() => { location.hash = '/meal-plan/cook' })
+      await page.card(0).waitFor()
+      looks.push(await page.evaluate(() => [...document.querySelectorAll('.cook :is(h1, h2, p)')].map((each) => `${each.textContent!.slice(0, 20)}: ${getComputedStyle(each).margin}`)))
+
+      const plate = page.locator('.cook-photos[data-plate] img').last()
+      await plate.scrollIntoViewIfNeeded()
+      await page.waitForFunction(() => [...document.querySelectorAll<HTMLImageElement>('.cook-photos[data-plate] img')].at(-1)!.naturalWidth > 0)
+      const [photo, frame] = [await plate.boundingBox(), await page.locator('.cook-photos[data-plate]').last().boundingBox()]
+      assert.ok(photo!.height <= frame!.height + 1, `${photo!.height} in ${frame!.height}`)
+
+      // Long words on a small screen: the call grows up to the photos of the steps.
+      await page.addStyleTag({ content: '.cook-bar { min-height: 96dvh; }' })
+      assert.equal(await page.evaluate(() => {
+        const { left, top, width, height } = document.querySelector('.cook-map')!.getBoundingClientRect(), bar = document.querySelector('.cook-bar')!.getBoundingClientRect()
+        return !!document.elementFromPoint(left + width / 2, Math.max(top + height / 2, bar.top + 20))!.closest('.cook-bar')
+      }), true)
+
+      // On a desk the steps stand beside the call, and its dark ground stays behind them.
+      await page.setViewportSize({ width: 1280, height: 800 })
+      await page.addStyleTag({ content: '.flow-ends { pointer-events: auto !important; }' })
+      assert.deepEqual(await page.locator('.cook-map button').evaluateAll((all) => all.map((each) => [each, each.getBoundingClientRect()] as const)
+        .filter(([, { bottom }]) => bottom <= innerHeight)
+        .filter(([each, { right, top, height }]) => !each.contains(document.elementsFromPoint(right - 20, top + height / 2)[0])).map(([{ textContent }]) => textContent)), [])
+      assert.deepEqual(page.errors, [])
+      await page.context().close()
+    }
+    assert.deepEqual(looks[0], looks[1])
+  })
+
   it('says so when it is over for the day it was cooked, and opens nothing without a dish', async () => {
     const page = await open(planBackend(withDinner(JERK)).backend, '/meal-plan/cook', { storage: cooking(JERK, { 1: { from: 0, shift: 0, answered: [] } }, 0) })
     await page.getByRole('heading', { name: FLOW_WORDS.en.week }).waitFor()

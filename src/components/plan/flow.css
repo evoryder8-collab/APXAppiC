@@ -17,7 +17,7 @@
 
 /* what to press stays in reach, over a night that thickens towards the bottom */
 .flow-ends { position: sticky; bottom: 0; z-index: 3; display: grid; justify-items: stretch; gap: 2px; margin-top: auto; padding: 34px 0 max(18px, env(safe-area-inset-bottom)); pointer-events: none; }
-.flow-ends::before { content: ''; position: absolute; inset: 0 calc(50% - 50vw); z-index: -1; background: linear-gradient(transparent, rgba(10, 12, 17, .9) 44%); }
+.flow-ends::before { content: ''; position: absolute; inset: 0 calc(50% - 50vw); z-index: -1; background: linear-gradient(transparent, rgb(10, 12, 17) 44%); }
 .flow-ends > * { pointer-events: auto; }
 .flow-ends .main-button { min-height: 54px; border-radius: 27px; font-size: 17px; }
 main:has(.flow-ends) { padding-bottom: 0; }

@@ -28,7 +28,7 @@ export function PlanSettings({ desk, plan, onReason, onCards, onClose }: { desk:
   const eats = [all.diets[answers.diet], answers.leaveOut.length && `${words.leavesOut} ${listed(answers.leaveOut.map((each) => all.hides[each][0].toLocaleLowerCase(language)), all)}`].filter(Boolean).join(', ')
   return (
     <PlanSheet title={all.plan} close={all.close} onClose={onClose}>
-      <div role="status">{gone.map((line) => <p key={line} className="reason">{line}</p>)}</div>
+      <div role="status">{gone.map((line) => <p key={line} className="pot-gone">{line}</p>)}</div>
       <ul className="rows">
         <li><Link to="/meal-plan/plate"><b>{words.cook}</b><span>{listed(answers.kitchens.map((id) => names.kitchens[id] ?? id), all)}, {PLATE_WORDS[language].stops[answers.stop].toLocaleLowerCase(language)}</span></Link></li>
         <li><button type="button" aria-haspopup="dialog" onClick={() => setPage('eat')}><b>{words.eat}</b><span>{eats}</span></button></li>
