@@ -8,7 +8,7 @@ import type { Table } from '../../lib/cookbook/table'
 import type { PlateKit } from './kit'
 import { MissingFood, type Finder } from './MissingFood'
 import { PlanSheet } from './PlanSheet'
-import { Cautions, ReasonLine } from './ReasonLine'
+import { Caution, Cautions, ReasonLine } from './ReasonLine'
 import { amount, bringsLine, describe, sourceHost, stepLine, verdictLine } from './say'
 import { NoTool, ToolLine } from './Tools'
 import type { Eats, PlateWords } from './words'
@@ -159,7 +159,7 @@ export function IngredientsSheet({ kit, words, table, start, day, meal, eats, gu
       )}
       <div role="status"><Cautions keys={table.cautions(all)} names={names} /></div>
       {(cooking.length > 0 || how) && <h3>{words.cooking}</h3>}
-      <div role="status">{raw.length > 0 && <p className="reason">{words.leftRaw(raw.map(nameOf))}</p>}</div>
+      <div role="status">{raw.length > 0 && <Caution text={words.leftRaw(raw.map(nameOf))} />}</div>
       {cooking.length > 0 ? <ol className="steps">{cooking.map((line) => <li key={line}>{line}</li>)}</ol> : how && <p className="how-text">{how}</p>}
       {isOvernight(steps) && <p className="note">{words.ahead}</p>}
       {dish.raw && <p className="note">{words.eatenRaw}</p>}
