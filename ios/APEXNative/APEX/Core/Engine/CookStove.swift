@@ -1,5 +1,7 @@
+import ActivityKit
 import Foundation
 import Observation
+import UIKit
 
 /// The dish someone cooks right now, one for the whole app. The page, the alarms, the lock screen and the Watch all read it and
 /// answer here, so an answer in one place clears the call everywhere. It stays on this device: the pan is not in two kitchens.
@@ -22,29 +24,100 @@ final class CookStove {
         var touched: Date
     }
 
+    /// An answer from outside the app. It waits until the cookbook is read, and an app that iOS closed meanwhile finds it again.
+    private struct Answer: Codable {
+        let call: String
+        let isDone: Bool
+        let at: Date
+    }
+
     private(set) var owner: UUID?
     private(set) var cooking: Meal?
     /// What "Not yet" taught about this stove so far.
     private(set) var learned: CookPage.Learned = [:]
+    /// What is on, in words, for the alarms, the lock screen and the Watch. Nil when nothing calls any more.
+    private(set) var sign: CookSign?
+    /// What the person has to know about being called. The page shows it.
+    private(set) var note: CookCalls.Note?
+    /// Someone tapped a call. Whoever shows the page takes this back.
+    var wantsPage = false
+    /// The page says when it opens and closes. It shows the call itself, so nothing else may cover the food.
+    var isPageOpen = false
+    /// False as soon as the phone is locked, also with the page still open behind it.
+    var isInFront = false
+    var isPageSeen: Bool { isPageOpen && isInFront }
+    /// An alarm will ring, which iOS also shows on a Watch. On the page someone looks at a bell rings in its place, and only here.
+    var isRungByAlarm: Bool { hasAlarms && !isPageSeen }
+    private var hasAlarms = false
+
+    @ObservationIgnored private lazy var calls = CookCalls(isPageSeen: { [weak self] in self?.isPageSeen == true })
+    @ObservationIgnored private let show: @Sendable (_ sign: CookSign?, _ mayBegin: Bool) async -> Void
+    @ObservationIgnored private var renewing: Task<Void, Never>?
+    @ObservationIgnored private var asking: Task<Void, Never>?
+    @ObservationIgnored private var isStale = false
+    @ObservationIgnored private var isAnew = false
+    /// Only a tap in the open app may put a new one on the lock screen.
+    @ObservationIgnored private var mayBegin = false
     @ObservationIgnored private let defaults: UserDefaults
     /// Nobody stands at the stove for so long. A phone that was off for the night must not ring for yesterday's rice.
     private static let forgotten: TimeInterval = 12 * 60 * 60
+    private static let lastOwner = "apex.cook-along.owner"
 
-    init(defaults: UserDefaults = .standard) { self.defaults = defaults }
+    /// Tests bring their own calls and lock screen.
+    init(defaults: UserDefaults = .standard, calls: CookCalls? = nil,
+         show: @escaping @Sendable (CookSign?, Bool) async -> Void = CookActivity.show) {
+        (self.defaults, self.show) = (defaults, show)
+        if let calls { self.calls = calls }
+    }
+
+    /// The app was started, perhaps only because someone answered on the lock screen.
+    func wake() {
+        let center = NotificationCenter.default
+        center.addObserver(forName: .NSSystemClockDidChange, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { _ = self?.renew(isAnew: true) }
+        }
+        center.addObserver(forName: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.openLast() }
+        }
+        for (name, isInFront) in [(UIApplication.didBecomeActiveNotification, true), (UIApplication.willResignActiveNotification, false)] {
+            center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.isInFront = isInFront }
+            }
+        }
+        // The app does not exist yet where this is called.
+        Task { openLast() }
+    }
+
+    /// The last account counts until its sign-in is read. Before the first unlock after a restart nothing can be read at all, and an
+    /// empty stove would take the alarms away.
+    private func openLast() {
+        guard UIApplication.shared.isProtectedDataAvailable else { return }
+        open(defaults.string(forKey: Self.lastOwner).flatMap(UUID.init(uuidString:)))
+        // Without an account nothing may ring either.
+        renew()
+    }
 
     /// The account that is signed in, or nil after it signed out. What was on belongs to that account.
-    func open(_ owner: UUID?, now: Date = .now) {
+    func open(_ owner: UUID?) {
         guard owner != self.owner else { return }
         self.owner = owner
+        defaults.set(owner?.uuidString, forKey: Self.lastOwner)
         cooking = read("cooking")
         learned = read("learned") ?? [:]
-        if let cooking, now.timeIntervalSince(cooking.touched) > Self.forgotten { finish() }
+        note = nil
+        if isForgotten { finish() } else { renew() }
     }
+
+    private var isForgotten: Bool { cooking.map { Date.now.timeIntervalSince($0.touched) > Self.forgotten } ?? false }
 
     /// The page someone cooks from. Nil for a recipe of the person, which has no steps.
     static func page(_ meal: Meal, _ book: Cookbook) -> CookPage? {
-        guard let recipe = book.dishes.first(where: { $0.id == meal.pot.dish }), let table = Cooking.shared else { return nil }
-        return CookPage(PlanTools.inKitchen(recipe, meal.appliances, book), meal.pot, book, table, learned: meal.learned)
+        guard let recipe = dish(meal, book), let table = Cooking.shared else { return nil }
+        return CookPage(recipe, meal.pot, book, table, learned: meal.learned)
+    }
+
+    private static func dish(_ meal: Meal, _ book: Cookbook) -> Cookbook.Dish? {
+        book.dishes.first { $0.id == meal.pot.dish }.map { PlanTools.inKitchen($0, meal.appliances, book) }
     }
 
     /// "It's in the pan". The first tap of a dish takes the stove. Whoever asks has made sure that nothing else is still on.
@@ -53,6 +126,22 @@ final class CookStove {
             cooking = meal
         }
         change(now) { $0.start(card, $1) }
+        mayBegin = true
+        guard owner != nil, asking == nil else { return }
+        asking = Task {
+            await calls.ask { note = $0 }
+            asking = nil
+            renew()
+        }
+    }
+
+    /// An answer from an alarm, a notification, the lock screen or the Watch, by the id of its call. One for a call that was answered or
+    /// moved meanwhile changes nothing. `at` is the moment of the tap. When this returns, everybody knows of it.
+    func answer(_ call: String, of owner: UUID, isDone: Bool, at: Date = .now) async {
+        guard owner == self.owner, cooking != nil else { return }
+        write((read("answers") ?? []) + [Answer(call: call, isDone: isDone, at: at)], "answers")
+        await calls.hush(call)
+        await renew().value
     }
 
     func answer(_ page: CookPage, card: Int, call: Int, isDone: Bool, now: Date = .now) {
@@ -65,6 +154,59 @@ final class CookStove {
     func finish() {
         cooking = nil
         write(cooking, "cooking")
+        write([Answer]?.none, "answers")
+        renew()
+    }
+
+    // MARK: - Everybody who shows it
+
+    /// Makes everything outside the page anew from what is on now. The last state wins, and never two at once.
+    @discardableResult
+    func renew(isAnew: Bool = false) -> Task<Void, Never> {
+        isStale = true
+        if isAnew { self.isAnew = true }
+        if let renewing { return renewing }
+        let work = Task {
+            while isStale { await tellEverybody() }
+            renewing = nil
+        }
+        renewing = work
+        return work
+    }
+
+    private func tellEverybody() async {
+        if isForgotten { finish() }
+        let all = cooking == nil ? nil : await Cookbook.open(in: LanguageState.shared.language)
+        // Read here for the first time, away from the main actor.
+        let photoTable = cooking == nil ? nil : await Task.detached { Cooking.shared == nil ? nil : CookPhotos.shared }.value
+        if let all { takeAnswers(all.book) }
+        isStale = false
+        var next: CookSign?
+        if let owner, let cooking {
+            // Without the cookbook nothing is known. What was set stays set.
+            guard let all, let dish = Self.dish(cooking, all.book), let page = Self.page(cooking, all.book) else { return }
+            let photos = photoTable?.of(page, dish, all.book) ?? []
+            let open = cooking.run.openCalls(page).map { CookSign.Call($0, page, photos, cooking.pot, all.book, all.words) }
+            if !open.isEmpty { next = CookSign(owner: owner, dish: all.words.dishes[dish.id] ?? "", calls: open) }
+        }
+        let (anew, begins) = (isAnew, mayBegin)
+        (isAnew, mayBegin) = (false, false)
+        if sign != next { sign = next }
+        let hasAlarms = await calls.set(next, isAnew: anew)
+        if self.hasAlarms != hasAlarms { self.hasAlarms = hasAlarms }
+        // Allowed in Settings meanwhile.
+        if note == .refused, await calls.mayCall() { note = nil }
+        await show(next, begins)
+    }
+
+    private func takeAnswers(_ book: Cookbook) {
+        guard let answers: [Answer] = read("answers") else { return }
+        for answer in answers {
+            guard let cooking, let page = Self.page(cooking, book),
+                  let open = cooking.run.openCalls(page).first(where: { CookSign.Call.id($0.card, $0.call, $0.at) == answer.call }) else { continue }
+            self.answer(page, card: open.card, call: open.call, isDone: answer.isDone, now: answer.at)
+        }
+        write([Answer]?.none, "answers")
     }
 
     @discardableResult
@@ -75,6 +217,7 @@ final class CookStove {
         next.touched = now
         cooking = next
         write(cooking, "cooking")
+        renew()
         return true
     }
 
@@ -92,4 +235,20 @@ final class CookStove {
 
 extension CookStove.Meal {
     func isSame(_ other: Self) -> Bool { (day, meal, pot.dish) == (other.day, other.meal, other.pot.dish) }
+}
+
+extension CookActivity {
+    /// Nil takes it away. The tap that starts a clock may put one there; one that was swiped away otherwise stays away.
+    @Sendable static func show(_ sign: CookSign?, mayBegin: Bool) async {
+        let shown = Activity<CookActivity>.activities
+        guard let sign = sign?.onLockScreen else {
+            for activity in shown { await activity.end(nil, dismissalPolicy: .immediate) }
+            return
+        }
+        // iOS draws it again at that moment, by itself. Before a workout in the Dynamic Island, because a pan can burn.
+        let content = ActivityContent(state: sign, staleDate: sign.nextChange(after: .now), relevanceScore: 1)
+        for activity in shown { await activity.update(content) }
+        // Not allowed in Settings, or too many already: the alarms ring without it.
+        if mayBegin, shown.isEmpty { _ = try? Activity.request(attributes: CookActivity(), content: content) }
+    }
 }

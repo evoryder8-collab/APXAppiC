@@ -25,7 +25,8 @@ struct CookSign: Codable, Hashable, Sendable {
         var more = 2
 
         /// "Not yet" moves a call, and then it is a new one.
-        var id: String { "\(card).\(call).\(Int(at.timeIntervalSince1970))" }
+        var id: String { Self.id(card, call, Int((at.timeIntervalSince1970 * 1000).rounded())) }
+        static func id(_ card: Int, _ call: Int, _ at: Int) -> String { "\(card).\(call).\(at / 1000)" }
         func isLate(_ now: Date) -> Bool { now.timeIntervalSince(at) >= 60 }
     }
 

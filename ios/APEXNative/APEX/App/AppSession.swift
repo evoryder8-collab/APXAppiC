@@ -467,8 +467,12 @@ final class AppSession {
     // A save can enter and leave the outbox entirely during a server read.
     @ObservationIgnored private var writesDuringRefresh: [UUID: DashboardRefreshWrites] = [:]
     @ObservationIgnored private var authenticatedOwnerID: UUID? {
-        // A waiting workout code belongs to one account.
-        didSet { if authenticatedOwnerID != oldValue { pendingTrainTogetherCode = PopUps.joinCode(for: authenticatedOwnerID, defaults: defaults) } }
+        // A waiting workout code belongs to one account, and so does what is on at the stove.
+        didSet {
+            guard authenticatedOwnerID != oldValue else { return }
+            pendingTrainTogetherCode = PopUps.joinCode(for: authenticatedOwnerID, defaults: defaults)
+            if !isDeveloperSandbox { CookStove.shared.open(authenticatedOwnerID) }
+        }
     }
     /// The account whose profile this setup has already sent, so a corrected answer replaces it.
     @ObservationIgnored private var inductionProfileOwnerID: UUID?
@@ -1509,7 +1513,10 @@ final class AppSession {
            bespoke accounts reach their portraits from a link on it. */
         guard accountGeneration.accepts(accountToken) else { return }
         // The sign-in can have ended while the app was closed. Before the first unlock it only cannot be read yet.
-        if UIApplication.shared.isProtectedDataAvailable { clearOutside() }
+        if UIApplication.shared.isProtectedDataAvailable {
+            clearOutside()
+            CookStove.shared.open(nil)
+        }
         route = .welcome
     }
 
@@ -3078,11 +3085,12 @@ final class AppSession {
         if liveSyncWaiting { await startRealtimeSync(operation: operation) }
     }
 
-    /// Only an invitation and the return from a sign-in mean anything. Every other link just opens the app, because
+    /// Only an invitation, the stove and the return from a sign-in mean anything. Every other link just opens the app, because
     /// taking it for a sign-in would put the account and a running workout off the screen.
     func open(_ url: URL) {
         switch url.host() {
         case "join": if let code = TrainTogether.code(in: url.absoluteString) { pendingTrainTogetherCode = code }
+        case "cook": CookStove.shared.wantsPage = true
         case "auth-callback": Task { await handleAuthCallback(url) }
         default: break
         }

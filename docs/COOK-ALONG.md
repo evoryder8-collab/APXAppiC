@@ -26,12 +26,14 @@ Everything is cut before anything that can burn is started. Salad comes before r
 
 ## What the iPhone allows
 
-- iOS 26 and later: AlarmKit. Rings through silent mode and Focus, the second button can be ours, the system forwards the alert to a paired Watch. Needs its own permission, asked at the first "It's in the pan", with one sentence why.
-- iOS 17 to 25: a notification with the same buttons (`NudgeCenter` has the pattern). On silent it only vibrates. Say so once.
-- A Live Activity shows the running clocks on the lock screen (`WorkoutActivity` has the pattern).
+- iOS 26 and later: AlarmKit. Rings through silent mode and Focus, also after a restart and when the app is closed. Needs its own permission, asked at the first "It's in the pan", with one sentence why.
+- **An alarm has one button of ours, the yes.** The other one is the Stop of iOS. The side button and a swipe press it too, so it only makes quiet: the call stays open, and it rings once more after a minute. "Still pale" is on the lock screen, on the page and on the Watch. An alarm shows one line and no photo.
+- iOS 17 to 25, where alarms are refused, and when iOS has no room for one more: a notification with both answers, the photo and how the food should look. On silent it only vibrates. The page says so once.
+- A yes to the notifications of the stove is no yes to reminders. Those still ask for themselves.
+- A Live Activity shows the running clocks, the soonest first, three at most. When the first one calls, iOS draws it again by itself with the two answers on it. It can do that once while the app sleeps, so the next change waits for a tap.
 - An ordinary notification appears on the Watch only while the phone is locked or its screen is off. With the phone open on the counter the Watch app itself has to tap the wrist.
 - The screen stays on while cooking (`isIdleTimerDisabled`, as in the workout player).
-- To check on real devices: the buttons of a forwarded alarm on the Watch, double tap as an answer.
+- To check on real devices: the buttons of a forwarded alarm on the Watch, double tap as an answer, the new drawing of a locked screen at the second of the call.
 
 ## Data
 
@@ -59,6 +61,10 @@ was tapped, so everything else follows from the page and the run. Twelve recorde
 
 **On the iPhone** `CookStove.shared` is the only place that knows what is on. The page, the alarms, the lock screen and the Watch read it
 and answer through it. `CookSign` is what goes out to places without a cookbook, with its words ready: each of them counts by itself.
+After every change it tells everybody anew (`renew`): `CookRing.plan` makes at most two rings of each call, at least twenty seconds apart,
+`CookCalls` takes away what is not in that plan and sets what is missing, and the lock screen gets the same sign. An answer from outside
+(`answer(_:of:isDone:at:)`) names its call and the moment of the tap. It is kept before anything else happens, so a closed app loses none.
+`isPageOpen` belongs to the page: while it is on the screen a bell rings there, and only once that is heard is the alarm taken away.
 One dish at a time: before a second one takes the stove, the page asks whether the clocks of the first may stop.
 A stove nobody touched for twelve hours is forgotten. It is kept per account, on this device only.
 

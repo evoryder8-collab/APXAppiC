@@ -129,7 +129,7 @@ final class CookPageTests: XCTestCase {
         XCTAssertEqual(try look(CookPage.learnMore(CookPage.learnMore([:], first), first)).minutes, first.minutes + 4)
     }
 
-    private static func pot(_ dish: Cookbook.Dish) -> MealPlan.Dish { .init(dish: dish.id, foods: dish.foods, way: .original) }
+    static func pot(_ dish: Cookbook.Dish) -> MealPlan.Dish { .init(dish: dish.id, foods: dish.foods, way: .original) }
 
     // MARK: - The page as the website writes it
 

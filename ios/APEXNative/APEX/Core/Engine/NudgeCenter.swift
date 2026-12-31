@@ -29,7 +29,8 @@ enum ReminderAction: String, Sendable {
 
 /// Every call runs on a queue of its own, in order. iOS answers a removal on the thread that asks, and on a busy phone
 /// that can take a minute. On the main thread the whole app would stand still.
-private final class SystemNudgeNotificationScheduler: NudgeNotificationScheduling {
+final class SystemNudgeNotificationScheduler: NudgeNotificationScheduling {
+    static let shared = SystemNudgeNotificationScheduler()
     private let queue = DispatchQueue(label: "ch.apexperformance.reminders", qos: .userInitiated)
 
     func readPermission() async -> NudgeNotificationPermission {
@@ -76,9 +77,17 @@ private final class SystemNudgeNotificationScheduler: NudgeNotificationSchedulin
         }
     }
 
+    /// iOS only takes all of them at once, and the reminders and the stove each know only their own.
     func setNotificationCategories(_ categories: Set<UNNotificationCategory>) {
         queue.async {
-            UNUserNotificationCenter.current().setNotificationCategories(categories)
+            let center = UNUserNotificationCenter.current(), isRead = DispatchSemaphore(value: 0), names = Set(categories.map(\.identifier))
+            nonisolated(unsafe) var others: Set<UNNotificationCategory> = []
+            center.getNotificationCategories { all in
+                others = all.filter { !names.contains($0.identifier) }
+                isRead.signal()
+            }
+            isRead.wait()
+            center.setNotificationCategories(categories.union(others))
         }
     }
 
@@ -142,9 +151,10 @@ final class NudgeCenter {
         }
     }
     private static let identifierPrefix = "apex.nudge."
+    private static let onlyCookingKey = "apex.nudge.only-cooking"
 
     init(
-        notificationScheduler: any NudgeNotificationScheduling = SystemNudgeNotificationScheduler(),
+        notificationScheduler: any NudgeNotificationScheduling = SystemNudgeNotificationScheduler.shared,
         defaults: UserDefaults = .standard
     ) {
         self.notificationScheduler = notificationScheduler
@@ -246,9 +256,13 @@ final class NudgeCenter {
             activeOwnerID: ownerID,
             generation: generation
         ) else { return }
-        authorised = permission.authorised
-        canAskForPermission = permission.canAsk
+        let isForCooking = permission.authorised && defaults.bool(forKey: Self.onlyCookingKey)
+        authorised = permission.authorised && !isForCooking
+        canAskForPermission = permission.canAsk || isForCooking
     }
+
+    /// The person let the stove call. That was no yes to reminders, which are still asked for as if iOS had said nothing.
+    static func allowedForCooking(in defaults: UserDefaults) { defaults.set(true, forKey: onlyCookingKey) }
 
     /// Ask, only ever from an explicit tap.
     ///
@@ -263,6 +277,7 @@ final class NudgeCenter {
         guard activeOwnerID == ownerID else { return false }
         authorised = granted
         canAskForPermission = false
+        defaults.removeObject(forKey: Self.onlyCookingKey)
         return authorised
     }
 

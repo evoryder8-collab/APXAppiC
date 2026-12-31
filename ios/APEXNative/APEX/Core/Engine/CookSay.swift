@@ -18,7 +18,8 @@ extension CookSign.Call {
         from = Date(timeIntervalSince1970: Double(open.from) / 1000)
         at = Date(timeIntervalSince1970: Double(open.at) / 1000)
         rank = open.rank
-        self.food = food.map { Self.shortName(words.foods[$0] ?? $0) } ?? ""
+        // A food the person added has only an id here.
+        self.food = food.flatMap { words.foods[$0] }.map(Self.shortName) ?? ""
         title = cook["call_\(what)"] ?? ""
         look = isNext ? words.actions[parts[0].action] ?? "" : cook[what == .turn ? "turn_look" : "look_\(page.cards[open.card].start?.look ?? "")"] ?? ""
         late = cook["late_\(what)"] ?? ""
