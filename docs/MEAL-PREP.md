@@ -87,6 +87,8 @@ answers (`node tools/cookbook/prep-cases.mjs` writes it).
 - `withBoxes(plan, today, facts, book)` is the plan with those boxes in their meals, each with `box`. **Whoever shows, counts or logs a day asks it. Nobody saves
   what it gives.** `fillPlan` leaves these meals alone and counts them for the limits of the week.
 - `ate(plan, box, { day, meal })` and `putBack` belong next to logging and undo. A box is never taken off the count by guessing from the log.
+- `eatenAs(box, plan, today, …)`: the meal a box is logged as. A dinner box within an hour of lunch is lunch, as long as nobody logged one.
+- A box that was eaten today was that meal, also when somebody only marked it: the next one waits for tomorrow.
 - `evening`: the box for tomorrow moves into the fridge, and a box nobody will eat in time goes into the freezer. Never rice, and never twice. `again` is what to cook
   tomorrow, so the word about it comes on one evening only.
 - `runsLow`: three or fewer left and no more than half of the pot. It names the day to cook: the same weekday as last time when the boxes last until then or
@@ -113,7 +115,7 @@ It appears with the first batch, not before, and goes when the last box is gone 
 its place, and one button, "I ate one". Tapping a mark corrects it. At the end it asks "Cook again on Sunday?" with "Same again" and "Something new",
 and the shopping list is ready. Settings has a switch, on by default.
 
-**One reminder an evening at most**, at the time of the person's last reminder: move tomorrow's box into the fridge, or cook again. If both are
+**One reminder an evening at most**, at the time of the person's last reminder (19:30 when there is none after 17:00): move tomorrow's box into the fridge, or cook again. If both are
 due, it is one message. A forgotten box is no problem, and the card says so: "Heat it from frozen."
 
 The same step also stands on the Next card, in the widget, on the Watch and with Siri, through the planned meal.
@@ -125,7 +127,8 @@ its cooking allows it. Breakfasts that keep are few, so about two for each kitch
 
 ### Guide
 
-Pages `meal_prep`, `fridge_or_freezer`, `boxes_left`, `cook_again`, in all languages, each with an example with numbers. Safety words are read
+Pages `meal_prep`, `fridge_or_freezer`, `boxes_left`, `cook_again` and `simple_plate`, in all languages, each with an example whose numbers
+come from the rules (`tests/meal-plan-guide.test.ts`). Safety words are read
 by a professional before strangers use them.
 
 ## The simple plate

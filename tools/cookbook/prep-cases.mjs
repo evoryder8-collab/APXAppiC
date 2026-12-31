@@ -64,6 +64,7 @@ export const CALLS = {
   state: ({ batch, days }, { book }) => batch.boxes.map((box) => days.map((day) => prep.state(box, batch, day, book))),
   notFor: ({ batches, people }, { book }) => people.map((answers) => batches.map((batch) => prep.notFor(batch, { answers, recipes: [] }, book))),
   next: ({ plan, days, meals }, { book }) => days.map((day) => meals.map((meal) => refs([prep.next(plan, day, book, meal ?? undefined)].filter(Boolean))[0] ?? null)),
+  eatenAs: ({ plan, today, meals, times, facts }, { book }) => times.map((now) => meals.map((meal) => prep.eatenAs(prep.next(plan, today, book, meal), plan, today, { ...facts, now }, book))),
   prepDays: ({ plan, from, facts }, { book }) => prep.prepDays(plan, from, facts, book).map(({ day, meal, ...at }) => `${day} ${meal} ${refs([at])[0]}`),
   withBoxes: ({ plan, from, facts }, { book }) => prep.withBoxes(plan, from, facts, book).days,
   cooked: ({ plan, id, today, facts }, { book }) => places(prep.cooked(plan, id, today, facts, book)),
@@ -147,6 +148,9 @@ function questions() {
     people: [who(), who({ leaveOut: ['milk', 'fish'] }), who({ leaveOut: ['mustard'] }), who({ diet: 'vegetarian' }), who({ diet: 'no_pork', leaveOut: ['nuts'] })] })
 
   ask('the box to take', 'next', { plan: both, days: [on(0), on(1), on(2), on(3), on(4)], meals: [null, 'lunch', 'dinner', 'breakfast'] })
+  const times = ['08:00', '11:59', '12:00', '14:00', '14:01', '17:59', '18:00', '20:00', '20:01']
+  ask('a box at the time of another meal is that meal', 'eatenAs', { plan: both, today: on(0), meals: ['lunch', 'dinner'], times, facts: facts() })
+  ask('unless that one was eaten', 'eatenAs', { plan: both, today: on(0), meals: ['lunch', 'dinner'], times, facts: facts({ eaten: [{ day: on(0), meal: 'lunch', kcal: 600, protein: 40, carbs: 60, fat: 20, foods: [] }] }) })
   const days = (name, plan, from, given = facts()) => { ask(name, 'prepDays', { plan, from, facts: given }); ask(`${name}, as meals`, 'withBoxes', { plan, from, facts: given }) }
   days('five lunches and three dinners', both, SUNDAY)
   days('a pot that is only cooked on Monday', withBatches(alone, { ...ragu, day: on(1) }), SUNDAY)

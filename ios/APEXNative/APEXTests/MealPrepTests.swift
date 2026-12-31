@@ -78,6 +78,13 @@ final class MealPrepTests: XCTestCase {
         case "next":
             let plan: MealPlan = try given.read("plan"), meals: [String?] = try given.read("meals")
             return try json(given.read("days", [String].self).map { day in meals.map { MealPrep.next(plan, day, book, meal: $0).map(name) } })
+        case "eatenAs":
+            let plan: MealPlan = try given.read("plan"), today: String = try given.read("today"), meals: [String] = try given.read("meals")
+            return try json(given.read("times", [String].self).map { now in
+                var facts = try given.facts()
+                facts.now = now
+                return try meals.map { try MealPrep.eatenAs(XCTUnwrap(MealPrep.next(plan, today, book, meal: $0)), plan, today: today, facts, book) }
+            })
         case "prepDays":
             return try json(MealPrep.prepDays(given.read("plan"), from: given.read("from"), given.facts(), book).map { "\($0.day) \($0.meal) \(name($0.at))" })
         case "withBoxes": return try json(MealPrep.withBoxes(given.read("plan"), from: given.read("from"), given.facts(), book).days)
