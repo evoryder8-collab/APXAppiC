@@ -66,6 +66,8 @@ describe('cooking along', () => {
       /** Only now, because this clock also takes the frames that a change of pages needs. */
       async pass(minutes: number) { await page.clock.fastForward(minutes * 60_000 + 1000) },
       stopTime: () => stopTime(page),
+      /** The title of the tab and the bell come a moment after the call is drawn. */
+      async isTitled(name: string) { await page.waitForFunction((name) => document.title.includes(name), name) },
       /** The card at the top of the window. */
       async isAt(at: number) { await page.waitForFunction((at) => document.querySelector('.cook-card[data-state=now]')?.id === `cook-${at}`, at) },
     })
@@ -97,7 +99,7 @@ describe('cooking along', () => {
 
     await page.pass(20)
     await page.bar.getByRole('heading', { name: cook.call_next }).waitFor()
-    assert.match(await page.title(), new RegExp(cook.call_next))
+    await page.isTitled(cook.call_next)
     assert.equal(await page.evaluate(() => rung.length), 1, 'the taps before made no sound')
     assert.equal(await page.bar.getByRole('button').count(), 1)
     await page.press(cook.yes_next)
@@ -229,7 +231,7 @@ describe('cooking along', () => {
     await page.pass(12)
     await away.getByRole('alert').getByRole('heading', { name: cook.call_turn }).waitFor()
     await page.locator('.plan-row-time').getByText(cook.call_turn, { exact: true }).waitFor()
-    assert.match(await page.title(), new RegExp(cook.call_turn))
+    await page.isTitled(cook.call_turn)
     assert.equal(await page.evaluate(() => rung.length), 1)
     await page.pass(1)
     await page.waitForFunction(() => rung.length === 2)
