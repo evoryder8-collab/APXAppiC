@@ -45,7 +45,7 @@ extension PlateServing {
     /// Or about the oven, and another tool stands in for it.
     func isAsWritten(_ book: Cookbook) -> Bool {
         if let note = dish.note?.lowercased(), dish.madeWith?.keys.contains(where: note.contains) == true { return false }
-        let recipe = book.dishes.first { $0.id == dish.id }?.foods ?? []
+        let recipe = book.findDish(dish.id)?.foods ?? []
         return recipe.allSatisfy { book.foods[$0.food]?.kind != .protein || grams($0.food) != nil }
     }
 

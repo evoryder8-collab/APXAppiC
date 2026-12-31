@@ -4,6 +4,7 @@ import { FLOW_WORDS } from '../components/plan/flowWords'
 import { Plate } from '../components/plan/Plate'
 import { Waiting } from '../components/plan/Room'
 import { usePlan } from '../components/plan/usePlan'
+import { findDish } from '../lib/cookbook/dish'
 import { draftPlan } from '../lib/cookbook/facts'
 import { nextMain, placed, remembered } from '../lib/cookbook/flow'
 import { forTonight } from '../lib/cookbook/serving'
@@ -21,7 +22,7 @@ export function MealPlanPlate() {
   const planned = asked && running?.days[day]?.[asked]
   // Only for this meal, so what is chosen here must not change the plan's own answers.
   const [tonight, setTonight] = useState<PlanAnswers | null>(null)
-  const plan = useMemo(() => planned ? { ...running!, answers: tonight ?? { ...running!.answers, stop: kit?.book.dishes.find(({ id }) => id === planned.dish)?.stop ?? running!.answers.stop } }
+  const plan = useMemo(() => planned ? { ...running!, answers: tonight ?? { ...running!.answers, stop: (kit && findDish(planned.dish, [], kit.book)?.stop) ?? running!.answers.stop } }
     : running ? { ...running, answers: { ...running.answers, ...desk.answering } } : draft, [planned, running, tonight, desk.answering, draft, kit])
   const onAnswers = (change: Partial<PlanAnswers>, isClosing?: boolean) => {
     if (planned) {

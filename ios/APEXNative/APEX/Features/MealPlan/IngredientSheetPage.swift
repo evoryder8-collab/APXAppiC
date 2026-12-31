@@ -85,7 +85,7 @@ struct IngredientPage: View {
                 if let take, !isOutside { take(now.chosen(isTonight: isTonight)) } else { withAnimation(APEXMotion.calm) { isTakenAnyway = true } }
             }, have: { new in
                 let answers = table.plan.answers, all = Cookbook.appliances.filter { answers.appliances.contains($0) || new.contains($0) }
-                if let known = table.book.dishes.first(where: { $0.id == dish.id }) {
+                if let known = table.book.findDish(dish.id) {
                     withAnimation(APEXMotion.calm) { dish = PlanTools.inKitchen(PlanEater.dishFor(known, answers, table.book), all, table.book) }
                 }
                 have(all)

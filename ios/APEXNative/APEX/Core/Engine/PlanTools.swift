@@ -119,7 +119,7 @@ enum PlanTools {
 
     /// A dish of the plan the way this kitchen cooks it. Nil for a recipe of the person.
     static func cooked(_ id: String, _ plan: MealPlan, _ book: Cookbook) -> Cookbook.Dish? {
-        book.dishes.first { $0.id == id }.map { inKitchen($0, plan.answers.appliances, book) }
+        book.findDish(id).map { inKitchen($0, plan.answers.appliances, book) }
     }
 }
 

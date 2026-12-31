@@ -1,3 +1,4 @@
+import { ownDish } from './dish.ts'
 import { dishFor, isPure, mayEat, plainChicken, sidesFor } from './eater.ts'
 import type { PlanFacts } from './goal.ts'
 import { isMain } from './limits.ts'
@@ -28,14 +29,6 @@ export type Table = {
   isOf: (dish: CookbookDish, kitchen: string) => boolean
   /** Weighs a dish with the hand the plan has learned, and with everything the person changed on it (`own`). */
   serve: (dish: CookbookDish, goal: Goal, own?: Omit<PlannedDish, 'dish'>) => Plate & { learned: string[] }
-}
-
-export function ownDish(recipe: MealPlan['recipes'][number]): CookbookDish {
-  return {
-    id: recipe.id.startsWith('own:') ? recipe.id : `own:${recipe.id}`, kitchen: 'own', stop: 0, score: 0, work: 0, wait: 0, serves: recipe.serves,
-    meal: recipe.meal, foods: recipe.foods.map(([food, grams]) => [food, grams / Math.max(1, recipe.serves)]), contains: [],
-    ...(recipe.unknown?.length && { unknown: true }),
-  }
 }
 
 export function setTable(plan: MealPlan, facts: PlanFacts, book: Cookbook): Table {

@@ -123,10 +123,7 @@ enum MealPlanFlow {
 
     /// A dish or a food that a newer version of the app, or a scan on another phone, brought into the plan.
     static func isUnknown(_ planned: MealPlan.Dish, _ plan: MealPlan, _ book: Cookbook) -> Bool {
-        if planned.dish.hasPrefix("own:") {
-            // Its recipe was deleted, and that is known.
-            guard plan.recipes.contains(where: { PlanTable.ownDish($0).id == planned.dish }) else { return false }
-        } else if !book.dishes.contains(where: { $0.id == planned.dish }) { return true }
+        guard book.findDish(planned.dish, plan.recipes) != nil else { return !planned.dish.hasPrefix("own:") } // a deleted recipe is known
         return planned.foods.contains { book.foods[$0.food] == nil }
     }
 
@@ -362,7 +359,7 @@ enum MealPlanFlow {
     /// The simplest dinner after a short night, asked for once: not when tonight is simple already or was chosen.
     static func asksForSimple(_ plan: MealPlan, today: String, _ facts: PlanFacts, _ book: Cookbook) -> Bool {
         guard let dinner = plan.days[today]?["dinner"], dinner.mine != true, dinner.from == nil, PlanGoal.stillToCome(today, "dinner", facts),
-              let dish = book.dishes.first(where: { $0.id == dinner.dish }) else { return false }
+              let dish = book.findDish(dinner.dish) else { return false }
         return dish.stop > 0
     }
 }

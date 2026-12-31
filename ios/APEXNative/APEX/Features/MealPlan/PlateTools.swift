@@ -286,7 +286,7 @@ struct ToolLook: View {
 
     var body: some View {
         let book = Cookbook.shared!, light = PlateLight(book.kitchens.first { $0.id == "italian" })
-        let shown = ["IT20", "GB132", "US107", "TR131", "IT150"].compactMap { id in book.dishes.first { $0.id == id } }.map { PlanTools.inKitchen($0, ["hob", "air_fryer"], book) }
+        let shown = ["IT20", "GB132", "US107", "TR131", "IT150"].compactMap { book.findDish($0) }.map { PlanTools.inKitchen($0, ["hob", "air_fryer"], book) }
         VStack(spacing: 0) {
             if isQuestion {
                 Color.clear.frame(height: 60)

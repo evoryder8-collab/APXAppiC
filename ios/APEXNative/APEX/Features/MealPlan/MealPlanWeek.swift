@@ -364,7 +364,7 @@ struct MealPlanMealRow: View {
     }
 
     private func head(_ meal: PlannedMeal, isPast: Bool, _ cooked: Cookbook.Dish?) -> some View {
-        let isBig = isOpen && !isPast && table.book.dishes.first { $0.id == meal.dish }?.photo != nil
+        let isBig = isOpen && !isPast && table.book.findDish(meal.dish)?.photo != nil
         return VStack(alignment: .leading, spacing: 10) {
             if isBig {
                 DishPhoto(dish: meal.dish, book: table.book, size: 190)

@@ -139,7 +139,7 @@ enum PlanMerge {
         let isStricter = planned.contains { rank($0.diet) < rank(answers.diet) }
         if added.isEmpty, !isStricter { return true }
         if !own {
-            guard let dish = book.dishes.first(where: { $0.id == name }), !PlanEater.isLeftOut(added, dish.contains) else { return false }
+            guard let dish = book.findDish(name), !PlanEater.isLeftOut(added, dish.contains) else { return false }
             if isStricter, answers.diet == "vegan" && dish.diet != "vegan" || answers.diet == "vegetarian" && dish.diet == nil { return false }
         }
         return foods.allSatisfy { food in food.map { !(isStricter && forbids(answers.diet, $0)) } ?? false }

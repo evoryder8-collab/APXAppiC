@@ -1,3 +1,4 @@
+import { findDish } from './dish.ts'
 import { round } from './numbers.ts'
 import type { Appliance, Cookbook, CookbookDish, CookbookStep, MealPlan, PlanAnswers, PlannedDish, StandIn, StoveWay } from './types'
 
@@ -102,7 +103,7 @@ export const isOvernight = (steps: CookbookStep[]): boolean =>
 
 /** A dish of the plan the way this kitchen cooks it. Undefined for a recipe of the person. */
 export function cookedAt(id: string, { answers }: Pick<MealPlan, 'answers'>, book: Cookbook): CookbookDish | undefined {
-  const dish = book.dishes.find((each) => each.id === id)
+  const dish = findDish(id, [], book)
   return dish && inKitchen(dish, answers, book)
 }
 

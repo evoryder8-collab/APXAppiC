@@ -10,7 +10,7 @@ struct DishPhoto: View {
     let size: CGFloat
 
     var body: some View {
-        if let name = book.dishes.first(where: { $0.id == dish })?.photo {
+        if let name = book.findDish(dish)?.photo {
             ZStack {
                 if let picture { Image(decorative: picture, scale: scale).resizable().transition(.opacity) }
             }

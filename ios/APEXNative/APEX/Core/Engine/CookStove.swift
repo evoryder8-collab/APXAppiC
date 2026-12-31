@@ -43,7 +43,7 @@ final class CookStove {
 
     /// The page someone cooks from. Nil for a recipe of the person, which has no steps.
     static func page(_ meal: Meal, _ book: Cookbook) -> CookPage? {
-        guard let recipe = book.dishes.first(where: { $0.id == meal.pot.dish }), let table = Cooking.shared else { return nil }
+        guard let recipe = book.findDish(meal.pot.dish), let table = Cooking.shared else { return nil }
         return CookPage(PlanTools.inKitchen(recipe, meal.appliances, book), meal.pot, book, table, learned: meal.learned)
     }
 

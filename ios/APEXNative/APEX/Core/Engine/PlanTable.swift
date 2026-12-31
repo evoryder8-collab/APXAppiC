@@ -181,3 +181,11 @@ struct PlanTable {
             .sorted(by: PlanNumbers.inOrder).map { .init(day: day, meal: meal, dish: now.dish, food: $0) }
     }
 }
+
+extension Cookbook {
+    /// Every place that knows a dish only by its id asks here. The recipes of the person answer to `own:`. The same as `findDish`
+    /// in src/lib/cookbook/dish.ts.
+    func findDish(_ id: String, _ recipes: [MealPlan.Recipe] = []) -> Dish? {
+        id.hasPrefix("own:") ? recipes.map(PlanTable.ownDish).first { $0.id == id } : dishes.first { $0.id == id }
+    }
+}

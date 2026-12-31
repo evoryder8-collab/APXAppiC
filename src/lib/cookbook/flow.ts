@@ -1,6 +1,7 @@
 import { displayFoodName, type FoodRecord } from '../food.ts'
 import type { IntroLanguage } from '../introLanguage.ts'
 import { bend } from './day.ts'
+import { findDish, ownDish } from './dish.ts'
 import { mayEat } from './eater.ts'
 import { goalOf, inTime, mealShare, stillToCome, type PlanFacts } from './goal.ts'
 import { eatAlong } from './guest.ts'
@@ -9,7 +10,7 @@ import { isMain, type GaveWay } from './limits.ts'
 import { addDays, daysBetween, inOrder, minuteOfDay } from './numbers.ts'
 import { guestFacts, otherFood } from './serving.ts'
 import { MEALS } from './shopping.ts'
-import { ownDish, setTable, swappedAway, weighAgain } from './table.ts'
+import { setTable, swappedAway, weighAgain } from './table.ts'
 import { cookedAt, isOvernight, keepsDishes, stepsFor } from './tools.ts'
 import { ANYTHING, type Cookbook, type CookbookWords, type MealPlan, type OwnRecipe, type PlanAnswers, type PlanMeal, type PlannedDish } from './types.ts'
 import { clearPlan, fillPlan } from './week.ts'
@@ -33,9 +34,7 @@ export type Tended = { plan: MealPlan; gaveWay: GaveWay[] }
 
 /** Whether a newer app, or a scan on another device, brought a dish or a food into this meal. */
 export function isUnknown({ dish, foods }: PlannedDish, plan: Pick<MealPlan, 'recipes'>, book: Pick<Cookbook, 'dishes' | 'foods'>): boolean {
-  if (dish.startsWith('own:')) {
-    if (!plan.recipes.some((recipe) => ownDish(recipe).id === dish)) return false // its recipe was deleted, and that is known
-  } else if (!book.dishes.some(({ id }) => id === dish)) return true
+  if (!findDish(dish, plan.recipes, book)) return !dish.startsWith('own:') // a deleted recipe is known
   return foods.some(([food]) => !book.foods[food])
 }
 

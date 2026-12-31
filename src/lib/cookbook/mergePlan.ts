@@ -1,3 +1,4 @@
+import { findDish } from './dish.ts'
 import { isLeftOut } from './eater.ts'
 import { ALLERGENS, APPLIANCES, type Box, type Cookbook, type Diet, type MealPlan, type OwnRecipe, type PlanAnswers, type PlannedDish } from './types.ts'
 
@@ -91,7 +92,7 @@ function mayStay(meal: PlannedDish, planned: PlanAnswers[], answers: PlanAnswers
   const added = answers.leaveOut.filter((each) => planned.some((had) => !had.leaveOut.includes(each)))
   const stricter = planned.some((had) => STRICTER.indexOf(had.diet) < STRICTER.indexOf(answers.diet))
   if (!added.length && !stricter) return true
-  const dish = book.dishes.find(({ id }) => id === meal.dish)
+  const dish = findDish(meal.dish, [], book)
   if (!own && (!dish || isLeftOut(added, dish.contains)
     || stricter && (answers.diet === 'vegan' && dish.diet !== 'vegan' || answers.diet === 'vegetarian' && !dish.diet))) return false
   return foods.every((food) => food && !(stricter && forbids(answers.diet, food.tags, food.animal)))

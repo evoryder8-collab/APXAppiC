@@ -90,7 +90,7 @@ final class PlateModel {
         if case .single(let day, let meal) = purpose {
             (self.day, self.meal) = (day, meal)
             let planned = plan.days[day]?[meal]
-            stop = book.dishes.first { $0.id == planned?.dish }?.stop ?? plan.answers.stop
+            stop = planned.flatMap { book.findDish($0.dish) }?.stop ?? plan.answers.stop
         } else {
             (day, meal) = (today, ["dinner", "lunch"].first(where: facts.enabled.contains) ?? facts.enabled.first ?? "dinner")
             stop = plan.answers.stop
