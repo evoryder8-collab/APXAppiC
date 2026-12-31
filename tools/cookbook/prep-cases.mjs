@@ -211,6 +211,8 @@ function questions() {
   ask('and breakfasts in the one that stands', 'withPot', { plan: week, batch: oats, today: SUNDAY, facts: facts() })
   const [ready] = isCooked(withBatches(alone, { ...ragu, id: 'b7', meal: 'dinner' }), 'b7', SUNDAY).batches, strange = { ...ragu, id: 'b8', meal: 'breakfast', portions: { me: [['scan:1', 100]] } }
   ask('a pot with something they leave out by now goes, and boxes that are cooked stay', 'leavesOut', { plan: withBatches(alone, ready, { ...ragu, day: on(1) }, { ...stew, day: on(2) }, strange), leaveOut: ['egg'], today: SUNDAY, facts: facts() })
+  const newer = { ...ragu, id: 'b9', dish: 'XX999', portions: { me: [['rice_dry', 70]] } }
+  for (const leaveOut of [['egg'], ['milk']]) ask('a pot only a newer app knows stays unless one of its foods is left out', 'leavesOut', { plan: withBatches(alone, newer, { ...newer, id: 'b8', portions: { me: [['mozzarella', 60]] } }), leaveOut, today: SUNDAY, facts: facts() })
   const later = { [on(6)]: { lunch: { ...chosen, mine: undefined } } }, lunches = facts({ meals: mealsOf('lunch') })
   ask('and the days it stood for are filled, also when its day is over', 'leavesOut', { plan: { ...waiting, days: later }, leaveOut: ['milk'], today: on(1), facts: lunches })
   mornings('a pot nobody cooked on its day leaves no empty week', { ...waiting, days: later }, on(1), lunches)

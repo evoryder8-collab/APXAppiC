@@ -19,13 +19,13 @@ import { PREP_WORDS } from './prepWords'
 import { takeBox } from './takeBox'
 
 /** A meal of the plan as something to show and to log. Undefined when nothing is planned there, or a dish this version does not know. */
-export function plannedMeal({ book, names, language }: Pick<PlateKit, 'book' | 'names' | 'language'>, plan: MealPlan, day: string, meal: PlanMeal, rows: readonly FoodRecord[] = []) {
+export function plannedMeal({ book, names, language, cooking }: Pick<PlateKit, 'book' | 'names' | 'language' | 'cooking'>, plan: MealPlan, day: string, meal: PlanMeal, rows: readonly FoodRecord[] = []) {
   const planned = plan.days[day]?.[meal]
   if (!planned || isUnknown(planned, plan, book)) return undefined
   const dish = cookedAt(planned.dish, plan, book), name = dishName(planned.dish, plan, names, FLOW_WORDS[language])
   const foods = planned.foods.filter(([key]) => book.foods[key])
   return {
-    day, meal, planned, dish, name, totals: totals(foods, book), minutes: minutesOf(planned, plan, book),
+    day, meal, planned, dish, name, totals: totals(foods, book), minutes: minutesOf(planned, plan, book, cooking),
     logged: { name, meal, foods: foods.map(([key, grams]) => ({ row: rows.find(({ id }) => id.toLowerCase() === key) ?? foodRow(key, book.foods[key], names.foods[key] ?? key), grams })) } satisfies LoggedDish,
   }
 }

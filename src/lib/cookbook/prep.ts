@@ -379,9 +379,12 @@ export function tidied(plan: MealPlan, today: string): MealPlan {
 }
 
 /** Without the pots that still wait and hold something the person leaves out by now, so that nobody buys or cooks for them. The answer
- * may come from another device. Boxes that are cooked stay: somebody else can eat them. */
+ * may come from another device. Boxes that are cooked stay: somebody else can eat them. So does a pot whose dish only a newer app
+ * knows, when its foods are known and hold nothing of it. */
 export function withoutWrongPots(plan: MealPlan, book: Cookbook): MealPlan {
-  const isWrong = (batch: Batch) => batch.boxes.every(({ place }) => place === 'pot') && notFor(batch, plan, book).length > 0
+  const isNewer = ({ dish, portions }: Batch) => !dish.startsWith('own:') && !findDish(dish, plan.recipes, book)
+    && (portions[ME] ?? []).every(([food]) => book.foods[food] && !isLeftOut(plan.answers.leaveOut, book.foods[food].tags))
+  const isWrong = (batch: Batch) => batch.boxes.every(({ place }) => place === 'pot') && notFor(batch, plan, book).length > 0 && !isNewer(batch)
   return plan.batches?.some(isWrong) ? { ...plan, batches: plan.batches.filter((batch) => !isWrong(batch)) } : plan
 }
 

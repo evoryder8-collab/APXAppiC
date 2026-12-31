@@ -5,6 +5,7 @@ import { answered, daysAhead, knowing, wentOn } from '../../lib/cookbook/flow'
 import { habit } from '../../lib/cookbook/learn'
 import type { GaveWay } from '../../lib/cookbook/limits'
 import { answersOn, sameJSON } from '../../lib/cookbook/mergePlan'
+import { loadCooking } from '../../lib/cookbook/load'
 import { besideBoxes, withBoxes } from '../../lib/cookbook/prep'
 import { mealItems } from '../../lib/cookbook/serving'
 import type { Batch, Cookbook, MealPlan, PlanAnswers, PlanMeal } from '../../lib/cookbook/types'
@@ -18,6 +19,7 @@ import type { LoggedDish } from './IngredientsSheet'
 import { loadKit, withReasons, type PlateKit } from './kit'
 import type { Finder } from './MissingFood'
 import { savePlanMark } from './planMarks'
+import { isWaiting } from './prepView'
 import { think } from './think'
 
 /** What the app knows about the person, in the form the plan needs. Null until it is read, and without a daily target. */
@@ -59,10 +61,12 @@ export function usePlan() {
     loadKit(language).then((next) => { if (active) setRead(next) }, () => { if (active) setFailed(true) })
     return () => { active = false }
   }, [language, tries])
+  const [cooking, setCooking] = useState<PlateKit['cooking']>(), waits = running?.batches?.some(isWaiting)
+  useEffect(() => { if (waits) loadCooking().then((read) => setCooking(read.cooking), () => undefined) }, [waits]) // without it the minutes of the recipe stand
   const kit = useMemo((): PlateKit | null => {
-    const next = read && knowing(read, running, food.foods)
-    return next && next !== read ? withReasons(next) : next
-  }, [read, running, food.foods])
+    const next = read && knowing(read, running, food.foods), all = next && next !== read ? withReasons(next) : next
+    return all && cooking ? { ...all, cooking } : all
+  }, [read, running, food.foods, cooking])
 
   const known = useFacts(kit?.book.foods)
 

@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { findDish } from '../../lib/cookbook/dish'
 import { photoAddress } from '../../lib/cookbook/load'
 import { addDays } from '../../lib/cookbook/numbers'
-import { along, ate, eatenAs, evening, moved, notFor, putAway, putBack, runsLow, type BoxAt, type BoxRef, type RunsLow } from '../../lib/cookbook/prep'
+import { along, ate, eatenAs, eatenOn, evening, moved, notFor, putAway, putBack, runsLow, type BoxAt, type BoxRef, type RunsLow } from '../../lib/cookbook/prep'
 import type { MealPlan } from '../../lib/cookbook/types'
 import { ChevronRightIcon } from '../Icons'
 import { dayName, dishName, listed, weekday } from './dayWords'
@@ -121,14 +121,14 @@ function Boxes({ desk, plan, card, photoOf }: { desk: PlanDesk; plan: MealPlan; 
 
 /** Eaten, still there or thrown away. */
 function Correct({ desk: { known, language, change }, mark, onDone }: { desk: PlanDesk; mark: BoxMark; onDone: () => void }) {
-  const { today } = known!, words = PREP_WORDS[language], { batch, is } = mark, ref = refOf(mark)
+  const { today, facts } = known!, words = PREP_WORDS[language], { batch, is } = mark, ref = refOf(mark)
   const choice = (label: string, isNow: boolean, edit: (plan: MealPlan) => MealPlan) => (
     <button type="button" aria-pressed={isNow} onClick={() => { if (!isNow) change((plan) => edit(putBack(plan, ref))); onDone() }}>{label}</button>
   )
   return (
     <>
       <div className="picks tall">
-        {choice(words.ate, is === 'eaten', (plan) => ate(plan, ref, { day: today, meal: batch.meal }))}
+        {choice(words.ate, is === 'eaten', (plan) => ate(plan, ref, { day: eatenOn(batch, today, facts), meal: batch.meal }))}
         {choice(words.there, is !== 'eaten' && is !== 'away', (plan) => plan)}
         {choice(words.thrown, is === 'away', (plan) => putAway(plan, along(mark), today))}
       </div>

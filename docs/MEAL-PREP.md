@@ -95,13 +95,19 @@ answers (`node tools/cookbook/prep-cases.mjs` writes it).
   when that was the weekday twice, otherwise the last day that leaves no gap.
 - `cookDay(plan, meal, …)`: the day a new pot is suggested for, which is the one of `runsLow`, or else the coming Sunday.
 - `notFor`: what the person leaves out by now and the box holds. Such a box is not offered, and the card can say why.
+- `withoutWrongPots`: a pot that still waits and holds something they leave out by now goes, its days are filled again, and one line says so. Boxes that are
+  cooked stay. A pot whose dish only a newer app knows stays too, as long as its foods are known and hold nothing of it.
+- `eatenOn`: the day a box counts for when it is only marked. Before today's mealtime it is yesterday's.
+- The boxes of the guests go along at dinner only. At lunch the person eats alone.
+- A pot that still waits after its day is bought and cooked today, and its foods are not taken as used up. A new pot opens its foods on the shopping list
+  again, because what is crossed off there was bought before anyone thought of it.
 - `besideBoxes`: the log without the boxes. Five days from one pot are no habit.
 
 **Tried on sixteen people for four weeks** (`node tools/cookbook/simulate-prep.mjs`), who cook on Sundays:
 
 | | They eat what is planned | Every tenth meal is something else |
 |---|---|---|
-| Boxes for the person, eaten | 281, 280 | 278, 274 |
+| Boxes for the person, eaten | 289, 288 | 286, 282 |
 | Thrown away | 0 | 5, each one thawed and then missed on its last day |
 | Rice from the fridge on the second day | 0 | 0 |
 | Oldest box from the fridge | 2 days | 2 days |

@@ -131,11 +131,11 @@ function PotRow({ desk: { kit, known, language, stored }, plan }: { desk: PlanDe
 function DayCard({ desk, plan, day, isOpen, open, onTurn, onPick, onReason, detail }: {
   desk: PlanDesk; plan: MealPlan; day: string; isOpen: boolean; open: Spot | null; onTurn: () => void; onPick: (spot: Spot) => void; onReason: (topic: string) => void; detail: ReactNode
 }) {
-  const { kit, known, language } = desk, { today, facts } = known!, { book, names } = kit!, words = FLOW_WORDS[language], plate = PLATE_WORDS[language]
+  const { kit, known, language } = desk, { today, facts } = known!, { book, names, cooking } = kit!, words = FLOW_WORDS[language], plate = PLATE_WORDS[language]
   const meals = mealsOfDay(plan, day, desk), planned = mealsOn(plan, day, facts), left = meals.filter(({ meal }) => !isOver({ day, meal }, desk))
   // A dish this version does not know has no figures.
   const seen = left.flatMap((each) => each.kind === 'planned' ? [each.planned] : [])
-  const time = plate.time(seen.reduce((sum, dish) => sum + (minutesOf(dish, plan, book) ?? 0), 0))
+  const time = plate.time(seen.reduce((sum, dish) => sum + (minutesOf(dish, plan, book, cooking) ?? 0), 0))
   const kcal = count(seen.reduce((sum, { foods }) => sum + totals(foods, book).kcal, 0) + left.reduce((sum, each) => sum + (each.kind === 'usual' ? each.usual.kcal : 0), 0), language)
   const main = planned.filter((meal) => isMain(meal, planned)).at(-1) ?? planned.at(-1)
   const says = !left.length ? words.allDone : left.length < meals.length ? words.toCome(time, kcal) : words.cooking(time, kcal)

@@ -460,10 +460,16 @@ enum MealPrep {
     }
 
     /// Without the pots that still wait and hold something the person leaves out by now, so that nobody buys or cooks for them. The
-    /// answer may come from another device. Boxes that are cooked stay: somebody else can eat them.
+    /// answer may come from another device. Boxes that are cooked stay: somebody else can eat them. So does a pot whose dish only a
+    /// newer app knows, when its foods are known and hold nothing of it.
     static func withoutWrongPots(_ plan: MealPlan, _ book: Cookbook) -> MealPlan {
+        func isNewer(_ batch: Batch) -> Bool {
+            !batch.dish.hasPrefix("own:") && book.findDish(batch.dish, plan.recipes) == nil && (batch.portions[me] ?? []).allSatisfy {
+                book.foods[$0.food].map { !PlanEater.isLeftOut(plan.answers.leaveOut, $0.tags) } ?? false
+            }
+        }
         var next = plan
-        next.batches?.removeAll { batch in batch.boxes.allSatisfy { $0.place == "pot" } && !notFor(batch, plan, book).isEmpty }
+        next.batches?.removeAll { batch in batch.boxes.allSatisfy { $0.place == "pot" } && !notFor(batch, plan, book).isEmpty && !isNewer(batch) }
         return next
     }
 
