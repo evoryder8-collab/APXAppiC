@@ -74,7 +74,7 @@ struct PlanRecord: Codable, Equatable, Sendable {
             next.days = next.days.filter { $0.key >= key }
             next.bought = next.bought.filter { $0.key >= key }
             let empty = PlanNumbers.addDays(today, -Self.emptyKept)
-            next.batches?.removeAll { batch in batch.day < empty && batch.boxes.allSatisfy { ($0.gone?.day).map { $0 < empty } ?? false } }
+            next.batches?.removeAll { batch in batch.day < empty && batch.mine.allSatisfy { ($0.gone?.day).map { $0 < empty } ?? false } }
         }
         guard var stored = Self.json(next) else { return self }
         var record = self

@@ -315,7 +315,7 @@ private struct BoxesLeft: View {
     @ViewBuilder private func choices(_ mark: BoxCount.Mark, _ today: String) -> some View {
         let ref = mark.at.ref, meal = mark.at.batch.meal
         Section(language.text("This only changes the count. What you logged stays.")) {
-            choice("Already eaten", isNow: mark.look == .eaten) { MealPrep.ate(MealPrep.putBack($0, ref), ref, on: today, as: meal) }
+            choice("Already eaten", isNow: mark.look == .eaten) { MealPrep.ate(MealPrep.putBack($0, ref), ref, on: MealPrep.eatenOn(mark.at.batch, today: today, facts), as: meal) }
             choice("Still there", isNow: mark.at.box.gone == nil) { MealPrep.putBack($0, ref) }
             choice("Thrown away", isNow: mark.look == .away) { plan in
                 let back = MealPrep.putBack(plan, ref)

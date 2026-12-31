@@ -164,7 +164,7 @@ struct MealPlanWeek: View {
 
     /// The pot that waits, or the way to one while no boxes are left.
     @ViewBuilder private var prep: some View {
-        let pot = raw.batches?.first(where: \.isWaiting), hasBoxes = raw.batches?.contains { $0.boxes.contains { $0.gone == nil } } == true
+        let pot = raw.batches?.first(where: \.isWaiting), hasBoxes = raw.batches?.contains { $0.mine.contains { $0.gone == nil } } == true
         if let pot {
             MealPlanRow(symbol: "square.stack.3d.up", title: MealPlanNames(raw, table.words).dish(pot.dish), detail: language.format(
                 "%1$@ from one pot: %2$@", PrepSay(meal: pot.meal).number(pot.mine.count), MealPlanNames.day(pot.day, today: today)

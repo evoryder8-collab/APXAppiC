@@ -45,7 +45,7 @@ final class MealPlanDesk {
         let mine = turn
         if let (book, words) = await Cookbook.open(in: LanguageState.shared.language) {
             let known = book.knowing(session.planFoods, in: session.mealPlan?.plan), facts = await session.planFacts(known)
-            let usual = await Self.usual(session.data, facts)
+            let usual = await Self.usual(session.data, facts, session.mealPlan?.plan)
             // The page of a pot tells its minutes. Read here for the first time, away from the main actor.
             if session.mealPlan?.plan?.batches?.isEmpty == false { _ = await Task.detached { Cooking.shared }.value }
             guard mine == turn else { return }
@@ -118,12 +118,13 @@ final class MealPlanDesk {
     }
 
     /// Worked out away from the main actor, because it reads four weeks of meals.
-    private static func usual(_ data: DashboardData, _ facts: PlanFacts?) async -> [String: UsualMeal.Suggestion] {
+    private static func usual(_ data: DashboardData, _ facts: PlanFacts?, _ plan: MealPlan?) async -> [String: UsualMeal.Suggestion] {
         guard let facts, let owner = data.profile?.userID else { return [:] }
         let today = data.accountDay()
         return await Task.detached(priority: .userInitiated) {
-            facts.enabled.reduce(into: [:]) { usual, meal in
-                guard PlanLearn.habit(facts.eaten, meal) != nil else { return }
+            let eaten = plan.map { MealPrep.besideBoxes($0, facts.eaten) } ?? facts.eaten
+            return facts.enabled.reduce(into: [:]) { usual, meal in
+                guard PlanLearn.habit(eaten, meal) != nil else { return }
                 usual[meal] = UsualMeal.suggestions(block: meal, on: today, ownerID: owner, data: data, limit: 1).first
             }
         }.value
