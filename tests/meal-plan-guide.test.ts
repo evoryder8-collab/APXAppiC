@@ -40,3 +40,12 @@ test('every page has all its words in every language', () => {
     }
   }
 })
+
+test('a button of the cooking page is quoted the way it is written there', () => {
+  for (const file of languages) {
+    const { topics: pages } = JSON.parse(read(`shared/guide/${file}`)) as typeof english, cook = Object.values(JSON.parse(read(`shared/cookbook/names/${file}`)).cook as Record<string, string>)
+    const quoted = ['cook_along', 'stove_calls', 'stove_learns'].flatMap((id) => [...`${pages[id].text} ${pages[id].example}`.matchAll(/["„“«「]([^"“”»」]+)["“”»」]/g)].map((match) => match[1]))
+    assert.equal(quoted.length, 5, file)
+    for (const words of quoted) assert.ok(cook.includes(words), `${file}: ${words}`)
+  }
+})
