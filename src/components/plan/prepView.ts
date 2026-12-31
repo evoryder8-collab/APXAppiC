@@ -1,6 +1,7 @@
 import { alternatives, recommend } from '../../lib/cookbook/day.ts'
 import type { PlanFacts } from '../../lib/cookbook/goal.ts'
-import { asMeal, cooked, forBoxes, keeps, PREP_MEALS, stopsAt, type BoxAt, type PrepMeal } from '../../lib/cookbook/prep.ts'
+import { inOrder } from '../../lib/cookbook/numbers.ts'
+import { asMeal, cooked, forBoxes, keeps, next, notFor, PREP_MEALS, prepDays, state, stopsAt, type BoxAt, type PrepMeal } from '../../lib/cookbook/prep.ts'
 import type { Batch, Box, Cookbook, CookbookDish, MealPlan, PlanMeal } from '../../lib/cookbook/types.ts'
 
 /** What the screens of meal prep ask the rules in prep.ts, put together for one look at a page. */
@@ -66,3 +67,34 @@ export const uncooked = (plan: MealPlan, id: string, day: string): MealPlan =>
 
 /** The plan with nothing but this box, as the meal it would be. */
 export const inPlan = (plan: MealPlan, at: BoxAt, day: string, meal: PlanMeal): MealPlan => ({ ...plan, days: { [day]: { [meal]: asMeal(at, plan) } } })
+
+/** One box on the card: where it is, or what became of it, and the day it is for or was eaten. */
+export type BoxMark = BoxAt & { is: 'fridge' | 'freezer' | 'eaten' | 'away' | 'old'; day?: string }
+export type BoxCard = {
+  meal: PrepMeal; marks: BoxMark[]
+  /** The boxes that can still be eaten. */
+  fridge: number; freezer: number
+  /** The last day that has one. */
+  until?: string; next?: BoxAt; old: BoxAt[]
+  /** What the person leaves out by now and boxes here hold. */
+  notFor: string[]
+}
+
+/** The boxes of each meal, from the first cooked pot on. A meal whose last box is gone stays for that day, for whoever wants to undo it. */
+export function boxCards(plan: MealPlan, today: string, facts: PlanFacts, book: Cookbook): BoxCard[] {
+  const coming = prepDays(plan, today, facts, book)
+  return PREP_MEALS.flatMap((meal): BoxCard[] => {
+    const pots = (plan.batches ?? []).filter((batch) => batch.meal === meal && !isWaiting(batch) && mineOf(batch).some(({ gone }) => !gone || gone.day === today))
+    if (!pots.length) return []
+    const not = new Map(pots.map((batch) => [batch, mineOf(batch).some(({ gone }) => !gone) ? notFor(batch, plan, book) : []]))
+    const marks = pots.flatMap((batch) => mineOf(batch).map((box): BoxMark => ({
+      batch, box, is: box.gone?.how ?? (state(box, batch, today, book) === 'old' ? 'old' : box.place === 'freezer' ? 'freezer' : 'fridge'),
+      day: box.gone?.day ?? coming.find((each) => each.box === box)?.day,
+    })))
+    const good = marks.filter(({ batch, is }) => (is === 'fridge' || is === 'freezer') && !not.get(batch)!.length), order = ({ box, is, day }: BoxMark) => `${box.gone ? 0 : is === 'old' ? 2 : 1}${day ?? '9'}`
+    return [{
+      meal, marks: marks.sort((a, b) => inOrder(order(a), order(b))), fridge: good.filter(({ is }) => is === 'fridge').length, freezer: good.filter(({ is }) => is === 'freezer').length,
+      until: good.flatMap(({ day }) => day ?? []).sort().at(-1), next: next(plan, today, book, meal), old: marks.filter(({ is }) => is === 'old'), notFor: [...new Set([...not.values()].flat())],
+    }]
+  })
+}

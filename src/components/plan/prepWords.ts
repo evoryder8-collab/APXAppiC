@@ -38,7 +38,7 @@ export type PrepWords = {
   thaw: (weekday: string, count: number) => string; thawNow: (count: number) => string; late: (count: number) => string; freezeNow: (count: number) => string; done: string
   takeOut: (dish: string) => string; takeOutNow: string; still: (meals: string, day: string) => string
   /** Where a meal of the plan comes from, in the place of its minutes. */
-  from: { fridge: string; freezer: string }; track: string; trackHint: string
+  from: { fridge: string; freezer: string }
 }
 
 const en: PrepWords = {
@@ -80,7 +80,7 @@ const en: PrepWords = {
   thaw: (weekday, count) => count === 1 ? `${weekday}'s box is still frozen` : `${weekday}'s boxes are still frozen`, thawNow: (count) => count === 1 ? 'Put it in the fridge tonight.' : 'Put them in the fridge tonight.',
   late: (count) => count === 1 ? 'One box will not be eaten in time' : `${count} boxes will not be eaten in time`, freezeNow: (count) => count === 1 ? 'Put it in the freezer tonight, and it waits for you.' : 'Put them in the freezer tonight, and they wait for you.', done: 'Done',
   takeOut: (dish) => `Take tomorrow's box out: ${dish}`, takeOutNow: 'Freezer to fridge now, then you only warm it up tomorrow.', still: (meals, day) => `${meals} left, enough until ${day}.`,
-  from: { fridge: 'From the fridge', freezer: 'From the freezer' }, track: 'Show my boxes', trackHint: 'On the Simple page. It comes with your first pot and goes with the last box.',
+  from: { fridge: 'From the fridge', freezer: 'From the freezer' },
 }
 
 const ro: PrepWords = {
@@ -125,7 +125,7 @@ const ro: PrepWords = {
   thaw: (weekday, count) => count === 1 ? `Cutia de ${weekday} e încă înghețată` : `Cutiile de ${weekday} sunt încă înghețate`, thawNow: (count) => count === 1 ? 'Pune-o în frigider diseară.' : 'Pune-le în frigider diseară.',
   late: (count) => count === 1 ? 'O cutie nu va fi mâncată la timp' : `${roCount(count, 'o cutie', 'cutii')} nu vor fi mâncate la timp`, freezeNow: (count) => count === 1 ? 'Pune-o în congelator diseară și te așteaptă.' : 'Pune-le în congelator diseară și te așteaptă.', done: 'Gata',
   takeOut: (dish) => `Scoate cutia de mâine: ${dish}`, takeOutNow: 'Acum din congelator în frigider, iar mâine doar o încălzești.', still: (meals, day) => `Mai ai ${meals}, până ${day}.`,
-  from: { fridge: 'Din frigider', freezer: 'Din congelator' }, track: 'Arată cutiile mele', trackHint: 'Pe pagina simplă. Apare cu prima oală și dispare cu ultima cutie.',
+  from: { fridge: 'Din frigider', freezer: 'Din congelator' },
 }
 
 const th: PrepWords = {
@@ -166,7 +166,7 @@ const th: PrepWords = {
   thaw: (weekday) => `กล่องของ${weekday}ยังแช่แข็งอยู่`, thawNow: () => 'คืนนี้ย้ายลงตู้เย็นนะ',
   late: (count) => `มี ${count} กล่องที่จะกินไม่ทัน`, freezeNow: () => 'คืนนี้ย้ายเข้าช่องแช่แข็ง แล้วจะเก็บไว้ได้ต่อ', done: 'เรียบร้อย',
   takeOut: (dish) => `เอากล่องของพรุ่งนี้ออกมา: ${dish}`, takeOutNow: 'ย้ายจากช่องแช่แข็งลงตู้เย็นตอนนี้ พรุ่งนี้แค่อุ่น', still: (meals, day) => `เหลือ${meals} พอถึง${day}`,
-  from: { fridge: 'จากตู้เย็น', freezer: 'จากช่องแช่แข็ง' }, track: 'แสดงกล่องของฉัน', trackHint: 'บนหน้าแบบเรียบง่าย ขึ้นมาพร้อมหม้อแรก และหายไปพร้อมกล่องสุดท้าย',
+  from: { fridge: 'จากตู้เย็น', freezer: 'จากช่องแช่แข็ง' },
 }
 
 export const PREP_WORDS: Record<IntroLanguage, PrepWords> = { en, ro, th }

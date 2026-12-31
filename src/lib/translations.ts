@@ -1970,6 +1970,8 @@ export const ACTIVITY_TRANSLATIONS: Array<[string, string, string]> = [
   ['Focused mobility, stretching, or corrective work.', 'Mobilitate, stretching sau exerciții corective specifice.', 'ฝึกความคล่องตัว ยืดเหยียด หรือแก้ไขการเคลื่อนไหวเฉพาะจุด'],
   ['Uses 1 kcal per kilogram per kilometre, independent of pace.', 'Folosește 1 kcal per kilogram per kilometru, indiferent de ritm.', 'ใช้ 1 กิโลแคลอรีต่อน้ำหนักหนึ่งกิโลกรัมต่อหนึ่งกิโลเมตร โดยไม่ขึ้นกับเพซ'],
   ['FITR MAX counts 80% because wrist estimates often run high.', 'FITR MAX folosește 80%, deoarece estimările de la încheietură sunt adesea prea mari.', 'FITR MAX ใช้ 80% เพราะค่าประเมินจากข้อมือมักสูงเกินจริง'],
+  ['Show my boxes', 'Arată cutiile mele', 'แสดงกล่องของฉัน'],
+  ['How many cooked meals are left. The card comes with your first pot and goes with the last box.', 'Câte mese gătite au mai rămas. Cardul apare cu prima oală și dispare cu ultima cutie.', 'เหลืออาหารที่ทำไว้กี่มื้อ การ์ดขึ้นมาพร้อมหม้อแรก และหายไปพร้อมกล่องสุดท้าย'],
   ['Show next action card', 'Arată cardul următoarei acțiuni', 'แสดงการ์ดสิ่งถัดไป'],
   ['Show the next meal or supplement shortcut below the four quick actions.', 'Arată scurtătura pentru următoarea masă sau următorul supliment sub cele patru acțiuni rapide.', 'แสดงทางลัดมื้อหรืออาหารเสริมถัดไปใต้ปุ่มด่วนทั้งสี่'],
   ['Logged · tap to edit', 'Înregistrată · atinge pentru editare', 'บันทึกแล้ว · แตะเพื่อแก้ไข'],

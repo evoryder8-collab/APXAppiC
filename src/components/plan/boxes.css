@@ -1,0 +1,58 @@
+/* The boxes on the Simple page: dark glass cards like the door to the plan, one number and one button. */
+.box-cards {
+  --soft: #b4bcc9; --line: rgba(255, 255, 255, .14); --ice: #9ee0ff; --tint: color-mix(in oklab, var(--a) 72%, white); --go: linear-gradient(120deg, var(--a), var(--b));
+  outline: 0; color: #f4f6fa; font-size: 15px; line-height: 1.36; color-scheme: dark; -webkit-tap-highlight-color: transparent;
+  button { cursor: pointer; transition: scale .15s; }
+  button:active { scale: .97; }
+  :is(button, a):focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+  .plan-sheet p { margin: 0; }
+}
+.box-card {
+  justify-items: stretch;
+  h2 { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 21px; font-weight: 700; line-height: 1.16; letter-spacing: -.02em; text-wrap: balance; }
+  h2 small { color: #cdd4de; font-size: 15px; font-weight: 520; letter-spacing: 0; }
+  h2 .quiet-link { margin: -10px -8px -10px 0; letter-spacing: 0; }
+  p { color: #d3dae4; font-size: 15px; line-height: 1.36; text-wrap: pretty; }
+  .failed { color: #ffb4a8; }
+  .logged .quiet-link { font-size: 15px; }
+}
+.box-count {
+  display: flex; align-items: center; gap: 14px; margin: 8px 0 0;
+  b { background: linear-gradient(96deg, var(--a), var(--b)); background-clip: text; color: transparent; filter: brightness(1.12); font-size: 72px; font-weight: 740; line-height: 1; letter-spacing: -.05em; font-variant-numeric: tabular-nums; padding-right: .06em; }
+  span { color: #f4f6fa; font-size: 18px; font-weight: 600; line-height: 1.22; text-wrap: balance; }
+  small { display: block; margin-top: 3px; color: #cdd4de; font-size: 15px; font-weight: 500; }
+}
+.box-marks {
+  display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px 5px; margin: 14px 0 0; padding: 0; list-style: none;
+  button { position: relative; display: grid; gap: 4px; width: 100%; justify-items: center; }
+  button > span:last-child { color: #cdd4de; font-size: 13px; font-weight: 560; line-height: 1.15; }
+  .box { border-width: 1.5px; border-radius: 13px !important; box-shadow: inset 0 1px 0 rgba(255, 255, 255, .24); }
+  .tick { position: absolute; top: calc((100% - 19px) / 2); width: 22px; height: 22px; translate: 0 -50%; }
+  :is([data-is=eaten], [data-is=away], [data-is=old]) .box { border-color: rgba(255, 255, 255, .2); background: none; }
+  [data-is=eaten] img { opacity: 0; }
+  :is([data-is=away], [data-is=old]) img { filter: grayscale(1); opacity: .28; }
+}
+.box-ends {
+  display: grid; grid-template-columns: 1.5fr 1fr; gap: 9px; margin-top: 16px;
+  .main-button { display: grid; place-items: center; min-height: 52px; padding: 4px 12px; border-radius: 26px; font-size: 17px; line-height: 1.12; text-align: center; }
+  .main-button:only-child { grid-column: 1 / -1; }
+}
+.box-again .box-ends { grid-template-columns: 1fr 1fr; }
+.box-again h2 { padding-right: 34px; }
+.box-card .box-note { margin-top: 10px; font-size: 14px; color: #c3cbd6; }
+.box-old { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; margin-top: 12px; }
+.box-tonight {
+  grid-template-columns: 58px 1fr auto; align-items: center; column-gap: 14px; padding: 16px; border-color: color-mix(in oklab, var(--ice) 50%, transparent);
+  h2 { font-size: 17.5px; letter-spacing: -.01em; }
+  p { margin-top: 2px; font-size: 14.5px; }
+  .box { border-radius: 16px !important; }
+  .main-button { min-height: 46px; }
+}
+.box-pot {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 68px; padding: 12px 18px;
+  b { display: block; font-size: 17.5px; font-weight: 680; }
+  span span { color: #d3dae4; font-size: 14.5px; }
+}
+@media (min-width: 700px) { .box-marks { grid-template-columns: repeat(auto-fill, 64px); } .box-ends { max-width: 460px; } }
+@media (max-width: 359px) { .box-tonight { grid-template-columns: 48px 1fr; } .box-tonight .main-button { grid-column: 1 / -1; margin-top: 12px; } }
+@media (prefers-reduced-motion: reduce) { .box-cards button { transition: none; } }

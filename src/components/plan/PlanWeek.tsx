@@ -14,6 +14,7 @@ import { count, dayName, dishName, figures, foodList, kitchenAmount, weekday } f
 import { FLOW_WORDS } from './flowWords'
 import { GuideCards } from './GuideCards'
 import { IngredientsSheet } from './IngredientsSheet'
+import { Tick, useLogged } from './Logged'
 import { isOver, MealCautions, mealFigures, MealPicture, MealReasons, mealsOfDay, PlanNotes, shownMeal, timeOf, useReason, usualSays } from './Meal'
 import { planMark, savePlanMark } from './planMarks'
 import { PlanSettings } from './PlanSettings'
@@ -183,35 +184,6 @@ function DayCard({ desk, plan, day, isOpen, open, onTurn, onPick, onReason, deta
   )
 }
 
-/** Logs something and takes it back, and says so. */
-function useLogged({ language, food }: PlanDesk) {
-  const words = FLOW_WORDS[language], [mine, setMine] = useState<string | null>(null), [busy, setBusy] = useState(false), [failed, setFailed] = useState(false)
-  const isLogged = !!mine && food.meals.some(({ id }) => id === mine), button = useRef<HTMLButtonElement>(null), undo = useRef<HTMLButtonElement>(null), isMoving = useRef(false)
-  // The button that was pressed makes room for the other one, which takes over the focus. Or the keyboard would start at the top.
-  useEffect(() => {
-    const next = isLogged ? undo.current : button.current
-    if (!isMoving.current || busy || !next) return
-    isMoving.current = false
-    if (document.activeElement === document.body) next.focus()
-  })
-  const save = async (action: () => Promise<string | null>) => {
-    isMoving.current = true
-    setBusy(true)
-    setFailed(false)
-    try { setMine(await action()) } catch { setFailed(true) }
-    setBusy(false)
-  }
-  return {
-    isLogged, busy, button, log: (action: () => Promise<string>) => void save(action),
-    line: (
-      <>
-        <p className="logged" role="status">{isLogged && <><Tick label="" />{words.saved}<button ref={undo} type="button" className="quiet-link" disabled={busy} onClick={() => void save(async () => { await food.deleteMeal(mine!); return null })}>{words.undo}</button></>}</p>
-        {failed && <p className="failed" role="alert">{PLATE_WORDS[language].notSaved}</p>}
-      </>
-    ),
-  }
-}
-
 /** What the person always has here. The plan leaves it alone, and says so. */
 function UsualRow({ desk, usual, spot, isEaten, onReason }: { desk: PlanDesk; usual: UsualMeal; spot: Spot; isEaten?: boolean; onReason: (topic: string) => void }) {
   const { kit, known, language } = desk, words = FLOW_WORDS[language], { name, totals: sum } = usualSays(usual, desk), why = kit!.reason({ kind: 'your_habit' })
@@ -276,7 +248,3 @@ function PlannedFoods({ desk, plan, spot, onReason, onClose }: { desk: PlanDesk;
       onReason={onReason} onClose={onClose} />
   )
 }
-
-export const Tick = ({ label }: { label: string }) => (
-  <svg className="tick" viewBox="0 0 20 20" role="img" aria-label={label || undefined} aria-hidden={!label || undefined}><circle cx="10" cy="10" r="10" fill="#38d39a" /><path d="m5.6 10.3 3 3 5.8-6.2" fill="none" stroke="#06281b" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
-)

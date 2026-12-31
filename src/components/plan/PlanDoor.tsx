@@ -23,7 +23,7 @@ export function PlanDoor({ goal, place }: { goal: { kcal: number; protein_g: num
   const row = <Link to="/meal-plan" className="plan-row" data-no-translate lang={language}><b>{words.plan}</b><ChevronRightIcon className="door-more" /></Link>
   const { cooking } = readStove(owner), stove = cooking && <Link to={COOK_PAGE} className="plan-row" data-no-translate lang={language}><b>{words.onNow(cooking.name)}</b><ChevronRightIcon className="door-more" /></Link>
   if (mealPlan.plan || mealPlan.needsNewerApp || mealPlan.isBroken) {
-    return <>{stove}<ErrorBoundary fallback={row}><Suspense fallback={<div className="plan-door plan-door-waits" />}><PlanNow /></Suspense></ErrorBoundary></>
+    return <>{stove}<ErrorBoundary fallback={row}><Suspense fallback={<div className="plan-door plan-door-waits" />}><PlanNow boxes={place === 'simple'} /></Suspense></ErrorBoundary></>
   }
   if (stove) return stove
   if (isAway || !mealPlan.isKnown) return place === 'nutrition' ? row : null

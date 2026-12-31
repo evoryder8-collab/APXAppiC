@@ -14,7 +14,7 @@ import { FLOW_WORDS } from './flowWords'
 import { MealPicture, useReason } from './Meal'
 import { PlanSheet } from './PlanSheet'
 import { plannedMeal } from './plannedMeal'
-import { FEWEST, mineOf, placesOf, prepMeals, prepPage, reach, type potDishes, type Reach } from './prepView'
+import { FEWEST, mineOf, placesOf, prepMeals, reach, type potDishes, type Reach } from './prepView'
 import { PREP_WORDS, type PrepWords } from './prepWords'
 import { ReasonLine } from './ReasonLine'
 import { BackToWeek, PlanStop, Room } from './Room'
@@ -22,6 +22,7 @@ import { capital, dishTitle } from './say'
 import { Rail } from './SimpleSlider'
 import { think } from './think'
 import { SmallPlate, ToolLine } from './Tools'
+import { startPot } from './useBoxes'
 import type { PlanDesk } from './usePlan'
 import { PLATE_WORDS } from './words'
 
@@ -89,11 +90,7 @@ export function PrepChoose({ desk, plan, cooking }: { desk: PlanDesk; plan: Meal
   const shown = plannedMeal(kit!, { ...plan, days: { [cook]: { [meal]: { dish: id, foods: made.portions.me, way: plan.answers.way } } } }, cook, meal, food.foods)
   const start = async () => {
     setBusy(true)
-    const batch = batchOf(crypto.randomUUID(), made, meal, cook, count)
-    try {
-      await desk.addPot(batch)
-      navigate(prepPage({ batch: batch.id }), { replace: true })
-    } finally { setBusy(false) }
+    try { navigate(await startPot(desk, made, meal, cook, count), { replace: true }) } finally { setBusy(false) }
   }
   return (
     <Room desk={desk} kitchen={made.dish.kitchen} className="prep" footer={(
