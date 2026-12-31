@@ -349,7 +349,10 @@ final class AppSession {
     }
     /// Written by AppSession+MealPlan.swift, like the four below it.
     var mealPlanMemory: MealPlanMemory? {
-        didSet { if mealPlanMemory?.shown?.plan != oldValue?.shown?.plan { mealPlanChanged() } }
+        didSet {
+            let now = mealPlanMemory?.shown, before = oldValue?.shown
+            if now?.plan != before?.plan || now?.allowed != before?.allowed { mealPlanChanged() }
+        }
     }
     var planBook: (language: AppLanguage, book: Cookbook, words: Cookbook.Words)?
     /// Changes with the plan and with the words of the cookbook, so a view can wait for both.

@@ -94,6 +94,45 @@ final class PlanMenuTests: XCTestCase {
         XCTAssertEqual(suggestions(data, menu(days)).map(\.planned?.dish), [first.dish], "The same foods stand there once")
     }
 
+    func testWhatIsEatenDuringABreakIsNoHabitAgainstThePlan() {
+        let holiday = UUID(), planned = dish("dinner")
+        var data = DashboardData.empty
+        for day in 1...3 { eat([(holiday, 500)], daysAgo: day, in: &data) }
+        func first(_ daysAgo: [Int]) -> MealPlan.Dish? {
+            let days = Dictionary(uniqueKeysWithValues: daysAgo.map { (APEXDateMath.adding(days: -$0, to: today), ["dinner": planned]) })
+            return suggestions(data, menu(days)).first?.planned
+        }
+        XCTAssertEqual(first([0, 4, 5]), planned, "The three days have no meals of the plan")
+        XCTAssertNil(first([0, 1, 2, 3, 4, 5]), "Eaten in place of the planned dinner it is one")
+    }
+
+    func testAnOldReminderOpensTheDinnerThatThePlanHasNow() throws {
+        let read = dish("dinner"), now = dish("dinner", 1)
+        let offer = try XCTUnwrap(suggestions(.empty, menu([today: ["dinner": read]])).first).offer
+        let topic = ReminderTopic(ownerID: owner, subject: .meal(day: today, kind: "dinner", usual: offer))
+        func opens(_ menu: PlanMenu) -> MealPlan.Dish? {
+            guard case .meal(today, "dinner", let usual) = topic.place(in: .empty, plan: menu) else { return nil }
+            return usual?.planned
+        }
+        XCTAssertEqual(opens(menu([today: ["dinner": now]])), now)
+        XCTAssertNil(opens(menu([today: ["lunch": dish("lunch")]])), "Left out since, so the page opens without it")
+    }
+
+    @MainActor
+    func testNoFoodOfADishStandsInTheListWithNothing() throws {
+        let language = LanguageState(.english), say = PlateSay(words: words, language: language)
+        for each in book.dishes {
+            for item in book.items(each.foods, words) {
+                XCTAssertNil(say.amount(item).wholeMatch(of: #/0\D*/#), "\(each.id) \(item.name) \(item.equivalentAmount)")
+            }
+        }
+        XCTAssertEqual([0.1, 0.25, 0.4, 0.5, 2.5, 9.6, 12.4].map(say.grams), ["0.1", "0.3", "0.4", "0.5", "2.5", "9.5", "12"].map { "\($0)\u{A0}g" })
+        var drink = scanned(UUID())
+        drink.nutritionBasis = "per_100ml"
+        let items = book.items([.init(drink.id, 250)], words, others: [drink])
+        XCTAssertEqual(items.map(say.amount), ["250\u{A0}ml"])
+    }
+
     func testALoggedDinnerClosesThePlannedOneWhateverWasEaten() {
         var data = DashboardData.empty
         let menu = menu([today: ["dinner": dish("dinner"), "snack": dish("snack")]])
@@ -245,6 +284,33 @@ final class PlanDoorTests: XCTestCase {
         XCTAssertGreaterThan(session.planRevision, revision, "The card on the page looks again")
     }
 
+    func testThePlanStandsNowhereElseThanItsCard() async throws {
+        let (session, _) = try await planner(), day = session.data.accountDay(), memory = try XCTUnwrap(session.mealPlanMemory)
+        let days = { session.planMenu?.plan.days.keys.sorted() ?? [] }
+        XCTAssertGreaterThan(days().count, 1)
+        // The paid plan is closed: today can be read, as on the page of the week.
+        var closed = try XCTUnwrap(memory.record)
+        closed.allowed = false
+        let revision = session.planRevision
+        session.mealPlanMemory = MealPlanMemory(owner: owner, record: closed)
+        XCTAssertNotEqual(session.planRevision, revision, "Widgets and reminders hear of it")
+        XCTAssertEqual(days(), [day])
+        XCTAssertNotNil(session.planMenu?.meal("dinner", on: day, ownerID: owner, data: session.data))
+        session.mealPlanMemory = memory
+
+        let birthdate = try XCTUnwrap(session.data.profile?.birthdate)
+        session.data.profile?.birthdate = PlanNumbers.addDays(day, -17 * 365)
+        XCTAssertNil(session.planMenu, "No daily target")
+        session.data.profile?.birthdate = birthdate
+        XCTAssertNotNil(session.planMenu)
+
+        EntitlementStore.shared.resetAccount()
+        session.coachContext = CoachAccountContext(
+            coach: nil, sponsorship: .init(relationshipID: UUID(), coachDisplayName: "Coach", relationshipStatus: .grace, seatState: .grace,
+                                           offeredScopes: [], consentedScopes: [], graceEndsAt: nil), currentPlan: nil, capabilities: .none)
+        XCTAssertNil(session.planMenu, "Nutrition is closed after the coaching has ended")
+    }
+
     func testALunchLoggedAnywhereBendsTheRestOfTheDay() async throws {
         let (session, _) = try await planner(), day = session.data.accountDay()
         // As after a load from the server.
@@ -259,6 +325,12 @@ final class PlanDoorTests: XCTestCase {
             loggedAt: Date.now.ISO8601Format(), clientIdempotencyKey: "web-wedding", loggedAs: "custom",
             totalKcal: 1_600, totalProteinG: 40, totalCarbsG: 180, totalFatG: 80
         ))
+        session.onAppEnteredBackground()
+        await session.planTending?.value
+        XCTAssertEqual(session.mealPlan?.plan?.days[day]?["dinner"], before, "Off the screen the phone may fall behind")
+
+        session.debugConfigureSignedInOwner(owner, enableHealthImport: true)
+        session.data.settings?.ticksOn.toggle()
         await session.planTending?.value
         XCTAssertNotEqual(session.mealPlan?.plan?.days[day]?["dinner"], before)
     }

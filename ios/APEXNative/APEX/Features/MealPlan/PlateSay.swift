@@ -51,10 +51,15 @@ struct PlateSay {
 
     // MARK: - Amounts
 
-    /// Half a gram counts for salt and spices, and nothing finer does.
+    /// Half a gram counts for salt and spices. The engine weighs a pinch below that in tenths, so nothing on a plate has 0 g.
     func grams(_ grams: Double) -> String {
-        let small = grams < 9.75, shown = small ? (grams * 2).rounded() / 2 : grams.rounded()
+        let parts: Double = grams < 0.5 ? 10 : grams < 9.75 ? 2 : 1, shown = (grams * parts).rounded() / parts
         return shown == shown.rounded() ? language.format("%d g", Int(shown)).unbroken : language.format("%@ g", language.decimal(String(shown))).unbroken
+    }
+
+    /// A drink from a scan is logged in millilitres.
+    func amount(_ item: MealComposerItem) -> String {
+        item.unit == "ml" ? language.format("%d ml", max(1, Int(item.equivalentAmount.rounded()))).unbroken : grams(item.equivalentAmount)
     }
 
     /// Minutes as people say them: a pot of four hours is not 251 minutes.

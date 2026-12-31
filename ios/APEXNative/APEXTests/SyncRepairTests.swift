@@ -646,7 +646,7 @@ final class SyncRepairTests: XCTestCase {
         let independent: Set<String> = [
             "profile", "meals", "supplements", "programs", "deload_marks", "activity_logs", "daily_logs", "hydration_events",
             "hydration_presets", "hydration_preferences", "events", "rpg_snapshots", "health_metrics", "fitness_evidence",
-            "orbit_routes", "orbit_shoes", "orbit_inductions"
+            "orbit_routes", "orbit_shoes", "orbit_inductions", "meal_plans"
         ]
         let links = [
             ("settings", "program_days", "main_day_ids"), ("meal_logs", "meals", "meal_id"),

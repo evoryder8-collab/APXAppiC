@@ -175,7 +175,7 @@ actor SupabaseService {
             "programs", "program_days", "exercises", "workout_sessions", "workout_logs",
             "deload_marks", "activity_logs", "daily_logs", "hydration_events", "hydration_presets",
             "hydration_preferences", "events", "food_preferences",
-            "meal_presets", "meal_preset_items", "logged_meals", "logged_food_entries",
+            "meal_presets", "meal_preset_items", "logged_meals", "logged_food_entries", "meal_plans",
             "rpg_snapshots", "health_metrics", "fitness_evidence", "imported_activities", "progress_photos",
             "orbit_routes", "orbit_runs", "orbit_shoes", "orbit_segments", "orbit_posters",
             "orbit_inductions", "orbit_campaigns", "orbit_campaign_sessions",

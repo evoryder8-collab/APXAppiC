@@ -63,7 +63,7 @@ final class PlanFactsTests: XCTestCase {
 
     func testWhatWasEatenIsToldInTheFoodsOfTheCookbook() throws {
         var data = APEXDebugFixture.dashboard(userID: owner)
-        let book = try XCTUnwrap(Cookbook.shared), (key, food) = try XCTUnwrap(book.foods.first), other = UUID(), lunch = UUID(), old = PlanNumbers.addDays(today, -57)
+        let book = try XCTUnwrap(Cookbook.shared), key = try XCTUnwrap(book.dishes.first?.foods.first?.food), food = try XCTUnwrap(book.foods[key]), other = UUID(), lunch = UUID(), old = PlanNumbers.addDays(today, -57)
         data.loggedMeals = [
             meal(lunch, on: today), meal(on: today, key: "a|apex-meal-block=dinner"), meal(on: today, key: "b|apex-meal-block=custom:night-shift"),
             meal(on: today, owner: UUID()), meal(on: old), meal(on: PlanNumbers.addDays(today, 1)),

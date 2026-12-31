@@ -133,4 +133,7 @@ grant execute on function public.meal_plan_my_access() to authenticated;
 grant execute on function public.save_meal_plan(uuid, integer, jsonb) to authenticated;
 grant execute on function public.end_meal_plan(uuid) to authenticated;
 
+-- An open app hears that the plan changed elsewhere.
+do $$ begin alter publication supabase_realtime add table public.meal_plans; exception when duplicate_object then null; end $$;
+
 notify pgrst, 'reload schema';
