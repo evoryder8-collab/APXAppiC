@@ -81,7 +81,7 @@ final class CookStoveTests: XCTestCase {
         let requests = notices.addedRequests.map(\.content)
         XCTAssertEqual(requests.map(\.title), ["Turn it over", "Go on here", "Turn it over", "Go on here"])
         XCTAssertEqual(requests.map(\.body), ["Golden underneath.", "Golden underneath.", "Turn the heat down first.", "Turn the heat down first."])
-        XCTAssertTrue(requests.allSatisfy { $0.subtitle == "Chicken" && $0.sound != nil })
+        XCTAssertTrue(requests.allSatisfy { $0.subtitle == "Chicken" && $0.sound != nil && $0.interruptionLevel == .timeSensitive })
         XCTAssertEqual(CookCalls.call(in: requests[0].userInfo)?.owner, owner)
         XCTAssertEqual(CookCalls.call(in: requests[0].userInfo)?.id, turn.id)
         let buttons = Dictionary(uniqueKeysWithValues: notices.categories.map { ($0.identifier, $0.actions.map(\.title)) })

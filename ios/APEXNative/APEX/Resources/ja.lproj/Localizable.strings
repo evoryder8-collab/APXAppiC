@@ -6880,7 +6880,7 @@
 "What do you feel like?" = "今、何の気分？";
 "Surprise me" = "なんでもいい";
 "Allow this, and your iPhone calls you when the food needs you." = "許可すると、料理に手が必要なときにiPhoneがお知らせします。";
-"On silent, your iPhone only vibrates. Turn the sound on while you cook." = "消音モードでは、iPhoneは振動するだけです。料理中は音をオンにしてください。";
+"On silent, your iPhone only vibrates, and a Focus such as Do Not Disturb holds my calls back. Turn the sound on and the Focus off while you cook." = "消音モードではiPhoneは振動するだけで、おやすみモードなどの集中モード中はお知らせが届きません。料理中は音をオン、集中モードをオフにしてください。";
 "Your iPhone may not call you yet. Keep this page open, or allow it in Settings." = "iPhoneからのお知らせがまだ許可されていません。このページを開いたままにするか、設定で許可してください。";
 "Soup" = "スープ";
 "Something fresh" = "さっぱりしたもの";

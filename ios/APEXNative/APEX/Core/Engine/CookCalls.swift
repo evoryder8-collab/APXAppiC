@@ -10,7 +10,7 @@ final class CookCalls {
     /// What the person has to know, as an English sentence of the tables.
     enum Note: String, Sendable {
         case why = "Allow this, and your iPhone calls you when the food needs you."
-        case silent = "On silent, your iPhone only vibrates. Turn the sound on while you cook."
+        case silent = "On silent, your iPhone only vibrates, and a Focus such as Do Not Disturb holds my calls back. Turn the sound on and the Focus off while you cook."
         case refused = "Your iPhone may not call you yet. Keep this page open, or allow it in Settings."
     }
 
@@ -147,6 +147,8 @@ final class CookCalls {
     static func request(_ ring: CookRing) -> UNNotificationRequest {
         let call = ring.call, content = UNMutableNotificationContent()
         content.title = call.title
+        // Through a Focus. Without the entitlement for it iOS takes it for an ordinary one, so the note names the Focus.
+        content.interruptionLevel = .timeSensitive
         content.subtitle = call.food
         content.body = ring.isLate ? call.late : call.look
         content.sound = .default
