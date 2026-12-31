@@ -14,8 +14,9 @@ import { FLOW_WORDS } from './flowWords'
 import type { LoggedDish } from './IngredientsSheet'
 import type { PlateKit } from './kit'
 import { planMark } from './planMarks'
-import { boxEaten, boxOf } from './prepView'
+import { boxOf } from './prepView'
 import { PREP_WORDS } from './prepWords'
+import { takeBox } from './takeBox'
 
 /** A meal of the plan as something to show and to log. Undefined when nothing is planned there, or a dish this version does not know. */
 export function plannedMeal({ book, names, language }: Pick<PlateKit, 'book' | 'names' | 'language'>, plan: MealPlan, day: string, meal: PlanMeal, rows: readonly FoodRecord[] = []) {
@@ -32,8 +33,8 @@ export type ShownMeal = NonNullable<ReturnType<typeof plannedMeal>>
 
 export type MealToLog = {
   name: string; items: ComposerFoodItem[]; kcal: number
-  /** "From the freezer", and what takes the box off the count once the meal is logged. */
-  from?: string; takeBox?: (plan: MealPlan) => MealPlan
+  /** "From the freezer", and what takes the box off the count once the meal is logged (takeBox.ts). */
+  from?: string; takeBox?: () => ReturnType<typeof takeBox>
 }
 /** Who asks, and what they ate. */
 export type Asking = { data: Parameters<typeof boxFacts>[0]; meals: readonly LoggedMeal[]; foods: readonly FoodRecord[] }
@@ -48,7 +49,7 @@ export async function mealFromPlan(plan: MealPlan, { day, meal }: Spot, language
   const { box } = shown.planned, at = boxOf(shown.planned, plan)
   return {
     name, items, kcal: mealTotals(items).kcal, ...(at && { from: PREP_WORDS[language].from[at.box.place] }),
-    ...(box && { takeBox: (now) => boxEaten(now, box, { day, meal }, today, facts, kit.book) }),
+    ...(box && { takeBox: () => takeBox(plan, box, { day, meal }, data.profile?.user_id, boxFacts(data, meals, new Date()), kit.book) }),
   }
 }
 

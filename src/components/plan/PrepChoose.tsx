@@ -11,7 +11,7 @@ import type { CookbookDish, MealPlan } from '../../lib/cookbook/types'
 import { ChevronRightIcon } from '../Icons'
 import { dayName, dishName, weekday } from './dayWords'
 import { FLOW_WORDS } from './flowWords'
-import { MealPicture, useReason } from './Meal'
+import { MealCautions, MealPicture, useReason } from './Meal'
 import { PlanSheet } from './PlanSheet'
 import { plannedMeal } from './plannedMeal'
 import { FEWEST, mineOf, placesOf, prepMeals, reach, type potDishes, type Reach } from './prepView'
@@ -43,9 +43,9 @@ export function PrepChoose({ desk, plan, cooking }: { desk: PlanDesk; plan: Meal
 
   const table = useMemo(() => setTable(plan, facts, book), [plan, facts, book])
   const reaches = useCallback((id: string | null, to: PrepMeal) => {
-    const dish = id ? table.dish(id) : undefined, how = dish && reach(dish, to, plan, facts, book)
+    const dish = id ? table.dish(id) : undefined, how = dish && reach(dish, to, table)
     return dish && how?.most ? { dish, reach: how } : null
-  }, [table, plan, facts, book])
+  }, [table])
   const chosen = useMemo(() => reaches(picked, meal), [reaches, picked, meal])
   const [found, setFound] = useState<Awaited<ReturnType<typeof potDishes>> | null>(null)
   useEffect(() => {
@@ -108,7 +108,7 @@ export function PrepChoose({ desk, plan, cooking }: { desk: PlanDesk; plan: Meal
         <p className="lead">{words.once(count)}</p>
         <ToolLine dish={made.dish} words={plate} sign onOpen={onReason} />
       </div>
-      {shown && <MealPicture meal={shown} desk={desk} />}
+      {shown && <><MealPicture meal={shown} desk={desk} /><MealCautions meal={shown} plan={plan} desk={desk} /></>}
       {meals}
       <div className="glassy">
         <div className="prep-numbers">

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import type { LoggedMeal } from '../src/lib/food.ts'
+import type { LoggedFoodEntry, LoggedMeal } from '../src/lib/food.ts'
 import { openReminders, type ReminderFoods } from '../src/lib/mealReminders.ts'
 import { EMPTY_DATA, type AppData, type Meal, type Supplement } from '../src/lib/types.ts'
 import { reminderDelivery } from '../src/lib/notify.ts'
@@ -59,14 +59,22 @@ test('the switch is on only where the browser lets the reminders through', (t) =
   delete (globalThis as { Notification?: unknown }).Notification
 })
 
-test('a planned dish is named, and a cookbook that cannot be read still asks', async () => {
-  const body = (fromPlan: ReminderFoods['fromPlan']) => openReminders(
+test('a planned dish is named, and without one the reminder goes on to the usual meal', async () => {
+  const dinners = ['2026-12-12', '2026-12-13'].map((day) => ({ ...logged('dinner', day), user_id: 'sam', logged_at: `${day}T19:00:00Z` }))
+  const entries = dinners.map(({ id }) => ({
+    id: `${id}-1`, meal_id: id, user_id: 'sam', food_id: 'soup', sort_order: 0, snapshot_name: 'Soup', snapshot_brand: null, snapshot_preparation_state: 'as_sold',
+    snapshot_nutrition_basis: 'per_100g', snapshot_kcal_100: 100, snapshot_protein_100: 10, snapshot_carbs_100: 10, snapshot_fat_100: 2, quantity: 400, unit: 'g', equivalent_amount: 400,
+  }) as LoggedFoodEntry)
+  const body = (fromPlan: ReminderFoods['fromPlan'], meals: LoggedMeal[] = []) => openReminders(
     { ...EMPTY_DATA, profile: { user_id: 'sam', training_time: '18:00' } as AppData['profile'] },
-    { entries: [], foods: [], preferences: [], meals: [], fromPlan }, DAY, 'en', (text) => text,
+    { entries, foods: [], preferences: [], meals, fromPlan }, DAY, 'en', (text) => text,
   ).find(({ key }) => key === 'meal-dinner')!.body()
-  assert.equal(await body((day, meal) => Promise.resolve({ name: `${meal} of ${day}`, kcal: 610 })), 'From your plan: dinner of 2026-12-14, 610 kcal')
-  assert.equal(await body(() => Promise.reject(new Error('offline'))), 'What are you having?')
-  assert.equal(await body(() => null), 'What are you having?')
+  assert.equal(await body((day, meal) => Promise.resolve({ name: `${meal} of ${day}`, kcal: 610 }), dinners), 'From your plan: dinner of 2026-12-14, 610 kcal')
+  // With boxes in the plan every meal is looked up, also one the plan knows nothing of.
+  for (const none of [() => null, () => Promise.resolve(null), () => Promise.reject(new Error('offline'))]) {
+    assert.equal(await body(none), 'What are you having?')
+    assert.equal(await body(none, dinners), 'Your usual: Soup, 400 kcal')
+  }
 })
 
 test('the boxes have one message an evening, with the last reminder of the day, answered or not', async () => {

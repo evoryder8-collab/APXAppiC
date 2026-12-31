@@ -126,6 +126,59 @@ describe('meal prep and the simple plate', () => {
     await page.context().close()
   })
 
+  it('a box counts for the meal it was eaten as, on whatever page that meal is changed', async () => {
+    const { backend, saved } = planBackend(plannedWeek()), page = await open(backend), eaten = () => boxesOf(saved).filter(({ gone }) => gone?.how === 'eaten').length
+    await choose(page)
+    const dish = await page.locator('h1').innerText()
+    await page.press(words.cook.today)
+    await page.press(words.isCooked)
+    await until(() => boxesOf(saved).some(({ place }) => place === 'fridge'))
+    await goTo(page, '/')
+    await page.getByRole('region', { name: words.yours.dinner }).getByRole('button', { name: words.ateOne, exact: true }).click()
+    await until(() => eaten() === 1)
+
+    // Swiping is for a finger. The button behind the meal does the rest.
+    await goTo(page, '/nutrition')
+    await page.locator('[data-dayline-card]').filter({ hasText: dish }).first().locator('button[aria-label=Delete]').dispatchEvent('click')
+    await until(() => eaten() === 0)
+
+    // The box in the editor, without its last food.
+    await page.getByRole('button').filter({ hasText: /^Dinner\d/ }).first().click()
+    const meal = page.getByRole('dialog').last(), foods = meal.getByRole('button', { name: '×', exact: true })
+    await meal.getByRole('button').filter({ hasText: words.from.fridge }).first().click()
+    await foods.last().click()
+    await meal.getByRole('button', { name: /^Save meal/ }).click()
+    await until(() => eaten() === 1)
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
+  it('both pages of a pot warn who should not eat it, and a pot that is not there leads to the week', async () => {
+    const { backend, saved } = planBackend(plannedWeek()), page = await open(backend, { hash: '/meal-plan/prep?dish=CN134&meal=dinner' }), names = read('names/en')
+    await page.getByRole('heading', { level: 1, name: names.dishes.CN134 }).waitFor()
+    await page.getByText(names.cautions.choking).waitFor()
+    await page.locator('.flow-ends').getByRole('button', { name: /^Cook/ }).click()
+    await page.getByRole('button', { name: words.isCooked, exact: true }).waitFor()
+    await page.getByText(names.cautions.choking).waitFor()
+
+    // The way to the explanation has its own line below the title.
+    await page.setViewportSize({ width: 320, height: 568 })
+    await page.getByRole('link', { name: names.cook.now, exact: true }).click()
+    const help = page.locator('.cook .page-top .quiet-link'), title = page.locator('.cook .page-top h1')
+    await help.waitFor()
+    const [below, above] = [await help.boundingBox(), await title.boundingBox()]
+    assert.ok(below!.y >= above!.y + above!.height && below!.x < 40 && below!.x + below!.width <= 320, JSON.stringify({ below, above }))
+
+    await goTo(page, '/meal-plan/prep?batch=gone')
+    await page.waitForFunction(() => location.hash === '#/meal-plan')
+    await page.getByRole('button', { name: flow.plan, exact: true }).click()
+    await page.press(flow.settings.end)
+    await page.getByText(`${flow.settings.endText} ${words.endPlan}`).waitFor()
+    assert.equal(boxesOf(saved).length, 6)
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
   it('the simple plate stays the same in three kitchens, and only its seasoning changes', async () => {
     const { backend, saved } = planBackend(plannedWeek()), page = await open(backend, { hash: `/meal-plan/plate?day=${TODAY}&meal=dinner` }), simple = SIMPLE_WORDS.en
     await page.getByRole('button', { name: simple.plate, exact: true }).click()

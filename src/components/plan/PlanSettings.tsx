@@ -10,6 +10,9 @@ import { dishName, listed } from './dayWords'
 import { FLOW_WORDS } from './flowWords'
 import { DietQuestion, GuestQuestion } from './PlanSetup'
 import { PlanSheet } from './PlanSheet'
+import { potGone } from './prepSay'
+import { isWaiting } from './prepView'
+import { PREP_WORDS } from './prepWords'
 import { ReasonLine } from './ReasonLine'
 import { useLeaving } from './useLeaving'
 import type { PlanDesk } from './usePlan'
@@ -19,10 +22,13 @@ import { PLATE_WORDS } from './words'
 export function PlanSettings({ desk, plan, onReason, onCards, onClose }: { desk: PlanDesk; plan: MealPlan; onReason: (topic: string) => void; onCards: () => void; onClose: () => void }) {
   const { kit, language } = desk, { names } = kit!, all = FLOW_WORDS[language], words = all.settings, answers = { ...plan.answers, ...desk.answering }
   const { endMealPlan } = useStore(), [page, setPage] = useState<'eat' | 'who' | 'end' | null>(null), away = learnSwaps(plan)
+  // What the last answers did to a pot nobody has cooked yet.
+  const [waited] = useState(() => plan.batches?.filter(isWaiting) ?? []), gone = waited.filter(({ id }) => !plan.batches?.some((batch) => batch.id === id)).flatMap((pot) => potGone(pot, plan, kit!.book, names, language) ?? [])
   const rest = (days: number) => void desk.takeBreak(days).then(onClose)
   const eats = [all.diets[answers.diet], answers.leaveOut.length && `${words.leavesOut} ${listed(answers.leaveOut.map((each) => all.hides[each][0].toLocaleLowerCase(language)), all)}`].filter(Boolean).join(', ')
   return (
     <PlanSheet title={all.plan} close={all.close} onClose={onClose}>
+      <div role="status">{gone.map((line) => <p key={line} className="reason">{line}</p>)}</div>
       <ul className="rows">
         <li><Link to="/meal-plan/plate"><b>{words.cook}</b><span>{listed(answers.kitchens.map((id) => names.kitchens[id] ?? id), all)}, {PLATE_WORDS[language].stops[answers.stop].toLocaleLowerCase(language)}</span></Link></li>
         <li><button type="button" aria-haspopup="dialog" onClick={() => setPage('eat')}><b>{words.eat}</b><span>{eats}</span></button></li>
@@ -55,7 +61,7 @@ export function PlanSettings({ desk, plan, onReason, onCards, onClose }: { desk:
             <button type="button" className="main-button" onClick={() => setPage(null)}>{words.keep}</button>
             <button type="button" className="main-button quiet" onClick={() => { endMealPlan(); onClose() }}>{words.end}</button>
           </>
-        )}><p>{words.endText}</p></PlanSheet>
+        )}><p>{words.endText}{plan.batches?.some(({ boxes }) => boxes.some(({ gone }) => !gone)) && ` ${PREP_WORDS[language].endPlan}`}</p></PlanSheet>
       )}
     </PlanSheet>
   )

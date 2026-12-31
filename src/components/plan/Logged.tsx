@@ -25,7 +25,7 @@ export function useLogged({ language, food }: PlanDesk) {
     isLogged, busy, button, log: (action: () => Promise<string>, back?: () => void) => void save(async () => ({ id: await action(), back })),
     line: (
       <>
-        <p className="logged" role="status">{isLogged && <><Tick label="" />{words.saved}<button ref={undo} type="button" className="quiet-link" disabled={busy} onClick={() => void save(async () => { await food.deleteMeal(mine!.id); mine!.back?.(); return null })}>{words.undo}</button></>}</p>
+        <p className="logged" role="status">{isLogged && <><Tick label="" />{words.saved}<button ref={undo} type="button" className="quiet-link" disabled={busy} onClick={() => void save(async () => { await food.deleteMeal(mine!.id, undefined, mine!.back); return null })}>{words.undo}</button></>}</p>
         {failed && <p className="failed" role="alert">{PLATE_WORDS[language].notSaved}</p>}
       </>
     ),

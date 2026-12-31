@@ -39,6 +39,9 @@ export type PrepWords = {
   takeOut: (dish: string) => string; takeOutNow: string; still: (meals: string, day: string) => string
   /** Where a meal of the plan comes from, in the place of its minutes. */
   from: { fridge: string; freezer: string }
+  /** Next to what ends with the plan. */
+  endPlan: string
+  potGone: (weekday: string, holds: string) => string; leftOver: (count: number, weekday: string) => string
 }
 
 const en: PrepWords = {
@@ -80,7 +83,9 @@ const en: PrepWords = {
   thaw: (weekday, count) => count === 1 ? `${weekday}'s box is still frozen` : `${weekday}'s boxes are still frozen`, thawNow: (count) => count === 1 ? 'Put it in the fridge tonight.' : 'Put them in the fridge tonight.',
   late: (count) => count === 1 ? 'One box will not be eaten in time' : `${count} boxes will not be eaten in time`, freezeNow: (count) => count === 1 ? 'Put it in the freezer tonight, and it waits for you.' : 'Put them in the freezer tonight, and they wait for you.', done: 'Done',
   takeOut: (dish) => `Take tomorrow's box out: ${dish}`, takeOutNow: 'Freezer to fridge now, then you only warm it up tomorrow.', still: (meals, day) => `${meals} left, enough until ${day}.`,
-  from: { fridge: 'From the fridge', freezer: 'From the freezer' },
+  from: { fridge: 'From the fridge', freezer: 'From the freezer' }, endPlan: 'I no longer count your boxes then.',
+  potGone: (weekday, holds) => `The pot for ${weekday} is gone. It holds ${holds}.`,
+  leftOver: (count, weekday) => count === 1 ? `One box is left over. Eat it by ${weekday} or give it away.` : `${count} boxes are left over. Eat them by ${weekday} or give them away.`,
 }
 
 const ro: PrepWords = {
@@ -122,7 +127,9 @@ const ro: PrepWords = {
   thaw: (weekday, count) => count === 1 ? `Cutia de ${weekday} e încă înghețată` : `Cutiile de ${weekday} sunt încă înghețate`, thawNow: (count) => count === 1 ? 'Pune-o în frigider diseară.' : 'Pune-le în frigider diseară.',
   late: (count) => count === 1 ? 'O cutie nu va fi mâncată la timp' : `${roCount(count, 'o cutie', 'cutii')} nu vor fi mâncate la timp`, freezeNow: (count) => count === 1 ? 'Pune-o în congelator diseară și te așteaptă.' : 'Pune-le în congelator diseară și te așteaptă.', done: 'Gata',
   takeOut: (dish) => `Scoate cutia de mâine: ${dish}`, takeOutNow: 'Acum din congelator în frigider, iar mâine doar o încălzești.', still: (meals, day) => `Mai ai ${meals}, până ${day}.`,
-  from: { fridge: 'Din frigider', freezer: 'Din congelator' },
+  from: { fridge: 'Din frigider', freezer: 'Din congelator' }, endPlan: 'Atunci nu îți mai număr cutiile.',
+  potGone: (weekday, holds) => `Oala pentru ${weekday} nu mai e în plan. Conține ${holds}.`,
+  leftOver: (count, weekday) => count === 1 ? `Rămâne o cutie în plus. Mănânc-o până ${weekday} sau dă-o cuiva.` : `Rămân ${roCount(count, 'o cutie', 'cutii')} în plus. Mănâncă-le până ${weekday} sau dă-le cuiva.`,
 }
 
 const th: PrepWords = {
@@ -163,7 +170,9 @@ const th: PrepWords = {
   thaw: (weekday) => `กล่องของ${weekday}ยังแช่แข็งอยู่`, thawNow: () => 'คืนนี้ย้ายลงตู้เย็นนะ',
   late: (count) => `มี ${count} กล่องที่จะกินไม่ทัน`, freezeNow: () => 'คืนนี้ย้ายเข้าช่องแช่แข็ง แล้วจะเก็บไว้ได้ต่อ', done: 'เสร็จ',
   takeOut: (dish) => `เอากล่องของพรุ่งนี้ออกมา: ${dish}`, takeOutNow: 'ย้ายจากช่องแช่แข็งลงตู้เย็นตอนนี้ พรุ่งนี้แค่อุ่น', still: (meals, day) => `เหลือ${meals} พอถึง${day}`,
-  from: { fridge: 'จากตู้เย็น', freezer: 'จากช่องแช่แข็ง' },
+  from: { fridge: 'จากตู้เย็น', freezer: 'จากช่องแช่แข็ง' }, endPlan: 'หลังจากนั้นเราจะไม่นับกล่องให้แล้ว',
+  potGone: (weekday, holds) => `หม้อของ${weekday}ออกจากแผนแล้ว ในหม้อมี${holds}`,
+  leftOver: (count, weekday) => `เหลืออยู่ ${count} กล่อง กินภายใน${weekday} หรือแบ่งให้คนอื่น`,
 }
 
 export const PREP_WORDS: Record<IntroLanguage, PrepWords> = { en, ro, th }

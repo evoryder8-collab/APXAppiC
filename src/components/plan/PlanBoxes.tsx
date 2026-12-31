@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { findDish } from '../../lib/cookbook/dish'
 import { photoAddress } from '../../lib/cookbook/load'
 import { addDays } from '../../lib/cookbook/numbers'
-import { along, ate, eatenAs, evening, moved, putAway, putBack, runsLow, type BoxAt, type BoxRef, type RunsLow } from '../../lib/cookbook/prep'
+import { along, ate, eatenAs, evening, moved, notFor, putAway, putBack, runsLow, type BoxAt, type BoxRef, type RunsLow } from '../../lib/cookbook/prep'
 import type { MealPlan } from '../../lib/cookbook/types'
 import { ChevronRightIcon } from '../Icons'
 import { dayName, dishName, listed, weekday } from './dayWords'
@@ -13,6 +13,7 @@ import { Tick, useLogged } from './Logged'
 import { useReason } from './Meal'
 import { planMark, savePlanMark } from './planMarks'
 import { PlanSheet } from './PlanSheet'
+import { runsOut } from './prepSay'
 import { boxCards, isWaiting, mineOf, prepPage, type BoxCard, type BoxMark } from './prepView'
 import { PREP_WORDS } from './prepWords'
 import { capital } from './say'
@@ -139,15 +140,16 @@ function Correct({ desk: { known, language, change }, mark, onDone }: { desk: Pl
 /** "Cook again on Sunday?" */
 function CookAgain({ desk, plan, low, until, onAway }: { desk: PlanDesk; plan: MealPlan; low: RunsLow; until?: string; onAway: () => void }) {
   const { kit, known, language } = desk, { today } = known!, words = PREP_WORDS[language], flow = FLOW_WORDS[language], navigate = useNavigate(), [busy, setBusy] = useState(false), [reason, onReason] = useReason()
+  const fits = !notFor(low.batch, plan, kit!.book).length, out = runsOut(low, until, plan, kit!.book, language)
   const same = async () => { setBusy(true); try { navigate(await sameAgain(desk, plan, low)) } finally { setBusy(false) } }
   return (
     <section className="box-card box-again">
       <h2>{low.cook === today ? words.again.today : low.cook === addDays(today, 1) ? words.again.tomorrow : words.again.on(weekday(low.cook, language))}</h2>
-      {(until || !low.left) && <p>{until ? words.out(weekday(until, language)) : words.outNow}</p>}
-      <p className="box-note">{capital(words.meals[low.meal](mineOf(low.batch).length), language)}, {dishName(low.batch.dish, plan, kit!.names, flow)}</p>
+      {out && <p>{out}</p>}
+      {fits && <p className="box-note">{capital(words.meals[low.meal](mineOf(low.batch).length), language)}, {dishName(low.batch.dish, plan, kit!.names, flow)}</p>}
       <div className="box-ends">
-        <button type="button" className="main-button" disabled={busy} onClick={() => void same()}>{words.same}</button>
-        <Link to={prepPage({ meal: low.meal })} className="main-button quiet">{words.other}</Link>
+        {fits && <button type="button" className="main-button" disabled={busy} onClick={() => void same()}>{words.same}</button>}
+        <Link to={prepPage({ meal: low.meal })} className={fits ? 'main-button quiet' : 'main-button'}>{words.other}</Link>
       </div>
       {kit!.guide.topics.cook_again && <button type="button" className="quiet-link" aria-haspopup="dialog" onClick={() => onReason('cook_again')}>{words.how}</button>}
       <button type="button" className="door-away" aria-label={DOOR[language].away} onClick={onAway}>×</button>

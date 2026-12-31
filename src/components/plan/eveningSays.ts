@@ -4,6 +4,7 @@ import type { Cookbook, CookbookWords, MealPlan } from '../../lib/cookbook/types
 import type { IntroLanguage } from '../../lib/introLanguage.ts'
 import { dishName, listed, weekday } from './dayWords.ts'
 import { FLOW_WORDS } from './flowWords.ts'
+import { runsOut } from './prepSay.ts'
 import { boxCards } from './prepView.ts'
 import { PREP_WORDS } from './prepWords.ts'
 
@@ -18,9 +19,8 @@ export function eveningSays(plan: MealPlan, today: string, facts: PlanFacts, { b
   }
   if (freeze.length) says.push({ title: words.late(freeze.length), text: words.freezeNow(freeze.length) })
   if (low) {
-    const until = cards.find(({ meal }) => meal === low.meal)?.until
-    says.push({ title: words.again.tomorrow, text: until ? words.out(weekday(until, language)) : words.outNow })
+    says.push({ title: words.again.tomorrow, text: runsOut(low, cards.find(({ meal }) => meal === low.meal)?.until, plan, book, language) ?? '' })
   }
   const [first, ...more] = says
-  return first ? { title: first.title, text: [first.text, ...more.map(({ title, text }) => `${title}${title.endsWith('?') ? '' : stop} ${text}`)].join(' ') } : null
+  return first ? { title: first.title, text: [first.text, ...more.map(({ title, text }) => `${title}${title.endsWith('?') ? '' : stop} ${text}`)].join(' ').trim() } : null
 }

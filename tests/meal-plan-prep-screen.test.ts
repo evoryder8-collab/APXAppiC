@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import { inPlan, isWaiting, mineOf, placesNow, placesOf, potDishes, prepMeals, reach, uncooked } from '../src/components/plan/prepView.ts'
 import { cookView } from '../src/components/plan/cookView.ts'
 import type { Cooking } from '../src/lib/cookbook/cookSteps.ts'
+import { mayEat } from '../src/lib/cookbook/eater.ts'
 import { withPot } from '../src/lib/cookbook/flow.ts'
 import type { PlanFacts } from '../src/lib/cookbook/goal.ts'
 import { addDays } from '../src/lib/cookbook/numbers.ts'
@@ -22,23 +23,39 @@ const dishOf = (plan: MealPlan, id: string) => setTable(plan, facts, book).dish(
 const potOf = (plan: MealPlan, id: string, meal: PrepMeal, count: number, day: string) => batchOf(id, pot(dishOf(plan, id), meal, count, { plan, facts, book }, cooking), meal, day, count)
 
 test('the slider goes as far as the freezer, the fridge or a week of meat allow, and says which of them ends it', () => {
-  const plan = start(), ends = new Set<string>()
+  const plan = start(), table = setTable(plan, facts, book), ends = new Set<string>()
   for (const { id, meal } of book.dishes) {
     if (!book.keeping!.dishes[id] || meal === 'snack') continue
-    const { most, why } = reach(dishOf(plan, id), meal === 'breakfast' ? 'breakfast' : 'dinner', plan, facts, book)
+    const { most, why } = reach(table.dish(id)!, meal === 'breakfast' ? 'breakfast' : 'dinner', table)
     assert.ok(most === 0 || (most >= 2 && most <= 7), `${id}: ${most}`)
     assert.equal(why === undefined, most === 7 || most === 0, `${id} says why it ends at ${most}`)
     if (why) ends.add(why.endsWith('_meat') ? 'meat' : 'freezer')
   }
   assert.deepEqual([...ends].sort(), ['freezer', 'meat'])
-  assert.equal(reach(book.dishes.find(({ meal }) => meal === 'breakfast')!, 'dinner', plan, facts, book).most, 0, 'a breakfast is no dinner')
+  assert.equal(reach(book.dishes.find(({ meal }) => meal === 'breakfast')!, 'dinner', table).most, 0, 'a breakfast is no dinner')
+})
+
+test('a dish with something the person leaves out is nothing for boxes, however it was asked for', () => {
+  const plan = start(), open = setTable(plan, facts, book), prepared = book.dishes.filter(({ id, meal }) => book.keeping!.dishes[id] && meal !== 'snack'), asked = new Set<string>()
+  for (const answers of [{ leaveOut: ['peanut'] }, { leaveOut: ['milk'] }, { diet: 'vegan' }] as const) {
+    const now = { ...plan, answers: { ...plan.answers, ...answers } } as MealPlan, table = setTable(now, facts, book)
+    for (const { id, meal: own } of prepared) {
+      const dish = table.dish(id)!, meal = own === 'breakfast' ? 'breakfast' : 'dinner'
+      if (mayEat(dish, now.answers, new Set(), book)) continue
+      assert.equal(reach(dish, meal, table).most, 0, `${id} for ${JSON.stringify(answers)}`)
+      if (reach(open.dish(id)!, meal, open).most) asked.add(JSON.stringify(answers))
+    }
+  }
+  assert.equal(asked.size, 3, 'each of them closes dishes that others may cook')
+  const some = prepared.map(({ id }) => open.dish(id)!).find((dish) => dish.meal === 'dinner' && reach(dish, 'dinner', open).most)!, [food] = some.foods.find(([key]) => book.foods[key].kind !== 'taste')!
+  assert.equal(reach(some, 'dinner', setTable(plan, { ...facts, hidden: [food] }, book)).most, 0, 'nor with a food they hid')
 })
 
 test('the app finds a dish that lasts, another one after that, and one for fewer days before it finds none', () => {
-  const plan = start(), first = potDishes(plan, sunday, 'dinner', 6, [], facts, book), second = potDishes(plan, sunday, 'dinner', 6, [first.pick!], facts, book)
+  const plan = start(), table = setTable(plan, facts, book), first = potDishes(plan, sunday, 'dinner', 6, [], facts, book), second = potDishes(plan, sunday, 'dinner', 6, [first.pick!], facts, book)
   assert.ok(first.pick && second.pick && first.pick !== second.pick)
-  for (const id of first.dishes) assert.ok(reach(dishOf(plan, id), 'dinner', plan, facts, book).most >= 6, id)
-  const short = book.dishes.filter(({ id, meal }) => book.keeping!.dishes[id] && meal === 'dinner' && reach(dishOf(plan, id), 'dinner', plan, facts, book).most === 3)
+  for (const id of first.dishes) assert.ok(reach(table.dish(id)!, 'dinner', table).most >= 6, id)
+  const short = book.dishes.filter(({ id, meal }) => book.keeping!.dishes[id] && meal === 'dinner' && reach(table.dish(id)!, 'dinner', table).most === 3)
   const few = potDishes({ ...plan, answers: { ...plan.answers, kitchens: [...new Set(short.map(({ kitchen }) => kitchen))] } }, sunday, 'dinner', 6, [], facts, { ...book, dishes: short })
   assert.ok(few.pick && !few.dishes.length)
   assert.deepEqual(potDishes(plan, sunday, 'dinner', 6, [], facts, { ...book, dishes: [] }), { pick: null, dishes: [] })

@@ -2,7 +2,7 @@
 .plate-room.cook {
   --stick: 0px; --strip: 78px; --good: #a6f3cb;
   h1 { font-size: 30px; }
-  .page-top .quiet-link { min-height: 44px; padding: 0; }
+  .page-top .quiet-link { grid-column: 1 / -1; justify-self: start; min-height: 44px; padding: 0; }
   .page-top > .reason { flex-basis: 100%; }
 }
 .cook-warns { margin: 14px 0 0 !important; padding: 13px 16px; border: 1px solid rgba(255, 210, 31, .5); border-radius: 22px; background: rgba(255, 210, 31, .1); color: #ffe89a; font-size: 16px; font-weight: 560; text-wrap: pretty; }

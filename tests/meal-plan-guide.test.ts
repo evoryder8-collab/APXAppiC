@@ -83,6 +83,16 @@ test('the pages of meal prep and of the simple plate say what the rules give', (
   }
 })
 
+test('the pages of meal prep promise only what happens: a browser rings while it is open, one reminder about boxes, no plain plate in Pure', () => {
+  const box: Record<string, RegExp> = { de: /Boxen/, 'de-CH': /Boxen/, en: /boxes/, es: /cajas/, it: /scatole/, ja: /箱/, pt: /caixas/, ro: /cutiile/, th: /กล่อง/ }
+  for (const file of languages) {
+    const { topics: pages } = JSON.parse(read(`shared/guide/${file}`)) as typeof english, sentences = (text: string) => text.split(/(?<=[.。])\s*|\s(?=ส่วนเบราว์เซอร์)/)
+    assert.ok(pages.fridge_or_freezer.text.includes(sentences(pages.stove_calls.text).filter((each) => each).at(-1)!), file)
+    assert.match(pages.cook_again.text.split(/[:。]/)[0], box[file.slice(0, -5)], file)
+    assert.ok(pages.simple_plate.text.includes(JSON.parse(read(`shared/cookbook/names/${file}`)).kitchens.pure), file)
+  }
+})
+
 test('a button of the cooking page is quoted the way it is written there', () => {
   for (const file of languages) {
     const { topics: pages } = JSON.parse(read(`shared/guide/${file}`)) as typeof english, cook = Object.values(JSON.parse(read(`shared/cookbook/names/${file}`)).cook as Record<string, string>)
