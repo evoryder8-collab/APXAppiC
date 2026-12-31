@@ -37,9 +37,15 @@ struct CookAlong: View {
         .task(id: Shown(asked: asked?.meal.pot.dish, language: language.language)) { await open() }
         // The first tap of a second dish takes the stove.
         .onChange(of: stove.cooking?.pot.dish) { _, dish in if dish == table?.dish.id { other = nil } }
+        // A call of the stove was tapped while this page is open, perhaps with another dish on it.
+        .onChange(of: stove.wantsPage) { _, wants in
+            guard wants else { return }
+            asked = nil
+            stove.wantsPage = false
+        }
         // The hands are wet, and a dark screen shows no call.
-        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
-        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
+        .onAppear { (UIApplication.shared.isIdleTimerDisabled, stove.isPageOpen) = (true, true) }
+        .onDisappear { (UIApplication.shared.isIdleTimerDisabled, stove.isPageOpen) = (false, false) }
     }
 
     private func open() async {
@@ -72,6 +78,8 @@ private struct CookScroll: View {
     @State private var ending = Ending.none
     /// The card the hands were on when a call took them away from it.
     @State private var left: Int?
+    /// For a minute after a tap. Later the button would only be a danger to a clock that is right.
+    @State private var mayTakeBack = false
     @AccessibilityFocusState private var heard: Int?
     let table: CookTable
     let other: CookTable?
@@ -115,6 +123,12 @@ private struct CookScroll: View {
             .safeAreaInset(edge: .top, spacing: 0) { header { go(to: $0, page) } }
             .safeAreaInset(edge: .bottom, spacing: 0) { tray }
             .onChange(of: run) { old, new in follow(old, new, page) }
+            .task(id: stove.cooking?.touched) {
+                mayTakeBack = other == nil && stove.canTakeBack
+                guard mayTakeBack, let touched = stove.cooking?.touched else { return }
+                do { try await Task.sleep(for: .seconds(max(0, 60 - CookClock.now.timeIntervalSince(touched)))) } catch { return }
+                withAnimation(APEXMotion.calm) { mayTakeBack = false }
+            }
             .task { if !run.clocks.isEmpty { page.scrollTo(run.place(table.page), anchor: .top) } }
         }
         .confirmationDialog(language.text("Something is still cooking"), isPresented: Binding { asking != nil } set: { if !$0 { asking = nil } },
@@ -192,10 +206,13 @@ private struct CookScroll: View {
     @ViewBuilder
     private var tray: some View {
         let shown = other ?? table, cooking = other == nil ? run : stove.cooking?.run ?? CookRun(), isOn = !cooking.openCalls(shown.page).isEmpty
-        if isOn || place < last {
+        if isOn || place < last || mayTakeBack {
             VStack(alignment: .leading, spacing: 10) {
                 if isOn {
                     if other != nil { Text(shown.name).font(APEXFont.body(14, weight: .bold, cap: 28)).foregroundStyle(PlateColor.soft) }
+                    if let note = stove.note {
+                        PlateLine(symbol: note == .refused ? "bell.slash" : "bell", text: language.text(note.rawValue), topic: "stove_calls")
+                    }
                     CookTray(table: shown, run: cooking, isSpoken: true)
                 } else if place == 0, run.clocks.isEmpty {
                     VStack(alignment: .leading, spacing: 2) {
@@ -205,6 +222,15 @@ private struct CookScroll: View {
                     .accessibilityElement(children: .combine)
                 } else {
                     Text(table.say("calm")).font(APEXFont.body(15.5, weight: .semibold, cap: 30)).foregroundStyle(PlateColor.words)
+                }
+                if mayTakeBack {
+                    Button { stove.takeBack() } label: {
+                        Label(language.text("Undo"), systemImage: "arrow.uturn.backward").frame(minHeight: 44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .font(APEXFont.body(15.5, weight: .semibold, cap: 30))
+                    .foregroundStyle(PlateColor.soft)
+                    .accessibilityIdentifier("cook-undo")
                 }
             }
             .fixedSize(horizontal: false, vertical: true)

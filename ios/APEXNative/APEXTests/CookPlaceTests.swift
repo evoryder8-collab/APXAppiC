@@ -61,6 +61,16 @@ final class CookPlaceTests: XCTestCase {
     }
 
     /// US132: corn in the microwave waits for a call, and the plate after it has the same corn on it.
+    func testAMistakenTapLeadsBackToItsCard() throws {
+        let page = try page()
+        var on = CookRun()
+        on.start(1, 0)
+        XCTAssertEqual(CookRun().next(page, since: on, at: 2), 1, "Its button is there again")
+        var answered = on
+        answered.answer(page, card: 1, call: 0, isDone: true, 20 * minute)
+        XCTAssertNil(on.next(page, since: answered, at: 6), "The call comes back by itself")
+    }
+
     func testThePageNeverSkipsAStepThatWaitsForACall() throws {
         let page = try page("US132"), started = try XCTUnwrap(page.cards.indices.first { page.cards.indices.contains($0 + 1) && page.cards[$0 + 1].waits == $0 })
         XCTAssertNil(page.cards[started + 2].waits)

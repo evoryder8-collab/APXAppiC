@@ -9,6 +9,7 @@ private struct PopUpFlow: ViewModifier {
 
     private var waiting: Set<PopUp> {
         var waiting: Set<PopUp> = []
+        if CookStove.shared.wantsPage { waiting.insert(.cook) }
         if reveal != nil { waiting.insert(.reveal) }
         if session.reminderVisit != nil { waiting.insert(.reminderVisit) }
         if session.pendingTrainTogetherCode != nil { waiting.insert(.joinWorkout) }
@@ -32,6 +33,9 @@ private struct PopUpFlow: ViewModifier {
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in openedAt = .now }
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in isTyping = true }
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { _ in isTyping = false }
+            .fullScreenCover(isPresented: Binding(get: { session.popUp == .cook }, set: { if !$0 { CookStove.shared.wantsPage = false } })) {
+                CookAlong().environment(session)
+            }
             .fullScreenCover(isPresented: Binding(get: { session.popUp == .reveal && reveal != nil }, set: { _ in })) {
                 if let reveal {
                     // The guide can change the energy choice, so the numbers are read again.

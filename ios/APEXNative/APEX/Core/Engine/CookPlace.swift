@@ -37,6 +37,8 @@ extension CookRun {
 
     /// Where the page goes once something was tapped, here or on the lock screen. Nil leaves it where it is.
     func next(_ page: CookPage, since old: CookRun, at place: Int) -> Int? {
+        // Taken back: that card has its button again.
+        if let card = old.clocks.keys.first(where: { clocks[$0] == nil }) { return card }
         if let card = clocks.keys.filter({ old.clocks[$0] == nil }).max() { return next(page, after: card) }
         let still = openCalls(page)
         guard let call = old.openCalls(page).first(where: { was in !still.contains { ($0.card, $0.call) == (was.card, was.call) } }),
