@@ -155,6 +155,35 @@ describe('the meal plan keeps what a person did', () => {
     await page.waitForTimeout(2500)
     assert.equal(saved.length, count)
     assert.equal((await page.record()).madeFor.kcal, 2900)
+
+    // Nor two minutes later on another page of the plan. What the person ticks goes out at once.
+    const pass = (minutes: number) => page.evaluate((minutes) => {
+      const Now = Date
+      window.Date = class extends Now {
+        constructor(...parts: []) { if (parts.length) super(...parts); else super(Now.now() + minutes * 60_000) }
+        static now() { return Now.now() + minutes * 60_000 }
+      } as DateConstructor
+      document.dispatchEvent(new Event('visibilitychange'))
+    }, minutes)
+    await page.evaluate(() => { location.hash = '/meal-plan/shopping' })
+    await page.getByRole('checkbox').first().waitFor()
+    await pass(2)
+    await page.waitForTimeout(2500)
+    assert.equal(saved.length, count)
+    await page.getByRole('checkbox').first().click()
+    await until(() => saved.length > count && Object.values(saved.at(-1)!.bought).flat().length === 1)
+    // That was the plan of this page again, so it weighed the week for its own target. The phone answers, and has ten minutes once more.
+    await until(() => saved.at(-1)!.madeFor.kcal !== 2900)
+    await page.waitForTimeout(1000)
+    const again = saved.length
+    Object.assign(row, { revision: Number(row.revision) + 1, plan: theirs })
+    await pass(3)
+    await until(async () => (await page.record()).madeFor.kcal === 2900)
+    await page.waitForTimeout(2500)
+    assert.equal(saved.length, again)
+    await pass(11)
+    await until(() => saved.length > again)
+    assert.notEqual(saved.at(-1)!.madeFor.kcal, 2900)
     assert.deepEqual(page.errors, [])
     await page.context().close()
   })

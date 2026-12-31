@@ -4,10 +4,12 @@ import type { Cooking } from './cookSteps.ts'
 import { bend } from './day.ts'
 import { findDish, ownDish, type DishBook } from './dish.ts'
 import { mayEat } from './eater.ts'
+import type { KnownFacts } from './facts.ts'
 import { goalOf, inTime, mealShare, stillToCome, type PlanFacts } from './goal.ts'
 import { eatAlong } from './guest.ts'
 import { habit } from './learn.ts'
 import { isMain, type GaveWay } from './limits.ts'
+import { sameJSON } from './mergePlan.ts'
 import { addDays, daysBetween, inOrder, minuteOfDay, round } from './numbers.ts'
 import { allowed, besideBoxes, onStove, tidied, withBoxes, withoutWrongPots } from './prep.ts'
 import { guestFacts, otherFood } from './serving.ts'
@@ -114,6 +116,15 @@ export function tended(before: MealPlan, today: string, facts: PlanFacts, book: 
 export const wentOn = (before: MealPlan, after: MealPlan, today: string): boolean => {
   const old = daysAhead(before, today), last = old.at(-1), meals = (plan: MealPlan, day: string) => Object.keys(plan.days[day] ?? {}).length
   return !!last && old.every((day) => meals(before, day) === meals(after, day)) && daysAhead(after, today).at(-1)! > last
+}
+
+/** When this device last brought the plan up to today, and with what it knew then. */
+export type Tending = { at: number; known: KnownFacts }
+/** Whether a plan that another device saved stays as it is for now. That device keeps it up to today as well, and two that know
+ * different things would correct each other for ever. What was learned since is a reason to look again, and so are ten minutes. */
+export function leavesAlone(last: Tending, known: KnownFacts, at: number): boolean {
+  const timeless = ({ today, facts }: KnownFacts) => ({ today, facts: { ...facts, now: null } })
+  return at - last.at < 600_000 && sameJSON(timeless(last.known), timeless(known))
 }
 
 /** The plan with other answers. Its days are filled again with them in the same step, except for what was eaten and what the

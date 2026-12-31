@@ -383,6 +383,16 @@ test('the store of the website keeps a change through a restart, merges it, and 
   assert.deepEqual(here.answers.leaveOut, ['nuts'])
   assert.deepEqual([meals(here).filter(nuts), here.days['2027-01-01'].dinner.dish], [[], 'BR101'])
 
+  // Whose plan it is decides who keeps it up to today. Its own save is not the phone's, a plan it finds on coming back is.
+  const isHeard = () => page.evaluate(() => window.fixture.mealPlan.isHeard)
+  assert.equal(await isHeard(), false)
+  await page.evaluate((id) => { window.fixture.otherDevice(id, { seed: 99 }); document.dispatchEvent(new Event('visibilitychange')) }, ann)
+  await page.waitForFunction(() => window.fixture.mealPlan.plan.seed === 99)
+  assert.equal(await isHeard(), true)
+  await page.evaluate(() => window.fixture.change({ seed: 100 }))
+  await settled()
+  assert.equal(await isHeard(), false)
+
   await page.evaluate(() => window.fixture.signOut())
   await page.waitForFunction(() => window.fixture.mealPlan.plan === null)
   await page.evaluate((id) => window.fixture.signIn(id), bob)

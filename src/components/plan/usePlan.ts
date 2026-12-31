@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { accountAccessHasSponsoredAccess, clientPolicyForAccount } from '../../lib/coachAccess'
 import { planFacts, type KnownFacts } from '../../lib/cookbook/facts'
-import { answered, daysAhead, knowing, wentOn } from '../../lib/cookbook/flow'
+import { answered, daysAhead, knowing, leavesAlone, wentOn, type Tending } from '../../lib/cookbook/flow'
 import { habit } from '../../lib/cookbook/learn'
 import type { GaveWay } from '../../lib/cookbook/limits'
 import { answersOn, sameJSON } from '../../lib/cookbook/mergePlan'
@@ -49,6 +49,9 @@ export const inTheDay = ({ meals, entries }: Pick<ReturnType<typeof useFoodStore
   meals.find((each) => each.local_date === day && loggedKind(each) === meal && (each.display_name === name
     || foods.length > 0 && foods.every(({ row }) => entries.some((entry) => entry.meal_id === each.id && entry.food_id === row.id))))?.id ?? null
 
+/** Of the page that is open. Going to another one is no reason to look at the plan again. */
+let tending: Tending & { owner: string | undefined } | null = null
+
 /** What every place shares that shows the plan: the cookbook in this language, what the app knows about the person, and the plan
  * itself, which this keeps up to today. */
 export function usePlan() {
@@ -78,19 +81,23 @@ export function usePlan() {
   /** The plan with the boxes of a big pot in their meals. Whoever shows or logs a planned meal looks here, and nobody saves it. */
   const shown = useMemo(() => running && known && kit ? withBoxes(running, known.today, known.facts, kit.book) : running, [running, known, kit])
 
-  const [gaveWay, setGaveWay] = useState<GaveWay[]>([]), book = kit?.book, keptWith = useRef<KnownFacts | null>(null)
+  const [gaveWay, setGaveWay] = useState<GaveWay[]>([]), book = kit?.book
   useEffect(() => {
     if (!running || !known || !book) return
-    // The other tab has done this. Two tabs that know different meals would correct each other for ever.
-    if (mealPlan.isHeard && keptWith.current === known) return
-    keptWith.current = known
     let active = true
     void think(book, 'tended', running, known.today, known.facts).then((news) => {
       if (!active) return
+      const isSame = sameJSON(news.plan, running)
+      if (mealPlan.isHeard && tending && tending.owner === owner && leavesAlone(tending, known, Date.now())) {
+        // What made room in a plan nobody sees must not be told.
+        if (isSame) setGaveWay(news.gaveWay)
+        return
+      }
+      tending = { owner, at: Date.now(), known }
       setGaveWay(news.gaveWay)
       if (owner && wentOn(running, news.plan, known.today)) savePlanMark('goes-on', owner, daysAhead(news.plan, known.today).at(-1)!)
       // Changed or ended meanwhile: then this runs again, or there is nothing to keep up.
-      if (!sameJSON(news.plan, running)) changeMealPlan((plan) => plan && sameJSON(plan, running) ? news.plan : plan)
+      if (!isSame) changeMealPlan((plan) => plan && sameJSON(plan, running) ? news.plan : plan)
     })
     return () => { active = false }
   }, [running, known, book, changeMealPlan, owner, mealPlan.isHeard])

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import * as flow from '../src/lib/cookbook/flow.ts'
 import { alternatives, bend } from '../src/lib/cookbook/day.ts'
+import type { KnownFacts } from '../src/lib/cookbook/facts.ts'
 import { goalOf, type EatenMeal, type PlanFacts } from '../src/lib/cookbook/goal.ts'
 import { learnSwaps } from '../src/lib/cookbook/learn.ts'
 import { addDays } from '../src/lib/cookbook/numbers.ts'
@@ -42,6 +43,16 @@ test('with fewer than three days left the plan goes on by itself, and the days t
     assert.equal(flow.wentOn(plan, next, day), later === 4, `after ${later} days`)
     for (const old of flow.daysAhead(plan, day)) assert.deepEqual(Object.values(next.days[old]).map(({ dish }) => dish), Object.values(plan.days[old]).map(({ dish }) => dish))
   }
+})
+
+test('a plan another device saved is left alone for ten minutes, but not once this one learned something', () => {
+  const known: KnownFacts = { today, wants: 'cut', facts: { ...facts, eaten: [eaten(today, 'breakfast', [])] } }, last = { at: 0, known }
+  const later = (change: Partial<PlanFacts>, day = today): KnownFacts => ({ ...known, today: day, facts: { ...known.facts, ...change } })
+  assert.ok(flow.leavesAlone(last, later({ now: '17:14' }), 9 * 60_000), 'the time that passes is nothing learned')
+  assert.ok(!flow.leavesAlone(last, later({ now: '17:15' }), 10 * 60_000), 'a meal can have passed')
+  assert.ok(!flow.leavesAlone(last, later({ eaten: [eaten(today, 'breakfast', []), eaten(today, 'lunch', [])] }), 60_000), 'lunch was logged')
+  assert.ok(!flow.leavesAlone(last, later({ goal: { ...goal, kcal: goal.kcal + 200 } }), 60_000))
+  assert.ok(!flow.leavesAlone(last, later({}, addDays(today, 1)), 60_000))
 })
 
 test('a dish or a food only another app knows stays as it is, and the rest of the plan goes on', () => {

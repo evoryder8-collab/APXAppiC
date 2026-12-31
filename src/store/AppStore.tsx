@@ -30,6 +30,7 @@ import {
   saveQueue,
   type SyncOp,
 } from '../lib/local'
+import { sameJSON } from '../lib/cookbook/mergePlan'
 import { changePlan, endPlan, NO_PLAN, planServer, storedPlan, syncPlan, type PlanRecord, type StoredPlan } from '../lib/cookbook/planStore'
 import type { MealPlan } from '../lib/cookbook/types'
 import type {
@@ -1156,8 +1157,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     setIsPlanHeard(true)
   }), [])
 
-  /** `isCalled`: another device saved the plan, so what this reads was brought up to today there. */
-  const syncMealPlan = useCallback(async (isCalled = false): Promise<void> => {
+  const syncMealPlan = useCallback(async (): Promise<void> => {
     const scope = scopeRef.current
     const active = () => scopeRef.current === scope && accountAccessHasAppAccess(appAccessRef.current)
     const client = sessionRef.current?.user.id === scope ? createSessionBoundSupabase(sessionRef.current.access_token) : null
@@ -1168,7 +1168,11 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     }
     planSync.current = { running: true, again: false }
     try {
-      const store = (record: PlanRecord) => storePlanRecord(record, scope, isCalled && !loadPlanRecord(scope).unsent)
+      const store = (record: PlanRecord) => {
+        const held = loadPlanRecord(scope)
+        // Another device saved this plan, and brought it up to today there.
+        storePlanRecord(record, scope, !held.unsent && !sameJSON(record.row, held.row))
+      }
       await syncPlan({ load: () => loadPlanRecord(scope), store, active },
         // Only a merge needs the cookbook, so not even its loader is part of the first download.
         planServer(client), async () => (await import('../lib/cookbook/load')).loadCookbook())
@@ -1688,7 +1692,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         // Only the signal to read again, what waits here is merged in one place. This page's own save is no news.
         if (table === 'meal_plans') {
           const { row } = loadPlanRecord(session.user.id), now = payload.new as { id?: string; revision?: number; ended_at?: string | null }
-          return row && row.id === now.id && row.revision === now.revision && !now.ended_at ? undefined : void syncMealPlan(true)
+          return row && row.id === now.id && row.revision === now.revision && !now.ended_at ? undefined : void syncMealPlan()
         }
         if (table !== 'profile' && table !== 'settings' && table !== 'fitness_evidence' && !isListTable(table)) return
         const cur = dataRef.current
