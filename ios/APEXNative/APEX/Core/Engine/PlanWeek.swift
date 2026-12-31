@@ -108,7 +108,7 @@ enum PlanWeek {
                 let pot = planned.from.flatMap { from in PlanShopping.meals.compactMap { next.days[from]?[$0] }.first { $0.dish == planned.dish } }
                 if planned.from != nil, pot == nil { continue }
                 let isChosen = planned.mine == true || planned.hand != nil
-                func eats(_ foods: [Cookbook.Amount]) -> Bool {
+                func eats(_ foods: [MealPlan.Portion]) -> Bool {
                     var onPlate = dish
                     onPlate.foods = foods.filter { !eatsAll || book.foods[$0.food] != nil }
                     return PlanEater.mayEat(onPlate, plan.answers, hidden: isChosen ? [] : table.hidden, book)
