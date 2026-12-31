@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import OSLog
 import Supabase
 import UIKit
 import CoreFoundation
@@ -513,8 +514,16 @@ final class AppSession {
     /// A refusal of access that waits for the end of a run.
     @ObservationIgnored private var accessRefusalWait: Task<Void, Never>?
     @ObservationIgnored private var accessServiceSuspensionTask: Task<Void, Never>?
-    /// Live updates could not start, for example without signal. The next return to the app starts them.
+    /// Live updates could not start, for example without signal, or the server refused them. The next return to the app starts them.
     @ObservationIgnored private var liveSyncWaiting = false
+    /// Heard, and not yet compared with what the phone holds.
+    @ObservationIgnored private var liveChanges: [LiveChange] = []
+    /// When the newest thing the phone does not hold was heard. A read that begins later has it.
+    @ObservationIgnored private var liveNewsAt: ContinuousClock.Instant?
+    /// When the last read of the dashboard began, and the one on screen.
+    @ObservationIgnored private var dashboardReadAt: ContinuousClock.Instant?
+    @ObservationIgnored private var dashboardShownAt: ContinuousClock.Instant?
+    @ObservationIgnored private var isOffScreen = false
 
     #if DEBUG
     private static let firstRunFixtureOwnerID = UUID(
@@ -635,6 +644,7 @@ final class AppSession {
         hydrationConnectivity?.publishDisconnected()
         realtimeDebounceTask?.cancel()
         realtimeDebounceTask = nil
+        (liveChanges, liveNewsAt, dashboardReadAt, dashboardShownAt) = ([], nil, nil, nil)
         workoutSyncTask?.cancel()
         workoutSyncTask = nil
         writesDuringRefresh.removeAll()
@@ -2005,7 +2015,10 @@ final class AppSession {
         let accountToken = accountGeneration.token
         isRefreshing = true
         defer {
-            if accountGeneration.accepts(accountToken) { isRefreshing = false }
+            if accountGeneration.accepts(accountToken) {
+                isRefreshing = false
+                weighLiveChanges()
+            }
         }
         guard let ownerID = expectedUserID ?? authenticatedOwnerID else {
             throw CancellationError()
@@ -2021,7 +2034,8 @@ final class AppSession {
         var followUpRefreshAvailable = true
         var refreshedUserID: UUID?
         while true {
-        let readID = UUID()
+        let readID = UUID(), readAt = ContinuousClock.now
+        dashboardReadAt = readAt
         writesDuringRefresh[readID] = DashboardRefreshWrites(owner: ownerID)
         defer {
             writesDuringRefresh[readID] = nil
@@ -2123,6 +2137,9 @@ final class AppSession {
         next = await preservingPendingRows(in: next, ownerID: ownerID, readID: readID,
             startedAtRevision: supplementRefreshRevision, pendingAtStart: pendingAtStart)
         guard accountGeneration.accepts(accountToken) else { throw CancellationError() }
+        // Two reads can overlap. The older one knows less and must not come last.
+        if let dashboardShownAt, dashboardShownAt > readAt { return }
+        dashboardShownAt = readAt
         let repairedPlanSettings: UserSettings?
         if let repaired = TrainingInduction.repairingProtectedOriginalProgramme(in: next) {
             next = repaired
@@ -3025,12 +3042,14 @@ final class AppSession {
     /// Apple Health still delivers readings while the app is off screen. They must not send
     /// the settings row in memory, which may now be behind the server's.
     func onAppEnteredBackground() {
+        isOffScreen = true
         serverSettings.serverCopyAged()
         endUnsavedAnswer()
         publishNextStep()
     }
 
     func onAppBecameActive() async {
+        isOffScreen = false
         followTodayAcrossMidnight()
         endUnsavedAnswer()
         #if DEBUG
@@ -3629,7 +3648,8 @@ final class AppSession {
               authenticatedOwnerID == ownerID || verifiedPersistenceOwnerID(ownerID) == ownerID else { return incoming }
         var next = incoming
         if verifiedPersistenceOwnerID(ownerID) == ownerID, let read = writesDuringRefresh[readID] {
-            let writes = read.overlay(atStart: pendingAtStart, now: pendingNow ?? [], failed: failedNow ?? failedSyncOperations)
+            let writes = read.overlay(
+                atStart: pendingAtStart, accepted: accepted, now: pendingNow ?? [], failed: failedNow ?? failedSyncOperations)
             next.applyQueuedNutrition(writes, ownerID: ownerID, phone: data)
         }
         guard let pendingNow else {
@@ -3639,9 +3659,10 @@ final class AppSession {
             return next.keepingPendingRows(pendingAtStart, ownerID: ownerID).freeingRecordingsOfMissingWorkouts()
         }
         let initialIDs = Set(pendingAtStart.map(\.id))
-        let operations = pendingAtStart + pendingNow.filter { !initialIDs.contains($0.id) }
         let stillWaiting = Set(pendingNow.map(\.id))
-        let sent = pendingAtStart.filter { !stillWaiting.contains($0.id) } + accepted.filter { !initialIDs.contains($0.id) }
+        let acceptedLater = accepted.filter { !initialIDs.contains($0.id) }
+        let operations = pendingAtStart + acceptedLater + pendingNow.filter { !initialIDs.contains($0.id) }
+        let sent = pendingAtStart.filter { !stillWaiting.contains($0.id) } + acceptedLater
         // A row sent meanwhile is taken as it stands on screen, when the screen holds this account's data.
         next = (verifiedPersistenceOwnerID(ownerID) == ownerID
             ? next.keepingPendingRows(pendingNow, ownerID: ownerID, sentDuringRead: (sent, data))
@@ -10020,9 +10041,9 @@ final class AppSession {
         bindHealthBackgroundMonitoring(operation: operation)
         liveSyncWaiting = false
         do {
-            try await service.startRealtime { [weak self, operation] in
+            try await service.startRealtime { [weak self, operation] signal in
                 Task { @MainActor [weak self] in
-                    self?.scheduleRealtimeRefresh(operation: operation)
+                    self?.heardLive(signal, operation: operation)
                 }
             }
             guard accountOperationIsCurrent(operation) else { return }
@@ -10033,28 +10054,74 @@ final class AppSession {
         }
     }
 
-    private func scheduleRealtimeRefresh(operation: AccountOperationLease) {
+    private func heardLive(_ signal: LiveSignal, operation: AccountOperationLease) {
         guard accountOperationIsCurrent(operation) else { return }
-        realtimeDebounceTask?.cancel()
+        switch signal {
+        case let .refused(reason):
+            Logger(subsystem: Bundle.main.bundleIdentifier ?? "", category: "live").error("refused: \(reason, privacy: .public)")
+            liveSyncWaiting = true
+        case .listening:
+            liveSyncWaiting = false
+            // Nobody repeats what changed while the connection was gone. After a start or a return everything was just read.
+            if let dashboardReadAt, dashboardReadAt.duration(to: .now) < .seconds(10),
+               isRefreshing || dashboardShownAt == dashboardReadAt { return }
+            scheduleRealtimeRefresh(operation: operation)
+        case let .change(change):
+            liveChanges.append(change)
+            if !isRefreshing { weighLiveChanges() }
+        }
+    }
+
+    /// What was heard during a read is compared with what the read found. It can be too old even for something saved on this phone.
+    private func weighLiveChanges() {
+        let heard = liveChanges
+        liveChanges = []
+        guard !heard.isEmpty, let operation = accountOperationLease() else { return }
+        let plan = mealPlanMemory?.record?.row
+        if heard.contains(where: { $0.isNews(for: operation.ownerID, in: data, plan: plan) }) { scheduleRealtimeRefresh(operation: operation) }
+    }
+
+    /// One read at a time. Whatever is heard while it runs makes one more afterwards, and never stops it.
+    private func scheduleRealtimeRefresh(operation: AccountOperationLease) {
+        // The return to the app reads everything, so a phone in the pocket does nothing.
+        guard accountOperationIsCurrent(operation), !isOffScreen else { return }
+        liveNewsAt = .now
+        guard realtimeDebounceTask == nil else { return }
         realtimeDebounceTask = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(900))
-            guard let self,
-                  Task.isCancelled == false,
-                  self.accountOperationIsCurrent(operation) else { return }
-            await self.flushPendingChanges(for: operation.ownerID)
-            guard Task.isCancelled == false,
-                  self.accountOperationIsCurrent(operation) else { return }
-            do {
-                try await self.refreshDashboard(expectedUserID: operation.ownerID)
-                // What was logged on another device needs no reminder here.
-                try self.refreshNudges(operation: operation)
-            } catch is CancellationError {
-                // Account transitions intentionally revoke realtime work.
-            } catch let error as URLError where error.code == .cancelled {
-                // URLSession cancellation is the same benign control flow.
-            } catch {
-                // Foreground refresh and the offline outbox remain available.
+            while let wait = self?.nextLiveRead(operation: operation) {
+                try? await Task.sleep(for: wait)
+                guard !Task.isCancelled else { return }
+                await self?.readLiveNews(operation: operation)
+                guard !Task.isCancelled else { return }
             }
+            self?.realtimeDebounceTask = nil
+        }
+    }
+
+    /// Nil when nothing is left to read.
+    private func nextLiveRead(operation: AccountOperationLease) -> Duration? {
+        guard accountOperationIsCurrent(operation), !isOffScreen, let liveNewsAt else { return nil }
+        guard let dashboardReadAt else { return .milliseconds(900) }
+        guard liveNewsAt >= dashboardReadAt else { return nil }
+        // Nothing moves under someone who trains, and a read that is under way comes first.
+        if isTraining || isRefreshing { return .seconds(3) }
+        // Several changes in a row are one read, and two devices that answer each other cannot keep this one busy.
+        return max(.milliseconds(900), .seconds(5) - dashboardReadAt.duration(to: .now))
+    }
+
+    private func readLiveNews(operation: AccountOperationLease) async {
+        // Much can have changed during the wait. The next round looks again.
+        guard nextLiveRead(operation: operation) != nil, !isTraining, !isRefreshing else { return }
+        let news = liveNewsAt
+        await flushPendingChanges(for: operation.ownerID)
+        guard accountOperationIsCurrent(operation) else { return }
+        do {
+            try await refreshDashboard(expectedUserID: operation.ownerID)
+            // What was logged on another device needs no reminder here.
+            try refreshNudges(operation: operation)
+        } catch {
+            // The connection says when it is back, and the return to the app reads everything.
+            if liveNewsAt == news { liveNewsAt = nil }
         }
     }
 

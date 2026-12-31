@@ -101,12 +101,6 @@ actor SupabaseService {
         #endif
     }
 
-    struct RealtimeSubscription: Equatable, Sendable {
-        let table: String
-        let filterColumn: String
-        let filterValue: UUID
-    }
-
     /// The smallest server row that can identify an APEX-authored HealthKit
     /// mirror. Receipt details and set logs stay on the bounded dashboard;
     /// historical reconciliation only needs this account-owned identity.
@@ -138,8 +132,15 @@ actor SupabaseService {
     }
 
     nonisolated let client: SupabaseClient?
-    private var realtimeTasks: [Task<Void, Never>] = []
+    private var realtimeCallbacks: [RealtimeSubscription] = []
     private var realtimeChannel: RealtimeChannelV2?
+    #if DEBUG
+    /// Stands in for the server's live channel in a test. It gets the way to say something.
+    private var debugLiveChannel: (@Sendable (@escaping @Sendable (LiveSignal) -> Void) -> Void)?
+    func debugUseLiveChannel(_ channel: @escaping @Sendable (@escaping @Sendable (LiveSignal) -> Void) -> Void) {
+        debugLiveChannel = channel
+    }
+    #endif
 
     /// A service that talks through the client it is given, so a test can
     /// stand in for the server.
@@ -167,19 +168,6 @@ actor SupabaseService {
         } else {
             client = nil
         }
-    }
-
-    nonisolated static func realtimeSubscriptions(userID: UUID) -> [RealtimeSubscription] {
-        [
-            "profile", "settings", "meals", "meal_logs", "supplements", "supplement_logs",
-            "programs", "program_days", "exercises", "workout_sessions", "workout_logs",
-            "deload_marks", "activity_logs", "daily_logs", "hydration_events", "hydration_presets",
-            "hydration_preferences", "events", "food_preferences",
-            "meal_presets", "meal_preset_items", "logged_meals", "logged_food_entries", "meal_plans",
-            "rpg_snapshots", "health_metrics", "fitness_evidence", "imported_activities", "progress_photos",
-            "orbit_routes", "orbit_runs", "orbit_shoes", "orbit_segments", "orbit_posters",
-            "orbit_inductions", "orbit_campaigns", "orbit_campaign_sessions",
-        ].map { RealtimeSubscription(table: $0, filterColumn: "user_id", filterValue: userID) }
     }
 
     /// A list read by offset returns a row twice when a newer row arrives between two pages. Rows that
@@ -1098,27 +1086,23 @@ actor SupabaseService {
             .value
     }
 
-    func startRealtime(onChange: @escaping @Sendable () -> Void) async throws {
+    /// Asks for the whole schema, as the website does. The server then listens to whatever it publishes. Asked for by name, one
+    /// table it does not publish makes it refuse all of them.
+    func startRealtime(onSignal: @escaping @Sendable (LiveSignal) -> Void) async throws {
         guard let client else { throw APEXServiceError.configurationMissing }
         await stopRealtime()
-        let userID = try await client.auth.session.user.id
+        #if DEBUG
+        if let debugLiveChannel { return debugLiveChannel(onSignal) }
+        #endif
+        _ = try await client.auth.session
         await client.realtimeV2.connect()
         let channel = client.realtimeV2.channel("apex-native-\(UUID().uuidString.lowercased())")
         realtimeChannel = channel
-        realtimeTasks = Self.realtimeSubscriptions(userID: userID).map { subscription in
-            let changes = channel.postgresChange(
-                AnyAction.self,
-                schema: "public",
-                table: subscription.table,
-                filter: .eq(subscription.filterColumn, value: subscription.filterValue)
-            )
-            return Task {
-                for await _ in changes {
-                    guard Task.isCancelled == false else { return }
-                    onChange()
-                }
-            }
-        }
+        realtimeCallbacks = [
+            channel.onPostgresChange(AnyAction.self, schema: "public") { LiveSignal($0.rawMessage).map(onSignal) },
+            // A refusal is no error of `subscribeWithError`. It only comes as a message like this.
+            channel.onSystem { LiveSignal($0).map(onSignal) }
+        ]
         do {
             try await channel.subscribeWithError()
         } catch {
@@ -1128,10 +1112,12 @@ actor SupabaseService {
     }
 
     func stopRealtime() async {
-        realtimeTasks.forEach { $0.cancel() }
-        realtimeTasks.removeAll()
-        if let realtimeChannel { await realtimeChannel.unsubscribe() }
+        realtimeCallbacks.removeAll()
+        guard let channel = realtimeChannel else { return }
         realtimeChannel = nil
+        await channel.unsubscribe()
+        // One that is only unsubscribed joins again with the next connection.
+        await client?.realtimeV2.removeChannel(channel)
     }
 
     func uploadProgressPhoto(
