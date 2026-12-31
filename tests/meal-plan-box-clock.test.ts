@@ -30,7 +30,7 @@ test('nobody is called for boxes of yesterday, and a broken store calls nobody',
   assert.equal(Object.keys(readClocks('late')).length, 1, 'an hour late still counts')
   assert.deepEqual(readClocks('late', Date.now() + 12 * HOUR), {})
   for (const broken of ['{', '[]', '{"chili":{"ends":"soon"}}', '{"chili":null}']) {
-    kept.set('fitrmax.cook-along.cooling.late', broken)
+    localStorage.setItem('fitrmax.cook-along.cooling.late', broken)
     assert.deepEqual(readClocks('late'), {}, broken)
   }
 })
