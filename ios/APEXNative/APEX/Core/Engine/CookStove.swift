@@ -43,9 +43,11 @@ final class CookStove {
     var wantsPage = false
     /// The page says when it opens and closes. It shows the call itself, so nothing else may cover the food.
     var isPageOpen = false
-    var isPageSeen: Bool { isPageOpen && UIApplication.shared.applicationState == .active }
-    /// An alarm will ring, which iOS also shows on a Watch. On the open page a bell rings in its place, and only here.
-    var isRungByAlarm: Bool { hasAlarms && !isPageOpen }
+    /// False as soon as the phone is locked, also with the page still open behind it.
+    var isInFront = false
+    var isPageSeen: Bool { isPageOpen && isInFront }
+    /// An alarm will ring, which iOS also shows on a Watch. On the page someone looks at a bell rings in its place, and only here.
+    var isRungByAlarm: Bool { hasAlarms && !isPageSeen }
     private var hasAlarms = false
 
     @ObservationIgnored private lazy var calls = CookCalls(isPageSeen: { [weak self] in self?.isPageSeen == true })
@@ -76,6 +78,11 @@ final class CookStove {
         }
         center.addObserver(forName: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.openLast() }
+        }
+        for (name, isInFront) in [(UIApplication.didBecomeActiveNotification, true), (UIApplication.willResignActiveNotification, false)] {
+            center.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                MainActor.assumeIsolated { self?.isInFront = isInFront }
+            }
         }
         // The app does not exist yet where this is called.
         Task { openLast() }
@@ -187,6 +194,8 @@ final class CookStove {
         if sign != next { sign = next }
         let hasAlarms = await calls.set(next, isAnew: anew)
         if self.hasAlarms != hasAlarms { self.hasAlarms = hasAlarms }
+        // Allowed in Settings meanwhile.
+        if note == .refused, await calls.mayCall() { note = nil }
         await show(next, begins)
     }
 

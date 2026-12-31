@@ -62,6 +62,11 @@ final class CookCalls {
         defaults.set(true, forKey: Self.saidSilent)
     }
 
+    func mayCall() async -> Bool {
+        if let alarms, await alarms.permission().authorised { return true }
+        return await notices.readPermission().authorised
+    }
+
     // MARK: - Ringing
 
     /// Nil when nothing is on. The one before has ended when this is called again. `isAnew` after the clock of the phone was moved:
@@ -125,7 +130,8 @@ final class CookCalls {
         watching = Task { [weak self] in
             try? await Task.sleep(for: .seconds(max(0, next.at.timeIntervalSinceNow - 1)))
             guard !Task.isCancelled, let self else { return }
-            if isPageSeen(), await bell.ring() {
+            // A phone that slept meanwhile has rung its alarm already.
+            if isPageSeen(), next.at.timeIntervalSinceNow > -1, await bell.ring() {
                 guard !Task.isCancelled else { return bell.stop() }
                 belled = next.call.id
                 planned = planned.map { $0.id == next.id ? CookRing($0.call, owner: $0.owner, isLate: $0.isLate, at: .now) : $0 }

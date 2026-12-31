@@ -152,6 +152,11 @@ final class CookStoveTests: XCTestCase {
         said = []
         await calls.ask { said.append($0) }
         XCTAssertEqual(said, [.refused])
+        let mayNot = await calls.mayCall()
+        XCTAssertFalse(mayNot)
+        notices.permission = NudgeNotificationPermission(authorised: true, canAsk: false)
+        let may = await calls.mayCall()
+        XCTAssertTrue(may, "allowed in Settings meanwhile")
     }
 
     // MARK: The open page
@@ -174,6 +179,19 @@ final class CookStoveTests: XCTestCase {
             XCTAssertFalse(bell.isRinging)
             XCTAssertTrue(notices.addedRequests.isEmpty)
         }
+    }
+
+    func testTheWatchLeavesTheRingingToTheAlarmOnlyWhereOneRings() async throws {
+        let (stove, _, _, _) = stove(), meal = try meal()
+        stove.open(owner)
+        XCTAssertFalse(stove.isRungByAlarm)
+        stove.start(meal.card, of: meal.cooking)
+        await stove.renew().value
+        XCTAssertTrue(stove.isRungByAlarm)
+        (stove.isPageOpen, stove.isInFront) = (true, true)
+        XCTAssertFalse(stove.isRungByAlarm, "the bell of the page is not heard on a Watch")
+        stove.isInFront = false
+        XCTAssertTrue(stove.isRungByAlarm, "locked, with the page still open")
     }
 
     // MARK: The stove
