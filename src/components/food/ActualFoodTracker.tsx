@@ -217,6 +217,7 @@ export function ActualFoodTracker({
             meals={store.mealsForDate(date)}
             entries={store.entries}
             timeZone={timeZoneFromSettings(data.settings)}
+            eatingTimes={data.settings?.addons.eating_times}
             density={normalizeMealDaylineDensity(data.settings?.addons.meal_dayline_density)}
             fallbackTimes={timelineFallbackTimes}
             slots={timelineSlots}

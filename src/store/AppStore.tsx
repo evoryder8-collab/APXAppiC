@@ -69,6 +69,7 @@ import {
   estimateActivityDay,
   normalizeActivityType,
 } from '../lib/activity'
+import { keepingEatingTimes } from '../lib/eatingTime'
 import { recommendedGoalForTrainingGoal } from '../lib/nutrition'
 import { todaysNutrition } from '../lib/todaysNutrition'
 import { missingProfileTrainingGoal, repairProtectedOriginalTrainingProgrammeAddons } from '../lib/trainingInduction'
@@ -1442,6 +1443,10 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
 
       // A repair writes only the add-on keys it changed, so it never sends this copy's other keys over newer ones.
       const fetchedAddons = next.settings?.addons ?? {}
+      const held = dataRef.current.settings
+      if (next.settings && held?.user_id === sessionUserId) {
+        next.settings = { ...next.settings, addons: keepingEatingTimes(next.settings.addons ?? {}, held.addons) }
+      }
       const protectedProgrammeRepair = repairProtectedOriginalTrainingProgrammeAddons(next)
       if (protectedProgrammeRepair && next.settings) {
         next.settings = { ...next.settings, addons: protectedProgrammeRepair }
@@ -1464,7 +1469,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         if (repair.needsRepair) {
           /* Definition rows go first and the profile version marker goes last.
              A second device can therefore resume an interrupted repair safely. */
-          if ((repair.settingsChanged || protectedProgrammeRepair) && repair.data.settings) {
+          if ((repair.settingsChanged || settingsAddonChanges(fetchedAddons, next.settings?.addons ?? {}).length) && repair.data.settings) {
             enqueue({ table: 'settings', type: 'upsert', payload: repair.data.settings,
               addon_keys: settingsAddonChanges(fetchedAddons, repair.data.settings.addons) })
           }
@@ -1489,7 +1494,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         }
       } else {
         persist(normalizeAppData(next))
-        if (protectedProgrammeRepair && next.settings) {
+        if (next.settings && settingsAddonChanges(fetchedAddons, next.settings.addons).length) {
           enqueue({ table: 'settings', type: 'upsert', payload: next.settings,
             addon_keys: settingsAddonChanges(fetchedAddons, next.settings.addons) })
         }
@@ -1706,8 +1711,9 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         }
         if (table === 'settings') {
           if (payload.new) {
-            const settings = payload.new as Settings
-            if (settings.user_id !== session.user.id) return
+            const incoming = payload.new as Settings
+            if (incoming.user_id !== session.user.id) return
+            const settings = { ...incoming, addons: keepingEatingTimes(incoming.addons ?? {}, cur.settings?.addons) }
             if (hasPendingSyncForRecord(loadQueue(session.user.id), table, settings.user_id)) return
             if (cur.settings && recordsEqual(cur.settings, settings)) return
             const hasCustomBmr = Object.prototype.hasOwnProperty.call(settings.addons ?? {}, 'custom_bmr')

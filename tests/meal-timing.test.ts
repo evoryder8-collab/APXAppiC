@@ -351,7 +351,7 @@ test('legacy post-workout start data cannot override the recorded meal finish', 
     },
   })
   assert.equal(recovery[0].source, 'recorded_finish')
-  assert.equal(recovery[0].gapMinutes, 90)
+  assert.equal(recovery[0].gapMinutes, 90 - 14, 'to the start of a meal of 520 kcal')
   assert.equal(recovery[0].timingScore, 100)
   assert.equal(recovery[0].mealName, 'Lunch')
 })
@@ -374,7 +374,7 @@ test('legacy meal-start records are ignored in post-workout timing', () => {
     },
   })
   assert.equal(recovery[0].source, 'recorded_finish')
-  assert.equal(recovery[0].gapMinutes, 75)
+  assert.equal(recovery[0].gapMinutes, 75 - 14, 'to the start of a meal of 520 kcal')
   assert.equal(recovery[0].mealName, 'Lunch')
 })
 
@@ -396,7 +396,7 @@ test('legacy recovery-start records are ignored and the next finish is linked', 
     },
   })
   assert.equal(recovery[0].source, 'recorded_finish')
-  assert.equal(recovery[0].gapMinutes, 50)
+  assert.equal(recovery[0].gapMinutes, 50 - 14, 'to the start of a meal of 520 kcal')
   assert.equal(recovery[0].mealId, 'meal-added-after-start')
   assert.equal(recovery[0].mealName, 'Recovery shake')
 })

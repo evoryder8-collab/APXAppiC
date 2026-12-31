@@ -139,6 +139,7 @@ export function buildReport(
       sessions: data.workout_sessions.filter((session) => session.date >= fromIso && session.date <= toIso),
       timeZone: mealTiming.timeZone,
       fallbackTimes: mealTiming.fallbackTimes,
+      eatingTimes: data.settings?.addons.eating_times,
     })
 
     lines.push('## Meal timing and pre-workout context')
@@ -172,13 +173,13 @@ export function buildReport(
     lines.push('### Post-workout nutrition timing')
     lines.push(`Completed workouts with timestamps: ${analysis.completedWorkouts}. Post-workout meal finishes recorded: ${analysis.recoveryMealsRecorded}.`)
     if (analysis.recoveryTimingScore != null) {
-      lines.push(`Average post-workout timing context: ${analysis.recoveryTimingScore} / 100. Average workout-to-meal-finish gap: ${analysis.averageRecoveryGapMinutes ?? '?'} minutes.`)
+      lines.push(`Average post-workout timing context: ${analysis.recoveryTimingScore} / 100. Average gap from the workout to about when the meal started: ${analysis.averageRecoveryGapMinutes ?? '?'} minutes.`)
     }
     for (const relation of analysis.postWorkoutRelations) {
       const completed = zonedClock(relation.completedAt, mealTiming.timeZone).time
       if (relation.source === 'recorded_finish' && relation.mealFinishedAt) {
         const finished = zonedClock(relation.mealFinishedAt, mealTiming.timeZone).time
-        lines.push(`- ${relation.date}: workout ended ${completed}; ${relation.mealName ?? 'next meal'} finished ${finished}, ${relation.gapMinutes} minutes later; timing context ${relation.timingScore} / 100.`)
+        lines.push(`- ${relation.date}: workout ended ${completed}; ${relation.mealName ?? 'next meal'} finished ${finished}, started about ${relation.gapMinutes} minutes after the workout; timing context ${relation.timingScore} / 100.`)
       } else {
         lines.push(`- ${relation.date}: workout ended ${completed}; no post-workout meal finish was recorded.`)
       }

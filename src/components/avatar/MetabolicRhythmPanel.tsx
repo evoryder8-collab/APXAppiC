@@ -123,7 +123,8 @@ export function MetabolicRhythmPanel() {
     entries,
     sessions,
     timeZone,
-  }), [entries, meals, sessions, timeZone])
+    eatingTimes: data.settings?.addons.eating_times,
+  }), [data.settings?.addons.eating_times, entries, meals, sessions, timeZone])
   const historyDays = useMemo(
     () => Object.values(normalizeMealRhythmHistory(data.settings?.addons.meal_rhythm_history))
       .filter((day) => day.finalized && day.date >= cutoff && day.date <= today),
@@ -186,7 +187,7 @@ export function MetabolicRhythmPanel() {
               <Metric label={copy.comfortable} value={readyShare == null ? '·' : `${readyShare}%`} positive={readyShare != null && readyShare >= 70} />
               <Metric label={copy.average} value={analysis.averageWaitMinutes == null ? '·' : `${analysis.averageWaitMinutes} ${copy.minutes}`} />
               <Metric label={copy.recovery} value={analysis.recoveryTimingScore == null ? '·' : `${analysis.recoveryTimingScore}/100`} positive={analysis.recoveryTimingScore != null && analysis.recoveryTimingScore >= 85} />
-              <Metric label={copy.recoveryAverage} value={analysis.averageRecoveryGapMinutes == null ? '·' : `${analysis.averageRecoveryGapMinutes} ${copy.minutes}`} />
+              <Metric label={copy.recoveryAverage} value={analysis.averageRecoveryGapMinutes == null ? '·' : `≈${analysis.averageRecoveryGapMinutes} ${copy.minutes}`} />
               <Metric label={copy.exactStarts} value={`${analysis.recoveryMealsRecorded}/${analysis.completedWorkouts}`} />
               <Metric label={copy.closedDays} value={String(historyDays.length)} />
               <Metric label={copy.completeDays} value={`${completeDays}/${historyDays.length}`} positive={historyDays.length > 0 && completeDays === historyDays.length} />

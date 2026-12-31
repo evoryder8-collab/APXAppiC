@@ -94,7 +94,7 @@ const COPY = {
     recoveryBody: 'Aim for 20 to 40 g of high-quality protein within two hours. Add carbohydrate based on session load and today’s target.',
     recoveryFast: 'If another hard session starts within four hours, prioritize faster carbohydrate replacement.',
     recoveryNoCliff: 'This is a broad recovery window, not a minute-by-minute anabolic cliff.',
-    loggedGap: 'meal finished after training',
+    loggedGap: 'About {minutes} min from training to your meal',
     score: 'timing context',
     logRecoveryMeal: 'Add post-workout meal',
     remaining: 'left in the high-value window',
@@ -136,7 +136,7 @@ const COPY = {
     recoveryBody: 'Țintește 20 până la 40 g de proteine de calitate în două ore. Adaugă carbohidrați după efort și obiectivul zilei.',
     recoveryFast: 'Dacă urmează alt antrenament greu în mai puțin de patru ore, prioritizează refacerea rapidă a carbohidraților.',
     recoveryNoCliff: 'Este o fereastră largă de recuperare, nu un prag anabolic de la minut la minut.',
-    loggedGap: 'masa s-a încheiat după antrenament',
+    loggedGap: 'Cam {minutes} min de la antrenament până la masă',
     score: 'context temporal',
     logRecoveryMeal: 'Adaugă masa de după antrenament',
     remaining: 'rămase în fereastra principală',
@@ -178,7 +178,7 @@ const COPY = {
     recoveryBody: 'รับโปรตีนคุณภาพ 20 ถึง 40 กรัมภายในสองชั่วโมง และเติมคาร์โบไฮเดรตตามความหนักของการฝึกและเป้าหมายวันนี้',
     recoveryFast: 'หากมีการฝึกหนักอีกครั้งภายในสี่ชั่วโมง ให้เน้นเติมคาร์โบไฮเดรตเร็วขึ้น',
     recoveryNoCliff: 'นี่เป็นช่วงฟื้นตัวที่กว้าง ไม่ใช่เส้นตายรายนาที',
-    loggedGap: 'กินมื้อเสร็จหลังฝึก',
+    loggedGap: 'เริ่มกินประมาณ {minutes} นาทีหลังฝึก',
     score: 'บริบทเวลา',
     logRecoveryMeal: 'เพิ่มมื้อหลังฝึก',
     remaining: 'ที่เหลือในช่วงสำคัญ',
@@ -380,6 +380,7 @@ export function MealDayline({
   meals,
   entries,
   timeZone,
+  eatingTimes,
   fallbackTimes = EMPTY_FALLBACK_TIMES,
   compact = false,
   detailed = false,
@@ -400,6 +401,8 @@ export function MealDayline({
   meals: LoggedMeal[]
   entries: LoggedFoodEntry[]
   timeZone: string
+  /** Settings add-on: the starts the person typed. */
+  eatingTimes?: unknown
   fallbackTimes?: Record<string, string>
   compact?: boolean
   detailed?: boolean
@@ -572,8 +575,10 @@ export function MealDayline({
   const recoveryRelations = useMemo(() => resolvePostWorkoutNutrition({
     sessions: sessions.filter((session) => session.date === date),
     meals,
+    entries,
     timeZone,
-  }), [date, meals, sessions, timeZone])
+    eatingTimes,
+  }), [date, eatingTimes, entries, meals, sessions, timeZone])
   const latestWorkout = workouts.at(-1) ?? null
   const latestRecovery = latestWorkout
     ? recoveryRelations.find((relation) => relation.sessionId === latestWorkout.session.id) ?? null
@@ -970,7 +975,7 @@ export function MealDayline({
               )}
             </div>
             {latestRecovery?.source === 'recorded_finish' && latestRecovery.gapMinutes != null && (
-              <p className="relative mt-2 font-mono text-[8px] font-black text-emerald-200/65">{latestRecovery.gapMinutes} min {copy.loggedGap}</p>
+              <p className="relative mt-2 font-mono text-[8px] font-black text-emerald-200/65">{copy.loggedGap.replace('{minutes} ', `${latestRecovery.gapMinutes}\u00a0`)}</p>
             )}
             <div className="relative mt-2 flex flex-wrap gap-2">
               {onOpenRecoveryMeal && <button type="button" onClick={onOpenRecoveryMeal} className="rounded-xl bg-white/8 px-3 py-2 text-[9px] font-black text-cyan-100">{copy.logRecoveryMeal}</button>}

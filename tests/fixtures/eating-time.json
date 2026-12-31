@@ -1,0 +1,65 @@
+{
+  "about": "How long a meal took: the website (src/lib/eatingTime.ts) and the iPhone (EatingTime.swift) give these answers. Meals are eaten on 2026-07-25.",
+  "meal": "00000000-0000-4000-8000-0000000000ff",
+  "minutes": [
+    { "kind": "lunch", "kcal": 500, "at": { "1": 13, "1.5": 20, "2": 27 } },
+    { "kind": "breakfast", "kcal": 250, "at": { "1": 9, "1.5": 14, "2": 18 } },
+    { "kind": "dinner", "kcal": 900, "at": { "1": 25, "1.5": 38, "2": 50 } },
+    { "kind": "post_workout", "kcal": 300, "at": { "1": 10 } },
+    { "kind": "dinner", "kcal": 3000, "at": { "1": 60 } },
+    { "kind": "snack", "kcal": 60, "at": { "0.5": 5 } },
+    { "kind": "breakfast", "kcal": 0, "at": { "1": 10 } },
+    { "kind": "lunch", "kcal": 0, "at": { "1": 15 } },
+    { "kind": "dinner", "kcal": 0, "at": { "1": 25, "2": 50 } },
+    { "kind": "snack", "kcal": 0, "at": { "1": 5 } },
+    { "kind": "breakfast", "kcal": 300, "drink": true, "at": { "1": 5, "2": 5 } }
+  ],
+  "pace": [
+    { "typed": [], "pace": 1 },
+    { "typed": [[10, 20]], "pace": 1.5 },
+    { "typed": [[10, 20], [20, 40]], "pace": 1.6667 },
+    { "typed": [[10, 20], [20, 40], [13.3, 26.6]], "pace": 1.75 },
+    { "typed": [[10, 20], [10, 20], [10, 20], [10, 20], [10, 20]], "pace": 1.84 },
+    { "typed": [[10, 100]], "pace": 1.75 },
+    { "typed": [[10, 1]], "pace": 0.75 }
+  ],
+  "drinks": [
+    { "foods": [["per_100ml", 3]], "drink": true },
+    { "foods": [["per_100ml", 3], ["per_100g", 80]], "drink": true },
+    { "foods": [["per_100ml", 3], ["per_100g", 13]], "drink": false },
+    { "foods": [["per_100g", null]], "drink": false },
+    { "foods": [], "drink": false }
+  ],
+  "recovery": [
+    { "why": "an average eater", "kind": "dinner", "kcal": 900, "finishedAfter": 150, "typed": {}, "gap": 125, "score": 99 },
+    { "why": "a slow eater, learned yesterday", "kind": "dinner", "kcal": 900, "finishedAfter": 150,
+      "typed": { "00000000-0000-4000-8000-000000000001": { "at": "2026-07-24T20:10:00", "base": 25, "minutes": 50 } }, "gap": 112, "score": 100 },
+    { "why": "what is learned the day after leaves this day as it was", "kind": "dinner", "kcal": 900, "finishedAfter": 150,
+      "typed": { "00000000-0000-4000-8000-000000000001": { "at": "2026-07-26T20:10:00", "base": 25, "minutes": 50 } }, "gap": 125, "score": 99 },
+    { "why": "the start of this very meal was typed, whenever that was", "kind": "dinner", "kcal": 900, "finishedAfter": 150,
+      "typed": { "00000000-0000-4000-8000-0000000000ff": { "at": "2026-07-28T09:00:00", "base": 25, "minutes": 30 } }, "gap": 120, "score": 100 },
+    { "why": "a start that was taken back", "kind": "dinner", "kcal": 900, "finishedAfter": 150,
+      "typed": { "00000000-0000-4000-8000-0000000000ff": { "at": "2026-07-25T21:00:00", "base": 0, "minutes": 0 } }, "gap": 125, "score": 99 },
+    { "why": "food that was on the table when the workout ended", "kind": "lunch", "kcal": 500, "finishedAfter": 10, "typed": {}, "gap": 0, "score": 100 }
+  ],
+  "joined": {
+    "one": {
+      "00000000-0000-4000-8000-00000000000a": { "at": "2026-07-20T12:00:00", "base": 10, "minutes": 20 },
+      "00000000-0000-4000-8000-00000000000b": { "at": "2026-07-21T12:00:00", "base": 10, "minutes": 12 },
+      "00000000-0000-4000-8000-00000000000c": { "at": "2026-07-22T12:00:00", "base": 0, "minutes": 0 },
+      "00000000-0000-4000-8000-00000000000e": { "at": "2026-07-22T12:00:00", "base": 10, "minutes": 900 }
+    },
+    "other": {
+      "00000000-0000-4000-8000-00000000000b": { "at": "2026-07-21T12:05:00", "base": 10, "minutes": 25 },
+      "00000000-0000-4000-8000-00000000000c": { "at": "2026-07-22T11:00:00", "base": 10, "minutes": 15 },
+      "00000000-0000-4000-8000-00000000000d": { "at": "2026-07-19T12:00:00", "base": 10, "minutes": 30 }
+    },
+    "both": {
+      "00000000-0000-4000-8000-00000000000a": { "at": "2026-07-20T12:00:00", "base": 10, "minutes": 20 },
+      "00000000-0000-4000-8000-00000000000b": { "at": "2026-07-21T12:05:00", "base": 10, "minutes": 25 },
+      "00000000-0000-4000-8000-00000000000c": { "at": "2026-07-22T12:00:00", "base": 0, "minutes": 0 },
+      "00000000-0000-4000-8000-00000000000d": { "at": "2026-07-19T12:00:00", "base": 10, "minutes": 30 }
+    },
+    "pace": 2
+  }
+}
