@@ -248,7 +248,7 @@ function PlannedFoods({ desk, plan, spot, onReason, onClose }: { desk: PlanDesk;
       onAdd={async (each, serving) => {
         if (!isBox) desk.change((now) => remembered(now, spot, forTonight(serving), facts, kit!.book))
         setMine(await logMeal(desk, meal, each)[0]())
-      }} onTakeOut={async () => { await food.deleteMeal(mine!); logMeal(desk, meal)[1]() }}
+      }} onTakeOut={() => food.deleteMeal(mine!, undefined, logMeal(desk, meal)[1])}
       onTake={isBox ? undefined : (next) => { desk.change((now) => placed(remembered(now, spot, next, facts, kit!.book), spot, next)); onClose() }}
       onReason={onReason} onClose={onClose} />
   )

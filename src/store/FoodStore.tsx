@@ -132,7 +132,8 @@ interface FoodStoreValue {
   setPreference: (foodId: string, patch: Partial<FoodPreference>) => Promise<void>
   logMeal: (input: LogMealInput) => Promise<LoggedMeal>
   setMealFinishedAt: (mealId: string, finishedAt: string) => Promise<LoggedMeal>
-  deleteMeal: (mealId: string, expectedVersion?: string) => Promise<void>
+  /** With it goes back the box it came from. Who knows which one it was says so with `back`. */
+  deleteMeal: (mealId: string, expectedVersion?: string, back?: () => void) => Promise<void>
   savePreset: (input: SavePresetInput) => Promise<MealPreset>
   deletePreset: (presetId: string) => Promise<void>
   mealsForDate: (date: string) => LoggedMeal[]
@@ -270,11 +271,13 @@ async function fetchFoods(client: SupabaseClient, userId: string, referencedIds:
 }
 
 export function FoodStoreProvider({ children }: { children: ReactNode }) {
-  const { data, dailyLogsReady, mealPlan, upsert, setSettings, setScoringFoodWater, toast } = useStore()
+  const { data, dailyLogsReady, mealPlan, changeMealPlan, upsert, setSettings, setScoringFoodWater, toast } = useStore()
   const userId = data.profile?.user_id ?? null
   const planFoods = useMemo(() => mealPlan.plan ? savedFoodIds(foodsIn(mealPlan.plan).map((food_id) => ({ food_id }))) : [], [mealPlan.plan])
   const planFoodsRef = useRef(planFoods)
   planFoodsRef.current = planFoods
+  const planRef = useRef(mealPlan.plan)
+  planRef.current = mealPlan.plan
   const userIdRef = useRef(userId)
   userIdRef.current = userId
   const settingsRef = useRef(data.settings)
@@ -1005,7 +1008,7 @@ export function FoodStoreProvider({ children }: { children: ReactNode }) {
     return meal
   }, [applyDayAggregate, entries, flush, keepEatingTime, userId])
 
-  const deleteMeal = useCallback(async (mealId: string, expectedVersion?: string) => {
+  const deleteMeal = useCallback(async (mealId: string, expectedVersion?: string, back?: () => void) => {
     if (!userId || !foodMutationBelongsToActiveUser(userId, userIdRef.current)) return
     const removed = mealsRef.current.find((meal) => meal.id === mealId)
     if (!removed) return
@@ -1021,8 +1024,15 @@ export function FoodStoreProvider({ children }: { children: ReactNode }) {
     applyDayAggregate(removed.local_date, nextMeals)
     keepEatingTime(removed, [], mealId, null)
     setEntries((current) => current.filter((entry) => entry.meal_id !== mealId))
+    if (back) back()
+    else if (planRef.current?.batches?.some(({ boxes }) => boxes.some(({ gone }) => gone?.day === removed.local_date))) {
+      // The meal is deleted either way. A tap on the mark of the box can still put it back.
+      void Promise.all([import('../components/plan/takeBox'), import('../lib/cookbook/load').then(({ loadCookbook }) => loadCookbook())]).then(([{ boxBack }, book]) => {
+        if (foodMutationBelongsToActiveUser(userId, userIdRef.current)) changeMealPlan((plan) => plan && boxBack(plan, removed, nextMeals, book))
+      }, () => undefined)
+    }
     if (!isLocalMode && navigator.onLine) await flushAfterSave()
-  }, [applyDayAggregate, flushAfterSave, keepEatingTime, userId])
+  }, [applyDayAggregate, changeMealPlan, flushAfterSave, keepEatingTime, userId])
 
   const savePreset = useCallback(async (input: SavePresetInput): Promise<MealPreset> => {
     if (!userId || !foodMutationBelongsToActiveUser(userId, userIdRef.current)) {

@@ -3,15 +3,19 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { eveningSays } from '../src/components/plan/eveningSays.ts'
 import { boxCards, boxEaten, boxOf } from '../src/components/plan/prepView.ts'
+import { boxBack } from '../src/components/plan/takeBox.ts'
 import { dishFor } from '../src/lib/cookbook/eater.ts'
 import { boxFacts } from '../src/lib/cookbook/facts.ts'
 import type { PlanFacts } from '../src/lib/cookbook/goal.ts'
 import { addDays } from '../src/lib/cookbook/numbers.ts'
 import { foodsIn } from '../src/lib/cookbook/planStore.ts'
 import { along, ate, batchOf, boxDays, cooked, eatenAs, evening, moved, next, pot, putAway, putBack, runsLow, withBoxes, type PrepMeal } from '../src/lib/cookbook/prep.ts'
+import { totals } from '../src/lib/cookbook/plate.ts'
 import { forTonight } from '../src/lib/cookbook/serving.ts'
 import { setTable } from '../src/lib/cookbook/table.ts'
 import type { Cookbook, MealPlan } from '../src/lib/cookbook/types.ts'
+import type { LoggedMeal } from '../src/lib/food.ts'
+import { mealBlockIdempotencyKey } from '../src/lib/mealBlocks.ts'
 import { dayOf, mealsOf, newPlan } from '../tools/cookbook/people.mjs'
 
 const read = (name: string) => JSON.parse(readFileSync(new URL(`../shared/cookbook/${name}.json`, import.meta.url), 'utf8')), cooking = read('cooking')
@@ -144,4 +148,27 @@ test('a meal from a box says where it comes from, and logging one of a pot nobod
   const eaten = boxEaten(waits, dinner.box!, { day: sunday, meal: 'dinner' }, sunday, morning, book).batches![0].boxes
   assert.equal(eaten.filter(({ gone }) => gone).length, 1)
   assert.ok(eaten.every(({ place }) => place !== 'pot'))
+})
+
+test('a meal taken out of the log gives its box back, and something else next to the box does not', () => {
+  const plan = start(), box = totals(plan.batches![0].portions.me, book).kcal
+  const logged = (id: string, kcal: number, meal: 'lunch' | 'dinner' = 'dinner', day = sunday) =>
+    ({ id, user_id: 'sam', local_date: day, meal_slot: meal, display_name: id, client_idempotency_key: mealBlockIdempotencyKey(id, meal), total_kcal: kcal }) as LoggedMeal
+  const eat = (now: MealPlan, meal: 'lunch' | 'dinner' = 'dinner') => { const { batch, box: at } = next(now, sunday, book, 'dinner')!; return ate(now, { batch: batch.id, id: at.id }, { day: sunday, meal }) }
+  const eaten = (now: MealPlan) => now.batches![0].boxes.filter(({ gone }) => gone).length, one = eat(plan), dinner = logged('chili', box)
+  const after = (now: MealPlan, meal: LoggedMeal, left: LoggedMeal[] = []) => eaten(boxBack(now, meal, left, book))
+  assert.equal(after(one, dinner), 0)
+  assert.equal(after(one, logged('less rice', box * 0.75)), 0, 'an amount was changed before logging')
+  assert.equal(after(one, logged('a snack', box / 2)), 1, 'the box was only marked, and this is no box')
+  assert.equal(after(one, logged('pizza', box * 1.1), [dinner]), 1, 'the box is still in the log')
+  assert.equal(after(one, dinner, [logged('pizza', box * 1.1)]), 0)
+  assert.equal(after(one, logged('lunch', box, 'lunch')), 1, 'another meal')
+  assert.equal(after(one, logged('later', box, 'dinner', monday)), 1, 'another day')
+  assert.equal(after(eat(plan, 'lunch'), logged('at noon', box, 'lunch')), 0, 'a dinner box eaten as lunch')
+  assert.equal(after(one, { ...dinner, client_idempotency_key: mealBlockIdempotencyKey('mine', 'custom:late-supper') }), 1, 'a moment of their own')
+  assert.equal(after(eat(one), dinner, [logged('second', box)]), 1, 'of two boxes one comes back')
+  assert.equal(after(plan, dinner), 0)
+  assert.equal(boxBack({ ...plan, batches: undefined }, dinner, [], book).batches, undefined)
+  const guests = start({ guests: [ana] }), both = eat(guests)
+  assert.deepEqual([eaten(both), after(both, dinner)], [2, 0], 'and the box of the guest')
 })
