@@ -11,6 +11,8 @@ struct CookAlong: View {
     /// What is on the stove while this page shows another dish. Its calls still come.
     @State private var other: CookTable?
     @State private var asked: CookDinner?
+    /// The batch whose boxes are being filled, in the place of the steps.
+    @State private var boxes: String?
     /// The own share went into the day.
     let eaten: () -> Void
 
@@ -23,11 +25,13 @@ struct CookAlong: View {
     private struct Shown: Equatable { let asked: String?, language: AppLanguage }
 
     var body: some View {
-        let light = table?.light ?? PlateLight(nil)
+        let light = table?.light ?? PlateLight(nil), plan = session.mealPlan?.plan, batch = plan?.batches?.first { $0.id == boxes }
         ZStack(alignment: .topTrailing) {
             PlateBackdrop(light: light, stop: 1)
-            if let table {
-                CookScroll(table: table, other: other, back: { asked = nil }, eaten: eaten).id(table.dish.id)
+            if let plan, let batch, let (_, book, words) = session.planBook {
+                PrepFill(batch: batch, plan: plan, book: book, words: words) { if stove.cooking == nil { dismiss() } else { boxes = nil } }
+            } else if let table {
+                CookScroll(table: table, other: other, back: { asked = nil }, fill: { boxes = $0 }, eaten: eaten).id(table.dish.id)
             } else {
                 MealPlanClose { dismiss() }.padding(.trailing, 18).padding(.top, 6)
             }
@@ -41,6 +45,7 @@ struct CookAlong: View {
         .onChange(of: stove.wantsPage) { _, wants in
             guard wants else { return }
             asked = nil
+            showCold()
             stove.wantsPage = false
         }
         // The hands are wet, and a dark screen shows no call.
@@ -51,10 +56,19 @@ struct CookAlong: View {
     private func open() async {
         session.openStove()
         guard let (book, words) = await Cookbook.open(in: language.language) else { return dismiss() }
-        let cooking = session.cookDinner, isSame = cooking.map { on in asked.map { $0.meal.isSame(on.meal) } ?? true } ?? false
+        if asked == nil, table == nil { showCold() }
+        let cooking = session.cookDinner
+        // Nothing is on the heat, only boxes that cool.
+        if cooking == nil, asked == nil, boxes != nil { return await session.readCookbook() }
+        let isSame = cooking.map { on in asked.map { $0.meal.isSame(on.meal) } ?? true } ?? false
         guard let dinner = isSame ? cooking : asked, let made = CookTable(dinner, book, words, session) else { return dismiss() }
         other = isSame ? nil : cooking.flatMap { CookTable($0, book, words, session) }
         table = made
+    }
+
+    /// The boxes come first when nothing cooks, or when they have to go into the cold.
+    private func showCold() {
+        boxes = stove.cooling.flatMap { stove.cooking == nil || $0.at <= CookClock.now ? $0.batch : nil }
     }
 }
 
@@ -84,6 +98,8 @@ private struct CookScroll: View {
     let table: CookTable
     let other: CookTable?
     let back: () -> Void
+    /// Off the stove and into the boxes of this batch.
+    let fill: (String) -> Void
     let eaten: () -> Void
 
     private var last: Int { table.page.cards.count }
@@ -151,7 +167,7 @@ private struct CookScroll: View {
 
     @ViewBuilder
     private var head: some View {
-        PlateHead(title: table.name, hint: table.dinner.plates > 1 ? language.format("These amounts are for %d plates.", table.dinner.plates) : nil)
+        PlateHead(title: table.name, hint: table.dinner.plates > 1 ? language.format(table.dinner.batch == nil ? "These amounts are for %d plates." : "These amounts are for %d boxes.", table.dinner.plates) : nil)
         PlateLine(text: language.text("How this works"), topic: "cook_along")
         PlateCautions(texts: table.warnings + (table.dish.raw == true ? [language.text("This one is eaten raw. Buy it very fresh, and made for that.")] : []))
     }
@@ -169,7 +185,7 @@ private struct CookScroll: View {
     private var end: some View {
         VStack(spacing: 16) {
             DishPhoto(dish: table.dish.id, book: table.book, size: min(300, room * 0.5)).shadow(color: .black.opacity(0.5), radius: 26, y: 16)
-            GuideTitle(text: language.text("Enjoy your meal"), size: 28).accessibilityAddTraits(.isHeader)
+            GuideTitle(text: language.text(table.dinner.batch == nil ? "Enjoy your meal" : "Now fill the boxes"), size: 28).accessibilityAddTraits(.isHeader)
             PlateCautions(texts: table.warnings)
             if case .eaten(let line) = ending {
                 if let line {
@@ -190,10 +206,17 @@ private struct CookScroll: View {
                     PlateLine(symbol: "exclamationmark.triangle", text: language.text("That could not be saved. Please try again."))
                         .accessibilityIdentifier("cook-failed")
                 }
-                Button(action: eat) { Text(table.say(table.needsTaps ? "eat_off" : "eat")).frame(minHeight: 40) }
-                    .buttonStyle(PlateButton(isWide: true))
-                    .disabled(ending == .saving)
-                    .accessibilityIdentifier("cook-eat")
+                if let batch = table.dinner.batch {
+                    Button { box(batch) } label: { Text(language.text("Everything is off, fill the boxes")).frame(minHeight: 40) }
+                        .buttonStyle(PlateButton(isWide: true))
+                        .disabled(ending == .saving)
+                        .accessibilityIdentifier("cook-fill")
+                } else {
+                    Button(action: eat) { Text(table.say(table.needsTaps ? "eat_off" : "eat")).frame(minHeight: 40) }
+                        .buttonStyle(PlateButton(isWide: true))
+                        .disabled(ending == .saving)
+                        .accessibilityIdentifier("cook-eat")
+                }
             }
         }
         .multilineTextAlignment(.center)
@@ -206,8 +229,12 @@ private struct CookScroll: View {
     @ViewBuilder
     private var tray: some View {
         let shown = other ?? table, cooking = other == nil ? run : stove.cooking?.run ?? CookRun(), isOn = !cooking.openCalls(shown.page).isEmpty
-        if isOn || place < last || mayTakeBack {
+        if isOn || place < last || mayTakeBack || stove.cooling != nil {
             VStack(alignment: .leading, spacing: 10) {
+                if let cooling = stove.cooling {
+                    BoxClock(cooling: cooling) { stove.cooled() }
+                    Rectangle().fill(PlateColor.line).frame(height: 1)
+                }
                 if isOn {
                     if other != nil { Text(shown.name).font(APEXFont.body(14, weight: .bold, cap: 28)).foregroundStyle(PlateColor.soft) }
                     if let note = stove.note {
@@ -275,6 +302,18 @@ private struct CookScroll: View {
     private func go(to card: Int, _ page: ScrollViewProxy) {
         withAnimation(reduceMotion ? nil : .smooth(duration: 0.7)) { page.scrollTo(card, anchor: .top) }
         heard = card
+    }
+
+    private func box(_ batch: String) {
+        ending = .saving
+        Task {
+            do {
+                try await session.fillBoxes(of: table.dinner, table.book)
+                fill(batch)
+            } catch {
+                withAnimation(APEXMotion.calm) { ending = .failed }
+            }
+        }
     }
 
     private func eat() {
