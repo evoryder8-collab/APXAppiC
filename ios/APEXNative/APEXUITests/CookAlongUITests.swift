@@ -77,6 +77,7 @@ final class CookAlongUITests: XCTestCase {
         }
         photo.tap()
         XCTAssertTrue(becomes(photo, "isSelected == true"), "The page goes to \(tile)")
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'cook-tile-' AND selected == true")).count, 1, "A finished step is done, not selected")
         sleep(1) // the page moves
     }
 
@@ -231,7 +232,7 @@ final class CookAlongUITests: XCTestCase {
             start(4, in: app)
             sleep(2)
             capture("\(name)-two-clocks")
-            app.buttons["cook-clock-4"].tap()
+            cookCall(in: app).buttons["cook-clock-4"].firstMatch.tap()
             sleep(1)
             capture("\(name)-early")
             app.terminate()

@@ -100,6 +100,7 @@ private struct CookTile<Sign: View>: View {
             }
             sign
                 .font(APEXFont.display(18, cap: 20))
+                .accessibilityHidden(true) // the button says it, and a checkmark would call every finished step "Selected"
                 .monospacedDigit()
                 .foregroundStyle(stand == .calls ? PlateColor.onLight : stand == .done ? PlateColor.good : PlateColor.text)
                 .shadow(color: .black.opacity(stand == .calls ? 0 : 0.7), radius: 3)
