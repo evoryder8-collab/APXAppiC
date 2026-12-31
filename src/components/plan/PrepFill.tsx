@@ -8,6 +8,7 @@ import { clockFace, saveClock } from './boxClock'
 import { COOK_WORDS } from './cookWords'
 import { count, dayName, dayOfMonth, dishName, foodList, weekday } from './dayWords'
 import { FLOW_WORDS } from './flowWords'
+import { leftOver } from './prepSay'
 import { ME, mineOf, uncooked } from './prepView'
 import { PREP_WORDS } from './prepWords'
 import { BackToWeek, Room } from './Room'
@@ -36,6 +37,7 @@ export function PrepFill({ desk, plan, batch }: { desk: PlanDesk; plan: MealPlan
   const { fresh } = keeps({ id: batch.dish, foods: batch.portions[ME] ?? [] }, book), photo = findDish(batch.dish, plan.recipes, book)?.photo
   const days = new Map(prepDays(plan, today, facts, book).filter((each) => each.batch.id === batch.id).map(({ box, day }) => [box.id, day]))
   const sorted = [...here].sort((a, b) => (days.get(a.id) ?? '9').localeCompare(days.get(b.id) ?? '9')), of = (place: Box['place']) => sorted.filter((box) => box.place === place)
+  const over = leftOver(batch, days, today, plan, book, language)
   const whose = (id: string) => eaters.length < 2 ? words.inBox.one : id === ME ? words.inBox.mine : words.inBox.theirs(plan.answers.guests.find((guest) => guest.id === id)?.name.trim() ?? '')
   const weigh = (grams: number | undefined) => { setWeighed(grams); if (clock) saveClock(owner!, batch.id, { ...clock, weighed: grams }) }
   const grams = (value: number) => `${count(value, language)}${NO_BREAK}${plate.gram}`
@@ -47,7 +49,8 @@ export function PrepFill({ desk, plan, batch }: { desk: PlanDesk; plan: MealPlan
         <h2><span>{words[place]}</span><small>{place === 'fridge' ? words.eatBy(weekday(until, language)) : words.bestBy(dayOfMonth(until, language))}</small></h2>
         <ul className="boxes">
           {some.map((box) => {
-            const day = days.get(box.id)
+            // Nothing waits in the fridge for later: without a meal it has its last day.
+            const day = days.get(box.id) ?? (place === 'fridge' ? goodUntil(box, batch, book) : undefined)
             return (
               <li key={box.id}>
                 <span className="box">{photo && <img src={photoAddress(`${photo}.avif`)} alt="" loading="lazy" decoding="async" draggable={false} onError={stayAway} />}</span>
@@ -90,6 +93,7 @@ export function PrepFill({ desk, plan, batch }: { desk: PlanDesk; plan: MealPlan
       </div>
       {boxes('fridge')}
       {boxes('freezer')}
+      {over && <div className="glassy"><p className="reason">{over}</p></div>}
       {clock && (
         <div className="glassy box-clock" data-due={left <= 0 || undefined}>
           {left > 0 && <time role="timer">{clockFace(left)}</time>}

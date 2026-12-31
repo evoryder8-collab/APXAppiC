@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Navigate, useSearchParams } from 'react-router-dom'
 import type { CookTables } from '../components/plan/cookView'
 import { PrepChoose } from '../components/plan/PrepChoose'
 import { PrepFill } from '../components/plan/PrepFill'
@@ -25,7 +25,9 @@ function Prep({ desk, plan }: { desk: PlanDesk; plan: MealPlan }) {
     return () => { active = false }
   }, [tries])
   if (!tables) return <Waiting desk={{ ...desk, failed, again: () => setTries(tries + 1) }} />
-  const batch = plan.batches?.find(({ id }) => id === params.get('batch'))
+  const asked = params.get('batch'), batch = plan.batches?.find(({ id }) => id === asked)
+  // Its pot has left the plan: taken out, by a new answer, or on another device.
+  if (asked && !batch) return <Navigate to="/meal-plan" replace />
   if (batch && !isWaiting(batch)) return <PrepFill key={batch.id} desk={desk} plan={plan} batch={batch} />
   return batch ? <PrepPot key={batch.id} desk={desk} plan={plan} batch={batch} tables={tables} />
     : <PrepChoose key={params.toString()} desk={desk} plan={plan} cooking={tables.cooking} />

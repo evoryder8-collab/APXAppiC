@@ -7,7 +7,7 @@ import { COOK_PAGE, type CookAsked } from './cookStove'
 import { cookView, type CookTables } from './cookView'
 import { dayName, dishName } from './dayWords'
 import { FLOW_WORDS } from './flowWords'
-import { MealPicture } from './Meal'
+import { MealCautions, MealPicture } from './Meal'
 import { PlanSheet } from './PlanSheet'
 import { mineOf } from './prepView'
 import { PREP_WORDS } from './prepWords'
@@ -44,7 +44,7 @@ export function PrepPot({ desk, plan, batch, tables }: { desk: PlanDesk; plan: M
         <h1 ref={heading} tabIndex={-1} data-size={name.length > 40 ? 'long' : undefined}>{name}</h1>
         <p className="lead">{words.fromOne(words.meals[batch.meal](mineOf(batch).length), dayName(batch.day, today, language, flow))}</p>
       </div>
-      {shown && <MealPicture meal={shown} desk={desk} />}
+      {shown && <><MealPicture meal={shown} desk={desk} /><MealCautions meal={shown} plan={plan} desk={desk} /></>}
       {dish && <div className="glassy"><div className="prep-numbers one"><p><b>{time(dish.work)}</b><span>{words.ready(time(dish.wait))}</span></p></div></div>}
       <Link to="/meal-plan/shopping" className="shop-row"><BasketIcon /><span><b>{flow.list}</b><span>{words.onList}</span></span><ChevronRightIcon className="link-arrow" /></Link>
       <button type="button" className="quiet-link prep-drop" aria-haspopup="dialog" onClick={() => setAsks(true)}>{words.notNow}</button>

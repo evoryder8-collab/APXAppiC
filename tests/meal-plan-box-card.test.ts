@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { eveningSays } from '../src/components/plan/eveningSays.ts'
+import { leftOver, potGone, runsOut } from '../src/components/plan/prepSay.ts'
 import { boxCards, boxEaten, boxOf } from '../src/components/plan/prepView.ts'
 import { boxBack } from '../src/components/plan/takeBox.ts'
 import { dishFor } from '../src/lib/cookbook/eater.ts'
@@ -9,7 +10,7 @@ import { boxFacts } from '../src/lib/cookbook/facts.ts'
 import type { PlanFacts } from '../src/lib/cookbook/goal.ts'
 import { addDays } from '../src/lib/cookbook/numbers.ts'
 import { foodsIn } from '../src/lib/cookbook/planStore.ts'
-import { along, ate, batchOf, boxDays, cooked, eatenAs, evening, moved, next, pot, putAway, putBack, runsLow, withBoxes, type PrepMeal } from '../src/lib/cookbook/prep.ts'
+import { along, ate, batchOf, boxDays, cooked, eatenAs, evening, keeps, moved, next, pot, prepDays, putAway, putBack, runsLow, withBoxes, type PrepMeal } from '../src/lib/cookbook/prep.ts'
 import { totals } from '../src/lib/cookbook/plate.ts'
 import { forTonight } from '../src/lib/cookbook/serving.ts'
 import { setTable } from '../src/lib/cookbook/table.ts'
@@ -171,4 +172,43 @@ test('a meal taken out of the log gives its box back, and something else next to
   assert.equal(boxBack({ ...plan, batches: undefined }, dinner, [], book).batches, undefined)
   const guests = start({ guests: [ana] }), both = eat(guests)
   assert.deepEqual([eaten(both), after(both, dinner)], [2, 0], 'and the box of the guest')
+})
+
+test('a pot with something the person leaves out by now is not cooked again, and nobody says that its boxes are eaten up', () => {
+  const words = { book, names: read('names/en') }, { plan, facts } = eatUntil(start(), addDays(sunday, 4)), today = facts.eaten![0].day, [low] = runsLow(plan, today, facts, book), last = addDays(sunday, 5)
+  assert.equal(low.left, 1)
+  assert.match(runsOut(low, last, plan, book, 'en')!, /^You run out on Friday\./)
+  assert.match(runsOut({ ...low, left: 0 }, undefined, plan, book, 'en')!, /^No box is left\./)
+  const [allergen] = dishFor(setTable(plan, facts, book).dish(id)!, plan.answers, book).contains as 'milk'[], now: MealPlan = { ...plan, answers: { ...plan.answers, leaveOut: [allergen] } }
+  for (const left of [0, 1]) for (const until of [undefined, last]) assert.equal(runsOut({ ...low, left }, until, now, book, 'en'), undefined)
+  assert.deepEqual(eveningSays(now, today, facts, words, 'en'), { title: 'Cook again tomorrow?', text: '' })
+})
+
+test('a box without a day says until when it can be eaten, when its dish cannot be frozen', () => {
+  const plan = newPlan(goal, { kitchens: ['italian', 'mexican'], stop: 2 }), table = setTable(plan, morning, book), night = at('23:50')
+  const cook = (dish: string, facts: PlanFacts, over = {}) => {
+    const now = { ...plan, ...over }, made = pot(table.dish(dish)!, 'dinner', 3, { plan: now, facts: morning, book }, cooking)
+    const done = cooked({ ...now, batches: [batchOf('pot', made, 'dinner', sunday, 3)] }, 'pot', sunday, facts, book), [batch] = done.batches!
+    return { done, batch, days: new Map(prepDays(done, sunday, facts, book).map(({ box, day }) => [box.id, day])) }
+  }
+  const short = table.offered.find((dish) => dish.meal === 'dinner' && book.keeping!.dishes[dish.id] && !keeps(dish, book).freezes && keeps(dish, book).days === 2)!.id
+  const says = (dish: string, facts: PlanFacts, over = {}, language: 'en' | 'ro' | 'th' = 'en') => { const { done, batch, days } = cook(dish, facts, over); return leftOver(batch, days, sunday, done, book, language) }
+  assert.equal(says(short, morning), undefined, 'every box has a day')
+  assert.equal(says(short, night), 'One box is left over. Eat it by Tuesday or give it away.')
+  assert.equal(says(short, night, { answers: { ...plan.answers, guests: [ana] } }), '2 boxes are left over. Eat them by Tuesday or give them away.')
+  assert.equal(says(short, night, {}, 'ro'), 'Rămâne o cutie în plus. Mănânc-o până marți sau dă-o cuiva.')
+  assert.equal(says(short, night, {}, 'th'), 'เหลืออยู่ 1 กล่อง กินภายในวันอังคาร หรือแบ่งให้คนอื่น')
+  assert.equal(says(id, night), undefined, 'this one waits in the freezer')
+})
+
+test('a pot that left the plan says what it holds: the allergen, or the foods that do not go with the diet', () => {
+  const plan = newPlan(goal, { kitchens: ['italian', 'mexican'], stop: 2 }), table = setTable(plan, morning, book), names = read('names/en')
+  const waits = (dish: string) => batchOf('pot', pot(table.dish(dish)!, 'dinner', 6, { plan, facts: morning, book }, cooking), 'dinner', sunday, 6), now = (answers: Partial<MealPlan['answers']>): MealPlan => ({ ...plan, answers: { ...plan.answers, ...answers } })
+  const meat = waits(table.offered.find((dish) => dish.meal === 'dinner' && book.keeping!.dishes[dish.id] && dish.contains.includes('milk') && dish.foods.some(([food]) => book.foods[food].tags.includes('beef')))!.id)
+  assert.equal(potGone(meat, plan, book, names, 'en'), undefined, 'it fits')
+  assert.equal(potGone(meat, now({ leaveOut: ['milk'] }), book, names, 'en'), 'The pot for Sunday is gone. It holds milk and lactose.')
+  const beef = meat.portions.me.filter(([food]) => book.foods[food].tags.some((tag) => ['meat', 'beef', 'pork'].includes(tag))).map(([food]) => names.foods[food].split(/[,(]/)[0].trim().toLowerCase())
+  const says = potGone(meat, now({ diet: 'pescatarian' }), book, names, 'en')!
+  assert.ok(says.startsWith('The pot for Sunday is gone. It holds ') && beef.length > 0 && beef.every((food) => says.toLowerCase().includes(food)), says)
+  for (const language of ['ro', 'th'] as const) assert.ok(potGone(meat, now({ leaveOut: ['milk'] }), book, read(`names/${language}`), language)!.includes(language === 'ro' ? 'duminică' : 'วันอาทิตย์'))
 })

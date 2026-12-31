@@ -11,7 +11,7 @@ import type { CookbookDish, MealPlan } from '../../lib/cookbook/types'
 import { ChevronRightIcon } from '../Icons'
 import { dayName, dishName, weekday } from './dayWords'
 import { FLOW_WORDS } from './flowWords'
-import { MealPicture, useReason } from './Meal'
+import { MealCautions, MealPicture, useReason } from './Meal'
 import { PlanSheet } from './PlanSheet'
 import { plannedMeal } from './plannedMeal'
 import { FEWEST, mineOf, placesOf, prepMeals, reach, type potDishes, type Reach } from './prepView'
@@ -108,7 +108,7 @@ export function PrepChoose({ desk, plan, cooking }: { desk: PlanDesk; plan: Meal
         <p className="lead">{words.once(count)}</p>
         <ToolLine dish={made.dish} words={plate} sign onOpen={onReason} />
       </div>
-      {shown && <MealPicture meal={shown} desk={desk} />}
+      {shown && <><MealPicture meal={shown} desk={desk} /><MealCautions meal={shown} plan={plan} desk={desk} /></>}
       {meals}
       <div className="glassy">
         <div className="prep-numbers">
