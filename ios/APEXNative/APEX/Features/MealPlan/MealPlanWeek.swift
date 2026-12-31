@@ -212,9 +212,7 @@ struct MealPlanWeek: View {
     }
 
     private func log(_ portions: [MealPlan.Portion], _ meal: String, _ name: String, on day: String) async -> Bool {
-        let isIn = await desk.log(session, portions, named: name, as: meal, on: day)
-        if isIn { page = nil }
-        return isIn
+        await desk.log(session, portions, named: name, as: meal, on: day)
     }
 
     private func change(_ edit: () -> Void) { withAnimation(reduceMotion ? nil : .snappy(duration: 0.3), edit) }
@@ -346,7 +344,7 @@ struct MealPlanMealRow: View {
                 if !isPast { PlateCautions(texts: table.cautions(planned.foods)) }
                 reasons(planned)
                 if let box = meal.box { boxed(box) }
-                if !isPast { actions(planned, meal.box) }
+                actions(planned, meal.box, isPast: isPast)
             }
         }
         .opacity(isPast && !isOpen ? 0.6 : 1)
@@ -450,21 +448,24 @@ struct MealPlanMealRow: View {
         }
     }
 
-    private func actions(_ planned: MealPlan.Dish, _ at: MealPrep.BoxAt?) -> some View {
+    /// Who logs first and cooks afterwards still finds the recipe.
+    private func actions(_ planned: MealPlan.Dish, _ at: MealPrep.BoxAt?, isPast: Bool) -> some View {
         let pot = at.flatMap { $0.box.place == "pot" ? $0.batch.id : nil }
         return FlowLayout(spacing: 10) {
-            if let pot {
+            if let pot, !isPast {
                 Button(language.text("Open the pot")) { open(.prep(.pot(pot))) }
                     .buttonStyle(PlateButton())
                     .accessibilityIdentifier("meal-plan-open-pot")
             }
             Button(language.text("Ingredients")) { open(.foods(spot)) }
-                .buttonStyle(PlateButton(isMain: pot == nil))
+                .buttonStyle(PlateButton(isMain: pot == nil && !isPast))
                 .accessibilityIdentifier("meal-plan-foods")
-            Button(language.text("Swap")) { open(.swap(spot)) }
-                .buttonStyle(PlateButton(isMain: false))
-                .accessibilityIdentifier("meal-plan-swap")
-            if planned.from == nil, PlanLimits.isMain(spot.meal, table.facts.enabled) {
+            if !isPast {
+                Button(language.text("Swap")) { open(.swap(spot)) }
+                    .buttonStyle(PlateButton(isMain: false))
+                    .accessibilityIdentifier("meal-plan-swap")
+            }
+            if !isPast, planned.from == nil, PlanLimits.isMain(spot.meal, table.facts.enabled) {
                 Button(language.text(spot.day == session.data.accountDay() ? "Something else today" : "Something else that day")) { open(.simpler(spot)) }
                     .buttonStyle(PlateButton(isMain: false))
                     .accessibilityIdentifier("meal-plan-simpler")
