@@ -9,7 +9,6 @@ private struct PopUpFlow: ViewModifier {
 
     private var waiting: Set<PopUp> {
         var waiting: Set<PopUp> = []
-        if CookStove.shared.wantsPage { waiting.insert(.cook) }
         if reveal != nil { waiting.insert(.reveal) }
         if session.reminderVisit != nil { waiting.insert(.reminderVisit) }
         if session.pendingTrainTogetherCode != nil { waiting.insert(.joinWorkout) }
@@ -33,9 +32,6 @@ private struct PopUpFlow: ViewModifier {
             .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in openedAt = .now }
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in isTyping = true }
             .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardDidHideNotification)) { _ in isTyping = false }
-            .fullScreenCover(isPresented: Binding(get: { session.popUp == .cook }, set: { if !$0 { CookStove.shared.wantsPage = false } })) {
-                CookAlong().environment(session)
-            }
             .fullScreenCover(isPresented: Binding(get: { session.popUp == .reveal && reveal != nil }, set: { _ in })) {
                 if let reveal {
                     // The guide can change the energy choice, so the numbers are read again.
@@ -78,4 +74,33 @@ private struct PopUpFlow: ViewModifier {
 
 extension View {
     func popUpFlow() -> some View { modifier(PopUpFlow()) }
+}
+
+extension AppSession {
+    /// Someone tapped a call of the stove. Its page lies over whatever is open, because a pan can burn. It only waits for the app to
+    /// start and for the answer to an alert.
+    func openStovePage() {
+        let stove = CookStove.shared
+        stove.wantsPage = true
+        Task {
+            // A minute later it would only startle.
+            for _ in 0..<200 where stove.wantsPage {
+                // An open page of the stove goes to the call by itself.
+                if stove.isPageOpen { return }
+                if UIApplication.shared.applicationState == .active, route == .portal, accountOperationLease() != nil {
+                    openStove()
+                    guard stove.cooking != nil else { break }
+                    if let top = UIApplication.shared.topPage {
+                        stove.wantsPage = false
+                        let page = UIHostingController(rootView: CookAlong().environment(self).environment(\.calendar, .apexGregorian)
+                            .environment(\.locale, LanguageState.shared.language.locale).preferredColorScheme(.light))
+                        page.modalPresentationStyle = .fullScreen
+                        return top.present(page, animated: true)
+                    }
+                }
+                try? await Task.sleep(for: .milliseconds(300))
+            }
+            stove.wantsPage = false
+        }
+    }
 }

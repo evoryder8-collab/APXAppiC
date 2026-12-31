@@ -253,8 +253,10 @@ private struct CookScroll: View {
         if let other, let on = stove.cooking, !on.run.openCalls(other.page).isEmpty { asking = card } else { session.startCooking(card, of: table.dinner) }
     }
 
-    /// Goes on where the hands are needed next, also after an answer on the lock screen. Never while somebody is scrolling.
+    /// Goes on where the hands are needed next, also after an answer on the lock screen. Never while somebody is scrolling, and not
+    /// once everything is off and the plate is on the table.
     private func follow(_ old: CookRun, _ new: CookRun, _ page: ScrollViewProxy) {
+        guard ending == .none || ending == .failed else { return }
         var next = new.next(table.page, since: old, at: place)
         if new.clocks.count > old.clocks.count {
             (next, left) = (left ?? next, nil)
@@ -282,6 +284,8 @@ private struct CookScroll: View {
                 let isNew = try await session.eat(table.dinner, named: table.name, table.book, table.words)
                 let line = isNew ? "Added. You can still change every amount in your day." : table.dinner.mine.isEmpty ? nil : "It was in your day already."
                 withAnimation(APEXMotion.calm) { ending = .eaten(line: line.map(language.text)) }
+                // No call is left that a dark screen could hide.
+                UIApplication.shared.isIdleTimerDisabled = stove.cooking != nil
                 if !table.dinner.mine.isEmpty { eaten() }
             } catch {
                 withAnimation(APEXMotion.calm) { ending = .failed }

@@ -224,7 +224,9 @@ final class CookStoveTests: XCTestCase {
         await stove.answer("9.9.9", of: owner, isDone: true)
         XCTAssertEqual(stove.sign, sign, "somebody else's answer, and one for a call that is not there")
 
+        stove.wantsPage = true
         // It was tapped twenty seconds ago, and the app needed that long to start.
+        XCTAssertFalse(stove.wantsPage, "the page does not come back once everything is off")
         await stove.answer(call.id, of: owner, isDone: true, at: call.at + 10)
         let next = try XCTUnwrap(stove.sign?.calls.first { $0.card == call.card }), old = try XCTUnwrap(sign.calls.first { $0.card == call.card && $0.call == next.call })
         XCTAssertEqual(next.at.timeIntervalSince(old.at), 10, accuracy: 0.01)
@@ -328,6 +330,59 @@ final class CookStoveTests: XCTestCase {
         first.start(meal.card, of: meal.cooking, now: .now - Double(meal.turn * 60) - 5)
         await first.renew().value
         let call = try XCTUnwrap(first.sign?.callNow(.now)), rings = await alarms.rings
+    /// The tap on the lock screen started the app. Nobody has opened an account yet, and what only an unlocked phone can read is closed.
+    func testAnAnswerThatStartsTheAppBehindALockedScreenCounts() async throws {
+        let (first, alarms, _, defaults) = stove(), meal = try meal()
+        first.open(owner)
+        first.start(meal.card, of: meal.cooking, now: .now - Double(meal.turn * 60) - 5)
+        await first.renew().value
+        let call = try XCTUnwrap(first.sign?.callNow(.now))
+        let second = CookStove(defaults: defaults, calls: calls(alarms, defaults), isUnlocked: { false }, show: { _, _ in })
+        await second.answer(call.id, of: owner, isDone: true)
+        XCTAssertEqual(second.owner, owner)
+        XCTAssertNotNil(second.sign)
+        XCTAssertFalse(second.sign?.calls.contains { $0.id == call.id } ?? true)
+        let after = await alarms.rings
+        XCTAssertFalse(after.isEmpty, "the next call still comes")
+        XCTAssertFalse(after.values.contains { $0.call.id == call.id })
+    }
+
+    /// Before the first unlock after a restart nothing can be read. An empty stove would take the alarms away.
+    func testBeforeTheFirstUnlockNothingIsTakenAway() async throws {
+        let (first, alarms, _, _) = stove(), meal = try meal()
+        first.open(owner)
+        first.start(meal.card, of: meal.cooking)
+        await first.renew().value
+        let on = await alarms.rings
+        let nothing = calls().4, second = CookStove(defaults: nothing, calls: calls(alarms, nothing), isUnlocked: { false }, show: { _, _ in })
+        second.wake()
+        try await Task.sleep(for: .milliseconds(200))
+        await second.settled()
+        let left = await alarms.rings
+        XCTAssertFalse(on.isEmpty)
+        XCTAssertEqual(left, on)
+    }
+
+    func testMeatFromAScanIsCalledLikeTheMeatItStandsInForAndByItsOwnName() async throws {
+        let (stove, _, _, defaults) = stove(), book = try XCTUnwrap(Cookbook.shared), scanned = CookPageTests.scanned("a5ca44ed-0000-4000-8000-000000000001")
+        // Minced beef, known by its name alone.
+        var pot = CookPageTests.pot(try XCTUnwrap(book.dishes.first { $0.id == "US138" }))
+        pot.foods = pot.foods.map { .init($0.food == "beef_mince_lean_raw" ? scanned.id : $0.food, $0.grams) }
+        pot.instead = ["beef_mince_lean_raw": scanned.id]
+        let meal = CookStove.Meal(day: "2026-12-31", meal: "dinner", pot: pot, appliances: Cookbook.appliances, learned: [:], others: [scanned], touched: .now)
+        let page = try XCTUnwrap(CookStove.page(meal, meal.knowing(book))), card = try XCTUnwrap(page.cards.firstIndex { $0.start?.look == "no_pink" })
+        stove.open(owner)
+        stove.start(card, of: meal)
+        await stove.renew().value
+        XCTAssertEqual(stove.sign?.calls.map(\.title), ["Cut the thickest piece open"])
+        XCTAssertEqual(stove.sign?.calls.map(\.food), ["Village meat"])
+        // Also for an app that only an alarm has started.
+        let second = CookStove(defaults: defaults, calls: calls().0, show: { _, _ in })
+        second.open(owner)
+        await second.renew().value
+        XCTAssertEqual(second.sign, stove.sign)
+    }
+
         // iOS stopped the app after the tap and before the cookbook was read.
         let tap = "[{\"call\":\"\(call.id)\",\"isDone\":true,\"at\":\(Date.now.timeIntervalSinceReferenceDate)}]"
         defaults.set(Data(tap.utf8), forKey: "apex.cook-along.answers.\(owner.uuidString)")

@@ -67,6 +67,13 @@ extension UIApplication {
             (scene as? UIWindowScene)?.keyWindow?.rootViewController?.presentedViewController != nil
         }
     }
+
+    /// The page in front of the eyes. Nil while one is coming or going, or while an alert wants its answer.
+    var topPage: UIViewController? {
+        var top = connectedScenes.lazy.compactMap { ($0 as? UIWindowScene)?.keyWindow?.rootViewController }.first
+        while let next = top?.presentedViewController { top = next }
+        return top.flatMap { $0 is UIAlertController || $0.isBeingPresented || $0.isBeingDismissed ? nil : $0 }
+    }
 }
 
 extension View {

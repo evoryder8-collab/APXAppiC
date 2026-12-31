@@ -3090,7 +3090,7 @@ final class AppSession {
     func open(_ url: URL) {
         switch url.host() {
         case "join": if let code = TrainTogether.code(in: url.absoluteString) { pendingTrainTogetherCode = code }
-        case "cook": CookStove.shared.wantsPage = true
+        case "cook": openStovePage()
         case "auth-callback": Task { await handleAuthCallback(url) }
         default: break
         }

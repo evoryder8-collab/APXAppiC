@@ -65,17 +65,19 @@ final class CookStove {
     @ObservationIgnored private var asking: Task<Void, Never>?
     @ObservationIgnored private var isStale = false
     @ObservationIgnored private var isAnew = false
+    @ObservationIgnored private let isUnlocked: @MainActor () -> Bool
     /// Only a tap in the open app may put a new one on the lock screen.
     @ObservationIgnored private var mayBegin = false
     @ObservationIgnored private let defaults: UserDefaults
     /// Nobody stands at the stove for so long. A phone that was off for the night must not ring for yesterday's rice.
     private static let forgotten: TimeInterval = 12 * 60 * 60
     private static let lastOwner = "apex.cook-along.owner"
+         isUnlocked: @escaping @MainActor () -> Bool = { UIApplication.shared.isProtectedDataAvailable },
 
     /// Tests bring their own calls and lock screen.
     init(defaults: UserDefaults = .standard, calls: CookCalls? = nil,
          show: @escaping @Sendable (CookSign?, Bool) async -> Void = CookActivity.show) {
-        (self.defaults, self.show) = (defaults, show)
+        (self.defaults, self.isUnlocked, self.show) = (defaults, isUnlocked, show)
         if let calls { self.calls = calls }
     }
 
@@ -97,11 +99,12 @@ final class CookStove {
         Task { openLast() }
     }
 
-    /// The last account counts until its sign-in is read. Before the first unlock after a restart nothing can be read at all, and an
-    /// empty stove would take the alarms away.
+    /// The last account counts until its sign-in is read. Behind a locked screen its name can be read. Before the first unlock after a
+    /// restart nothing can, and an empty stove would take the alarms away.
     private func openLast() {
-        guard UIApplication.shared.isProtectedDataAvailable else { return }
-        open(defaults.string(forKey: Self.lastOwner).flatMap(UUID.init(uuidString:)))
+        let last = defaults.string(forKey: Self.lastOwner)
+        guard last != nil || isUnlocked() else { return }
+        open(last.flatMap(UUID.init(uuidString:)))
         // Without an account nothing may ring either.
         renew()
     }
@@ -147,8 +150,10 @@ final class CookStove {
     /// An answer from an alarm, a notification, the lock screen or the Watch, by the id of its call. One for a call that was answered or
     /// moved meanwhile changes nothing. `at` is the moment of the tap. When this returns, everybody knows of it.
     func answer(_ call: String, of owner: UUID, isDone: Bool, at: Date = .now) async {
-        guard owner == self.owner, cooking != nil else { return }
-        write((read("answers") ?? []) + [Answer(call: call, isDone: isDone, at: at)], "answers")
+        if self.owner == nil { openLast() }
+        guard owner == self.owner else { return }
+        // Before anything can say no: a tap on the lock screen may have started the app just now, and nobody taps twice.
+        write((read("answers", of: owner) ?? []) + [Answer(call: call, isDone: isDone, at: at)], "answers", of: owner)
         await calls.hush(call)
         await renew().value
     }
@@ -177,7 +182,7 @@ final class CookStove {
 
     /// "Let's eat", or the clocks were stopped.
     func finish() {
-        cooking = nil
+        (cooking, wantsPage) = (nil, false)
         write(cooking, "cooking")
         write([Answer]?.none, "answers")
         renew()
@@ -251,17 +256,16 @@ final class CookStove {
         return true
     }
 
-    private func key(_ name: String) -> String? { owner.map { "apex.cook-along.\(name).\($0.uuidString)" } }
+    private func key(_ name: String, _ owner: UUID?) -> String? { (owner ?? self.owner).map { "apex.cook-along.\(name).\($0.uuidString)" } }
 
-    private func read<Value: Decodable>(_ name: String) -> Value? {
-        key(name).flatMap { defaults.data(forKey: $0) }.flatMap { try? JSONDecoder().decode(Value.self, from: $0) }
+    private func read<Value: Decodable>(_ name: String, of owner: UUID? = nil) -> Value? {
+        key(name, owner).flatMap { defaults.data(forKey: $0) }.flatMap { try? JSONDecoder().decode(Value.self, from: $0) }
     }
 
-    private func write<Value: Encodable>(_ value: Value?, _ name: String) {
-        guard let key = key(name) else { return }
+    private func write<Value: Encodable>(_ value: Value?, _ name: String, of owner: UUID? = nil) {
+        guard let key = key(name, owner) else { return }
         if let value, let data = try? JSONEncoder().encode(value) { defaults.set(data, forKey: key) } else { defaults.removeObject(forKey: key) }
     }
-}
 
 extension CookStove.Meal {
     func isSame(_ other: Self) -> Bool { (day, meal, pot.dish) == (other.day, other.meal, other.pot.dish) }
@@ -271,6 +275,7 @@ extension CookStove.Meal {
     func knowing(_ book: Cookbook) -> Cookbook { (others ?? []).reduce(book) { $0.adding($1) }.standingIn(for: pot) }
 
     @MainActor func naming(_ words: Cookbook.Words) -> Cookbook.Words {
+}
         var words = words
         for food in others ?? [] { words.foods[food.id.lowercased()] = food.localizedName(LanguageState.shared.language) }
         return words

@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The next-step card while something is on the stove: what, how long, and the call with its answers. A tap leads back to the page.
-/// It goes before every other next step, also for someone who switched that card off.
+/// What is on the stove, how long, and the call with its answers. A tap leads back to the page. It stands above the next step, also for
+/// someone who switched that card off, and in its place as long as a clock runs or a call waits.
 struct CookingCard<Other: View>: View {
     private struct Shown: Equatable { let dish: String?, language: AppLanguage }
 
@@ -14,7 +14,8 @@ struct CookingCard<Other: View>: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            if let cooking = stove.cooking, let table { card(cooking, table) } else { other }
+            if let cooking = stove.cooking, let table { card(cooking, table) }
+            if !isCalling { other }
         }
         .task(id: session.data.profile?.userID) { session.openStove() }
         .task(id: Shown(dish: stove.cooking?.pot.dish, language: language.language)) {
@@ -23,6 +24,11 @@ struct CookingCard<Other: View>: View {
         }
         // Here and not on the card, which is gone after "Let's eat" while the page still says that it is saved.
         .fullScreenCover(isPresented: $isOpen) { CookAlong() }
+    }
+
+    private var isCalling: Bool {
+        guard let cooking = stove.cooking, let table else { return false }
+        return !cooking.run.openCalls(table.page).isEmpty
     }
 
     private func card(_ cooking: CookStove.Meal, _ table: CookTable) -> some View {
@@ -44,7 +50,7 @@ struct CookingCard<Other: View>: View {
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("cooking-card-open")
-            if !cooking.run.openCalls(table.page).isEmpty { CookTray(table: table, run: cooking.run) }
+            if isCalling { CookTray(table: table, run: cooking.run) }
         }
         .modifier(MealPlanWindow(light: table.light, dish: nil, book: table.book))
         .padding(.bottom, 15)

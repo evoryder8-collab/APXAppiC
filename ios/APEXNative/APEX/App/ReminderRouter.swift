@@ -48,7 +48,7 @@ final class ReminderRouter: NSObject, UNUserNotificationCenterDelegate {
         Task { @MainActor in
             if let call {
                 if let cooked { await CookStove.shared.answer(call.id, of: call.owner, isDone: cooked == .yes) }
-                else { CookStove.shared.wantsPage = true }
+                else { self.session?.openStovePage() }
             }
             if let topic { await self.answer(topic, with: action, title: title, body: body) }
             finished()

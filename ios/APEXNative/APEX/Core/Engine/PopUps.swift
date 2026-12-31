@@ -3,7 +3,7 @@ import Foundation
 /// Everything that opens by itself, the most important first.
 /// Errors, access, unsaved work, confirmations and safety texts are not here: they are never held back.
 enum PopUp: Int, CaseIterable, Comparable, Sendable {
-    case cook, reveal, reminderVisit, joinWorkout, healthLink, healthAccess
+    case reveal, reminderVisit, joinWorkout, healthLink, healthAccess
 
     /// Nobody asked for it, so it leaves the first two minutes to the person.
     var waitsAfterOpening: Bool { self == .healthAccess }

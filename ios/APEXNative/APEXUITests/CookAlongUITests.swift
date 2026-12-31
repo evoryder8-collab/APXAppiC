@@ -106,8 +106,16 @@ final class CookAlongUITests: XCTestCase {
             app.buttons["cook-yes"].tap()
         }
         XCTAssertTrue(app.buttons["cook-yes"].waitForNonExistence(timeout: 4))
+        app.buttons["cook-close"].tap()
+        XCTAssertTrue(app.buttons["cooking-card-open"].waitForExistence(timeout: 6))
+        XCTAssertTrue(app.buttons["meal-plan-next"].exists, "Nothing is on a clock any more, so the next step is there as well")
+        capture("cook-home-quiet")
+        tap("cooking-card-open", in: app)
+        XCTAssertTrue(app.buttons["cook-tile-0"].waitForExistence(timeout: 8))
         let line = eat(in: app, picture: "cook-end")
         XCTAssertEqual(line.label, "Added. You can still change every amount in your day.")
+        sleep(2)
+        XCTAssertTrue(app.buttons["cook-tile-end"].isSelected && app.buttons["cook-done"].isHittable, "The page stays where the meal ended")
         capture("cook-eaten")
         tap("cook-done", in: app)
         XCTAssertTrue(app.buttons["cooking-card-open"].waitForNonExistence(timeout: 4), "The stove is free")
@@ -136,6 +144,24 @@ final class CookAlongUITests: XCTestCase {
         tap("ingredients-cook", in: app)
         XCTAssertTrue(app.buttons["cook-tile-0"].waitForExistence(timeout: 8))
         XCTAssertEqual(eat(in: app).label, "It was in your day already.")
+    }
+
+    func testATappedCallOpensOverWhateverIsOpen() {
+        let app = open()
+        cookTonight(in: app)
+        start(4, in: app)
+        app.buttons["cook-close"].tap()
+        XCTAssertTrue(app.buttons["cook-tile-0"].waitForNonExistence(timeout: 4))
+        XCTAssertTrue(app.buttons["plate-close"].exists, "The page of the dish is still open")
+        // Not `app.open`, which starts the app again.
+        XCUIDevice.shared.system.open(URL(string: "apex://cook")!)
+        let ask = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Open"]
+        if ask.waitForExistence(timeout: 3) { ask.tap() }
+        XCTAssertTrue(app.buttons["cook-tile-0"].waitForExistence(timeout: 8))
+        XCTAssertTrue(app.buttons["cook-clock-4"].exists)
+        app.buttons["cook-close"].tap()
+        XCTAssertTrue(app.buttons["cook-tile-0"].waitForNonExistence(timeout: 4))
+        XCTAssertTrue(app.buttons["plate-close"].exists, "And it is still open afterwards")
     }
 
     /// Every place of the page in English and German, with ordinary and the largest text.
