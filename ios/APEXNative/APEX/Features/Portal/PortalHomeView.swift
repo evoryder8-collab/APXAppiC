@@ -116,7 +116,7 @@ struct PortalHomeView: View {
                         }
                     } else {
                         SyncStatus(pending: session.pendingSyncCount > 0) {
-                            if session.isRefreshing {
+                            if session.isRefreshing, !session.isReadingLive {
                                 ProgressView().tint(APEXColor.teal)
                             } else if let sync = session.lastSyncAt {
                                 Label(sync.formatted(.relative(presentation: .named).locale(language.language.locale)), systemImage: "checkmark.icloud")

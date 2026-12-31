@@ -136,9 +136,12 @@ actor SupabaseService {
     private var realtimeChannel: RealtimeChannelV2?
     #if DEBUG
     /// Stands in for the server's live channel in a test. It gets the way to say something.
-    private var debugLiveChannel: (@Sendable (@escaping @Sendable (LiveSignal) -> Void) -> Void)?
-    func debugUseLiveChannel(_ channel: @escaping @Sendable (@escaping @Sendable (LiveSignal) -> Void) -> Void) {
-        debugLiveChannel = channel
+    private var debugLiveChannel: (isJoining: @Sendable () -> Bool, open: @Sendable (@escaping @Sendable (LiveSignal) -> Void) -> Void)?
+    func debugUseLiveChannel(
+        isJoining: @escaping @Sendable () -> Bool = { false },
+        _ open: @escaping @Sendable (@escaping @Sendable (LiveSignal) -> Void) -> Void
+    ) {
+        debugLiveChannel = (isJoining, open)
     }
     #endif
 
@@ -1092,7 +1095,7 @@ actor SupabaseService {
         guard let client else { throw APEXServiceError.configurationMissing }
         await stopRealtime()
         #if DEBUG
-        if let debugLiveChannel { return debugLiveChannel(onSignal) }
+        if let debugLiveChannel { return debugLiveChannel.open(onSignal) }
         #endif
         _ = try await client.auth.session
         await client.realtimeV2.connect()
@@ -1109,6 +1112,19 @@ actor SupabaseService {
             await stopRealtime()
             throw error
         }
+        // The library leaves a channel the server closed, and some closed connections, as they are. After a lost one it joins again.
+        realtimeCallbacks += [
+            channel.onStatusChange { if $0 == .unsubscribed { onSignal(.ended) } },
+            client.realtimeV2.onStatusChange { if $0 == .disconnected { onSignal(.ended) } }
+        ]
+    }
+
+    /// The library connects or joins by itself.
+    var isJoiningLive: Bool {
+        #if DEBUG
+        if let debugLiveChannel { return debugLiveChannel.isJoining() }
+        #endif
+        return client?.realtimeV2.status == .connecting || realtimeChannel?.status == .subscribing
     }
 
     func stopRealtime() async {

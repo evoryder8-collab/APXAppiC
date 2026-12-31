@@ -518,8 +518,15 @@ final class AppSession {
     /// A refusal of access that waits for the end of a run.
     @ObservationIgnored private var accessRefusalWait: Task<Void, Never>?
     @ObservationIgnored private var accessServiceSuspensionTask: Task<Void, Never>?
-    /// Live updates could not start, for example without signal, or the server refused them. The next return to the app starts them.
+    /// Live updates could not start, for example without signal, or the server refused or ended them. `resumeLive` starts them again.
     @ObservationIgnored private var liveSyncWaiting = false
+    @ObservationIgnored private var liveRetryTask: Task<Void, Never>?
+    /// Tries since live updates last worked.
+    @ObservationIgnored private var liveRetries = 0
+    /// How long each try waits. The last one repeats. A test cannot wait that long.
+    @ObservationIgnored var liveRetryWaits: [Duration] = [.seconds(30), .seconds(60), .seconds(300)]
+    /// What another device saved is being read. Nobody asked for it, so nothing turns on the home page.
+    private(set) var isReadingLive = false
     /// Heard, and not yet compared with what the phone holds.
     @ObservationIgnored private var liveChanges: [LiveChange] = []
     /// When the newest thing the phone does not hold was heard. A read that begins later has it.
@@ -648,6 +655,7 @@ final class AppSession {
         hydrationConnectivity?.publishDisconnected()
         realtimeDebounceTask?.cancel()
         realtimeDebounceTask = nil
+        endLiveRetries()
         (liveChanges, liveNewsAt, dashboardReadAt, dashboardShownAt) = ([], nil, nil, nil)
         workoutSyncTask?.cancel()
         workoutSyncTask = nil
@@ -877,6 +885,7 @@ final class AppSession {
             hydrationConnectivity?.publishDisconnected()
             realtimeDebounceTask?.cancel()
             realtimeDebounceTask = nil
+            endLiveRetries()
             workoutSyncTask?.cancel()
             workoutSyncTask = nil
             // Denial deliberately advances the account generation. Clear
@@ -1505,6 +1514,7 @@ final class AppSession {
                        day's steps unread. */
                     askHealthLinkIfNeeded(ownerID: userID, moment: .launch)
                     guard let operation = accountOperationLease() else { return }
+                    tryLiveAgainLater(operation: operation)
                     await retryPendingHydrationMutations(operation: operation)
                     await importHealthQuietly(operation: operation)
                     return
@@ -3047,6 +3057,7 @@ final class AppSession {
     /// the settings row in memory, which may now be behind the server's.
     func onAppEnteredBackground() {
         isOffScreen = true
+        endLiveRetries()
         serverSettings.serverCopyAged()
         endUnsavedAnswer()
         publishNextStep()
@@ -3093,7 +3104,7 @@ final class AppSession {
         await importHealthQuietly(operation: operation)
         guard accountOperationIsCurrent(operation) else { return }
         try? refreshNudges(operation: operation)
-        if liveSyncWaiting { await startRealtimeSync(operation: operation) }
+        await resumeLive(operation: operation)
     }
 
     /// Only an invitation and the return from a sign-in mean anything. Every other link just opens the app, because
@@ -9154,6 +9165,9 @@ final class AppSession {
             try requireCurrentAccountOperation(operation)
             serverSettings.savesPlan = false
             applyInductionPlan(plan, settings: settings)
+            // A read that began before the save ended does not know the plan. It must not come last, and one more follows.
+            dashboardShownAt = .now
+            scheduleRealtimeRefresh(operation: operation)
             try await saveLocalSnapshot(operation: operation)
         } catch is CancellationError {
             return
@@ -10040,10 +10054,10 @@ final class AppSession {
         }
         guard accountAccessAllowsPrivateWork(for: operation.ownerID),
               accountOperationIsCurrent(operation) else { return }
+        liveSyncWaiting = false
         await retryPendingHydrationMutations(operation: operation)
         guard accountOperationIsCurrent(operation) else { return }
         bindHealthBackgroundMonitoring(operation: operation)
-        liveSyncWaiting = false
         do {
             try await service.startRealtime { [weak self, operation] signal in
                 Task { @MainActor [weak self] in
@@ -10054,7 +10068,39 @@ final class AppSession {
         } catch {
             // Foreground refresh and the offline outbox remain available if
             // Realtime is temporarily unavailable.
-            if accountOperationIsCurrent(operation) { liveSyncWaiting = true }
+            guard accountOperationIsCurrent(operation) else { return }
+            liveSyncWaiting = true
+            tryLiveAgainLater(operation: operation)
+        }
+    }
+
+    /// One try at a time and only on screen. The return to the app is a try of its own.
+    private func tryLiveAgainLater(operation: AccountOperationLease) {
+        guard !isOffScreen, liveRetryTask == nil else { return }
+        let wait = liveRetryWaits[min(liveRetries, liveRetryWaits.count - 1)]
+        liveRetries += 1
+        liveRetryTask = Task { [weak self] in
+            try? await Task.sleep(for: wait)
+            guard !Task.isCancelled, let self else { return }
+            liveRetryTask = nil
+            await resumeLive(operation: operation)
+        }
+    }
+
+    private func endLiveRetries() {
+        liveRetryTask?.cancel()
+        (liveRetryTask, liveRetries) = (nil, 0)
+    }
+
+    /// Starts what still waits: live updates themselves, or the read of something heard.
+    private func resumeLive(operation: AccountOperationLease) async {
+        let isJoining = await service.isJoiningLive
+        guard accountOperationIsCurrent(operation) else { return }
+        if liveSyncWaiting {
+            // Stopping the library while it joins again would only make it slower.
+            if isJoining { tryLiveAgainLater(operation: operation) } else { await startRealtimeSync(operation: operation) }
+        } else if nextLiveRead(operation: operation) != nil {
+            scheduleRealtimeRefresh(operation: operation)
         }
     }
 
@@ -10063,12 +10109,14 @@ final class AppSession {
         switch signal {
         case let .refused(reason):
             Logger(subsystem: Bundle.main.bundleIdentifier ?? "", category: "live").error("refused: \(reason, privacy: .public)")
+            fallthrough
+        case .ended:
             liveSyncWaiting = true
+            tryLiveAgainLater(operation: operation)
         case .listening:
             liveSyncWaiting = false
-            // Nobody repeats what changed while the connection was gone. After a start or a return everything was just read.
-            if let dashboardReadAt, dashboardReadAt.duration(to: .now) < .seconds(10),
-               isRefreshing || dashboardShownAt == dashboardReadAt { return }
+            endLiveRetries()
+            // Nobody repeats what changed before the channel stood, not even what changed since the read of this start or return.
             scheduleRealtimeRefresh(operation: operation)
         case let .change(change):
             liveChanges.append(change)
@@ -10087,45 +10135,56 @@ final class AppSession {
 
     /// One read at a time. Whatever is heard while it runs makes one more afterwards, and never stops it.
     private func scheduleRealtimeRefresh(operation: AccountOperationLease) {
-        // The return to the app reads everything, so a phone in the pocket does nothing.
-        guard accountOperationIsCurrent(operation), !isOffScreen else { return }
+        guard accountOperationIsCurrent(operation) else { return }
         liveNewsAt = .now
-        guard realtimeDebounceTask == nil else { return }
+        // The return to the app reads everything, so a phone in the pocket does nothing.
+        guard !isOffScreen, realtimeDebounceTask == nil else { return }
         realtimeDebounceTask = Task { [weak self] in
             while let wait = self?.nextLiveRead(operation: operation) {
                 try? await Task.sleep(for: wait)
                 guard !Task.isCancelled else { return }
-                await self?.readLiveNews(operation: operation)
+                let isRead = await self?.readLiveNews(operation: operation)
                 guard !Task.isCancelled else { return }
+                if isRead == false { break }
             }
             self?.realtimeDebounceTask = nil
         }
     }
 
-    /// Nil when nothing is left to read.
+    /// Nothing moves under someone who trains, a read that is under way comes first, and a training plan is saved in several writes.
+    private var holdsLiveRead: Bool { isTraining || isRefreshing || serverSettings.savesPlan }
+
+    /// Nil when nothing is left to read. Only a read that came to its end counts.
     private func nextLiveRead(operation: AccountOperationLease) -> Duration? {
         guard accountOperationIsCurrent(operation), !isOffScreen, let liveNewsAt else { return nil }
+        if let dashboardShownAt, dashboardShownAt > liveNewsAt { return nil }
+        if holdsLiveRead { return .seconds(3) }
         guard let dashboardReadAt else { return .milliseconds(900) }
-        guard liveNewsAt >= dashboardReadAt else { return nil }
-        // Nothing moves under someone who trains, and a read that is under way comes first.
-        if isTraining || isRefreshing { return .seconds(3) }
         // Several changes in a row are one read, and two devices that answer each other cannot keep this one busy.
         return max(.milliseconds(900), .seconds(5) - dashboardReadAt.duration(to: .now))
     }
 
-    private func readLiveNews(operation: AccountOperationLease) async {
+    /// False when the read failed. What was heard stays noted, and another try follows.
+    private func readLiveNews(operation: AccountOperationLease) async -> Bool {
         // Much can have changed during the wait. The next round looks again.
-        guard nextLiveRead(operation: operation) != nil, !isTraining, !isRefreshing else { return }
+        guard nextLiveRead(operation: operation) != nil, !holdsLiveRead else { return true }
         let news = liveNewsAt
         await flushPendingChanges(for: operation.ownerID)
-        guard accountOperationIsCurrent(operation) else { return }
+        guard accountOperationIsCurrent(operation), !holdsLiveRead else { return true }
+        isReadingLive = true
+        defer { isReadingLive = false }
         do {
             try await refreshDashboard(expectedUserID: operation.ownerID)
+            liveRetries = 0
             // What was logged on another device needs no reminder here.
             try refreshNudges(operation: operation)
+            return true
         } catch {
-            // The connection says when it is back, and the return to the app reads everything.
-            if liveNewsAt == news { liveNewsAt = nil }
+            guard accountOperationIsCurrent(operation) else { return false }
+            // Something newer was heard meanwhile, so the connection is there.
+            if liveNewsAt != news { return true }
+            tryLiveAgainLater(operation: operation)
+            return false
         }
     }
 

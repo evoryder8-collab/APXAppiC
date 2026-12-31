@@ -6,6 +6,8 @@ import XCTest
 /// The live channel as a test drives it. It speaks the server's own words, so what the phone makes of them is tested too.
 private final class FakeChannel: Sendable {
     private let listeners = OSAllocatedUnfairLock(initialState: [@Sendable (LiveSignal) -> Void]())
+    /// The library is at work on the connection itself.
+    let isJoining = OSAllocatedUnfairLock(initialState: false)
     var timesOpened: Int { listeners.withLock { $0.count } }
     func open(_ listener: @escaping @Sendable (LiveSignal) -> Void) { listeners.withLock { $0.append(listener) } }
 
@@ -31,6 +33,7 @@ private final class FakeChannel: Sendable {
         say(Self.signal("system", ["extension": "postgres_changes", "status": "error", "channel": "test",
                                    "message": "Unable to subscribe to changes with given parameters."]))
     }
+    func ends() { say(.ended) }
     func listens() {
         say(Self.signal("system", ["extension": "postgres_changes", "status": "ok", "channel": "test", "message": "Subscribed to PostgreSQL"]))
     }
@@ -130,15 +133,26 @@ final class LiveUpdateTests: XCTestCase {
 
     private func reads(_ phone: StubPhone, _ table: String = "meals") -> Int { phone.server.seen.count { $0.hasPrefix("GET /rest/v1/\(table)?") } }
 
+    private func hasName(_ name: String, _ app: AppSession) -> Bool { app.data.supplements.contains { $0.name == name } }
+
+    /// The app of this phone with the fake channel, before its start.
+    private func app(on phone: StubPhone) async -> AppSession {
+        let app = phone.app()
+        await app.service.debugUseLiveChannel(isJoining: { [channel] in channel.isJoining.withLock { $0 } }) { [channel] in channel.open($0) }
+        return app
+    }
+
     /// The app, open, with everything read and the channel listening.
     private func open(_ phone: StubPhone, _ rows: DashboardData) async throws -> AppSession {
         try phone.serverAnswers(rows)
-        let app = phone.app()
-        await app.service.debugUseLiveChannel { [channel] in channel.open($0) }
+        let app = await app(on: phone)
         await app.bootstrap()
         let isOpen = await eventually { channel.timesOpened == 1 && !app.isRefreshing }
         XCTAssertTrue(isOpen)
+        let start = reads(phone)
         channel.listens()
+        let isRead = await eventually { reads(phone) > start && !app.isRefreshing }
+        XCTAssertTrue(isRead, "Once the channel stands everything is read once more.")
         // The start may still send or ask something of its own.
         var seen = -1
         while seen != phone.server.seen.count {
@@ -223,11 +237,14 @@ final class LiveUpdateTests: XCTestCase {
         try channel.changed("supplements", theirs.supplements[0])
         let began = await eventually { reads(phone, "hydration_events") > drinks }
         XCTAssertTrue(began)
+        XCTAssertTrue(app.isRefreshing && app.isReadingLive, "The home page shows no spinner for this.")
         let drink = UUID()
         try await app.logHydration(amountML: 330, eventID: drink, operation: XCTUnwrap(app.accountOperationLease()))
         let arrived = await eventually { app.data.supplements.contains { $0.name == "From the website" } }
         XCTAssertTrue(arrived)
         XCTAssertEqual(app.data.hydrationEvents?.count { $0.id == drink }, 1)
+        let ended = await eventually { !app.isReadingLive }
+        XCTAssertTrue(ended)
         await app.signOut()
     }
 
@@ -291,13 +308,160 @@ final class LiveUpdateTests: XCTestCase {
 
     func testAConnectionThatWasGoneBringsWhatNobodyRepeats() async throws {
         let phone = try await StubPhone(signInAge: 600), rows = APEXDebugFixture.dashboard(userID: phone.owner)
-        let app = try await open(phone, rows), before = reads(phone)
-        try await Task.sleep(for: .seconds(10.5))
-        XCTAssertEqual(reads(phone), before, "The first answer comes right after the start has read everything.")
+        let app = try await open(phone, rows)
         try phone.serverAnswers(renamed(rows, "From the website"))
         channel.listens()
         let arrived = await eventually { app.data.supplements.contains { $0.name == "From the website" } }
         XCTAssertTrue(arrived)
+        await app.signOut()
+    }
+
+    func testAStartWithoutNetworkListensAsSoonAsItCanWhileTheAppStaysOpen() async throws {
+        let phone = try await StubPhone(signInAge: 600), rows = APEXDebugFixture.dashboard(userID: phone.owner)
+        let app = await app(on: phone)
+        app.liveRetryWaits = [.seconds(3)]
+        await app.bootstrap()
+        XCTAssertEqual(app.route, .portal)
+        XCTAssertEqual(channel.timesOpened, 0)
+        try phone.serverAnswers(renamed(rows, "From the website"))
+        let opened = await eventually { channel.timesOpened == 1 }
+        XCTAssertTrue(opened)
+        channel.listens()
+        let arrived = await eventually { hasName("From the website", app) }
+        XCTAssertTrue(arrived)
+        await app.signOut()
+    }
+
+    func testARefusedOrEndedChannelIsAskedForAgainWithLongerWaitsAndNeverInThePocket() async throws {
+        let phone = try await StubPhone(signInAge: 600), rows = APEXDebugFixture.dashboard(userID: phone.owner)
+        let app = try await open(phone, rows)
+        app.liveRetryWaits = [.milliseconds(500), .seconds(4)]
+        channel.refuses()
+        let second = await eventually { channel.timesOpened == 2 }
+        XCTAssertTrue(second)
+        channel.refuses()
+        try await Task.sleep(for: .seconds(2))
+        XCTAssertEqual(channel.timesOpened, 2, "The second wait is longer.")
+        let third = await eventually { channel.timesOpened == 3 }
+        XCTAssertTrue(third)
+
+        // It worked in between, so the waits begin anew.
+        channel.listens()
+        try await Task.sleep(for: .milliseconds(100))
+        channel.ends()
+        let fourth = await eventually(within: 3) { channel.timesOpened == 4 }
+        XCTAssertTrue(fourth)
+
+        channel.ends()
+        try await Task.sleep(for: .milliseconds(100))
+        app.onAppEnteredBackground()
+        try await Task.sleep(for: .seconds(2))
+        XCTAssertEqual(channel.timesOpened, 4)
+        await app.onAppBecameActive()
+        XCTAssertEqual(channel.timesOpened, 5)
+        await app.signOut()
+    }
+
+    func testAChannelTheLibraryJoinsAgainByItselfIsLeftAlone() async throws {
+        let phone = try await StubPhone(signInAge: 600), rows = APEXDebugFixture.dashboard(userID: phone.owner)
+        let app = try await open(phone, rows)
+        app.liveRetryWaits = [.milliseconds(500)]
+        channel.isJoining.withLock { $0 = true }
+        channel.ends()
+        try await Task.sleep(for: .seconds(2))
+        app.onAppEnteredBackground()
+        await app.onAppBecameActive()
+        XCTAssertEqual(channel.timesOpened, 1)
+        // It gave up.
+        channel.isJoining.withLock { $0 = false }
+        let opened = await eventually { channel.timesOpened == 2 }
+        XCTAssertTrue(opened)
+        await app.signOut()
+    }
+
+    func testNewsOnAWeakLineStaysNotedUntilAReadSucceeds() async throws {
+        let phone = try await StubPhone(signInAge: 600), rows = APEXDebugFixture.dashboard(userID: phone.owner)
+        let app = try await open(phone, rows), theirs = renamed(rows, "From the website"), before = reads(phone)
+        app.liveRetryWaits = [.seconds(8)]
+        // The library repeats a request without an answer by itself, but not this one.
+        let oneFails: StubServer.Answer = { path, method in
+            method == "GET" && path.hasSuffix("/meals") ? .json(500, #"{"message":"busy"}"#) : nil
+        }
+        try phone.serverAnswers(theirs, first: oneFails)
+        try channel.changed("supplements", theirs.supplements[0])
+        let failed = await eventually { reads(phone) == before + 1 && !app.isRefreshing }
+        XCTAssertTrue(failed)
+        try await Task.sleep(for: .seconds(6))
+        XCTAssertEqual(reads(phone), before + 1, "A failed read waits longer than the usual five seconds.")
+        XCTAssertFalse(hasName("From the website", app))
+        try phone.serverAnswers(theirs)
+        let arrived = await eventually { hasName("From the website", app) && !app.isRefreshing }
+        XCTAssertTrue(arrived)
+
+        // Heard in the pocket, and the read of the return fails.
+        let later = renamed(rows, "Later")
+        try phone.serverAnswers(later, first: oneFails)
+        app.onAppEnteredBackground()
+        try channel.changed("supplements", later.supplements[0])
+        try await Task.sleep(for: .milliseconds(200))
+        await app.onAppBecameActive()
+        XCTAssertFalse(hasName("Later", app))
+        try phone.serverAnswers(later)
+        let came = await eventually(within: 20) { hasName("Later", app) }
+        XCTAssertTrue(came)
+        await app.signOut()
+    }
+
+    private var plan: TrainingInduction.Input {
+        var input = TrainingInduction.Input(startDate: Date().apexDateKey)
+        input.bodyBaseline = .init(sex: "female", weightKG: 65, heightCM: 168, birthdate: "1990-01-01")
+        input.dataConsent = .init(termsVersion: TrainingInduction.currentTermsVersion, privacyVersion: TrainingInduction.currentPrivacyVersion,
+                                  acceptedAt: Date().ISO8601Format())
+        return input
+    }
+
+    func testNothingIsReadWhileANewTrainingPlanIsSaved() async throws {
+        let phone = try await StubPhone(signInAge: 600), rows = APEXDebugFixture.dashboard(userID: phone.owner)
+        let app = try await open(phone, rows), theirs = renamed(rows, "From the website"), before = reads(phone)
+        try phone.serverAnswers(theirs) { path, method in
+            method == "POST" && path.hasSuffix("/exercises") ? .late(8, .json(200, "null")) : nil
+        }
+        let operation = try XCTUnwrap(app.accountOperationLease()), input = plan
+        let saving = Task { await app.installInductionPlan(input, operation: operation) }
+        let isSaving = await eventually { phone.server.seen.contains { $0.hasPrefix("POST /rest/v1/exercises") } }
+        XCTAssertTrue(isSaving)
+        try channel.changed("supplements", theirs.supplements[0])
+        try await Task.sleep(for: .seconds(6.5))
+        XCTAssertEqual(reads(phone), before)
+        await saving.value
+        let arrived = await eventually { hasName("From the website", app) }
+        XCTAssertTrue(arrived)
+        await app.signOut()
+    }
+
+    func testAReadThatBeganBeforeThePlanWasSavedDoesNotTakeItAway() async throws {
+        let phone = try await StubPhone(signInAge: 600), rows = APEXDebugFixture.dashboard(userID: phone.owner)
+        let app = try await open(phone, rows), theirs = renamed(rows, "From the website"), before = reads(phone)
+        let programs = reads(phone, "programs"), old = Set(app.data.programs.map(\.id))
+        // The list of programmes is answered at once, without the new one. The rest takes four seconds.
+        try phone.serverAnswers(theirs) { path, method in
+            method == "GET" && path.hasSuffix("/meals") ? .late(4, .json(200, "[]")) : nil
+        }
+        try channel.changed("supplements", theirs.supplements[0])
+        let began = await eventually { reads(phone) == before + 1 && reads(phone, "programs") > programs }
+        XCTAssertTrue(began)
+        try await app.installInductionPlan(plan, operation: XCTUnwrap(app.accountOperationLease()))
+        let new = Set(app.data.programs.map(\.id)).subtracting(old)
+        XCTAssertFalse(new.isEmpty)
+        XCTAssertTrue(app.isRefreshing, "Without a read under way this test proves nothing.")
+        try phone.serverAnswers(renamed(app.data, "From the website"))
+        var wasGone = false
+        let arrived = await eventually(within: 20) {
+            wasGone = wasGone || !new.isSubset(of: app.data.programs.map(\.id))
+            return hasName("From the website", app)
+        }
+        XCTAssertTrue(arrived, "What the other device saved comes with the next read.")
+        XCTAssertFalse(wasGone)
         await app.signOut()
     }
 }

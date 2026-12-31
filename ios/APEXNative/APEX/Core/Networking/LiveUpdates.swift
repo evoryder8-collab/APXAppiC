@@ -7,6 +7,8 @@ enum LiveSignal: Sendable {
     case listening
     /// The server refused. The channel counts as open all the same, and nothing would ever arrive.
     case refused(String)
+    /// The channel or its connection ended. Often the library is already at work on it.
+    case ended
     case change(LiveChange)
 
     /// Nil for anything the phone has no use for.
