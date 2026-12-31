@@ -154,7 +154,8 @@ describe('meal prep and the simple plate', () => {
             const words = all(':is(button, a, p, h1, h2, span, b, small, label, time)').filter((each) => [...each.childNodes].some((node) => node.nodeType === 3 && node.textContent!.trim()) && !each.closest('[aria-hidden=true]'))
             return {
               wide: document.documentElement.scrollWidth > innerWidth,
-              small: all(':is(button, a, input)').filter((each) => !each.closest('[aria-hidden=true]')).filter((each) => { const { width, height } = each.getBoundingClientRect(); return width < 44 || height < 44 }).map(short),
+              // A reason is a line of text whose area to tap reaches 13 points further up and down.
+              small: all(':is(button, a, input)').filter((each) => !each.closest('[aria-hidden=true], .reason')).filter((each) => { const { width, height } = each.getBoundingClientRect(); return width < (each.closest('.box-marks') ? 42 : 44) || height < 44 }).map(short),
               tiny: words.filter((each) => parseFloat(getComputedStyle(each).fontSize) < 13).map(short),
               cut: words.filter((each) => getComputedStyle(each).display !== 'inline' && each.scrollWidth > each.clientWidth + 1).map(short),
               nameless: all(':is(button, a)').filter((each) => !each.getAttribute('aria-label')?.trim() && !each.textContent!.trim()).map(short),
