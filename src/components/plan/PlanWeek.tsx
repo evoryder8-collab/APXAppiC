@@ -7,7 +7,6 @@ import { forTonight, guestFacts, servePlanned } from '../../lib/cookbook/serving
 import { openPacks } from '../../lib/cookbook/shopping'
 import { setTable } from '../../lib/cookbook/table'
 import type { MealPlan } from '../../lib/cookbook/types'
-import { loggedKind } from '../../lib/mealBlocks'
 import type { UsualMeal } from '../../lib/usualMeal'
 import { ChevronRightIcon, SlidersIcon } from '../Icons'
 import { count, dayName, dishName, figures, foodList, kitchenAmount, weekday } from './dayWords'
@@ -21,7 +20,7 @@ import { ReasonLine } from './ReasonLine'
 import { Room } from './Room'
 import { SwapSheet } from './SwapSheet'
 import { ToolLine } from './Tools'
-import type { PlanDesk } from './usePlan'
+import { inTheDay, type PlanDesk } from './usePlan'
 import { PLATE_WORDS } from './words'
 
 const DESK = '(min-width: 900px) and (min-height: 600px)'
@@ -243,10 +242,9 @@ function MealDetail({ desk, plan, spot, wide, onReason, onStay, onFoods, onSwap 
 /** The ingredients of a planned meal. What a hand changes here is for this one meal. */
 function PlannedFoods({ desk, plan, spot, onReason, onClose }: { desk: PlanDesk; plan: MealPlan; spot: Spot; onReason: (topic: string) => void; onClose: () => void }) {
   const { kit, known, language, food } = desk, { today, facts } = known!, table = setTable(plan, facts, kit!.book)
-  const { planned, logged: { name, foods } } = shownMeal(desk, plan, spot)!, dish = table.dish(planned.dish)
-  // Logged from the week a moment ago, or in another language, it can be taken out here and not added twice.
-  const [mine, setMine] = useState(() => food.meals.find((each) => each.local_date === spot.day && loggedKind(each) === spot.meal && (each.display_name === name
-    || foods.length > 0 && foods.every(({ row }) => food.entries.some((entry) => entry.meal_id === each.id && entry.food_id === row.id))))?.id ?? null)
+  const { planned, logged } = shownMeal(desk, plan, spot)!, dish = table.dish(planned.dish)
+  // Logged from the week a moment ago, it can be taken out here and not added twice.
+  const [mine, setMine] = useState(() => inTheDay(food, spot.day, logged))
   // Opened once, it stays with what it was opened on.
   const start = useRef(dish && servePlanned(table, dish, planned, spot.day, spot.meal))
   useEffect(() => { if (!start.current) onClose() }, []) // eslint-disable-line react-hooks/exhaustive-deps
