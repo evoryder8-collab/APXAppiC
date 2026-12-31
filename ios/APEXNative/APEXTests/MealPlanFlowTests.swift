@@ -152,6 +152,23 @@ final class MealPlanFlowTests: XCTestCase {
         XCTAssertNil(MealPlanFlow.tended(next, today: today, known, book).goesOnUntil)
     }
 
+    /// The oven goes, and on the same plate another dish is taken for tomorrow. One new week holds both.
+    func testADishTakenTogetherWithNewAnswersStaysInTheNewWeek() throws {
+        let known = facts(at: "09:00"), book = try book(), opened = try week(known), spot = MealPlanFlow.Spot(day: day(1), meal: "dinner")
+        var poor = opened
+        poor.answers.appliances.removeAll { $0 == "oven" }
+        XCTAssertFalse(PlanTools.keepsDishes(opened.answers, poor.answers))
+        var taken = try XCTUnwrap(PlanDay.alternatives(poor, spot.day, spot.meal, known, book).last { $0.missing == nil }).planned
+        taken.mine = true
+        let next = MealPlanFlow.swapped(poor, spot, to: taken), now = MealPlanFlow.crossed(opened, "chickpeas_tin", on: today)
+        let done = MealPlanFlow.answered(now, from: opened, to: next, today: today, known, book).plan
+        XCTAssertEqual(done.days[spot.day]?[spot.meal], taken)
+        XCTAssertEqual(done.swaps, next.swaps)
+        XCTAssertEqual(done.answers, next.answers)
+        XCTAssertEqual(done.bought, now.bought, "What another device changed meanwhile stays")
+        XCTAssertTrue(done.days.values.flatMap(\.values).allSatisfy { PlanTools.cooked($0.dish, done, book)?.missing == nil }, "And the rest of the week can be cooked")
+    }
+
     func testADishOfANewerAppStaysAsItIs() throws {
         let known = facts(at: "09:00"), book = try book()
         var plan = try week(known)
@@ -190,6 +207,24 @@ final class MealPlanFlowTests: XCTestCase {
 
     @MainActor func testEveryAllergenOfTheCookbookCanBeLeftOut() {
         XCTAssertEqual(Set(MealPlanDietQuestion.allergens.map(\.id)), Set(Cookbook.allergens))
+    }
+
+    func testAFoodUntickedAndTickedAgainKeepsTheWeek() throws {
+        let known = facts(at: "09:00"), book = try book(), plan = try week(known) { $0.leaveOut = ["milk", "nuts"] }
+        var leaveOut = plan.answers.leaveOut
+        for _ in 0..<2 { leaveOut = MealPlanDietQuestion.ticked("milk", in: leaveOut) }
+        XCTAssertEqual(leaveOut, ["milk", "nuts"])
+        XCTAssertEqual(MealPlanFlow.answered(plan, answers(plan) { $0.leaveOut = leaveOut }, today: today, known, book).plan, plan)
+        XCTAssertEqual(MealPlanDietQuestion.ticked("egg", in: ["from next year", "nuts"]), ["egg", "nuts", "from next year"])
+    }
+
+    func testANewQuestionTakesNoAnswerInItsFirstHalfSecond() {
+        let start = ContinuousClock.now
+        var question = MealPlanFresh()
+        XCTAssertTrue(question.takesAnswer(at: start), "The first question was opened on purpose")
+        question.appeared(at: start)
+        for gap in [0, 120, 250, 400, 499] { XCTAssertFalse(question.takesAnswer(at: start + .milliseconds(gap)), "\(gap) ms") }
+        XCTAssertTrue(question.takesAnswer(at: start + .milliseconds(500)), "Nobody meets a dead button")
     }
 
     // MARK: - Swap
@@ -235,6 +270,13 @@ final class MealPlanFlowTests: XCTestCase {
         XCTAssertEqual(both.days[today]?["lunch"], together.days[today]?["lunch"], "Only dinner is shared")
         for (one, two) in zip(mine.foods, shared.foods) { XCTAssertGreaterThan(two.grams, one.grams * 1.5) }
         XCTAssertEqual(MealPlanFlow.forTheShop(alone, known, try book()), alone)
+
+        var once = together
+        once.answers.guests[0].onPlate = true
+        XCTAssertEqual(MealPlanFlow.forTheShop(once, known, try book()), once, "Picked on a plate once, nobody eats along every evening")
+        once.answers.guests = MealPlanGuestQuestion.together(once.answers.guests)
+        XCTAssertEqual(once, together, "\"Someone eats with me\" makes the one the app remembers count")
+        XCTAssertEqual(MealPlanGuestQuestion.together([]).eatAlong.count, 1)
     }
 
     func testTheShopKnowsWhatWasReallyEaten() throws {
@@ -277,21 +319,24 @@ final class MealPlanFlowTests: XCTestCase {
         })
         var plan = MealPlan(madeFor: known.goal, seed: 1)
         plan.days[day(1)] = ["dinner": .init(dish: soaks.id, foods: soaks.foods.map { .init($0.food, $0.grams) }, way: .original)]
-        let ahead = MealPlanFlow.ahead(plan, today: today, known, book)
+        let ahead = MealPlanFlow.aheadOf(plan, today: today, known, book)
         XCTAssertEqual(ahead.map(\.what), [.soak])
         let soaked = try XCTUnwrap(ahead.first).foods, first = try XCTUnwrap(soaked.first)
         func tonight(_ change: (inout MealPlan.Dish) -> Void) -> [String] {
             var other = plan
             change(&other.days[day(1)]!["dinner"]!)
-            return MealPlanFlow.ahead(other, today: today, known, book).flatMap(\.foods)
+            return MealPlanFlow.aheadOf(other, today: today, known, book).flatMap(\.foods)
         }
         let dry = try XCTUnwrap(["black_beans_dry", "chickpea_dry"].first { $0 != first && book.foods[$0] != nil })
-        XCTAssertEqual(tonight { $0.instead = [first: dry] }, [dry] + soaked.dropFirst())
-        XCTAssertEqual(tonight { $0.instead = [first: "chickpeas_tin"] }, Array(soaked.dropFirst()), "A tin needs no water")
+        func with(_ other: String) -> [String] {
+            tonight { $0.instead = [first: other]; $0.foods = $0.foods.map { $0.food == first ? .init(other, $0.grams) : $0 } }
+        }
+        XCTAssertEqual(with(dry), [dry] + soaked.dropFirst())
+        XCTAssertEqual(with("chickpeas_tin"), Array(soaked.dropFirst()), "A tin needs no water")
         XCTAssertEqual(tonight { $0.hand = [first]; $0.foods.removeAll { $0.food == first } }, Array(soaked.dropFirst()), "Taken off")
-        XCTAssertTrue(MealPlanFlow.ahead(plan, today: day(1), known, book).isEmpty, "On the day itself it is too late")
+        XCTAssertTrue(MealPlanFlow.aheadOf(plan, today: day(1), known, book).isEmpty, "On the day itself it is too late")
         plan.days[day(1)]?["dinner"]?.from = today
-        XCTAssertTrue(MealPlanFlow.ahead(plan, today: today, known, book).isEmpty, "The second half of a pot is ready")
+        XCTAssertTrue(MealPlanFlow.aheadOf(plan, today: today, known, book).isEmpty, "The second half of a pot is ready")
     }
 
     func testOnlyOneMealIsHalfTheDay() {
@@ -316,22 +361,22 @@ final class MealPlanFlowTests: XCTestCase {
         var recipe = MealPlan.Recipe(id: "abc", name: "Sunday pasta", serves: 2, meal: "dinner", foods: [.init("pasta_dry", 200), .init("chicken_breast_raw", 300)])
         XCTAssertNotNil(book.foods["pasta_dry"])
         XCTAssertNotNil(book.foods["chicken_breast_raw"])
-        var plan = MealPlanFlow.with(try week(known), recipe: recipe, today: today, known, book)
+        var plan = MealPlanFlow.withRecipe(try week(known), recipe, today: today, known, book)
         XCTAssertEqual(plan.recipes, [recipe])
-        XCTAssertEqual(MealPlanFlow.spot(for: recipe, in: plan, today: today, known), .init(day: today, meal: "dinner"))
+        XCTAssertEqual(MealPlanFlow.placeFor(recipe, in: plan, today: today, known), .init(day: today, meal: "dinner"))
         plan.days[today]?["dinner"] = .init(dish: "own:abc", foods: [.init("pasta_dry", 100), .init("chicken_breast_raw", 150)], way: .original, mine: true)
         recipe.foods = [.init("pasta_dry", 200), .init("chicken_breast_raw", 200)]
-        plan = MealPlanFlow.with(plan, recipe: recipe, today: today, known, book)
+        plan = MealPlanFlow.withRecipe(plan, recipe, today: today, known, book)
         XCTAssertEqual(plan.days[today]?["dinner"]?.foods.count, 2)
         XCTAssertEqual(plan.recipes.count, 1)
         plan.days[today]?["dinner"]?.hand = ["pasta_dry", "chicken_breast_raw"]
         plan.days[today]?["dinner"]?.foods = [.init("pasta_dry", 140), .init("chicken_breast_raw", 90)]
         recipe.foods = [.init("pasta_dry", 200), .init("chickpeas_tin", 240)]
-        let fewer = try XCTUnwrap(MealPlanFlow.with(plan, recipe: recipe, today: today, known, book).days[today]?["dinner"])
+        let fewer = try XCTUnwrap(MealPlanFlow.withRecipe(plan, recipe, today: today, known, book).days[today]?["dinner"])
         XCTAssertEqual(fewer.hand, ["pasta_dry"])
         XCTAssertEqual(fewer.foods.first { $0.food == "pasta_dry" }?.grams, 140, "Grams set by hand stay")
         XCTAssertFalse(fewer.foods.contains { $0.food == "chicken_breast_raw" })
-        XCTAssertTrue(MealPlanFlow.without(plan, recipe: "abc").recipes.isEmpty)
+        XCTAssertTrue(MealPlanFlow.withoutRecipe(plan, "abc").recipes.isEmpty)
 
         // "I have no chicken, I take tofu", and then the recipe changes.
         let table = PlanTable(plan, known, book), goal = PlanGoal.goalOf(today, "dinner", known)
@@ -339,11 +384,11 @@ final class MealPlanFlowTests: XCTestCase {
         XCTAssertEqual(tofu.instead, ["chicken_breast_raw": "tofu"])
         plan.days[today]?["dinner"] = tofu
         recipe.foods = [.init("pasta_dry", 160), .init("chicken_breast_raw", 300)]
-        let still = MealPlanFlow.with(plan, recipe: recipe, today: today, known, book).days[today]?["dinner"]
+        let still = MealPlanFlow.withRecipe(plan, recipe, today: today, known, book).days[today]?["dinner"]
         XCTAssertEqual(still?.instead, tofu.instead)
         XCTAssertEqual(still?.foods.map(\.food).sorted(), ["pasta_dry", "tofu"])
         recipe.foods = [.init("pasta_dry", 160), .init("chickpeas_tin", 240)]
-        let without = MealPlanFlow.with(plan, recipe: recipe, today: today, known, book).days[today]?["dinner"]
+        let without = MealPlanFlow.withRecipe(plan, recipe, today: today, known, book).days[today]?["dinner"]
         XCTAssertNil(without?.instead, "Nothing to replace any more")
         XCTAssertEqual(without?.foods.map(\.food).sorted(), ["chickpeas_tin", "pasta_dry"])
     }
@@ -400,13 +445,52 @@ final class MealPlanFlowTests: XCTestCase {
         XCTAssertEqual(unknown.lines.map(\.food), [nil], "What nobody knows is shown, not dropped")
     }
 
-    func testAmountsInTheEightLanguages() {
-        for (line, count, unit) in [
-            ("1 ½ cups milk", 1.5, "cup"), ("1/2 onion", 0.5, nil), ("2-3 cloves garlic", 2.5, "clove"), ("1,5 kg patate", 1.5, "kg"), ("2 cucchiai di olio", 2, "tablespoon"),
-            ("3 cdas de aceite", 3, "tablespoon"), ("2 dentes de alho", 2, "clove"), ("2 linguri ulei", 2, "tablespoon"), ("大さじ2 しょうゆ", 2, "tablespoon"),
-            ("ข้าว 200 กรัม", 200, "g"), ("200g Reis", 200, "g"),
-        ] as [(String, Double, String?)] {
-            let read = MealPlanFoodFinder.amount(in: line)
+    /// Lines of real recipes, with the foods each one may become. A wrong food without a sign is what an allergy does not forgive,
+    /// and so is a line that goes missing. Where no food stands behind a line, a person has to look.
+    func testNoLineOfARealRecipeBecomesTheWrongFoodWithoutASign() throws {
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "recipe-lines", withExtension: "json", subdirectory: "cookbook"))
+        let all = try JSONDecoder().decode([String: [[String]]].self, from: Data(contentsOf: url)), book = try book()
+        for language in AppLanguage.allCases {
+            let lines = try XCTUnwrap(all[language == .swissGerman ? "de" : language.rawValue], language.rawValue)
+            let finder = MealPlanFoodFinder(book, try XCTUnwrap(Cookbook.words(language)))
+            var right = 0
+            for line in lines {
+                let found = finder.read(line[0], serves: 2).lines, wanted = line[1].components(separatedBy: "+").map { $0.components(separatedBy: " ") }
+                let sure = found.filter { !$0.isUnsure }.compactMap(\.food), isRead = !found.isEmpty && sure.count == found.count
+                let isRight = line[1] == "-" ? found.isEmpty : isRead && sure.count == wanted.count && zip(sure, wanted).allSatisfy { $1.contains($0) }
+                let isShown = line[1] == "-" ? found.allSatisfy { $0.food == nil } : !found.isEmpty && !isRead && sure.allSatisfy { food in wanted.contains { $0.contains(food) } }
+                XCTAssertTrue(isRight || isShown, "\(language): \(line[0]) becomes \(found.map { $0.food ?? "nothing" }) without a sign")
+                right += isRight ? 1 : 0
+            }
+            XCTAssertGreaterThan(Double(right), 0.9 * Double(lines.count { !$0[1].isEmpty }), "\(language)")
+        }
+    }
+
+    /// Whole pages, with the foods that are sure and what a person has to look at: a food that only a step names is asked about, one
+    /// of the list is not.
+    func testNothingAPastedPageNamesGoesMissingAndANormalPageAsksNextToNothing() throws {
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "recipe-lines", withExtension: "json", subdirectory: "cookbook"))
+        let pages = try XCTUnwrap(JSONDecoder().decode([String: [[String]]].self, from: Data(contentsOf: url))["pages"]), book = try book()
+        XCTAssertGreaterThan(pages.count, 12)
+        for page in pages {
+            let words = try XCTUnwrap(AppLanguage(rawValue: page[0]).flatMap(Cookbook.words)), lines = MealPlanFoodFinder(book, words).read(page[1], serves: 2).lines
+            func keys(_ isSure: Bool) -> [String] { lines.filter { ($0.food != nil && !$0.isUnsure) == isSure }.map { $0.food ?? $0.text }.sorted() }
+            XCTAssertEqual(keys(true), page[2].components(separatedBy: " ").sorted(), page[1])
+            XCTAssertEqual(keys(false), page[3].isEmpty ? [] : page[3].components(separatedBy: ", ").sorted(), page[1])
+        }
+    }
+
+    func testAmountsInTheEightLanguages() throws {
+        let book = try book()
+        for (language, line, count, unit) in [
+            (.english, "1 ½ cups milk", 1.5, "cup"), (.english, "1/2 onion", 0.5, nil), (.english, "2-3 cloves garlic", 2.5, "clove"), (.italian, "1,5 kg patate", 1.5, "kg"),
+            (.italian, "2 cucchiai di olio", 2, "tablespoon"), (.spanish, "3 cdas de aceite", 3, "tablespoon"), (.portuguese, "2 dentes de alho", 2, "clove"),
+            (.romanian, "2 linguri ulei", 2, "tablespoon"), (.japanese, "大さじ2 しょうゆ", 2, "tablespoon"), (.japanese, "塩 小さじ1/2", 0.5, "teaspoon"),
+            (.japanese, "しょうゆ 大さじ1と1/2", 1.5, "tablespoon"), (.japanese, "みりん 大さじ1と½", 1.5, "tablespoon"), (.thai, "ข้าว 200 กรัม", 200, "g"), (.german, "200g Reis", 200, "g"),
+            (.german, "1.000 g Mehl", 1000, "g"), (.english, "1,000 g flour", 1000, "g"), (.spanish, "1 000 g de harina", 1000, "g"), (.german, "1 Packung Speck", 1, "pack"),
+            (.portuguese, "1 punhado de amêndoas", 1, "handful"),
+        ] as [(AppLanguage, String, Double, String?)] {
+            let read = MealPlanFoodFinder(book, try XCTUnwrap(Cookbook.words(language))).amount(in: line)
             XCTAssertEqual(read.count ?? 0, count, accuracy: 0.01, line)
             XCTAssertEqual(read.unit, unit, line)
         }
@@ -455,5 +539,20 @@ final class MealPlanFlowTests: XCTestCase {
         func gave(_ limit: PlanLimits.Limit, _ day: String?) -> PlanLimits.GaveWay { .init(limit: limit, day: day, amount: 1, aim: 2) }
         XCTAssertEqual(MealPlanLimitWords.most([gave(.variety, nil), gave(.fibre, day(1)), gave(.protein, day(2))], from: today)?.limit, .protein)
         XCTAssertNil(MealPlanLimitWords.most([gave(.protein, day(-1))], from: today), "Yesterday needs no advice")
+    }
+
+    /// "Rice with furikake" is read as rice, and holds sesame. Nobody said that this is right.
+    func testALineThatIsNotSureKeepsARecipeFromWhoeverLeavesSomethingOut() throws {
+        let line = "200 g rice with furikake", book = try book(), words = try XCTUnwrap(Cookbook.words(.english))
+        let read = try XCTUnwrap(MealPlanFoodFinder(book, words).read(line, serves: 1).lines.first)
+        XCTAssertTrue(read.isUnsure && read.food != nil)
+        XCTAssertNil(MealPlanRecipeEditor.unclear([]))
+        XCTAssertEqual(MealPlanRecipeEditor.unclear([line, line]), [line])
+        var recipe = MealPlan.Recipe(id: "a", name: "Seaweed rice", serves: 1, meal: "dinner", foods: [.init("rice_dry", 80), .init("egg", 120)])
+        recipe.unknown = MealPlanRecipeEditor.unclear([line])
+        var answers = MealPlan.Answers(kitchens: ["japanese"])
+        XCTAssertNil(MealPlanFlow.lineInTheWay(recipe, answers, book))
+        answers.leaveOut = ["sesame"]
+        XCTAssertEqual(MealPlanFlow.lineInTheWay(recipe, answers, book), line)
     }
 }

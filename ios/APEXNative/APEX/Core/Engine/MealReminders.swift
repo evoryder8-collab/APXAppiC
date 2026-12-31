@@ -25,16 +25,19 @@ enum MealReminders {
         static func mealKey(day: String, kind: String) -> String { ["meal", day, kind].joined(separator: ".") }
     }
 
-    /// What a reminder offers to log: only a meal that repeats, never one that was eaten once.
+    /// What a reminder offers to log: only a meal that repeats or one of the plan, never one that was eaten once.
     struct Usual: Equatable, Sendable {
         let offer: ReminderTopic.Offer
         let foods: [String]
+        /// The name of the planned dish.
+        var dish: String?
     }
 
     /// Every slot without an answer, also those whose time has passed: their reminder may still be on the lock screen.
     static func open(
         ownerID: UUID,
         data: DashboardData,
+        plan: PlanMenu? = nil,
         now: Date = .now,
         trainsOn: (String) -> Bool = { _ in true }
     ) -> [Slot] {
@@ -43,7 +46,7 @@ enum MealReminders {
 
         return [today, APEXDateMath.adding(days: 1, to: today)].flatMap { day -> [Slot] in
             let answered = MealBlocks.answered(on: day, ownerID: ownerID, data: data)
-            let meals = MealBlocks.asked(on: day, ownerID: ownerID, data: data)
+            let meals = MealBlocks.asked(on: day, ownerID: ownerID, data: data, plan: plan)
                 .filter { !answered.contains($0.kind) }
                 .compactMap { block in
                     DayClock.minutes(block.time).map { Slot(day: day, minute: $0, subject: .meal(kind: block.kind)) }
@@ -65,24 +68,27 @@ enum MealReminders {
 
     /// The meals the reminders can offer, by slot. Asynchronous, because it reads four weeks of meals and every food.
     static func usualMeals(
-        for slots: [Slot], ownerID: UUID, data: DashboardData, language: AppLanguage
+        for slots: [Slot], ownerID: UUID, data: DashboardData, plan: PlanMenu? = nil, language: AppLanguage
     ) async -> [String: Usual] {
         var usual: [String: Usual] = [:]
         for slot in slots {
             guard case .meal(let kind) = slot.subject,
-                  let suggestion = usualMeal(kind: kind, on: slot.day, ownerID: ownerID, data: data) else { continue }
+                  let suggestion = usualMeal(kind: kind, on: slot.day, ownerID: ownerID, data: data, plan: plan) else { continue }
             usual[slot.key] = Usual(
                 offer: suggestion.offer,
-                foods: suggestion.items.foodNames(in: data.foods, language: language)
+                foods: suggestion.items.foodNames(in: data.foods, language: language),
+                dish: suggestion.planned == nil ? nil : suggestion.name
             )
         }
         return usual
     }
 
-    static func usualMeal(kind: String, on day: String, ownerID: UUID, data: DashboardData) -> UsualMeal.Suggestion? {
+    static func usualMeal(
+        kind: String, on day: String, ownerID: UUID, data: DashboardData, plan: PlanMenu? = nil
+    ) -> UsualMeal.Suggestion? {
         guard MealBlocks.planned(kind, ownerID: ownerID, data: data) == nil else { return nil }
-        return UsualMeal.suggestions(block: kind, on: day, ownerID: ownerID, data: data).first {
-            if case .usual = $0.basis { true } else { false }
+        return UsualMeal.suggestions(block: kind, on: day, ownerID: ownerID, data: data, plan: plan).first {
+            if case .last = $0.basis { false } else { true }
         }
     }
 }
@@ -119,6 +125,8 @@ struct ReminderTopic: Codable, Equatable, Sendable {
     struct Offer: Codable, Equatable, Sendable {
         let foods: [String]
         let kcal: Int
+        /// The dish of the plan with the grams the person read.
+        var planned: MealPlan.Dish?
     }
 
     enum Subject: Codable, Equatable, Sendable {
@@ -198,7 +206,7 @@ struct ReminderTopic: Codable, Equatable, Sendable {
         case reminders
     }
 
-    func place(in data: DashboardData) -> Place {
+    func place(in data: DashboardData, plan: PlanMenu? = nil) -> Place {
         switch subject {
         case .meal(let day, let kind, let usual):
             // Answered since. A second meal page would invite logging it twice.
@@ -208,9 +216,9 @@ struct ReminderTopic: Codable, Equatable, Sendable {
                 return MealBlocks.planned(kind, ownerID: ownerID, data: data) == nil
                     ? .meal(day: day, kind: kind, usual: nil) : .day(day)
             }
-            let offered = UsualMeal.suggestions(block: kind, on: day, ownerID: ownerID, data: data)
-            return .meal(day: day, kind: kind, usual: offered.first { $0.offer == usual }
-                ?? MealReminders.usualMeal(kind: kind, on: day, ownerID: ownerID, data: data))
+            // A dish of the plan opens as the plan has it now. The note may be older than a swap, or than an answer about an allergy.
+            let read = usual.planned == nil ? UsualMeal.offered(usual, block: kind, on: day, ownerID: ownerID, data: data, plan: plan) : nil
+            return .meal(day: day, kind: kind, usual: read ?? MealReminders.usualMeal(kind: kind, on: day, ownerID: ownerID, data: data, plan: plan))
         case .savedMeal(let day, _, _, _), .plannedMeal(let day, _, _), .savedPlannedMeal(let day, _, _),
              .water(let day, _, _), .savedWater(let day, _): return .day(day)
         case .supplements(let day, _, _), .takenSupplements(let day, _, _): return .supplements(day: day)
@@ -246,6 +254,7 @@ enum MealReminderCopy {
                 return [language.text("Planned meal"), foods].joined(separator: " · ")
             }
             guard let usual else { return language.text("What are you having?") }
+            if let dish = usual.dish { return language.format("From your plan: %@, %d kcal", dish, usual.offer.kcal) }
             return language.format("Your usual: %@, %d kcal", list(usual.foods), usual.offer.kcal)
         case .supplements(let ids):
             return list(ids.compactMap { id in supplements.first { $0.id == id } }.map { language.text($0.name) })

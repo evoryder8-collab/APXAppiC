@@ -9,7 +9,7 @@ struct IngredientSheet: View {
     let book: Cookbook
     let words: Cookbook.Words
     let save: (MealPlan) -> Void
-    let log: ([MealPlan.Portion], _ meal: String) -> Void
+    let log: PlateView.Log
 
     @State private var opened: (table: PlanTable, serving: PlateServing)?
     @State private var isAdded = false
@@ -22,12 +22,9 @@ struct IngredientSheet: View {
                 if let opened {
                     IngredientPage(
                         start: opened.serving, table: opened.table, day: day, meal: meal, eats: .myself, say: PlateSay(words: words), recipes: plan.recipes,
-                        isAdded: isAdded, changeWay: { way in keep { $0.answers.way = way } },
+                        isAdded: isAdded,
                         changed: { serving in keep { Self.put(serving, day, meal, into: &$0, facts, book) } },
-                        add: { serving in
-                            log(serving.mine, meal)
-                            isAdded = true
-                        }
+                        add: { serving in isAdded = await log(serving.mine, meal, PlateSay(words: words).dish(serving.dish, recipes: plan.recipes)) }
                     )
                 }
             }
@@ -40,7 +37,7 @@ struct IngredientSheet: View {
             let (plan, facts, book, day, meal) = (plan, facts, book, day, meal)
             opened = await Task.detached(priority: .userInitiated) {
                 let table = PlanTable(plan, facts, book)
-                return table.serving(planned, day, meal).map { (table, $0) }
+                return table.servePlanned(planned, day, meal).map { (table, $0) }
             }.value
         }
     }
@@ -51,11 +48,13 @@ struct IngredientSheet: View {
         if next != plan { save(next) }
     }
 
-    /// Writes a changed plate back. The plan holds foods of the cookbook only, so one with a searched or scanned food stays out of it.
+    /// Writes a changed plate back. One with a food from outside the cookbook stays out of the plan.
     /// A food that was swapped away is remembered: twice, and it stops coming.
     static func put(_ serving: PlateServing, _ day: String, _ meal: String, into plan: inout MealPlan, _ facts: PlanFacts, _ book: Cookbook) {
-        let next = serving.planned
-        guard let before = plan.days[day]?[meal], before.dish == next.dish, next.foods.allSatisfy({ book.foods[$0.food] != nil }) else { return }
+        var next = serving.planned
+        guard let before = plan.days[day]?[meal], before.dish == next.dish, serving.isPlannable(book) else { return }
+        // Chosen for this meal, so new answers may not put another dish here.
+        if before.mine == true || before.way != next.way { next.mine = true }
         // Setting a table takes a moment, and a step of some grams swaps nothing away.
         if before.instead != next.instead || PlanPlate.takenOff(before) != PlanPlate.takenOff(next) {
             plan.swaps += PlanTable(plan, facts, book).swappedAway(day, meal, next)

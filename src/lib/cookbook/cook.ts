@@ -1,7 +1,7 @@
 import { cookSteps, isRaw, type Cooking, type CookingAction, type CookStep, type Place } from './cookSteps.ts'
 import { inOrder } from './numbers.ts'
-import { stepsOf } from './tools.ts'
-import type { Cookbook, CookbookDish } from './types'
+import { stepsFor } from './tools.ts'
+import type { Cookbook, CookbookDish, PlannedDish } from './types'
 
 /** Cook along: one page of cards for someone who has never cooked. Everything is cut before anything can burn, what cooks by itself
  * runs alongside, and all hot parts end close together. cookSteps.ts says what may be moved at all. No clock is read here: a time
@@ -268,18 +268,9 @@ function plan(steps: Step[], mine: readonly number[], cooking: Cooking, isOver: 
   return start
 }
 
-/** `portions` holds what goes into the pot, one list for each plate and each box. */
-export function cookPage(dish: CookbookDish, portions: readonly (readonly [food: string, grams: number][])[], book: Cookbook, cooking: Cooking, learned: Learned = {}): CookPage {
-  const { foods } = book, grams = new Map<string, number>()
-  for (const [food, each] of portions.flat()) grams.set(food, (grams.get(food) ?? 0) + each)
-  // The steps name the new food in the place of the old one, but whoever took beans from a tin soaks none. A food that was taken off
-  // leaves its steps, and a step that has none left goes.
-  const recipe = stepsOf(dish, book).flatMap(([action, named, number, degrees]): typeof book.steps[string] => {
-    const isSoaked = action === 'soak_overnight' || action === 'soak'
-    const here = [...new Set(named.map((food) => isSoaked ? food : dish.instead?.[food] ?? food))].filter((food) => grams.has(food))
-    const water = action === 'add_water' && number ? number * portions.length : number
-    return named.length && !here.length ? [] : [[action, here, water, degrees]]
-  })
+/** `pot` is a dish of the plan or an open plate, with everything that is cooked at once: every plate and every box. */
+export function cookPage(dish: CookbookDish, pot: Pick<PlannedDish, 'foods' | 'sides' | 'instead'>, book: Cookbook, cooking: Cooking, learned: Learned = {}): CookPage {
+  const { foods } = book, grams = new Map(pot.foods), recipe = stepsFor(dish, pot, book)
   // What lies next to the dish has no step, and what a recipe only cuts has no place: both go onto the plate.
   const used = new Set(cookSteps(recipe, book, cooking).flatMap(({ action, holds }) => cooking.actions[action].kind === 'board' ? [] : holds))
   const beside = [...grams.keys()].filter((food) => !used.has(food)), last = recipe.at(-1)

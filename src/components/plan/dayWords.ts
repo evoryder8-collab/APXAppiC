@@ -30,8 +30,8 @@ export const count = (value: number, language: IntroLanguage): string => new Int
 export const listed = (names: readonly string[], words: FlowWords): string =>
   names.length < 2 ? names.join('') : `${names.slice(0, -1).join(words.join)}${words.and}${names.at(-1)}`
 
-export const dishName = (id: string, plan: MealPlan, names: CookbookWords): string =>
-  names.dishes[id] ?? plan.recipes.find((each) => `own:${each.id}` === id)?.name ?? id
+export const dishName = (id: string, plan: MealPlan, names: CookbookWords, words: FlowWords): string =>
+  names.dishes[id] ?? plan.recipes.find((each) => `own:${each.id}` === id)?.name ?? (id.startsWith('own:') ? words.recipe.one : words.newerDish)
 
 /** Names as they stand inside a sentence: "chickpeas and tofu". */
 export const foodList = (keys: readonly string[], names: CookbookWords, words: FlowWords): string =>

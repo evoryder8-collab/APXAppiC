@@ -1518,6 +1518,7 @@
 "Meal reminder" = "เตือนมื้ออาหาร";
 "Supplement reminder" = "เตือนอาหารเสริม";
 "Your usual: %@, %d kcal" = "มื้อประจำของคุณ: %@, %d kcal";
+"From your plan: %@, %d kcal" = "จากแผนของคุณ: %@, %d kcal";
 "What are you having?" = "จะกินอะไรดี";
 "Log it" = "บันทึก";
 "Later" = "ไว้ทีหลัง";
@@ -3312,6 +3313,9 @@
 "Linoleic acid (LA)" = "กรดไลโนเลอิก (LA)";
 "Other nutrient" = "สารอาหารอื่น";
 "Food data acknowledgements" = "คำขอบคุณและแหล่งที่มาของข้อมูลอาหาร";
+"Where the numbers come from" = "ตัวเลขมาจากไหน";
+"The foods of the meal plan" = "อาหารในแผนมื้ออาหาร";
+"The values come from these tables. FITR MAX rounded them and took the fibre out of the carbohydrate where a table counts it in. None of these institutions endorses FITR MAX." = "ค่าต่าง ๆ มาจากตารางเหล่านี้ FITR MAX ปัดเศษและหักใยอาหารออกจากคาร์โบไฮเดรตเมื่อตารางนั้นนับรวมไว้ สถาบันเหล่านี้ไม่ได้รับรอง FITR MAX";
 "Legal & data" = "ข้อมูลทางกฎหมายและข้อมูลอาหาร";
 "Licensing, attribution and provenance stay here instead of cluttering individual nutrient rows." = "ใบอนุญาต การระบุแหล่งที่มา และประวัติข้อมูลรวมอยู่ที่นี่ เพื่อไม่ให้แต่ละแถวของสารอาหารรกเกินไป";
 "See where FITR MAX food data comes from and how it is adapted." = "ดูว่าข้อมูลอาหารของ FITR MAX มาจากไหนและถูกปรับใช้อย่างไร";
@@ -5636,6 +5640,7 @@
 "Not now" = "ไว้ก่อน";
 "Log it once and next time it takes one tap." = "บันทึกไว้ครั้งหนึ่ง ครั้งต่อไปแตะเพียงครั้งเดียว";
 "Your usual" = "มื้อประจำของคุณ";
+"From your plan" = "จากแผนของคุณ";
 "Last time, %@" = "ครั้งล่าสุด %@";
 "UI Mode" = "โหมดหน้าจอ";
 "Individual subscribed user" = "ผู้ใช้ส่วนบุคคลที่สมัครสมาชิก";
@@ -6547,6 +6552,7 @@
 "lower-body" = "ร่างกายส่วนล่าง";
 "Nothing was saved." = "ไม่มีอะไรถูกบันทึก";
 "Logged: %@" = "บันทึกแล้ว: %@";
+"Logged from your plan: %@" = "บันทึกจากแผนของคุณแล้ว: %@";
 "Your account is still loading. Try again in a moment." = "บัญชีของคุณยังโหลดอยู่ ลองอีกครั้งในอีกสักครู่";
 "You are signed out of FITR MAX." = "คุณยังไม่ได้เข้าสู่ระบบ FITR MAX";
 "Your account is not set up yet." = "บัญชีของคุณยังตั้งค่าไม่เสร็จ";
@@ -6674,6 +6680,9 @@
 "What goes in" = "ใส่อะไรบ้าง";
 "The amounts for the whole recipe, weighed raw." = "ปริมาณของทั้งสูตร ชั่งตอนดิบ";
 "Not found: %@" = "ไม่พบ: %@";
+"You wrote “%@”. Check the food and the amount." = "คุณเขียนว่า \"%@\" ตรวจดูอาหารและปริมาณอีกครั้ง";
+"That's right" = "ถูกต้องแล้ว";
+"We do not know what is in “%@”. Find the food, or leave the line out if it is fine for you." = "เราไม่รู้ว่าใน \"%@\" มีอะไรบ้าง ค้นหาอาหารนี้ หรือเอาบรรทัดนี้ออกถ้าคุณกินได้";
 "Leave it out" = "ไม่ใส่";
 "Paste a recipe" = "วางสูตร";
 "Scan a pack" = "สแกนห่อ";
@@ -6942,6 +6951,7 @@
 "This one is eaten raw. Buy it very fresh, and made for that." = "จานนี้กินดิบ เลือกของสดมากที่ขายสำหรับกินดิบ";
 "Recipe from %@" = "สูตรจาก %@";
 "Added. You can still change every amount in your day." = "เพิ่มแล้ว ในวันของคุณยังเปลี่ยนปริมาณได้ทุกอย่าง";
+"The plan does not know this food, so it only goes into your day." = "แผนไม่รู้จักอาหารนี้ จึงเข้าไปในวันของคุณเท่านั้น";
 "Add all %d foods to breakfast" = "เพิ่มอาหารทั้งหมด %d อย่างลงในมื้อเช้า";
 "Add all %d foods to lunch" = "เพิ่มอาหารทั้งหมด %d อย่างลงในมื้อกลางวัน";
 "Add all %d foods to dinner" = "เพิ่มอาหารทั้งหมด %d อย่างลงในมื้อเย็น";

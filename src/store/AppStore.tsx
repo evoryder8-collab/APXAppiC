@@ -22,6 +22,7 @@ import {
   clearAllLocal,
   loadCache,
   loadPlanRecord,
+  watchPlanRecord,
   loadQueue,
   saveCache,
   saveCacheAndQueueAtomically,
@@ -30,7 +31,7 @@ import {
   type SyncOp,
 } from '../lib/local'
 import { changePlan, endPlan, NO_PLAN, planServer, storedPlan, syncPlan, type PlanRecord, type StoredPlan } from '../lib/cookbook/planStore'
-import type { Cookbook, MealPlan } from '../lib/cookbook/types'
+import type { MealPlan } from '../lib/cookbook/types'
 import type {
   AccountAccessResolution,
   AppData,
@@ -216,7 +217,8 @@ interface StoreValue {
   setSettings: (patch: Partial<Settings>, options?: SyncWriteOptions) => void
   setHydrationPreferences: (patch: Partial<HydrationPreferences>) => void
   recordFitnessEvidence: (evidence: NormalizedFitnessEvidence) => void
-  mealPlan: StoredPlan
+  /** `isHeard`: another tab or another device wrote the plan last. */
+  mealPlan: StoredPlan & { isHeard: boolean }
   /** `edit` gets the plan as it stands now, or null when none is running. */
   changeMealPlan: (edit: (plan: MealPlan | null) => MealPlan | null) => void
   endMealPlan: () => void
@@ -427,12 +429,6 @@ function recordsEqual(a: object, b: object): boolean {
   })
 }
 
-/** Only a merge needs the whole cookbook, so it is not part of the first download. */
-async function loadCookbook(): Promise<Pick<Cookbook, 'foods' | 'dishes'>> {
-  const [foods, dishes] = await Promise.all([import('../../shared/cookbook/foods.json'), import('../../shared/cookbook/dishes.json')])
-  return { foods: foods.default, dishes: dishes.default } as unknown as Pick<Cookbook, 'foods' | 'dishes'>
-}
-
 async function fetchAllOwnedRows(
   client: SupabaseClient,
   table: ListTable,
@@ -507,6 +503,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     isLocalMode ? loadQueue(LOCAL_USER).length : 0,
   )
   const [planRecord, setPlanRecord] = useState(() => isLocalMode ? loadPlanRecord(LOCAL_USER) : NO_PLAN)
+  const [isPlanHeard, setIsPlanHeard] = useState(false)
   const planSync = useRef({ running: false, again: false })
   const [online, setOnline] = useState(navigator.onLine)
   const [hydrationRetry, setHydrationRetry] = useState(0)
@@ -1146,12 +1143,20 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   }, [enqueue, persist])
 
   /* ---------- meal plan ---------- */
-  const storePlanRecord = useCallback((record: PlanRecord, scope: string) => {
+  const storePlanRecord = useCallback((record: PlanRecord, scope: string, isHeard = false) => {
     savePlanRecord(record, scope)
-    if (scopeRef.current === scope) setPlanRecord(record)
+    if (scopeRef.current !== scope) return
+    setPlanRecord(record)
+    setIsPlanHeard(isHeard)
   }, [])
 
-  const syncMealPlan = useCallback(async (): Promise<void> => {
+  useEffect(() => watchPlanRecord(() => scopeRef.current, () => {
+    setPlanRecord(loadPlanRecord(scopeRef.current))
+    setIsPlanHeard(true)
+  }), [])
+
+  /** `isCalled`: another device saved the plan, so what this reads was brought up to today there. */
+  const syncMealPlan = useCallback(async (isCalled = false): Promise<void> => {
     const scope = scopeRef.current
     const active = () => scopeRef.current === scope && accountAccessHasAppAccess(appAccessRef.current)
     const client = sessionRef.current?.user.id === scope ? createSessionBoundSupabase(sessionRef.current.access_token) : null
@@ -1162,8 +1167,10 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     }
     planSync.current = { running: true, again: false }
     try {
-      await syncPlan({ load: () => loadPlanRecord(scope), store: (record) => storePlanRecord(record, scope), active },
-        planServer(client), loadCookbook)
+      const store = (record: PlanRecord) => storePlanRecord(record, scope, isCalled && !loadPlanRecord(scope).unsent)
+      await syncPlan({ load: () => loadPlanRecord(scope), store, active },
+        // Only a merge needs the cookbook, so not even its loader is part of the first download.
+        planServer(client), async () => (await import('../lib/cookbook/load')).loadCookbook())
     } catch {
       /* What waits stays on this device and goes out with the next sync. */
     } finally {
@@ -1673,6 +1680,11 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           || !accountAccessHasAppAccess(appAccessRef.current)
         ) return
         const table = payload.table
+        // Only the signal to read again, what waits here is merged in one place. This page's own save is no news.
+        if (table === 'meal_plans') {
+          const { row } = loadPlanRecord(session.user.id), now = payload.new as { id?: string; revision?: number; ended_at?: string | null }
+          return row && row.id === now.id && row.revision === now.revision && !now.ended_at ? undefined : void syncMealPlan(true)
+        }
         if (table !== 'profile' && table !== 'settings' && table !== 'fitness_evidence' && !isListTable(table)) return
         const cur = dataRef.current
         if (table === 'profile') {
@@ -1764,7 +1776,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
     return () => {
       void sb.removeChannel(channel)
     }
-  }, [appAccess, session, scheduleCacheSave])
+  }, [appAccess, session, scheduleCacheSave, syncMealPlan])
 
   /* ---------- connectivity ---------- */
   useEffect(() => {
@@ -1947,7 +1959,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   }, [adoptSession])
 
   // Without a server there is nobody to ask.
-  const mealPlan = useMemo(() => storedPlan({ ...planRecord, isKnown: planRecord.isKnown || isLocalMode }), [planRecord])
+  const mealPlan = useMemo(() => ({ ...storedPlan({ ...planRecord, isKnown: planRecord.isKnown || isLocalMode }), isHeard: isPlanHeard }), [planRecord, isPlanHeard])
   const syncStatus: SyncStatus = isLocalMode ? 'local'
     : queueLen > 0 || mealPlan.waiting && mealPlan.allowed || !online ? 'queued' : 'synced'
 

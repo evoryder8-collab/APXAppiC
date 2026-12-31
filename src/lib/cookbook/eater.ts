@@ -73,6 +73,7 @@ const isHidden = (key: string, hidden: ReadonlySet<string>, book: Foods): boolea
 
 /** Diet, allergens and the foods the person hid, for a dish that went through `dishFor`. */
 export function mayEat(dish: CookbookDish, answers: Eats, hidden: ReadonlySet<string>, book: Foods): boolean {
+  if (dish.unknown && (answers.leaveOut.length || answers.diet !== 'everything')) return false
   if (isLeftOut(answers.leaveOut, dish.contains)) return false
   // The label also covers what the usual recipe or the shop version holds. A person's own recipe has none.
   const own = dish.id.startsWith('own:')

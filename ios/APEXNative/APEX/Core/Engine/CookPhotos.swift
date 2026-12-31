@@ -46,7 +46,7 @@ struct CookPhotos: Decodable, Sendable {
     func of(_ page: CookPage, _ dish: Cookbook.Dish, _ book: Cookbook) -> [OfCard] {
         var pan = Pan(table: self, foods: book.foods)
         for food in page.cards.flatMap(\.parts).flatMap(\.foods) { if let grams = food.grams { pan.grams[food.food] = grams } }
-        let isOwn = dish.instead == nil && dish.off?.isEmpty != false
+        let isOwn = dish.instead == nil && dish.off?.isEmpty != false && dish.foods.allSatisfy { pan.grams[$0.food] != nil }
         return page.cards.enumerated().map { at, card in
             let action = card.parts.last?.action ?? "", all = card.parts.flatMap { pan.shown($0.action, $0.foods.map(\.food)) }
             var own: [String] = []

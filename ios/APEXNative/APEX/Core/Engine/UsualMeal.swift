@@ -8,26 +8,31 @@ enum UsualMeal {
         case usual(days: Int)
         /// Nothing repeats yet. This is the block's newest meal, eaten on this day.
         case last(day: String)
+        /// What the person's plan has for this block today, with its grams.
+        case plan(MealPlan.Dish)
     }
 
     struct Suggestion: Identifiable, Equatable, Sendable {
-        /// The logged meal the foods and amounts come from.
+        /// The logged meal the foods and amounts come from. A planned dish has an id of its own.
         let id: UUID
         let blockKind: String
-        /// The name that meal was logged under, "Breakfast" for most.
+        /// The name that meal was logged under, "Breakfast" for most, or the name of the planned dish.
         let name: String
         let items: [MealComposerItem]
         let basis: Basis
 
         var kcal: Double { items.reduce(0) { $0 + $1.nutrients.kcal } }
 
+        var planned: MealPlan.Dish? { if case .plan(let dish) = basis { dish } else { nil } }
+
         var offer: ReminderTopic.Offer {
-            ReminderTopic.Offer(foods: items.map { $0.foodID?.uuidString ?? $0.name }.sorted(), kcal: Int(kcal.rounded()))
+            ReminderTopic.Offer(foods: items.map { $0.foodID?.uuidString ?? $0.name }.sorted(), kcal: Int(kcal.rounded()), planned: planned)
         }
 
         /// Why this meal is offered on `day`, the same words on the Next card and on the meal page.
         @MainActor
         func reason(on day: String, language: LanguageState) -> String {
+            if planned != nil { return language.text("From your plan") }
             guard case .last(let eaten) = basis, let date = APEXDateMath.date(from: eaten) else { return language.text("Your usual") }
             if eaten == APEXDateMath.adding(days: -1, to: day) { return language.text("Same as yesterday") }
             return language.format("Last time, %@", date.formatted(
@@ -41,24 +46,31 @@ enum UsualMeal {
     static let lastMealDays = 7
     /// Days until a meal counts half, so a new breakfast replaces an old habit within a week.
     private static let halfLife = 5.0
+    /// Eaten in place of the planned meal on this many days of the last week, the same foods are what the person wants.
+    private static let newHabitDays = 3
 
     /// The meals worth offering for a block on `day`, the most likely first. A meal that repeats always comes
-    /// before one that was eaten once, and a food without calories is never offered.
+    /// before one that was eaten once, and a food without calories is never offered. The meal of the plan comes before
+    /// both, except for a habit that is newer than the plan. Once the block has a meal, the planned one is done.
     static func suggestions(
         block kind: String,
         on day: String,
         ownerID: UUID,
         data: DashboardData,
+        plan: PlanMenu? = nil,
         limit: Int = 3
     ) -> [Suggestion] {
+        let planned = plan?.has(kind, on: day) == true && !MealBlocks.answered(on: day, ownerID: ownerID, data: data).contains(kind)
+            ? plan?.meal(kind, on: day, ownerID: ownerID, data: data) : nil
         let from = APEXDateMath.adding(days: -memoryDays, to: day)
         var history = data.loggedMeals.filter {
             $0.userID == ownerID && $0.localDate >= from && $0.localDate < day && MealBlocks.kind(for: $0) == kind
         }
-        guard !history.isEmpty else { return [] }
+        guard !history.isEmpty else { return planned.map { [$0] } ?? [] }
+        var habitsFrom = max(plan?.began ?? day, APEXDateMath.adding(days: -lastMealDays, to: day))
         if MealMemory.normalizeMode(data.settings?.addons["meal_memory_mode"]) == .weekly {
             let sameWeekday = history.filter { APEXDateMath.calendarDaysBetween(from: $0.localDate, to: day) % 7 == 0 }
-            if !sameWeekday.isEmpty { history = sameWeekday }
+            if !sameWeekday.isEmpty { (history, habitsFrom) = (sameWeekday, plan?.began ?? day) }
         }
 
         let mealIDs = Set(history.map(\.id))
@@ -69,7 +81,7 @@ enum UsualMeal {
             entriesByMeal[entry.mealID, default: []].append(entry)
         }
 
-        struct Habit { var newest: LoggedMeal; var days: Set<String>; var weight: Double }
+        struct Habit { var newest: LoggedMeal; var days: Set<String>; var weight: Double; var insteadOfPlan = 0 }
         var habits: [Set<String>: Habit] = [:]
         for meal in history.sorted(by: isNewer) {
             guard let entries = entriesByMeal[meal.id],
@@ -79,31 +91,51 @@ enum UsualMeal {
             let age = APEXDateMath.calendarDaysBetween(from: meal.localDate, to: day)
             let foods = Set(entries.map { $0.foodID?.uuidString.lowercased() ?? MealMemory.food(from: $0).id })
             var habit = habits[foods] ?? Habit(newest: meal, days: [], weight: 0)
-            if habit.days.insert(meal.localDate).inserted { habit.weight += pow(0.5, Double(age) / halfLife) }
+            if habit.days.insert(meal.localDate).inserted {
+                habit.weight += pow(0.5, Double(age) / halfLife)
+                // On a day of a break nothing was planned that this could stand in for.
+                if meal.localDate >= habitsFrom, let plan, plan.has(kind, on: meal.localDate), plan.foods(kind, on: meal.localDate) != foods {
+                    habit.insteadOfPlan += 1
+                }
+            }
             habits[foods] = habit
         }
 
-        return habits.values
-            .sorted {
-                let (left, right) = ($0.days.count > 1, $1.days.count > 1)
-                if left != right { return left }
-                return $0.weight == $1.weight ? isNewer($0.newest, $1.newest) : $0.weight > $1.weight
-            }
-            .lazy
-            .compactMap { habit -> Suggestion? in
-                let repeats = habit.days.count > 1
-                guard repeats || APEXDateMath.calendarDaysBetween(from: habit.newest.localDate, to: day) <= lastMealDays else { return nil }
-                let items = (entriesByMeal[habit.newest.id] ?? [])
-                    .sorted { $0.sortOrder < $1.sortOrder }
-                    .map { MealComposerItem(repeating: $0, foods: foodByID) }
-                guard items.allSatisfy(\.isLoggablePortion), items.contains(where: { $0.nutrients.kcal > 0 }) else { return nil }
-                return Suggestion(
-                    id: habit.newest.id, blockKind: kind, name: habit.newest.displayName, items: items,
-                    basis: repeats ? .usual(days: habit.days.count) : .last(day: habit.newest.localDate)
-                )
-            }
-            .prefix(limit)
-            .map { $0 }
+        func suggestion(_ habit: Habit) -> Suggestion? {
+            let repeats = habit.days.count > 1
+            guard repeats || APEXDateMath.calendarDaysBetween(from: habit.newest.localDate, to: day) <= lastMealDays else { return nil }
+            let items = (entriesByMeal[habit.newest.id] ?? [])
+                .sorted { $0.sortOrder < $1.sortOrder }
+                .map { MealComposerItem(repeating: $0, foods: foodByID) }
+            guard items.allSatisfy(\.isLoggablePortion), items.contains(where: { $0.nutrients.kcal > 0 }) else { return nil }
+            return Suggestion(
+                id: habit.newest.id, blockKind: kind, name: habit.newest.displayName, items: items,
+                basis: repeats ? .usual(days: habit.days.count) : .last(day: habit.newest.localDate)
+            )
+        }
+        let ranked = habits.values.sorted {
+            let (left, right) = ($0.days.count > 1, $1.days.count > 1)
+            if left != right { return left }
+            return $0.weight == $1.weight ? isNewer($0.newest, $1.newest) : $0.weight > $1.weight
+        }
+        let isNew = { (habit: Habit) in habit.insteadOfPlan >= newHabitDays }
+        var offered: [Suggestion] = []
+        func offer(_ next: Suggestion?) {
+            if let next, offered.count < limit, planned == nil || !offered.contains(where: { $0.items.hasSameFoods(as: next.items) }) { offered.append(next) }
+        }
+        for habit in ranked where isNew(habit) && offered.count < limit { offer(suggestion(habit)) }
+        offer(planned)
+        for habit in ranked where !isNew(habit) && offered.count < limit { offer(suggestion(habit)) }
+        return offered
+    }
+
+    /// Exactly the meal a person read, or none. A planned one keeps the grams it was read with: the plan can have moved
+    /// since, because something else was eaten.
+    static func offered(
+        _ offer: ReminderTopic.Offer, block kind: String, on day: String, ownerID: UUID, data: DashboardData, plan: PlanMenu?
+    ) -> Suggestion? {
+        if let dish = offer.planned { return plan?.meal(dish, as: kind, on: day, ownerID: ownerID, data: data) }
+        return suggestions(block: kind, on: day, ownerID: ownerID, data: data, limit: .max).first { $0.offer == offer }
     }
 
     /// A new meal with the suggestion's foods. It is finished now, or at the block's own time when that is

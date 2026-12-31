@@ -46,9 +46,8 @@ const QUESTIONS = [
 /** The dish as it is on the plate of this question. */
 export function asked({ dish: id, appliances = all, plates = 1, instead, off = [], learned }) {
   const dish = book.dishes.find((each) => each.id === id)
-  const foods = dish.foods.filter(([food]) => !off.includes(food)).map(([food, grams]) => [instead?.[food] ?? food, grams])
-  const mine = inKitchen({ ...dish, foods, ...(instead && { instead }), ...(off.length && { off }) }, { appliances }, book)
-  const page = cookPage(mine, Array(plates).fill(foods), book, cooking, learned)
+  const foods = dish.foods.filter(([food]) => !off.includes(food)).map(([food, grams]) => [instead?.[food] ?? food, grams * plates])
+  const mine = inKitchen(dish, { appliances }, book), page = cookPage(mine, { foods, instead }, book, cooking, learned)
   return { ...page, photos: cookPhotos(page, mine, book, photos) }
 }
 
@@ -70,7 +69,7 @@ const print = (text) => {
   return (hash & 0xffff).toString(16).padStart(4, '0')
 }
 const printsOf = (appliances) => book.dishes.map((each) => {
-  const dish = inKitchen(each, { appliances }, book), page = cookPage(dish, [dish.foods], book, cooking)
+  const dish = inKitchen(each, { appliances }, book), page = cookPage(dish, dish, book, cooking)
   return print(textOf(page, cookPhotos(page, dish, book, photos)))
 }).join('')
 

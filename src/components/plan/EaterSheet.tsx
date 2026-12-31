@@ -25,7 +25,7 @@ export function GuestForm({ words, guest, onGuest }: { words: PlateWords; guest:
       <Pick label={words.who.guest} options={sexes} value={guest.sex} onPick={(sex) => onGuest({ ...guest, sex })} />
       <label className="weight">
         <span>{words.weight}</span><b>{guest.kg} {words.kg}</b>
-        <input type="range" min={40} max={150} step={1} value={guest.kg} aria-valuetext={`${guest.kg} ${words.kg}`} onChange={(event) => onGuest({ ...guest, kg: Number(event.target.value) })} />
+        <input type="range" min={35} max={250} step={1} value={guest.kg} aria-valuetext={`${guest.kg} ${words.kg}`} onChange={(event) => onGuest({ ...guest, kg: Number(event.target.value) })} />
       </label>
       <h3 className="ask-one">{words.theyWant}</h3>
       <Pick label={words.theyWant} options={names} value={guest.goal} onPick={(goal) => onGuest({ ...guest, goal })} />

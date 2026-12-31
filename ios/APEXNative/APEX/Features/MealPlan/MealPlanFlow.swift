@@ -78,6 +78,15 @@ enum MealPlanFlow {
         return settled(next, from: start, days: max(week - PlanNumbers.daysBetween(today, start), PlanNumbers.daysBetween(start, last) + 1), today: today, facts, book)
     }
 
+    /// The same for a plan that a screen was `opened` with and hands back changed. A dish and the swaps in it stay as well, as far as
+    /// the new answers allow it.
+    static func answered(_ now: MealPlan, from opened: MealPlan, to next: MealPlan, today: String, _ facts: PlanFacts, _ book: Cookbook) -> PlanWeek.Filled {
+        let merged = PlanMerge.plan(from: opened, to: next, onto: now, book: book)
+        var before = merged
+        before.answers = now.answers
+        return answered(before, merged.answers, today: today, facts, book)
+    }
+
     /// The empty meals filled, and today around what was eaten.
     private static func settled(_ plan: MealPlan, from start: String, days: Int, today: String, _ facts: PlanFacts, _ book: Cookbook) -> PlanWeek.Filled {
         var known = facts
@@ -121,6 +130,15 @@ enum MealPlanFlow {
             }
         }
         var filled = PlanWeek.fillPlan(known, from: from, days: days, facts, book)
+        // The dinner `fillPlan` thought of for this place is never cooked, so its second half is a lunch of its own.
+        for (spot, planned) in unknown where spot.meal == "dinner" {
+            let again = PlanNumbers.addDays(spot.day, 1)
+            guard var lunch = filled.plan.days[again]?["lunch"], lunch.from == spot.day, lunch.dish != planned.dish else { continue }
+            lunch.from = nil
+            lunch.why?.removeAll { $0.kind == .cookTwice }
+            if lunch.why?.isEmpty == true { lunch.why = nil }
+            filled.plan.days[again]?["lunch"] = lunch
+        }
         for (spot, planned) in unknown { filled.plan.days[spot.day, default: [:]][spot.meal] = planned }
         return filled
     }
@@ -209,16 +227,24 @@ enum MealPlanFlow {
     // MARK: - Own recipes
 
     /// The next meal this recipe is for. A dinner may be eaten at lunch where nobody planned a dinner.
-    static func spot(for recipe: MealPlan.Recipe, in plan: MealPlan, today: String, _ facts: PlanFacts) -> Spot? {
+    static func placeFor(_ recipe: MealPlan.Recipe, in plan: MealPlan, today: String, _ facts: PlanFacts) -> Spot? {
         for day in daysAhead(plan, today: today) where day != today || PlanGoal.stillToCome(day, recipe.meal, facts) {
             if plan.days[day]?[recipe.meal] != nil { return Spot(day: day, meal: recipe.meal) }
         }
         return nil
     }
 
+    /// The line nobody found a food for, when it alone keeps this recipe off the table: it may hold what the person leaves out.
+    static func lineInTheWay(_ recipe: MealPlan.Recipe, _ answers: MealPlan.Answers, _ book: Cookbook) -> String? {
+        var known = PlanTable.ownDish(recipe)
+        guard !PlanEater.mayEat(known, answers, hidden: [], book) else { return nil }
+        known.unknown = nil
+        return PlanEater.mayEat(known, answers, hidden: [], book) ? recipe.unknown?.first : nil
+    }
+
     /// A changed recipe is weighed anew where it already stands in the week. Grams set by hand and replaced foods stay, unless
     /// their food left the recipe.
-    static func with(_ plan: MealPlan, recipe: MealPlan.Recipe, today: String, _ facts: PlanFacts, _ book: Cookbook) -> MealPlan {
+    static func withRecipe(_ plan: MealPlan, _ recipe: MealPlan.Recipe, today: String, _ facts: PlanFacts, _ book: Cookbook) -> MealPlan {
         var next = plan
         guard let known = plan.recipes.firstIndex(where: { $0.id == recipe.id }) else {
             next.recipes.append(recipe)
@@ -239,7 +265,8 @@ enum MealPlanFlow {
         return next
     }
 
-    static func without(_ plan: MealPlan, recipe: String) -> MealPlan {
+    /// Its planned meals stay until `tended` puts another dish there. Days emptied here would look like a break.
+    static func withoutRecipe(_ plan: MealPlan, _ recipe: String) -> MealPlan {
         var next = plan
         next.recipes.removeAll { $0.id == recipe }
         return next
@@ -278,11 +305,12 @@ enum MealPlanFlow {
             let isOnList = list.map { spot.day >= $0 } ?? false
             next.days[spot.day]?[spot.meal]?.foods = isOnList ? foods.filter { food in planned.foods.contains { $0.food == food.food } } : foods
         }
-        guard !plan.answers.guests.isEmpty else { return next }
+        let guests = plan.answers.guests.eatAlong
+        guard !guests.isEmpty else { return next }
         for (day, meals) in next.days {
             guard let dinner = meals["dinner"] else { continue }
             let mine = PlanGoal.goalOf(day, "dinner", facts).kcal
-            let share = plan.answers.guests.reduce(1) { $0 + PlanGoal.goalOf(day, "dinner", facts.of($1)).kcal / max(1, mine) }
+            let share = guests.reduce(1) { $0 + PlanGoal.goalOf(day, "dinner", facts.of($1)).kcal / max(1, mine) }
             next.days[day]?["dinner"]?.foods = dinner.foods.map { .init($0.food, $0.grams * share) }
         }
         return next
@@ -291,7 +319,7 @@ enum MealPlanFlow {
     // MARK: - The evening before
 
     struct Ahead: Equatable, Sendable {
-        enum What: Sendable { case soak, marinate, start }
+        enum What: String, Sendable { case soak, marinate, start }
         let dish: String
         let what: What
         /// Keys of the foods that go into water or into the marinade.
@@ -299,20 +327,17 @@ enum MealPlanFlow {
     }
 
     /// What tomorrow's dishes need tonight.
-    static func ahead(_ plan: MealPlan, today: String, _ facts: PlanFacts, _ book: Cookbook) -> [Ahead] {
+    static func aheadOf(_ plan: MealPlan, today: String, _ facts: PlanFacts, _ book: Cookbook) -> [Ahead] {
         let tomorrow = PlanNumbers.addDays(today, 1)
         return meals(plan, tomorrow, facts).compactMap { spot in
             guard let planned = plan.days[tomorrow]?[spot.meal], planned.from == nil,
-                  let dish = book.dishes.first(where: { $0.id == planned.dish }), dish.ahead == true else { return nil }
-            let step = (book.steps[dish.id] ?? []).first { ["soak_overnight", "marinate_overnight"].contains($0.action) }
-            guard let step, !step.foods.isEmpty else { return Ahead(dish: dish.id, what: .start, foods: []) }
-            let off = PlanPlate.takenOff(planned), isSoak = step.action == "soak_overnight"
-            let foods = step.foods.compactMap { key -> String? in
-                let now = planned.instead?[key] ?? key
-                // Beans from a tin in the place of dry ones need no water.
-                return off.contains(now) || (isSoak && now != key && book.foods[now]?.state != "dry") ? nil : now
+                  let dish = PlanTools.cooked(planned.dish, plan, book) else { return nil }
+            let steps = PlanTools.stepsFor(dish, planned, book)
+            guard PlanTools.isOvernight(steps) else { return nil }
+            guard let step = steps.first(where: { $0.action.hasSuffix("_overnight") }), !step.foods.isEmpty else {
+                return Ahead(dish: dish.id, what: .start, foods: [])
             }
-            return foods.isEmpty ? nil : Ahead(dish: dish.id, what: isSoak ? .soak : .marinate, foods: foods)
+            return Ahead(dish: dish.id, what: step.action == "soak_overnight" ? .soak : .marinate, foods: step.foods)
         }
     }
 

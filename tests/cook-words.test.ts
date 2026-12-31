@@ -30,7 +30,7 @@ test('whatever a page can say has its words, in every kitchen', () => {
   const calls: CookCall['do'][] = ['turn', 'next', 'check', 'off', 'out']
   for (const appliances of Object.values(KITCHENS)) for (const each of book.dishes) {
     const dish = inKitchen(each, { appliances }, book)
-    for (const { parts, start } of cookPage(dish, [dish.foods], book, cooking).cards) {
+    for (const { parts, start } of cookPage(dish, dish, book, cooking).cards) {
       for (const { action } of parts) does.add(action)
       if (!start) continue
       if (start.look) said.add(`look_${start.look}`)

@@ -15,7 +15,8 @@ This is the reference for the iPhone app and the website. Both read the same fil
    second one (`<kitchen>-<stop>v`), any other dish with a photo (`photo` is the dish id in small letters), any dish.
 4. **What the person set by hand stands.** The app moves the other foods, never that one.
 5. **An unknown allergen counts as "contains".** So a food nobody knows, a scanned one for example, stays in a planned meal
-   only while nothing is left out and the diet is everything. A food without a salt value cannot be in a plan.
+   only while nothing is left out and the diet is everything. The same goes for a line of an own recipe that nobody found a food
+   for. A food without a salt value cannot be in a plan.
 6. **No blame.** No red number, no "you went over", no praise for eating less, no streak.
 7. **The plan proposes, the log is the truth.** A plan never writes into `logged_meals` by itself.
 
@@ -28,12 +29,15 @@ This is the reference for the iPhone app and the website. Both read the same fil
 | `shared/cookbook/steps.json` | dish id to its cooking steps (`CookbookStep[]`). A dish's `needs` follows from them |
 | `shared/cookbook/kitchens.json` | thirty kitchens and Pure, their region, light and what lies next to a dish |
 | `shared/cookbook/actions.json` | cooking actions: id to the appliance they need, whether they cook food through, and which other appliance can do the same (`instead`) |
-| `shared/cookbook/names/<lang>.json` | names of foods, dishes, kitchens, regions, actions, units, `how`, tips, `cautions` |
+| `shared/cookbook/names/<lang>.json` | names of foods, dishes, kitchens, regions, actions, units, `how`, tips, `cautions`, and under `recipe` how people write a recipe |
+| `shared/cookbook/recipe-lines.json` | lines of real recipes and the foods each may become, checked on both platforms |
 | `shared/cookbook/cases.json` | inputs and expected results, written by the TypeScript engine, checked by Swift |
 | `shared/guide/topics.json`, `shared/guide/<lang>.json` | the guide: order, chapter, reasons, then the words |
 | `public/meal-photos/` | dinners (`<kitchen>-<stop>.avif`, and `<kitchen>-<stop>v.avif` for whoever cannot eat the first), the plate, the appliances (`tool-<appliance>.avif`) |
 | `src/lib/cookbook/` | types and engine of the website |
 | `ios/APEXNative/APEX/Core/Engine/MealPlan.swift`, `Cookbook.swift`, `Plan*.swift` | types and engine of the iPhone |
+
+A rule both sides have carries the same name on both, and `tools/cookbook/cases.mjs` asks it in `CALLS`. A new rule gets a question there.
 
 App languages: en, de, de-CH, es, it, ja, pt, ro, th. The website has en, ro, th. `de-CH` is `de` with "ss" for
 "ß" and Swiss words where they differ. Portuguese is European.
@@ -108,6 +112,13 @@ poured away afterwards (pasta, potatoes, dumplings) has no such step, nor has `c
 `soak_overnight` and `marinate_overnight` have no minutes, and `wait` leaves the night out. A dish with one of them, or
 with any step of five hours and more, carries `ahead: true`, so the evening before can say so.
 
+`stepsFor(dish, planned, book)` (`tools.ts`, `PlanTools.swift`) gives the steps of one plate, and every page takes them from there.
+The food that stands in `instead` is named, a step goes when all its foods are gone, and one without foods stays. Water is the recipe's
+times the grams on the plate, without what lies next to it, over the grams of the recipe: rounded to 10 ml, never 0. For two plates out of
+one pot it counts both. A food in the place of a dry one is only soaked when it is dry too, so nobody soaks a tin.
+What is cooked already gets five minutes in the pot, unless something dry or raw cooks with it. Whether a meal needs the
+evening before (`isOvernight`, `aheadOf`) follows from these steps, not from `ahead`.
+
 Every raw animal food must be in a step that cooks it through. The few dishes eaten raw carry `raw: true`, and the
 app says so. Foods that only need opening have no step of their own.
 
@@ -158,6 +169,8 @@ The names are the same in both languages; Swift puts them into enums `PlanPlate`
 - `isForFew(dish, book)`: a dish with a food tagged `offal`. It is never the first idea of "Recommend me", costs a week something, and stays in every list.
 - `mayEat(dish, answers, hidden, book)`: diet, allergens (food tags and the dish's `contains`), foods the person hid.
   Whoever leaves out peanut gets no lupin either, because many react to both.
+- `standIns(serving, key, table)`: five foods for "I don't have this". A raw or dry one is offered only when the dish cooks it as long
+  as most dishes of the book do (`heatOf`), and dry beans only where the recipe soaks beans overnight.
 - `dishFor(dish, answers, book)`: bought roast chicken becomes plain cooked breast for anyone who leaves out gluten, milk, soy,
   mustard or celery (`plain_chicken`), and Pure cooks in olive oil. Both stand in `instead` of the planned meal, so the steps
   name the food that is on the plate.
@@ -198,16 +211,45 @@ The names are the same in both languages; Swift puts them into enums `PlanPlate`
 **What a person changes.** The same on both platforms, whatever the screen looks like:
 - Slider, kitchens, diet, leave-outs, one appliance less: `clearPlan`, then `fillPlan`. `fillPlan` alone only fills empty meals.
 - One appliance more, or someone else at dinner: the week stays as it is.
-- Only the way, tailored or original: the same dishes, weighed again. No new week.
+- Only the way, tailored or original: the same dishes, weighed again. No new week. Chosen on one meal of the week, it is for this
+  meal only, and the meal stays as one the person chose (`mine`).
 - Another food in a dish ("I don't have sardines"): the meal remembers it in `instead`, old food to new food. From then on the
   new food is part of the dish. A bigger lunch, a new target or the other way weigh it like any other; the old one never returns.
 - Grams set by hand and foods taken off stand in `hand`. A key in `hand` that is missing from `foods` was taken off.
 - Only a food the person replaced or took off, or a dish they swapped, goes into `swaps`. What "Fit the rest" lets go does not.
-- An own recipe that was changed: its planned meals are weighed again, and grams set by hand stay for foods still in it.
-- The shopping list knows what was really eaten, and everyone who eats along.
-- A plan with a dish or a food this version does not know stays as it is: not weighed, not replaced, not thrown away.
-- A food from the search or a scan goes into the meal that is logged, and into own recipes, as the lowercase `id` of its row in
-  `foods`. A planned dish keeps to the foods of the cookbook.
+- An own recipe that was changed: its planned meals are weighed again. Grams set by hand and foods in `instead` stay, unless
+  their food left the recipe.
+- An own recipe that was deleted: the plan puts another dish in its place, tonight too. That is no break.
+- The shopping list knows what was really eaten, and everyone who eats along (`eatAlong`). That is whoever was answered under "Who
+  else eats dinner?", in the setup or the settings. Somebody picked on a plate as "Someone else" carries `onPlate`: the app remembers
+  them, and nobody buys for them every evening. "Someone eats with me" takes the mark away. A plan from before has none, so its
+  person counts.
+- A plan with a dish or a food this version does not know stays as it is: not weighed, not replaced, not thrown away. Such a dinner
+  is never cooked twice, so the lunch after it is a meal of its own.
+- The plan says that it goes on when it got days after its last one, not when a day in the middle was filled. Once something was
+  eaten today, it does not name today's calories any more, because `bend` has weighed the rest of the day.
+- A food from the server's search or a scan goes into the meal that is logged, and into own recipes, as the lowercase `id` of its row in
+  `foods`. A planned dish keeps to the foods of the cookbook, and the page says so when it cannot take a change over. Every device
+  asks for the rows the plan names. On the plate a food without a salt value may be logged, where its salt stays unknown, and the
+  plan never counts it.
+
+**Read a recipe** (`finder.ts`, `MealPlanFoodFinder.swift`)
+- A line becomes a food only by whole words. One word in one and many (`endings`) is the same word, similar spelling is not, so
+  paste is no pasta. `also` holds what else a food is called.
+- When the line says more than the name of the food, or the name more than the line, the row says so (`isUnsure`) and shows the
+  line. When what it says more is a food itself, nothing is found: cashew butter is no butter. Until someone taps "That's right",
+  such a line is saved as `unknown` too, because "rice with furikake" is rice, and holds sesame.
+- Water, headings and the method are left out. Everything else nobody knows is shown, and saved in the recipe as `unknown`, a
+  list of lines as they were typed. The field is only there when there are any. Such a recipe stays off the table of whoever
+  leaves something out or does not eat everything, and `lineInTheWay` names the line. A food found for it takes its place.
+- Nothing is dropped unread. `namesIn` looks for a food in every heading, step, title and part of a line that is left out. One that
+  no line of the list tells of is asked about at the end. "The chicken" is told by chicken breast, and salt and pepper are never
+  asked about. For "cheese" or "nuts" the cookbook has no food, so `kinds` says what they hold. `fakes` only sound like a food.
+- "Or" is a choice, so the line is unsure and offers the first food. A pack, a bunch and a handful are never the weight of one piece:
+  they weigh the `pack` of the food, 30 g, or the usual amount, and the row says that it is a guess.
+- `reopen` reads the saved lines again: each one stands at its food in the list, and nothing more is stored for that.
+- `recipe-lines.json` is the measure: no line may become the wrong food, or go missing, without a sign. `pages` are whole recipes,
+  with the foods that are sure and those a person has to look at. A line that was read wrong goes in there first. After a change to the German words run `node tools/cookbook/swiss-words.mjs`.
 
 **Shopping** (`shopping.ts`)
 - `shoppingList(plan, from, days, book)`: every food once, summed, in packs the shop sells, by aisle. A food with `buyAs` is bought
@@ -233,6 +275,9 @@ newest row that has not ended is the plan. Clients read their own rows; writing 
 `save_meal_plan(p_id, p_revision, p_plan)`, which refuses an old revision and returns the current row. The client then
 merges three ways (`mergePlan(base, mine, theirs, book)`): each day and meal by itself, and whatever anyone left out stays left
 out. So an old phone that was offline can never bring an allergy back onto the plate.
+Where both changed the same meal, a dish or grams a person chose come first, then a meal they took away, then the week their new
+answers brought. What a device only weighed or filled by itself never takes any of these away. Between equals the later save counts. A recipe both edited keeps the name,
+the foods and the unclear lines of both.
 
 `batches` holds the boxes of meal prep (`docs/MEAL-PREP.md`). No screen fills it yet, but every app keeps it: filling, clearing and
 other answers leave it alone, and a batch goes 30 days after its last box. A field an app does not know, at the top of the
@@ -260,7 +305,14 @@ Answers to the safety question (pregnant or breastfeeding, insulin, kidney disea
 
 From then on the plan is a third basis of the usual meal: Next card, meal page, reminder, widget, Watch and Siri log it
 with one tap. At the top of the Predefined List stands "From your plan". A habit formed after the plan began comes
-before the plan.
+before the plan: the same foods in place of the planned meal on three days of the last week. Days of a break do not count.
+A tapped reminder opens the meal as the plan has it now, and "Log it" on the note logs the dish it names. Where the plan's
+card is not shown, no place offers the plan, and while the plan is closed for an account they stop at today.
+
+`meal_plans` is a live table: an open app reads the plan again when another device saved it. The website leaves what it
+reads that way alone until its next look, a minute later at most. Otherwise two devices that know different things would
+answer each other without end. The iPhone listens to all its tables on one channel, and the server refuses the whole
+channel for one table that is not live. So the migration runs before the build that listens.
 
 Look: dark frosted glass, luminous gradient in the light of the chosen kitchen, thin crisp edges, never flat, never
 jelly. No halo rings. The light behind the plate gets warmer the more is cooked. Each stop gives one small tap in the hand.
@@ -302,13 +354,15 @@ struct PlateView: View {
     let facts: PlanFacts
     let book: Cookbook
     let words: Cookbook.Words
+    let today: String                          // the day of the account
     let save: (MealPlan) -> Void               // after every choice of the person, the plan with the choice in it
-    let log: ([MealPlan.Portion], _ meal: String) -> Void // "Add all 9 foods to dinner"
+    let log: Log                               // "Add all 9 foods to dinner": the foods, the meal and the name of the dish that was open.
+                                               // It answers whether that worked, and only then the page says "Added"
     let done: () -> Void
 }
 ```
 
 - `PlateView` builds the dinner of today, `IngredientSheet` and the dish picture `DishPhoto(dish:book:size:)`. The week uses `DishPhoto` and `IngredientSheet` too, so both stay in files of their own.
+- `save` knows the plan it was made on, so with every new `plan` the plate takes the new `save` as well.
 - The flow owns `MealPlanHome`, the one door every other screen opens: it shows the setup without a plan and the week with one. `save` ends in `session.changeMealPlan`, `log` in the way a planned meal is logged today.
 - After `save` in `setUp` or `change` the flow fills the week (`PlanWeek.fillPlan`) away from the main actor.
-- Until both parts are merged, the flow works with a plain stand-in of `PlateView` in a file `PlateStandIn.swift`, which goes at the merge.

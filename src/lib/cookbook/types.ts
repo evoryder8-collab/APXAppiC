@@ -5,6 +5,8 @@ export type FoodKind = 'protein' | 'starch' | 'pulse' | 'fat' | 'veg' | 'taste' 
 export const ALLERGENS = ['gluten', 'crustacean', 'egg', 'fish', 'peanut', 'soy', 'milk', 'nuts', 'celery', 'mustard',
   'sesame', 'sulphite', 'lupin', 'mollusc'] as const
 export type Allergen = (typeof ALLERGENS)[number]
+/** What a food nobody knows may hold: everything a person can leave out or not eat. */
+export const ANYTHING: readonly string[] = [...ALLERGENS, 'meat', 'pork']
 /** Warnings that no answer filters out, in the order they are shown. Their sentences stand in names/<lang>.json. */
 export const CAUTIONS = ['broad_beans', 'blood_thinners', 'grapefruit', 'iodine', 'vitamin_a', 'choking'] as const
 export type Caution = (typeof CAUTIONS)[number]
@@ -84,6 +86,8 @@ export type CookbookDish = {
   /** What `dishFor` and the person changed: old food to new food, and what was taken off. */
   instead?: Record<string, string>
   off?: string[]
+  /** A person's own recipe with a line nobody found a food for, so it may hold anything. */
+  unknown?: true
   /** Fits into one basket of an air fryer, without liquid and in pieces. Every dish with this mark was looked at. */
   airFryer?: true
   /** How the microwave steps of this one dish go on the stove, before what actions.json says. */
@@ -107,6 +111,51 @@ export type CookbookWords = {
   cook: Record<string, string>
   units: Record<string, [one: string, many: string]>
   cautions: Record<Caution, string>
+  recipe: RecipeWords
+}
+
+/** How people write a recipe in this language, for finder.ts. Words stand apart by a space, groups and names by a comma. */
+export type RecipeWords = {
+  /** Words between words, which nobody needs to say: a, of, the. */
+  small: string
+  /** Say nothing about which food it is either: large, chopped, to taste. */
+  plain: string
+  /** The same, unless the food is dry, drained or cooked. A name does not need them: "Fresh coriander" is coriander. */
+  fresh: string
+  water: string
+  /** What follows is what the food lies in or comes with. */
+  with: string
+  /** What follows is another food, and the person has to choose. */
+  or: string
+  /** What follows does not name the food: "to" taste, "until" soft. */
+  ends: string
+  /** The same, and a line that begins with one and gives no amount is a heading: "For the sauce". */
+  heads: string
+  and: string
+  /** Headings over the method. */
+  stops: string
+  /** The food lay in a tin. */
+  drained: string
+  /** Smaller than the piece the cookbook weighs: cherry tomatoes. */
+  tiny: string
+  /** What a shop sells, a handful, and a glass or a bowl, which nobody can weigh. */
+  pack: string
+  handful: string
+  cup: string
+  /** What a word stands for when the cookbook has no food of that name, and what that holds: "cheese milk, nut nuts". */
+  kinds: string
+  /** Patterns that only sound like a food: "cream the butter", or a "nuez de mantequilla", which is a knob. */
+  fakes?: string
+  /** The last word of a name says what the food is: peanut butter. Elsewhere it is the first one. */
+  headLast?: boolean
+  /** Endings that one word takes in one and many, "-" for none: "- s es, y ies". */
+  endings: string
+  /** Writes words together, so the end of one names the food too: Käse, Hüttenkäse. */
+  compounds?: boolean
+  /** Another spelling or word, then the one the names use: "yogurt yoghurt". */
+  same: string
+  /** What else a food of the cookbook is called. */
+  also: Record<string, string>
 }
 
 /** The words of an action stand in names/<lang>.json. */
@@ -141,7 +190,11 @@ export type Way = 'tailored' | 'original'
 export type Hit = 0 | 1 | 2
 
 /** Someone other than the person whose account this is. The only one the app ever asks about. */
-export type Guest = { id: string; name: string; sex: 'female' | 'male'; kg: number; goal: 'recomp' | 'maintain' | 'bulk'; level: string }
+export type Guest = {
+  id: string; name: string; sex: 'female' | 'male'; kg: number; goal: 'recomp' | 'maintain' | 'bulk'; level: string
+  /** Picked on a plate as "Someone else": remembered, but not at every dinner (`eatAlong`). */
+  onPlate?: true
+}
 
 export type PlanAnswers = {
   diet: Diet
@@ -186,7 +239,11 @@ export type PlannedDish = {
   why?: PlanReason[]
 }
 
-export type OwnRecipe = { id: string; name: string; serves: number; meal: CookbookDish['meal']; foods: [food: string, grams: number][] }
+export type OwnRecipe = {
+  id: string; name: string; serves: number; meal: CookbookDish['meal']; foods: [food: string, grams: number][]
+  /** Pasted lines nobody found a food for, as they were typed. Only there when there are any. */
+  unknown?: string[]
+}
 
 /** One box of a pot that was cooked ahead. */
 export type Box = {

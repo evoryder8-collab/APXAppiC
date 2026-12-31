@@ -18,9 +18,15 @@ enum PlanMerge {
             default: pick
             }
         }(base?["answers"], mine["answers"], theirs["answers"])
-        let recipes = unite(by: id)(base?["recipes"], mine["recipes"], theirs["recipes"])
+        // One device adds peanuts to a recipe while the other gives it a new name. Both stay, or nobody would know about the peanuts.
+        let recipe = eachField { key in
+            key == "foods" ? unite(by: { $0.arrayValue?.first ?? $0 }) : key == "unknown" ? unite() : pick
+        }
+        let recipes = unite(by: id, recipe)(base?["recipes"], mine["recipes"], theirs["recipes"])
+        let (iAnswered, theyAnswered) = (mine["answers"] != base?["answers"], theirs["answers"] != base?["answers"])
         let meal: Rule = { before, mineMeal, theirMeal in
-            guard let chosen = pick(before, mineMeal, theirMeal) else { return nil }
+            let isTheirs = theirMeal != before && said(before, theirMeal, theyAnswered) > said(before, mineMeal, iAnswered)
+            guard let chosen = isTheirs ? theirMeal : pick(before, mineMeal, theirMeal) else { return nil }
             let held = [(before, base), (mineMeal, mine), (theirMeal, theirs)]
             return [chosen, mineMeal, theirMeal].compactMap(\.self).first { each in
                 let planned = held.filter { $0.0 == each }.map { Answers($0.1?["answers"]) }
@@ -30,6 +36,8 @@ enum PlanMerge {
         return eachField { key in
             switch key {
             case "answers": { _, _, _ in answers }
+            // The meals may come from both sides. With the other side's target, a device that has a new one weighs them all.
+            case "madeFor": { _, mine, theirs in theirs ?? mine }
             case "recipes": { _, _, _ in recipes }
             case "swaps": unite()
             case "bought": eachField { _ in unite() }
@@ -51,6 +59,22 @@ enum PlanMerge {
 
     /// What only one side changed is taken from that side. When both did, mine is the later save.
     private static func pick(_ base: Value?, _ mine: Value?, _ theirs: Value?) -> Value? { mine == base ? theirs : mine }
+
+    /// What a person set in a meal: the dish they chose, how it is cooked, what they replaced or took off, and the grams they set.
+    private static func byHand(_ meal: Value?) -> Value? {
+        guard let meal else { return nil }
+        let hand = meal["hand"]?.arrayValue ?? []
+        let set = (meal["foods"]?.arrayValue ?? []).filter { $0.arrayValue?.first.map(hand.contains) == true }
+        guard meal["mine"] != nil || !set.isEmpty else { return nil }
+        return .array([meal["dish"] ?? .null, meal["way"] ?? .null, meal["instead"] ?? .object([:]), .array(hand), .array(set)])
+    }
+
+    /// How much a person had to do with what one side did to a meal: 3 they chose it, 2 they took it away, 1 their new answers brought
+    /// it, 0 the plan weighed or filled it by itself, which every device does after a big lunch or on a new day.
+    private static func said(_ before: Value?, _ now: Value?, _ isAnswered: Bool) -> Int {
+        let chosen = byHand(now)
+        return chosen != nil && chosen != byHand(before) ? 3 : before != nil && now == nil ? 2 : isAnswered ? 1 : 0
+    }
 
     private static func eachField(_ rule: @escaping (String) -> Rule) -> Rule {
         { base, mine, theirs in
@@ -104,7 +128,9 @@ enum PlanMerge {
     private static func mayStay(_ meal: Value, planned: [Answers], answers: Answers, recipes: Value?, book: Cookbook) -> Bool {
         let name = meal["dish"]?.stringValue ?? ""
         let own = name.hasPrefix("own:")
-        if own, !(recipes?.arrayValue ?? []).contains(where: { id($0).stringValue == name.dropFirst(4).lowercased() }) { return false }
+        let recipe = own ? recipes?.arrayValue?.first { id($0).stringValue == name.dropFirst(4).lowercased() } : nil
+        if own, recipe == nil { return false }
+        if recipe?["unknown"]?.arrayValue?.isEmpty == false, !answers.leaveOut.isEmpty || answers.diet != "everything" { return false }
         let keys = (meal["foods"]?.arrayValue ?? []).compactMap { $0.arrayValue?.first?.stringValue }
             + (meal["sides"]?.arrayValue ?? []).compactMap(\.stringValue)
         let foods = keys.map { book.foods[$0] }

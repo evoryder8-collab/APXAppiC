@@ -35,6 +35,7 @@ struct NextStepCard: View {
 
     private struct Inputs: Equatable {
         let revision: UInt64
+        let plan: Int
         let isToday: Bool
     }
 
@@ -106,7 +107,7 @@ struct NextStepCard: View {
             let middle = card.size.height / 2
             return card.bounds(of: .scrollView).map { $0.minY <= middle && middle <= $0.maxY } ?? true
         } action: { isInView = $0 }
-        .onChange(of: Inputs(revision: session.dataRevision, isToday: isToday), initial: true) { refresh() }
+        .onChange(of: Inputs(revision: session.dataRevision, plan: session.planRevision, isToday: isToday), initial: true) { refresh() }
         .task {
             // The hour decides what is due, so the step is worked out again with every new minute.
             while !Task.isCancelled {
@@ -212,7 +213,7 @@ struct NextStepCard: View {
                 .font(APEXFont.display(21, cap: 37))
                 .foregroundStyle(APEXColor.ink)
                 // The names of foods end after two lines. The last face says one whole sentence.
-                .lineLimit(textSize.isAccessibilitySize || outcome == .allDone ? nil : 2)
+                .lineLimit(textSize.isAccessibilitySize || outcome == .allDone || face.words.isDish ? nil : 2)
             if let detail = face.words.detail {
                 Text(detail)
                     .font(APEXFont.body(14, weight: .semibold))

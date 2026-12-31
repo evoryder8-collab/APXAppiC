@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { accountAccessHasSponsoredAccess, clientPolicyForAccount } from '../../lib/coachAccess'
 import { planFacts, type KnownFacts } from '../../lib/cookbook/facts'
-import { daysAhead, knowing, wentOn } from '../../lib/cookbook/flow'
+import { answered, daysAhead, knowing, wentOn } from '../../lib/cookbook/flow'
 import { habit } from '../../lib/cookbook/learn'
 import type { GaveWay } from '../../lib/cookbook/limits'
-import { sameJSON } from '../../lib/cookbook/mergePlan'
+import { answersOn, sameJSON } from '../../lib/cookbook/mergePlan'
 import { mealItems } from '../../lib/cookbook/serving'
 import type { Cookbook, MealPlan, PlanAnswers, PlanMeal } from '../../lib/cookbook/types'
 import { displayFoodName, foodNeedsPrivateMaterialization, isPlannedPrescriptionFood, rankFoods, type ComposerFoodItem, type FoodRecord } from '../../lib/food'
@@ -21,19 +21,24 @@ import { think } from './think'
 
 /** What the app knows about the person, in the form the plan needs. Null until it is read, and without a daily target. */
 export function useFacts(foods: Cookbook['foods'] | undefined): KnownFacts | null {
-  const { data, appAccess, coachContext } = useStore(), food = useFoodStore()
-  // A page left open over night wakes up on the next day.
+  const { data, appAccess, coachContext } = useStore(), food = useFoodStore(), owner = data.profile?.user_id
+  // A page that stays open sees lunch pass and the next day begin.
   const [now, setNow] = useState(() => new Date())
   useEffect(() => {
-    const look = () => { if (!document.hidden) setNow(new Date()) }
+    const look = () => { if (!document.hidden) setNow(new Date()) }, timer = window.setInterval(look, 60_000)
     document.addEventListener('visibilitychange', look)
-    return () => document.removeEventListener('visibilitychange', look)
+    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', look) }
   }, [])
   const policy = clientPolicyForAccount(appAccess, coachContext)
   const sponsored = accountAccessHasSponsoredAccess(appAccess) && !policy.can_create_custom_workouts
-  return useMemo(() => foods && food.ready
+  const facts = useMemo(() => foods && food.ready
     ? planFacts({ data, meals: food.meals, entries: food.entries, preferences: food.preferences, foods, policy, sponsored, now }) : null,
   [foods, food.ready, data, food.meals, food.entries, food.preferences, policy.can_follow_coach_plan, policy.can_create_custom_workouts, sponsored, now]) // eslint-disable-line react-hooks/exhaustive-deps
+  // The food store reads everything again after each return and each logged meal. Until then the page stands on what it knew, or
+  // everything open or typed on it would be gone.
+  const had = useRef({ owner, facts })
+  if (food.ready || had.current.owner !== owner) had.current = { owner, facts }
+  return had.current.facts
 }
 
 /** What every place shares that shows the plan: the cookbook in this language, what the app knows about the person, and the plan
@@ -60,9 +65,12 @@ export function usePlan() {
     usualMeals({ kind: meal, date: known!.today, owner: owner ?? null, meals: food.meals, entries: food.entries, foods: new Map(food.foods.map((row) => [row.id, row])), preferences: food.preferences, limit: 1 })
       .map((found): [PlanMeal, UsualMeal] => [meal, found]))), [known, owner, food.meals, food.entries, food.foods, food.preferences])
 
-  const [gaveWay, setGaveWay] = useState<GaveWay[]>([]), book = kit?.book
+  const [gaveWay, setGaveWay] = useState<GaveWay[]>([]), book = kit?.book, keptWith = useRef<KnownFacts | null>(null)
   useEffect(() => {
     if (!running || !known || !book) return
+    // The other tab has done this. Two tabs that know different meals would correct each other for ever.
+    if (mealPlan.isHeard && keptWith.current === known) return
+    keptWith.current = known
     let active = true
     void think(book, 'tended', running, known.today, known.facts).then((news) => {
       if (!active) return
@@ -72,7 +80,7 @@ export function usePlan() {
       if (!sameJSON(news.plan, running)) changeMealPlan((plan) => plan && sameJSON(plan, running) ? news.plan : plan)
     })
     return () => { active = false }
-  }, [running, known, book, changeMealPlan, owner])
+  }, [running, known, book, changeMealPlan, owner, mealPlan.isHeard])
   /** Changes the plan that runs. Without one nothing happens. */
   const change = useCallback((edit: (plan: MealPlan) => MealPlan) => changeMealPlan((plan) => plan && edit(plan)), [changeMealPlan])
   /** Saves what `make` works out of the plan. When the plan moved on meanwhile, it is worked out again. */
@@ -87,11 +95,23 @@ export function usePlan() {
   const takeBreak = (days: number) => rework((plan) => days ? think(book!, 'paused', plan, known!.today, days, known!.facts) : think(book!, 'resumed', plan, known!.today, known!.facts))
 
   // The answers and the week they make are saved together. Until then `answering` holds them, and the old dishes are not shown.
-  const [answering, setAnswering] = useState<Partial<PlanAnswers> | null>(null), asked = useRef<Partial<PlanAnswers> | null>(null)
-  const answer = async (wanted: Partial<PlanAnswers>) => {
-    const all = asked.current = { ...asked.current, ...wanted }, isLatest = () => asked.current === all
-    setAnswering(all)
-    try { await rework((plan) => think(book!, 'answered', plan, all, known!.today, known!.facts), isLatest) } finally { if (isLatest()) { asked.current = null; setAnswering(null) } }
+  // Another tab may save its own answers meanwhile, so what is saved in the end is what was changed since `seen`.
+  const [answering, setAnswering] = useState<PlanAnswers | null>(null), asked = useRef<{ seen: PlanAnswers; now: PlanAnswers } | null>(null)
+  const answer = async (wanted: Partial<PlanAnswers>, isClosing = false) => {
+    if (!running) return
+    const { seen, now } = asked.current ?? { seen: running.answers, now: running.answers }
+    const mine = asked.current = { seen, now: { ...now, ...wanted } }, isLatest = () => asked.current === mine
+    const all = (plan: MealPlan) => answersOn(seen, mine.now, plan.answers)
+    const done = () => { asked.current = null; setAnswering(null) }
+    // A page that goes away waits for no worker.
+    const close = () => { if (isLatest()) { done(); change((plan) => answered(plan, all(plan), known!.today, known!.facts, book!)) } }
+    if (isClosing) return close()
+    setAnswering(mine.now)
+    window.addEventListener('pagehide', close)
+    try { await rework((plan) => think(book!, 'answered', plan, all(plan), known!.today, known!.facts), isLatest) } finally {
+      window.removeEventListener('pagehide', close)
+      if (isLatest()) done()
+    }
   }
 
   const { widerSearch, lookupBarcode } = food

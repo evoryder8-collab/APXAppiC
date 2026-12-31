@@ -155,6 +155,19 @@ assert.equal(swiss('Hähnchen mit Paprika', ['pepper']), 'Poulet mit Peperoni')
 assert.equal(swiss('Grünkohl mit Paprika', ['paprika']), 'Federkohl mit Paprika')
 assert.equal(swiss('Dicker Joghurt mit rohem Thunfisch', ['tuna_raw']), 'Dickes Joghurt mit rohem Thunfisch')
 
+/** Pasted recipes come from Germany too, so in Switzerland a food goes by its German names as well: Rüebli and Karotten. */
+function recipeWords({ foods }) {
+  const { foods: german, recipe: { also, ...said } } = JSON.parse(read('cookbook/names/de.json')), book = JSON.parse(read('cookbook/foods.json'))
+  const names = Object.entries(german).flatMap(([food, name]) => {
+    // "Hähnchen, mariniert und gegrillt" does not go by "Hähnchen", which may be anything, and "Hähnchenbrust, roh" does.
+    const own = foods[food].split(/[,(]/)[0].trim(), whole = ['raw', 'dry'].includes(book[food].state) ? name.split(/[,(]/)[0].trim() : /[,(]/.test(name) ? [] : name
+    const called = [whole, ...also[food]?.split(', ') ?? []].flat().flatMap((each) => [each.replaceAll('ß', 'ss'), swiss(each, [food])])
+    return [[food, [...new Set(called)].filter((each) => each !== own).join(', ')]]
+  }).filter(([, called]) => called)
+  const words = Object.fromEntries(Object.entries(said).map(([kind, list]) => [kind, typeof list === 'string' ? list.replaceAll('ß', 'ss') : list]))
+  return `"recipe": ${JSON.stringify({ ...words, also: Object.fromEntries(names) }, null, 1).replace(/^ +/gm, '')}\n}\n`
+}
+
 for (const folder of ['cookbook/names', 'guide', 'cookbook/advantage']) {
   // Only the texts change, so the file keeps the shape and the order of the German one.
   let key
@@ -165,7 +178,7 @@ for (const folder of ['cookbook/names', 'guide', 'cookbook/advantage']) {
   })
   const left = file.match(/.*[ß„“].*/)
   if (left) throw new Error(`${folder}: still German: ${left[0]}`)
-  JSON.parse(file)
-  writeFileSync(new URL(`${folder}/de-CH.json`, shared), file)
+  const words = JSON.parse(file)
+  writeFileSync(new URL(`${folder}/de-CH.json`, shared), words.recipe ? file.slice(0, file.lastIndexOf('"recipe":')) + recipeWords(words) : file)
 }
 if (unused.size) console.warn('No longer in the German texts, take them out or write them again:', [...unused])

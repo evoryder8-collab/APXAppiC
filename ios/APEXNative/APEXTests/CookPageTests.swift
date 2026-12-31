@@ -38,11 +38,11 @@ final class CookPageTests: XCTestCase {
         XCTAssertGreaterThan(file.cases.count, 15)
         for each in file.cases {
             let given = each.given
-            var dish = try XCTUnwrap(book.dishes.first { $0.id == given.dish }, given.name)
-            dish.foods = dish.foods.filter { given.off?.contains($0.food) != true }.map { .init(given.instead?[$0.food] ?? $0.food, $0.grams) }
-            (dish.instead, dish.off) = (given.instead, given.off)
-            dish = PlanTools.inKitchen(dish, given.appliances ?? Cookbook.appliances, book)
-            let page = CookPage(dish, portions: Array(repeating: dish.foods, count: given.plates ?? 1), book, cooking, learned: given.learned ?? [:])
+            let dish = PlanTools.inKitchen(try XCTUnwrap(book.dishes.first { $0.id == given.dish }, given.name), given.appliances ?? Cookbook.appliances, book)
+            var pot = Self.pot(dish)
+            pot.foods = dish.foods.filter { given.off?.contains($0.food) != true }.map { .init(given.instead?[$0.food] ?? $0.food, $0.grams * Double(given.plates ?? 1)) }
+            pot.instead = given.instead
+            let page = CookPage(dish, pot, book, cooking, learned: given.learned ?? [:])
             let web = each.out.objectValue ?? [:], phone = Self.json(page, photos.of(page, dish, book)).objectValue ?? [:]
             for part in Set(web.keys).union(phone.keys).sorted() { XCTAssertEqual(phone[part], web[part], "\(given.name), \(part)") }
         }
@@ -55,7 +55,7 @@ final class CookPageTests: XCTestCase {
             let web = Array(kitchen.prints.utf8)
             XCTAssertEqual(web.count, 4 * book.dishes.count)
             let different = book.dishes.enumerated().filter { at, each in
-                let dish = PlanTools.inKitchen(each, kitchen.appliances, book), page = CookPage(dish, portions: [dish.foods], book, cooking)
+                let dish = PlanTools.inKitchen(each, kitchen.appliances, book), page = CookPage(dish, Self.pot(dish), book, cooking)
                 return Self.print(page, photos.of(page, dish, book)) != String(decoding: web[(at * 4)..<(at * 4 + 4)], as: UTF8.self)
             }
             XCTAssertEqual(different.map(\.element.id), [], kitchen.name)
@@ -65,7 +65,7 @@ final class CookPageTests: XCTestCase {
     func testEveryPhotoIsInTheApp() throws {
         let (_, book, cooking, photos) = try open()
         let shown = book.dishes.reduce(into: Set<String>()) { all, dish in
-            let page = CookPage(dish, portions: [dish.foods], book, cooking)
+            let page = CookPage(dish, Self.pot(dish), book, cooking)
             for card in photos.of(page, dish, book) { all.formUnion(card.card + [card.done].compactMap(\.self)) }
         }
         XCTAssertGreaterThan(shown.count, 1000)
@@ -82,13 +82,15 @@ final class CookPageTests: XCTestCase {
         let (_, book, cooking, _) = try open()
         let dish = try XCTUnwrap(book.dishes.first { $0.id == "TX145" })
         func look(_ learned: CookPage.Learned) throws -> CookPage.Start {
-            try XCTUnwrap(CookPage(dish, portions: [dish.foods], book, cooking, learned: learned).cards.compactMap(\.start).first { $0.look == "no_pink" })
+            try XCTUnwrap(CookPage(dish, Self.pot(dish), book, cooking, learned: learned).cards.compactMap(\.start).first { $0.look == "no_pink" })
         }
         let first = try look([:])
         XCTAssertEqual(first.calls.last?.what, .check)
         XCTAssertEqual(try look(CookPage.learnMore([:], first)).minutes, first.minutes + 2)
         XCTAssertEqual(try look(CookPage.learnMore(CookPage.learnMore([:], first), first)).minutes, first.minutes + 4)
     }
+
+    private static func pot(_ dish: Cookbook.Dish) -> MealPlan.Dish { .init(dish: dish.id, foods: dish.foods, way: .original) }
 
     // MARK: - The page as the website writes it
 

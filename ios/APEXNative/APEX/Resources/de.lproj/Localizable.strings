@@ -791,6 +791,7 @@
 "Meal reminder" = "Erinnerung an eine Mahlzeit";
 "Supplement reminder" = "Erinnerung an Supplements";
 "Your usual: %@, %d kcal" = "Wie immer: %@, %d kcal";
+"From your plan: %@, %d kcal" = "Aus deinem Plan: %@, %d kcal";
 "What are you having?" = "Was isst du?";
 "Log it" = "Erfassen";
 "Taken" = "Genommen";
@@ -3652,6 +3653,9 @@
 "Linoleic acid (LA)" = "Linolsäure (LA)";
 "Other nutrient" = "Weiterer Nährstoff";
 "Food data acknowledgements" = "Lebensmitteldaten und Quellen";
+"Where the numbers come from" = "Woher die Zahlen kommen";
+"The foods of the meal plan" = "Die Lebensmittel des Essensplans";
+"The values come from these tables. FITR MAX rounded them and took the fibre out of the carbohydrate where a table counts it in. None of these institutions endorses FITR MAX." = "Die Werte kommen aus diesen Tabellen. FITR MAX hat sie gerundet und die Ballaststoffe aus den Kohlenhydraten herausgerechnet, wo eine Tabelle sie mitzählt. Keine dieser Einrichtungen empfiehlt FITR MAX.";
 "Legal & data" = "Rechtliches & Daten";
 "Licensing, attribution and provenance stay here instead of cluttering individual nutrient rows." = "Lizenzen, Quellenangaben und Herkunft bleiben hier gebündelt, statt einzelne Nährstoffzeilen zu überladen.";
 "See where FITR MAX food data comes from and how it is adapted." = "Erfahre, woher die Lebensmitteldaten in FITR MAX stammen und wie sie angepasst werden.";
@@ -5657,6 +5661,7 @@
 "Not now" = "Nicht jetzt";
 "Log it once and next time it takes one tap." = "Erfasse es einmal, beim nächsten Mal genügt ein Tippen.";
 "Your usual" = "Wie immer";
+"From your plan" = "Aus deinem Plan";
 "Last time, %@" = "Letztes Mal, %@";
 "UI Mode" = "UI-Modus";
 "Individual subscribed user" = "Einzelperson mit Abo";
@@ -6568,6 +6573,7 @@
 "lower-body" = "Unterkörper";
 "Nothing was saved." = "Es wurde nichts gespeichert.";
 "Logged: %@" = "Erfasst: %@";
+"Logged from your plan: %@" = "Aus deinem Plan erfasst: %@";
 "Your account is still loading. Try again in a moment." = "Dein Konto lädt noch. Versuche es gleich noch einmal.";
 "You are signed out of FITR MAX." = "Du bist in FITR MAX nicht angemeldet.";
 "Your account is not set up yet." = "Dein Konto ist noch nicht eingerichtet.";
@@ -6695,6 +6701,9 @@
 "What goes in" = "Was hineinkommt";
 "The amounts for the whole recipe, weighed raw." = "Die Mengen für das ganze Rezept, roh gewogen.";
 "Not found: %@" = "Nicht gefunden: %@";
+"You wrote “%@”. Check the food and the amount." = "Du hast „%@“ geschrieben. Prüf die Zutat und die Menge.";
+"That's right" = "Stimmt so";
+"We do not know what is in “%@”. Find the food, or leave the line out if it is fine for you." = "Wir wissen nicht, was in „%@“ steckt. Such die Zutat, oder lass die Zeile weg, wenn das für dich in Ordnung ist.";
 "Leave it out" = "Weglassen";
 "Paste a recipe" = "Rezept einfügen";
 "Scan a pack" = "Packung scannen";
@@ -6963,6 +6972,7 @@
 "This one is eaten raw. Buy it very fresh, and made for that." = "Das wird roh gegessen. Kauf es ganz frisch und eigens dafür gedacht.";
 "Recipe from %@" = "Rezept von %@";
 "Added. You can still change every amount in your day." = "Hinzugefügt. In deinem Tag kannst du jede Menge noch ändern.";
+"The plan does not know this food, so it only goes into your day." = "Der Plan kennt dieses Lebensmittel nicht, darum kommt es nur in deinen Tag.";
 "Add all %d foods to breakfast" = "Alle %d Zutaten zum Frühstück hinzufügen";
 "Add all %d foods to lunch" = "Alle %d Zutaten zum Mittagessen hinzufügen";
 "Add all %d foods to dinner" = "Alle %d Zutaten zum Abendessen hinzufügen";

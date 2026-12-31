@@ -55,7 +55,7 @@ export function cookPhotos(page: CookPage, dish: CookbookDish, book: Cookbook, t
     }
     return shown(action, named)[0]
   }
-  const isOwn = dish.photo && !dish.instead && !dish.off?.length
+  const isOwn = dish.photo && !dish.instead && !dish.off?.length && dish.foods.every(([food]) => grams.has(food))
   return page.cards.map(({ parts, start }: CookCard, card): CardPhotos => {
     const all = parts.flatMap(({ action, foods: named }) => shown(action, named.map(([food]) => food)))
     const { action } = parts.at(-1)!, isLast = isOwn && card === page.cards.length - 1 && PLATE.includes(action)

@@ -6,7 +6,7 @@ struct PlateSheets: View {
     let model: PlateModel
     let say: PlateSay
     @Binding var advantage: Int
-    let log: ([MealPlan.Portion], _ meal: String) -> Void
+    let log: PlateView.Log
     let take: (MealPlan.Dish) -> Void
 
     var body: some View {
@@ -234,7 +234,7 @@ struct PlateEquipment: View {
                 .font(APEXFont.body(15, weight: .medium, cap: 32))
                 .foregroundStyle(PlateColor.soft)
                 .fixedSize(horizontal: false, vertical: true)
-            ToolTiles(has: $has, height: 104).padding(.top, 14)
+            ToolTiles(has: $has, height: 84).padding(.top, 14)
         } footer: {}
         // One new week is enough for five taps.
         .onDisappear { if Set(has) != Set(model.plan.answers.appliances) { model.choose(appliances: has) } }

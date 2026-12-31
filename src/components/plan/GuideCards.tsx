@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { filled, guideTopics, ownNumbers } from '../../lib/cookbook/guide'
 import { nextMeal } from '../../lib/cookbook/flow'
 import type { MealPlan } from '../../lib/cookbook/types'
-import { dayName } from './dayWords'
+import { dayName, dishName } from './dayWords'
 import { FLOW_WORDS } from './flowWords'
 import { GUIDE_FRAME } from './guideWords'
 import { mealsOfDay, shownMeal, timeOf, useReason, usualSays } from './Meal'
@@ -38,8 +38,8 @@ export function GuideCards({ desk, plan, onClose, onOpen }: { desk: PlanDesk; pl
           <h3>{day === today ? words.todaysMeals : words.mealsOf(dayName(day, today, language, words).toLocaleLowerCase(language))}</h3>
           <ul className="card-meals">
             {mealsOfDay(plan, day, desk).map((each) => {
-              const meal = shownMeal(desk, plan, { day, meal: each }) ?? usualSays(desk.usual.get(each)!, desk), [kcal, ...macros] = plate.numbers(round(meal.totals))
-              return <li key={each}><span className="kicker">{timeOf({ meal: each }, desk)}</span><b>{meal.name}</b><span><strong>{kcal}</strong> {macros.join(' ')}</span></li>
+              const planned = plan.days[day]?.[each], meal = planned ? shownMeal(desk, plan, { day, meal: each }) : usualSays(desk.usual.get(each)!, desk), [kcal, ...macros] = meal ? plate.numbers(round(meal.totals)) : []
+              return <li key={each}><span className="kicker">{timeOf({ meal: each }, desk)}</span><b>{meal?.name ?? dishName(planned!.dish, plan, kit!.names, words)}</b>{meal && <span><strong>{kcal}</strong> {macros.join(' ')}</span>}</li>
             })}
           </ul>
         </section>

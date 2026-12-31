@@ -1,5 +1,5 @@
 import { round } from './numbers.ts'
-import type { Appliance, Cookbook, CookbookDish, CookbookStep, MealPlan, PlanAnswers, StandIn, StoveWay } from './types'
+import type { Appliance, Cookbook, CookbookDish, CookbookStep, MealPlan, PlanAnswers, PlannedDish, StandIn, StoveWay } from './types'
 
 /** What the tools of a kitchen can do. Another tool may do the work of one that is missing: `instead` in actions.json says which,
  * and a mark on the dish says what no rule can know. The iPhone does the same in PlanTools.swift. */
@@ -65,7 +65,40 @@ export function inKitchen(dish: CookbookDish, { appliances }: Pick<PlanAnswers, 
 export const keepsDishes = (old: PlanAnswers, next: PlanAnswers): boolean => (Object.keys(next) as (keyof PlanAnswers)[]).every((key) =>
   key === 'guests' || key === 'way' || (key === 'appliances' ? old.appliances.every((tool) => next.appliances.includes(tool)) : JSON.stringify(old[key]) === JSON.stringify(next[key])))
 
-export const stepsOf = (dish: CookbookDish, book: Pick<Cookbook, 'steps'>): CookbookStep[] => dish.steps ?? book.steps[dish.id] ?? []
+const stepsOf = (dish: CookbookDish, book: Pick<Cookbook, 'steps'>): CookbookStep[] => dish.steps ?? book.steps[dish.id] ?? []
+
+const BOILS = ['boil', 'simmer', 'add_simmer', 'cook_rice']
+/** The steps of this plate: what is on it now, and the water for its grams. `dish` is the recipe, the rest is a dish of the plan or
+ * an open plate. A step whose foods are all gone goes with them. */
+export function stepsFor(dish: CookbookDish, { foods, sides = [], instead = {} }: Pick<PlannedDish, 'foods' | 'sides' | 'instead'>, book: Pick<Cookbook, 'foods' | 'steps'>): CookbookStep[] {
+  const total = (all: [string, number][]) => all.reduce((sum, [, grams]) => sum + grams, 0), isDry = (key: string) => book.foods[key]?.state === 'dry'
+  const size = total(foods.filter(([key]) => !sides.includes(key))) / Math.max(1, total(dish.foods))
+  return stepsOf(dish, book).flatMap((step): CookbookStep[] => {
+    const [action, named, amount] = step, next: CookbookStep = [...step]
+    next[1] = [...new Set(named.flatMap((key) => {
+      const now = instead[key] ?? key, isOn = foods.some(([food]) => food === now)
+      // Beans from a tin in the place of dry ones need no water. Bread in the place of bread does.
+      const isSoaked = now === key || isDry(now) || (action !== 'soak_overnight' && (action !== 'soak' || !isDry(key)))
+      return isOn && isSoaked ? [now] : []
+    }))]
+    if (named.length && !next[1].length) return []
+    // What comes out of a tin is cooked, so it only gets warm.
+    if (amount && named.length && BOILS.includes(action) && named.every((key) => isDry(key) && ['drained', 'cooked'].includes(book.foods[instead[key]]?.state))) next[2] = Math.min(amount, 5)
+    if (action === 'add_water' && amount) next[2] = Math.max(10, round(amount * size / 10) * 10) // millilitres, not minutes
+    return [next]
+  })
+}
+
+/** How long these steps cook a food through, and whether it lies in water overnight before. "Bake 40 min" without a food means all of it. */
+export function heatOf(key: string, steps: CookbookStep[], { actions }: Pick<Cookbook, 'actions'>): { minutes: number; isSoaked: boolean } {
+  const from = steps.findIndex(([, named]) => named.includes(key))
+  const cooked = steps.filter(([action, named], at) => actions[action]?.cooks && (named.includes(key) || (!named.length && from >= 0 && at > from)))
+  return { minutes: cooked.reduce((sum, [, , minutes]) => sum + (minutes ?? 0), 0), isSoaked: steps.some(([action, named]) => action === 'soak_overnight' && named.includes(key)) }
+}
+
+/** Whether one of these steps takes the night: something soaks, rests or cooks for five hours or more. */
+export const isOvernight = (steps: CookbookStep[]): boolean =>
+  steps.some(([action, , minutes]) => action.endsWith('_overnight') || (action !== 'add_water' && (minutes ?? 0) >= 300))
 
 /** A dish of the plan the way this kitchen cooks it. Undefined for a recipe of the person. */
 export function cookedAt(id: string, { answers }: Pick<MealPlan, 'answers'>, book: Cookbook): CookbookDish | undefined {

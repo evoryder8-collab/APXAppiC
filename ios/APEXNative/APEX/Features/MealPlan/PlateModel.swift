@@ -25,25 +25,25 @@ struct PlateRoom: Sendable {
         if let planned, let dish = table.dish(planned.dish) {
             if dish.stop == stop {
                 guard eats == .myself else { return dinner(PlanPlate.changedDish(dish, planned, table.book)) }
-                return table.serving(planned, day, meal).map { PlateDinner(serving: $0, reasons: planned.why ?? [], more: table.more(at: stop, not: dish.id)) }
+                return table.servePlanned(planned, day, meal).map { PlateDinner(serving: $0, reasons: planned.why ?? [], more: table.moreAt(stop, not: dish.id)) }
             }
             if let near = PlanDay.tonight(table.plan, day, meal, stop: stop, table.facts, table.book), let dish = table.dish(near.planned.dish) {
                 return dinner(dish)
             }
         }
-        guard let shown = table.dish(at: stop, day, meal) else { return nil }
+        guard let shown = table.dishAt(stop, day, meal) else { return nil }
         return dinner(shown.dish, because: shown.from.map { [.init(kind: .secondKitchen, kitchen: $0)] } ?? [])
     }
 
     func dinner(_ dish: Cookbook.Dish, because: [MealPlan.Reason] = []) -> PlateDinner {
-        let serving = table.serving(dish, day, meal, with: guest), chicken = (serving.planned.why ?? []).filter { $0.kind == .plainChicken }
-        return PlateDinner(serving: serving, reasons: because.filter { $0.kind != .plainChicken } + chicken, more: table.more(at: dish.stop, not: dish.id))
+        let serving = table.serve(dish, day, meal, with: guest), chicken = (serving.planned.why ?? []).filter { $0.kind == .plainChicken }
+        return PlateDinner(serving: serving, reasons: because.filter { $0.kind != .plainChicken } + chicken, more: table.moreAt(dish.stop, not: dish.id))
     }
 
     /// The meal a dish of the list would be eaten as.
     func meal(of dish: Cookbook.Dish) -> String { dish.meal == "breakfast" || dish.meal == "snack" ? dish.meal : meal }
 
-    func serving(_ dish: Cookbook.Dish) -> PlateServing { table.serving(dish, day, meal(of: dish), with: guest) }
+    func serving(_ dish: Cookbook.Dish) -> PlateServing { table.serve(dish, day, meal(of: dish), with: guest) }
 }
 
 /// The plate as the person left it: their choices, and the dinner that follows from them.
@@ -79,11 +79,11 @@ final class PlateModel {
 
     /// By stop. Nil inside means that nothing fits there.
     private var dinners: [Int: PlateDinner?] = [:]
-    @ObservationIgnored private let save: (MealPlan) -> Void
+    /// It knows the plan its choices were made on, so every plan that comes back brings its own.
+    @ObservationIgnored private var save: (MealPlan) -> Void
     @ObservationIgnored private var laying: Task<Void, Never>?
     @ObservationIgnored private var resting: Task<Void, Never>?
-    /// Whom the app starts from when it asks about someone else for the first time.
-    @ObservationIgnored private let someone = MealPlan.Guest(id: UUID(), name: "", sex: "female", kg: 65, goal: .maintain, level: .light)
+    @ObservationIgnored private let someone = MealPlan.Guest.someone(onPlate: true)
 
     init(_ purpose: PlateView.Purpose, _ plan: MealPlan, _ facts: PlanFacts, _ book: Cookbook, today: String, save: @escaping (MealPlan) -> Void) {
         (self.purpose, self.plan, self.facts, self.book, self.today, self.save, lasting) = (purpose, plan, facts, book, today, save, plan.answers)
@@ -102,8 +102,8 @@ final class PlateModel {
     func open() { if room == nil { lay() } }
 
     /// The plan came back from outside, with the choices made here or with what another device changed.
-    func adopt(_ next: MealPlan) {
-        lasting = next.answers
+    func adopt(_ next: MealPlan, save: @escaping (MealPlan) -> Void) {
+        (lasting, self.save) = (next.answers, save)
         var next = next
         if isSingle { (next.answers.kitchens, next.answers.way) = (plan.answers.kitchens, plan.answers.way) }
         guard next != plan else { return }
@@ -218,20 +218,33 @@ final class PlateModel {
     func recommend(_ mood: String?, seen: [String]) async {
         guard let room, !isLooking else { return }
         isLooking = true
-        let ask = asking, found = await Task.detached(priority: .userInitiated) { () -> (PlateDinner, String)? in
+        let ask = asking, before = asked, found = await Task.detached(priority: .userInitiated) { () -> (PlateDinner, String)? in
             guard let planned = ask(mood, seen).pick?.planned, let dish = room.table.dish(planned.dish) else { return nil }
             return (room.dinner(dish, because: (planned.why ?? []).filter { $0.kind == .leftover }), dish.id)
         }.value
         isLooking = false
+        guard before == asked else { return } // they chose something else meanwhile
         guard let (dinner, id) = found else { return isLast = true }
         isLast = false
         picked = Picked(dinner: dinner, mood: mood, seen: seen + [id])
         shown = dinner
     }
 
+    private struct Asked: Equatable {
+        var answers: MealPlan.Answers
+        let eats: PlateEats
+    }
+
+    /// What a recommendation is for.
+    private var asked: Asked {
+        var now = Asked(answers: plan.answers, eats: eats)
+        now.answers.stop = stop
+        return now
+    }
+
     private var asking: @Sendable (_ mood: String?, _ seen: [String]) -> PlanDay.Recommended {
         var plan = plan
-        plan.answers.stop = stop
+        plan.answers = asked.answers
         let (now, day, meal, facts, book) = (plan, day, meal, eats == .guest ? theirs : facts, book)
         return { PlanDay.recommend(now, day, meal, mood: $0, seen: $1, facts, book) }
     }

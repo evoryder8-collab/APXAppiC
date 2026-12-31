@@ -31,15 +31,15 @@ export type FlowWords = {
   shop: { reach: string; fresh: string; both: string; aisles: Record<Aisle, string>; home: (foods: string) => string; cupboard: (foods: string) => string; always: (foods: string) => string; left: (count: number) => string; done: string; share: string; copied: string; empty: string }
   recipe: {
     title: string; hint: string; add: string; one: string; name: string; people: (count: number) => string; fewer: string; morePeople: string; foods: string; foodsHint: string; foodCount: (count: number) => string
-    find: string; paste: string; pasteHint: string; pasteLabel: string; read: string; unknown: (line: string) => string; guess: (line: string) => string; grams: (food: string) => string; takeOut: (food: string) => string
-    notAdded: string; save: string; serve: string; served: (day: string, meal: string) => string; cannot: string; remove: string; removeAsk: string; removeText: string
+    find: string; paste: string; pasteHint: string; pasteLabel: string; read: string; unknown: (line: string) => string; nobodyKnows: (line: string) => string; findIt: string; skip: string; guess: (line: string) => string; unsure: (line: string) => string; right: string; grams: (food: string) => string; takeOut: (food: string) => string
+    notAdded: string; noLabel: string; save: string; serve: string; served: (day: string, meal: string) => string; cannot: string; remove: string; removeAsk: string; removeText: string
   }
   limits: {
     noDish: (day: string, meal: string) => string; moreKcal: (day: string) => string; lessKcal: (day: string) => string
     week: Record<'variety' | 'same_dish' | 'salt_week' | 'processed_meat' | 'red_meat' | 'saturated', string>; day: Record<OfADay, (day: string) => string>; help: Record<Help, string>
   }
   follows: string
-  young: string; newerApp: string; newerAppText: string; notYet: string; notYetText: string
+  young: string; newerApp: string; newerAppText: string; newerDish: string; newerDishText: string; newerFoods: string; broken: string; brokenText: string; notYet: string; notYetText: string
 }
 
 const en: FlowWords = {
@@ -94,8 +94,9 @@ const en: FlowWords = {
   recipe: {
     title: 'Your own recipes', hint: 'The plan fits the amounts to you and offers them when you swap.', add: 'Add a recipe', one: 'Your recipe', name: 'What is it called?', people: (count) => count === 1 ? 'For one person' : `For ${count} people`, fewer: 'One person less', morePeople: 'One person more',
     foods: 'What goes in', foodsHint: 'The amounts for the whole recipe, weighed raw.', foodCount: (count) => count === 1 ? 'one food' : `${count} foods`, find: 'Add a food', paste: 'Paste a recipe', pasteHint: 'One food on each line, like "200 g rice". It is read on this device.', pasteLabel: 'Recipe', read: 'Read it',
-    unknown: (line) => `Not found: ${line}`, guess: (line) => `We guessed the amount for "${line}". Change it if you know better.`, grams: (food) => `Grams of ${food}`, takeOut: (food) => `Take out ${food}`,
-    notAdded: 'This food could not be added. Check your connection and try again.', save: 'Save', serve: 'Put it on the table', served: (day, meal) => `On the table: ${day}, ${meal}.`,
+    unknown: (line) => `Not found: ${line}`, nobodyKnows: (line) => `We do not know what is in “${line}”. Find the food, or leave the line out if it is fine for you.`, findIt: 'Find the food', skip: 'Leave it out',
+    guess: (line) => `We guessed the amount for "${line}". Change it if you know better.`, right: "That's right", unsure: (line) => `You wrote “${line}”. Check the food and the amount.`, grams: (food) => `Grams of ${food}`, takeOut: (food) => `Take out ${food}`,
+    notAdded: 'This food could not be added. Check your connection and try again.', noLabel: 'This label is not complete, so the plan cannot weigh it.', save: 'Save', serve: 'Put it on the table', served: (day, meal) => `On the table: ${day}, ${meal}.`,
     cannot: 'This does not fit into the plan now. It holds something you leave out, a food nobody has checked for allergens, or no meal of its kind is left this week.', remove: 'Delete', removeAsk: 'Delete this recipe?', removeText: 'Another dish takes its place in your week.',
   },
   limits: {
@@ -107,6 +108,9 @@ const en: FlowWords = {
   follows: 'What you change here changes your week too.',
   young: 'You are still growing, so we do not set food targets. Eat regular meals, and talk to a parent or your doctor if you have questions about food.',
   newerApp: 'This plan needs a newer app', newerAppText: 'It was changed with a newer version of FITR MAX. Reload this page and it is here again. Nothing is lost.',
+  newerDish: 'A dish from a newer app', newerDishText: 'This page does not know everything in here yet. The dish stays as it is.',
+  newerFoods: 'This page does not know every food of these days yet, so the list may miss one.',
+  broken: 'This plan cannot be opened', brokenText: 'A part of it is missing. End it and make a new one. What you logged stays.',
   notYet: 'We could not look yet', notYetText: 'You may already have a plan from another device. With a connection it opens here by itself.',
 }
 
@@ -165,8 +169,9 @@ const ro: FlowWords = {
   recipe: {
     title: 'Rețetele tale', hint: 'Planul potrivește cantitățile pentru tine și le propune când schimbi o masă.', add: 'Adaugă o rețetă', one: 'Rețeta ta', name: 'Cum se numește?', people: (count) => count === 1 ? 'Pentru o persoană' : `Pentru ${roCount(count, '', 'persoane')}`, fewer: 'O persoană mai puțin', morePeople: 'O persoană în plus',
     foods: 'Ce intră în ea', foodsHint: 'Cantitățile pentru toată rețeta, cântărite crude.', foodCount: (count) => roCount(count, 'un aliment', 'alimente'), find: 'Adaugă un aliment', paste: 'Lipește o rețetă', pasteHint: 'Câte un aliment pe rând, de exemplu „200 g orez”. E citită pe acest dispozitiv.', pasteLabel: 'Rețetă', read: 'Citește',
-    unknown: (line) => `Negăsit: ${line}`, guess: (line) => `Am ghicit cantitatea pentru „${line}”. Schimb-o dacă știi mai bine.`, grams: (food) => `Grame de ${food}`, takeOut: (food) => `Scoate ${food}`,
-    notAdded: 'Alimentul nu a putut fi adăugat. Verifică conexiunea și încearcă din nou.', save: 'Salvează', serve: 'Pune-o pe masă', served: (day, meal) => `Pe masă: ${day}, ${meal}.`,
+    unknown: (line) => `Negăsit: ${line}`, nobodyKnows: (line) => `Nu știm ce conține „${line}”. Caută alimentul sau scoate rândul, dacă pentru tine e în regulă.`, findIt: 'Caută alimentul', skip: 'Fără el',
+    guess: (line) => `Am ghicit cantitatea pentru „${line}”. Schimb-o dacă știi mai bine.`, right: 'Așa e', unsure: (line) => `Ai scris „${line}”. Verifică alimentul și cantitatea.`, grams: (food) => `Grame de ${food}`, takeOut: (food) => `Scoate ${food}`,
+    notAdded: 'Alimentul nu a putut fi adăugat. Verifică conexiunea și încearcă din nou.', noLabel: 'Eticheta nu este completă, așa că planul nu îl poate cântări.', save: 'Salvează', serve: 'Pune-o pe masă', served: (day, meal) => `Pe masă: ${day}, ${meal}.`,
     cannot: 'Nu se potrivește acum în plan. Conține ceva ce lași deoparte, un aliment neverificat pentru alergeni, sau săptămâna asta nu mai e o masă de felul ei.', remove: 'Șterge', removeAsk: 'Ștergi rețeta?', removeText: 'Altă mâncare îi ia locul în săptămâna ta.',
   },
   limits: {
@@ -178,6 +183,9 @@ const ro: FlowWords = {
   follows: 'Ce schimbi aici îți schimbă și săptămâna.',
   young: 'Încă mai crești, așa că nu îți punem ținte la mâncare. Mănâncă regulat și vorbește cu un părinte sau cu medicul tău dacă ai întrebări despre mâncare.',
   newerApp: 'Planul are nevoie de o aplicație mai nouă', newerAppText: 'A fost schimbat cu o versiune mai nouă a FITR MAX. Reîncarcă pagina și îl ai din nou. Nu s-a pierdut nimic.',
+  newerDish: 'Un fel dintr-o aplicație mai nouă', newerDishText: 'Pagina aceasta nu cunoaște încă tot ce e aici. Felul rămâne așa cum e.',
+  newerFoods: 'Pagina aceasta nu cunoaște încă toate alimentele din aceste zile, așa că din listă poate lipsi ceva.',
+  broken: 'Planul acesta nu se poate deschide', brokenText: 'Îi lipsește o parte. Încheie-l și fă unul nou. Ce ai notat rămâne.',
   notYet: 'Încă nu am putut verifica', notYetText: 'Poate ai deja un plan de pe alt dispozitiv. Cu o conexiune, se deschide aici singur.',
 }
 
@@ -233,8 +241,9 @@ const th: FlowWords = {
   recipe: {
     title: 'สูตรของคุณเอง', hint: 'แผนจะปรับปริมาณให้พอดีกับคุณ และเสนอให้เมื่อคุณเปลี่ยนมื้อ', add: 'เพิ่มสูตร', one: 'สูตรของคุณ', name: 'จานนี้ชื่ออะไร', people: (count) => `สำหรับ ${count} คน`, fewer: 'ลดหนึ่งคน', morePeople: 'เพิ่มหนึ่งคน',
     foods: 'ใส่อะไรบ้าง', foodsHint: 'ปริมาณของทั้งสูตร ชั่งตอนดิบ', foodCount: (count) => `${count} อย่าง`, find: 'เพิ่มอาหาร', paste: 'วางสูตร', pasteHint: 'หนึ่งอย่างต่อหนึ่งบรรทัด เช่น “ข้าว 200 กรัม” อ่านบนเครื่องนี้เท่านั้น', pasteLabel: 'สูตร', read: 'อ่านสูตร',
-    unknown: (line) => `ไม่พบ: ${line}`, guess: (line) => `เราเดาปริมาณของ “${line}” แก้ได้ถ้าคุณรู้ดีกว่า`, grams: (food) => `${food} กี่กรัม`, takeOut: (food) => `เอา${food}ออก`,
-    notAdded: 'เพิ่มอาหารนี้ไม่ได้ ตรวจการเชื่อมต่อแล้วลองอีกครั้ง', save: 'บันทึก', serve: 'ใส่ในสัปดาห์นี้', served: (day, meal) => `อยู่ในแผนแล้ว: ${day}, ${meal}`,
+    unknown: (line) => `ไม่พบ: ${line}`, nobodyKnows: (line) => `เราไม่รู้ว่าใน “${line}” มีอะไรบ้าง ค้นหาอาหารนี้ หรือเอาบรรทัดนี้ออกถ้าคุณกินได้`, findIt: 'ค้นหาอาหารนี้', skip: 'ไม่ใส่',
+    guess: (line) => `เราเดาปริมาณของ “${line}” แก้ได้ถ้าคุณรู้ดีกว่า`, right: 'ถูกต้องแล้ว', unsure: (line) => `คุณเขียนว่า “${line}” ตรวจดูอาหารและปริมาณอีกครั้ง`, grams: (food) => `${food} กี่กรัม`, takeOut: (food) => `เอา${food}ออก`,
+    notAdded: 'เพิ่มอาหารนี้ไม่ได้ ตรวจการเชื่อมต่อแล้วลองอีกครั้ง', noLabel: 'ฉลากนี้ข้อมูลไม่ครบ แผนจึงคำนวณปริมาณไม่ได้', save: 'บันทึก', serve: 'ใส่ในสัปดาห์นี้', served: (day, meal) => `อยู่ในแผนแล้ว: ${day}, ${meal}`,
     cannot: 'ตอนนี้ใส่ในแผนไม่ได้ อาจมีสิ่งที่คุณไม่กิน มีอาหารที่ยังไม่มีใครตรวจสารก่อภูมิแพ้ หรือสัปดาห์นี้ไม่มีมื้อแบบนี้เหลือแล้ว', remove: 'ลบ', removeAsk: 'ลบสูตรนี้ไหม', removeText: 'จานอื่นจะมาแทนในสัปดาห์ของคุณ',
   },
   limits: {
@@ -246,6 +255,9 @@ const th: FlowWords = {
   follows: 'สิ่งที่เปลี่ยนตรงนี้ สัปดาห์ของคุณจะเปลี่ยนตามด้วย',
   young: 'คุณยังอยู่ในวัยเติบโต เราจึงไม่ตั้งเป้าเรื่องอาหารให้ กินให้ครบมื้อ และคุยกับพ่อแม่หรือแพทย์ถ้ามีคำถามเรื่องอาหาร',
   newerApp: 'แผนนี้ต้องใช้แอปเวอร์ชันใหม่กว่า', newerAppText: 'แผนถูกแก้ด้วย FITR MAX เวอร์ชันใหม่กว่า โหลดหน้านี้ใหม่แล้วแผนจะกลับมา ไม่มีอะไรหาย',
+  newerDish: 'จานจากแอปรุ่นใหม่กว่า', newerDishText: 'หน้านี้ยังไม่รู้จักทุกอย่างในจานนี้ จานจะอยู่เหมือนเดิม',
+  newerFoods: 'หน้านี้ยังไม่รู้จักอาหารทุกอย่างของวันเหล่านี้ รายการจึงอาจขาดบางอย่าง',
+  broken: 'เปิดแผนนี้ไม่ได้', brokenText: 'แผนขาดไปบางส่วน จบแผนนี้แล้วทำแผนใหม่ได้ สิ่งที่บันทึกไว้แล้วยังอยู่',
   notYet: 'เรายังตรวจดูไม่ได้', notYetText: 'คุณอาจมีแผนจากอุปกรณ์เครื่องอื่นอยู่แล้ว เมื่อมีอินเทอร์เน็ต แผนจะเปิดที่นี่เอง',
 }
 

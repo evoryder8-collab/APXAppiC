@@ -13,7 +13,7 @@ const isAnimal = (food: string) => foods[food].state === 'raw' && ['meat', 'fish
 const isPink = (food: string) => isAnimal(food) && foods[food].tags.includes('meat')
   && (!foods[food].tags.includes('red') || /mince|sausage|chorizo|merguez/.test(food) || (foods[food].tags.includes('pork') && !foods[food].tags.includes('processed')))
 
-const page = (dish: CookbookDish, learned = {}) => cookPage(dish, [dish.foods], book, cooking, learned)
+const page = (dish: CookbookDish, learned = {}) => cookPage(dish, dish, book, cooking, learned)
 const dish = (id: string) => book.dishes.find((each) => each.id === id)!
 const parts = ({ cards }: CookPage) => cards.flatMap((card, at) => card.parts.map((part) => ({ ...part, card, at })))
 const at = ({ cards }: CookPage, action: string, food?: string) => cards.findIndex((card) => card.parts.some((part) => part.action === action && (!food || part.foods.some(([each]) => each === food))))
@@ -151,7 +151,7 @@ test('few taps: two in the middle, seven at most for all but a few big dinners',
 })
 
 test('a pot for two weighs both plates and takes twice the water', () => {
-  const soup = dish('ET116'), one = cookPage(soup, [soup.foods], book, cooking), two = cookPage(soup, [soup.foods, soup.foods], book, cooking)
+  const soup = dish('ET116'), one = page(soup), two = cookPage(soup, { foods: soup.foods.map(([food, grams]) => [food, grams * 2]) }, book, cooking)
   assert.deepEqual(parts(two).map(({ water }) => water).filter(Boolean), parts(one).map(({ water }) => water && water * 2).filter(Boolean))
   assert.deepEqual(parts(two)[0].foods, parts(one)[0].foods.map(([food, grams]) => [food, grams! * 2]))
 })

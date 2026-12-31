@@ -7,7 +7,7 @@ import { inKitchen } from '../src/lib/cookbook/tools.ts'
 import type { CookbookDish } from '../src/lib/cookbook/types.ts'
 import { book, cooking, KITCHENS, photos as table } from '../tools/cookbook/cook-cases.mjs'
 
-const pageOf = (dish: CookbookDish) => cookPage(dish, [dish.foods], book, cooking)
+const pageOf = (dish: CookbookDish) => cookPage(dish, dish, book, cooking)
 const photosOf = (dish: CookbookDish, page = pageOf(dish)) => cookPhotos(page, dish, book, table)
 const made = Object.values(KITCHENS).flatMap((appliances) => book.dishes.map((each) => {
   const dish = inKitchen(each, { appliances }, book), page = pageOf(dish)

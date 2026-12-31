@@ -96,14 +96,10 @@ struct CookPage: Sendable {
         var isNight: Bool { plain.action.hasSuffix("_overnight") || (how.kind == .stand && (plain.minutes ?? 0) >= night) }
     }
 
-    /// `portions` holds what goes into the pot, one list for each plate and each box.
-    init(_ dish: Cookbook.Dish, portions: [[MealPlan.Portion]], _ book: Cookbook, _ cooking: Cooking, learned: Learned = [:]) {
-        var names: [String] = [], grams: [String: Double] = [:]
-        for portion in portions.joined() {
-            if grams[portion.food] == nil { names.append(portion.food) }
-            grams[portion.food, default: 0] += portion.grams
-        }
-        let plain = CookSteps.of(Self.recipe(dish, names, plates: portions.count, book, cooking), book, cooking)
+    /// `pot` is a dish of the plan or an open plate, with everything that is cooked at once: every plate and every box.
+    init(_ dish: Cookbook.Dish, _ pot: MealPlan.Dish, _ book: Cookbook, _ cooking: Cooking, learned: Learned = [:]) {
+        let names = pot.foods.map(\.food), grams = Dictionary(pot.foods.map { ($0.food, $0.grams) }) { $1 }
+        let plain = CookSteps.of(Self.recipe(dish, pot, book, cooking), book, cooking)
         var steps = Self.timed(plain, dish, grams, book, cooking, learned)
         steps = Self.warmUps(steps, cooking)
 
@@ -127,19 +123,11 @@ struct CookPage: Sendable {
         }
     }
 
-    /// The steps name the new food in the place of the old one, but whoever took beans from a tin soaks none. A food that was taken off
-    /// leaves its steps, and a step that has none left goes.
-    private static func recipe(_ dish: Cookbook.Dish, _ names: [String], plates: Int, _ book: Cookbook, _ cooking: Cooking) -> [Cookbook.Step] {
-        var recipe = PlanTools.steps(of: dish, book).compactMap { step -> Cookbook.Step? in
-            let isSoaked = step.action == "soak_overnight" || step.action == "soak"
-            var here: [String] = []
-            for food in step.foods.map({ isSoaked ? $0 : dish.instead?[$0] ?? $0 }) where names.contains(food) && !here.contains(food) { here.append(food) }
-            if !step.foods.isEmpty, here.isEmpty { return nil }
-            return .init(action: step.action, foods: here, minutes: step.minutes.map { step.action == "add_water" ? $0 * plates : $0 }, degrees: step.degrees)
-        }
-        // What lies next to the dish has no step, and what a recipe only cuts has no place: both go onto the plate.
+    /// What lies next to the dish has no step, and what a recipe only cuts has no place: both go onto the plate.
+    private static func recipe(_ dish: Cookbook.Dish, _ pot: MealPlan.Dish, _ book: Cookbook, _ cooking: Cooking) -> [Cookbook.Step] {
+        var recipe = PlanTools.stepsFor(dish, pot, book)
         let used = CookSteps.of(recipe, book, cooking).reduce(into: Set<String>()) { if cooking.how($1.action).kind != .board { $0.formUnion($1.holds) } }
-        let beside = names.filter { !used.contains($0) }
+        let beside = pot.foods.map(\.food).filter { !used.contains($0) }
         if beside.isEmpty { return recipe }
         let last = recipe.last?.action == "side" ? recipe.removeLast().foods : []
         return recipe + [.init(action: "side", foods: last + beside)]

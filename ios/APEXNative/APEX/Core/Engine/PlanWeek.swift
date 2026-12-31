@@ -97,20 +97,29 @@ enum PlanWeek {
 
     /// Takes out what must not stay: a dish the cookbook no longer has, one that holds something the person now leaves out, one
     /// nobody touched with a food that was hidden since, and the second half of a pot that is no longer cooked. A food nobody
-    /// knows stays only while the person eats everything.
+    /// knows stays only while the person eats everything. A dish they chose stays when only what lies next to it is wrong.
     private static func withoutLost(_ plan: MealPlan, _ from: String, _ facts: PlanFacts, _ book: Cookbook) -> MealPlan {
         let table = PlanTable(plan, facts, book), eatsAll = plan.answers.diet == .everything && plan.answers.leaveOut.isEmpty
         var next = plan
         for day in plan.days.keys.filter({ $0 >= from }).sorted(by: PlanNumbers.inOrder) {
             var kept: [String: MealPlan.Dish] = [:]
             for meal in PlanShopping.meals {
-                guard let planned = next.days[day]?[meal], let dish = table.dish(planned.dish) else { continue }
+                guard var planned = next.days[day]?[meal], let dish = table.dish(planned.dish) else { continue }
                 let pot = planned.from.flatMap { from in PlanShopping.meals.compactMap { next.days[from]?[$0] }.first { $0.dish == planned.dish } }
                 if planned.from != nil, pot == nil { continue }
-                var onPlate = dish
-                onPlate.foods = planned.foods.filter { !eatsAll || book.foods[$0.food] != nil }
-                let hidden = planned.mine == true || planned.hand != nil ? [] : table.hidden
-                guard PlanEater.mayEat(onPlate, plan.answers, hidden: hidden, book) else { continue }
+                let isChosen = planned.mine == true || planned.hand != nil
+                func eats(_ foods: [MealPlan.Portion]) -> Bool {
+                    var onPlate = dish
+                    onPlate.foods = foods.filter { !eatsAll || book.foods[$0.food] != nil }
+                    return PlanEater.mayEat(onPlate, plan.answers, hidden: isChosen ? [] : table.hidden, book)
+                }
+                if !eats(planned.foods) {
+                    let foods = planned.foods.filter { planned.sides?.contains($0.food) != true }
+                    guard isChosen, eats(foods) else { continue }
+                    planned.foods = foods
+                    planned = table.weighAgain(planned, PlanGoal.goalOf(day, meal, facts), nil)
+                    guard eats(planned.foods) else { continue }
+                }
                 if let pot, planned.mine != true, day > from || PlanGoal.stillToCome(day, meal, facts) {
                     kept[meal] = likePot(planned, pot, dish, PlanGoal.goalOf(day, meal, facts), table)
                 } else {

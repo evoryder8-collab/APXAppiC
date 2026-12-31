@@ -58,10 +58,15 @@ extension PlateServing {
         return next
     }
 
+    /// Whether the plan can hold it. It keeps to the foods of `book`, so that another device can weigh every meal.
+    func isPlannable(_ book: Cookbook) -> Bool {
+        (foods.map(\.food) + hand + (planned.instead ?? [:]).values).allSatisfy { book.foods[$0] != nil }
+    }
+
     // MARK: - Changing it
 
     /// One step more or less of one food. Nothing else moves until "Fit the rest". Nil when there is no step left.
-    func moved(_ key: String, by direction: Double) -> PlateServing? {
+    func setByHand(_ key: String, by direction: Double) -> PlateServing? {
         guard let food = book.foods[key], let was = grams(key) else { return nil }
         let step = food.whole == true && was >= (food.unitGrams ?? .infinity) * 0.7 ? food.unitGrams ?? food.step : food.step
         let grams = min(food.max, max(step, PlanNumbers.round(was / step + direction) * step))
@@ -70,23 +75,24 @@ extension PlateServing {
         next.foods = foods.map { $0.food == key ? .init(key, grams) : $0 }
         if !hand.contains(key) { next.hand = hand + [key] }
         next.why?.removeAll { $0.kind == .yourHand && $0.food == key }
+        if next.why?.isEmpty == true { next.why = nil }
         return PlateServing(dish, next, goal, book)
     }
 
     /// "Fit the rest", and the same dish worked out the other way. What the person set stays.
-    func fitted(_ table: PlanTable, way: MealPlan.Way = .tailored) -> PlateServing {
+    func fitAgain(_ table: PlanTable, way: MealPlan.Way = .tailored) -> PlateServing {
         var next = planned
         next.way = way
         return PlateServing(dish, table.knowing(book).weighAgain(next, goal, nil), goal, book)
     }
 
     /// "I don't have this", and nothing takes its place.
-    func without(_ key: String, _ table: PlanTable) -> PlateServing {
+    func leaveOut(_ key: String, _ table: PlanTable) -> PlateServing {
         PlateServing(dish, table.knowing(book).takeOff(planned, key, goal), goal, book)
     }
 
     /// `label` is for a food from the search or a scan, which the cookbook does not have.
-    func taking(_ other: String, label: PlanPlate.OtherFood? = nil, for key: String, _ table: PlanTable) -> PlateServing {
+    func takeInstead(_ other: String, label: PlanPlate.OtherFood? = nil, for key: String, _ table: PlanTable) -> PlateServing {
         let book = PlanPlate.replaceFood(dish, key, with: other, label: label, book: book).book
         return PlateServing(dish, table.knowing(book).putInstead(planned, key, other, goal), goal, book)
     }
@@ -101,7 +107,7 @@ extension PlanTable {
 
     /// The dish of this stop, from the first kitchen that has one. Its main dinner comes first, then its second one for those who cannot
     /// eat that, then any other dish with a photo, then the rest. One that lacks a tool comes only when nobody has one that can be cooked.
-    func dish(at stop: Int, _ day: String, _ meal: String) -> Shown? {
+    func dishAt(_ stop: Int, _ day: String, _ meal: String) -> Shown? {
         let goal = PlanGoal.goalOf(day, meal, facts), kind = kind(of: meal), around = Self.kitchensAround(plan.answers, book)
         let all = listed.filter { $0.stop == stop && Self.suits($0, kind) }
         for lacks in Set(all.map(\.lacks)).sorted() {
@@ -135,7 +141,7 @@ extension PlanTable {
 
     /// Every other dish of the chosen kitchens at this stop. What the tools at home can cook comes first. Breakfasts and snacks only
     /// while those meals are switched on.
-    func more(at stop: Int, not shown: String?) -> [Cookbook.Dish] {
+    func moreAt(_ stop: Int, not shown: String?) -> [Cookbook.Dish] {
         let chosen = Self.kitchensAround(plan.answers, book).chosen
         return listed.compactMap { dish -> (dish: Cookbook.Dish, place: Int)? in
             guard dish.stop == stop, dish.id != shown, dish.kitchen != "own", ["lunch", "dinner"].contains(dish.meal) || facts.enabled.contains(dish.meal),
@@ -157,7 +163,7 @@ extension PlanTable {
     fileprivate func knowing(_ book: Cookbook) -> PlanTable { book.foods.count == self.book.foods.count ? self : PlanTable(plan, facts, book) }
 
     /// Weighs a dish for whoever this table is set for, or for that person and `guest` from one pot.
-    func serving(_ dish: Cookbook.Dish, _ day: String, _ meal: String, with guest: PlanFacts? = nil) -> PlateServing {
+    func serve(_ dish: Cookbook.Dish, _ day: String, _ meal: String, with guest: PlanFacts? = nil) -> PlateServing {
         let goal = PlanGoal.goalOf(day, meal, facts), way = plan.answers.way
         guard let guest else {
             let plate = serve(dish, goal)
@@ -170,11 +176,18 @@ extension PlanTable {
     }
 
     /// A dish of the plan with the grams it has there.
-    func serving(_ planned: MealPlan.Dish, _ day: String, _ meal: String) -> PlateServing? {
+    func servePlanned(_ planned: MealPlan.Dish, _ day: String, _ meal: String) -> PlateServing? {
         dish(planned.dish).map { PlateServing($0, planned, PlanGoal.goalOf(day, meal, facts), book) }
     }
 
+    /// Whether this person eats a food. A meal with another one in it is taken out of the plan again.
+    func mayHold(_ key: String, hidden: Set<String> = []) -> Bool {
+        let alone = Cookbook.Dish(id: "own:", kitchen: "own", stop: 0, score: 0, work: 0, wait: 0, serves: 1, meal: "dinner", foods: [.init(key, 1)], contains: [])
+        return PlanEater.mayEat(alone, plan.answers, hidden: hidden, book)
+    }
+
     /// Foods that do the same work, the ones most dishes use first: fish for fish, rice for rice, and a ready one where nothing is cooked.
+    /// Never one the dish would leave raw: rice needs more than the hot water of couscous, and dry beans a night in water.
     func standIns(for key: String, in serving: PlateServing) -> [String] {
         guard let old = serving.book.foods[key] else { return [] }
         func isLight(_ dish: Cookbook.Dish) -> Bool { dish.meal == "breakfast" || dish.meal == "snack" }
@@ -185,26 +198,33 @@ extension PlanTable {
                 used[each.food] = (seen.often + (dish.kitchen == serving.dish.kitchen ? 6 : 1), seen.grams + each.grams, seen.dishes + 1)
             }
         }
-        let sorts = ["fish", "crustacean", "mollusc", "beef", "pork", "meat", "egg", "milk", "soy", "nuts", "fruit"]
+        let sorts = ["fish", "crustacean", "mollusc", "beef", "pork", "meat", "egg", "milk", "soy", "nuts", "fruit", "flour"]
         func sort(_ food: Cookbook.Ingredient) -> String? { sorts.first(where: food.tags.contains) }
         func isCold(_ food: Cookbook.Ingredient) -> Bool { food.state != "raw" && food.state != "dry" }
         func worth(_ food: Cookbook.Ingredient) -> Double { old.kind == .protein ? food.protein : food.kcal }
         func portion(_ key: String) -> Double { used[key].map { $0.grams / $0.dishes } ?? old.max / 2 }
         func apart(_ a: Double, _ b: Double) -> Double { abs(log((a + 1) / (b + 1))) }
-        let on = Set(serving.foods.map(\.food))
-        func isAllowed(_ key: String) -> Bool {
-            let alone = Cookbook.Dish(id: "own:", kitchen: "own", stop: 0, score: 0, work: 0, wait: 0, serves: 1, meal: "dinner", foods: [.init(key, 1)], contains: [])
-            return PlanEater.mayEat(alone, plan.answers, hidden: hidden, book)
+        let named = serving.planned.instead?.first { $0.value == key }?.key ?? key
+        let gets = (serving.dish.steps ?? book.steps[serving.dish.id]).map { PlanTools.heat(of: named, $0, book) }
+        func isDone(_ food: String) -> Bool {
+            guard let gets, ["raw", "dry"].contains(book.foods[food]?.state) else { return true }
+            let heats = book.dishes.filter { $0.foods.contains { $0.food == food } }.map { PlanTools.heat(of: food, book.steps[$0.id] ?? [], book) }
+            let least = heats.map(\.minutes).sorted()[heats.count / 4]
+            return gets.minutes >= least && (gets.isSoaked || heats.filter(\.isSoaked).count * 2 <= heats.count)
         }
-        return book.foods.compactMap { each, food -> (key: String, away: Double)? in
-            guard each != key, !on.contains(each), food.kind == old.kind, let often = used[each]?.often, isAllowed(each) else { return nil }
+        let on = Set(serving.foods.map(\.food))
+        let nearest = book.foods.compactMap { each, food -> (key: String, away: Double)? in
+            guard each != key, !on.contains(each), food.kind == old.kind, let often = used[each]?.often, mayHold(each, hidden: hidden) else { return nil }
             var away = food.family != nil && food.family == old.family ? 0.0 : sort(food) == sort(old) ? 1 : 3
             away += food.state == old.state ? 0 : isCold(old) && !isCold(food) ? 4 : 1
             away += apart(worth(food), worth(old))
             away += 1.5 * apart(portion(each), portion(key))
             away -= min(1.5, often / 40)
             return (each, away)
-        }.sorted { $0.away == $1.away ? PlanNumbers.inOrder($0.key, $1.key) : $0.away < $1.away }.prefix(5).map(\.key)
+        }.sorted { $0.away == $1.away ? PlanNumbers.inOrder($0.key, $1.key) : $0.away < $1.away }
+        var offers: [String] = []
+        for each in nearest where offers.count < 5 && isDone(each.key) { offers.append(each.key) }
+        return offers
     }
 }
 

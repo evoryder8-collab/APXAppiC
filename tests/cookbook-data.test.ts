@@ -10,7 +10,7 @@ const dishes = read<CookbookDish[]>('dishes')
 
 const LANGUAGES = ['de', 'de-CH', 'en', 'es', 'it', 'ja', 'pt', 'ro', 'th']
 const FLESH = ['meat', 'fish', 'crustacean', 'mollusc']
-const TAGS = [...ALLERGENS, ...'meat beef pork veg fruit honey alcohol rennet red processed whole oily sweet ultra offal'.split(' ')]
+const TAGS = [...ALLERGENS, ...'meat beef pork veg fruit honey alcohol rennet red processed whole oily sweet ultra offal flour'.split(' ')]
 /** Every tag that a dish must own up to: those of its foods, and what the dish itself may hold. */
 const holds = (dish: CookbookDish) => new Set([...dish.contains, ...dish.foods.flatMap(([key]) => foods[key].tags)])
 const wrongFoods = (wrong: (food: CookbookFood, has: (tag: string) => boolean) => boolean) =>

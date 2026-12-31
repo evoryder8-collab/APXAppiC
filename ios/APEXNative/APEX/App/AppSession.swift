@@ -344,10 +344,20 @@ final class AppSession {
             recomputeBrain()
             updateWidgets()
             if data.profile?.userID != mealPlanMemory?.owner { openMealPlan() }
+            tendMealPlanSoon()
         }
     }
-    /// Written by AppSession+MealPlan.swift.
-    var mealPlanMemory: MealPlanMemory?
+    /// Written by AppSession+MealPlan.swift, like the four below it.
+    var mealPlanMemory: MealPlanMemory? {
+        didSet {
+            let now = mealPlanMemory?.shown, before = oldValue?.shown
+            if now?.plan != before?.plan || now?.allowed != before?.allowed { mealPlanChanged() }
+        }
+    }
+    var planBook: (language: AppLanguage, book: Cookbook, words: Cookbook.Words)?
+    /// Changes with the plan and with the words of the cookbook, so a view can wait for both.
+    var planRevision = 0
+    @ObservationIgnored var planTending: Task<Void, Never>?
     @ObservationIgnored let mealPlanQueue = SupplementMutationQueue()
     /// The app's own session writes for the home screen and the lock screen. No other one has this.
     @ObservationIgnored var widgets: WidgetWriter?
@@ -493,6 +503,11 @@ final class AppSession {
     #endif
     private var customWorkoutMutationGate = CustomWorkoutMutationGate()
     @ObservationIgnored private var serverSettings = ServerSettingsGate()
+    /// False from a start, or a return to the app, until the server has answered. The phone may be behind the website then.
+    var hasServerCopy: Bool {
+        isDeveloperSandbox || APEXRuntimeEnvironment.usesLocalUITestFixture()
+            || authenticatedOwnerID.map(serverSettings.allowsSave) == true
+    }
     @ObservationIgnored private var lastShadowObservationSignature: String?
     @ObservationIgnored private var suspendedAccessOwnerID: UUID?
     /// A refusal of access that waits for the end of a run.
@@ -1059,6 +1074,7 @@ final class AppSession {
             }
             if let step = defaults.string(forKey: "fitr-ui-test-next-card") ?? APEXRuntimeEnvironment.closedFixture {
                 APEXDebugFixture.nextCard(step, in: &data)
+                if step == "plan" { Task { await APEXDebugFixture.planMeals(in: self) } }
             }
             if let hints = defaults.string(forKey: "fitr-ui-test-hints") { APEXDebugFixture.hints(hints, in: &data) }
             if ProcessInfo.processInfo.arguments.contains("-fitr-ui-test-usual-lunch") {
@@ -3768,8 +3784,8 @@ final class AppSession {
         NudgeCenter.shared.activate(ownerID: operation.ownerID)
         NudgeCenter.shared.refresh(
             DailyNudges.nudges(ownerID: operation.ownerID, data: data, today: data.accountDay()),
-            slots: MealReminders.open(ownerID: operation.ownerID, data: data, trainsOn: trains(on:)),
-            data: data,
+            slots: MealReminders.open(ownerID: operation.ownerID, data: data, plan: planMenu, trainsOn: trains(on:)),
+            data: data, plan: planMenu,
             timeZone: data.accountTimeZone
         )
         publishNextStep()
@@ -4883,6 +4899,7 @@ final class AppSession {
         let day = data.accountDay()
         var hasher = Hasher()
         hasher.combine(dashboardMutationRevision)
+        hasher.combine(planRevision)
         hasher.combine(day)
         hasher.combine(LanguageState.shared.language.rawValue)
         hasher.combine(NextStep.skipped(on: day, ownerID: ownerID, defaults: defaults))
@@ -8932,6 +8949,7 @@ final class AppSession {
             if newest, !started, !APEXRuntimeEnvironment.usesLocalUITestFixture() { await refresh(includeAccess: false) }
         }
         await loading.wait(atMost: 8)
+        await readPlanMenu()
     }
 
     /// The account a spoken order is for, or the English sentence that says why there is none.

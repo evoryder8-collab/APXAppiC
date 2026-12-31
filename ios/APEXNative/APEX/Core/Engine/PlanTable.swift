@@ -46,7 +46,7 @@ struct PlanTable {
         Cookbook.Dish(
             id: recipe.id.hasPrefix("own:") ? recipe.id : "own:" + recipe.id, kitchen: "own", stop: 0, score: 0, work: 0, wait: 0,
             serves: Int(exactly: recipe.serves.rounded()) ?? 1, meal: recipe.meal,
-            foods: recipe.foods.map { MealPlan.Portion($0.food, $0.grams / max(1, recipe.serves)) }, contains: []
+            foods: recipe.foods.map { MealPlan.Portion($0.food, $0.grams / max(1, recipe.serves)) }, contains: [], unknown: recipe.unknown?.isEmpty == false
         )
     }
 

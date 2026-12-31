@@ -133,8 +133,7 @@ extension AppSession {
                 return (language.text("Already logged. Nothing was added."), topic.subject)
             }
             // Exactly the meal the person read, or none.
-            guard let suggestion = UsualMeal.suggestions(block: kind, on: day, ownerID: operation.ownerID, data: data)
-                .first(where: { $0.offer == usual }),
+            guard let suggestion = UsualMeal.offered(usual, block: kind, on: day, ownerID: operation.ownerID, data: data, plan: planMenu),
                 let meal = try await logUsualMeal(suggestion, on: day, now: answered, operation: operation)
             else { throw CancellationError() }
             return (language.format("Logged, %d kcal", usual.kcal), .savedMeal(

@@ -51,10 +51,15 @@ struct PlateSay {
 
     // MARK: - Amounts
 
-    /// Half a gram counts for salt and spices, and nothing finer does.
+    /// Half a gram counts for salt and spices. The engine weighs a pinch below that in tenths, so nothing on a plate has 0 g.
     func grams(_ grams: Double) -> String {
-        let small = grams < 9.75, shown = small ? (grams * 2).rounded() / 2 : grams.rounded()
+        let parts: Double = grams < 0.5 ? 10 : grams < 9.75 ? 2 : 1, shown = (grams * parts).rounded() / parts
         return shown == shown.rounded() ? language.format("%d g", Int(shown)).unbroken : language.format("%@ g", language.decimal(String(shown))).unbroken
+    }
+
+    /// A drink from a scan is logged in millilitres.
+    func amount(_ item: MealComposerItem) -> String {
+        item.unit == "ml" ? language.format("%d ml", max(1, Int(item.equivalentAmount.rounded()))).unbroken : grams(item.equivalentAmount)
     }
 
     /// Minutes as people say them: a pot of four hours is not 251 minutes.
@@ -181,11 +186,9 @@ struct PlateSay {
             : food.fat * 9 > food.kcal * 0.6 ? "Brings the healthy fat that is still missing." : "Brings the carbs that are still missing.")
     }
 
-    /// "Couscous: cover with boiling water, lid on, 5 min". Nil when none of its foods is on the plate any more. The recipe says for
-    /// one portion how much water goes in, so that amount follows the size of the dish.
-    func step(_ step: Cookbook.Step, size: Double, _ name: (String) -> String?) -> String? {
-        let here = step.foods.compactMap(name), does = words.actions[step.action] ?? step.action
-        if !step.foods.isEmpty, here.isEmpty { return nil }
+    /// "Couscous: cover with boiling water, lid on, 5 min".
+    func step(_ step: Cookbook.Step, _ name: (String) -> String) -> String {
+        let here = step.foods.map(name), does = words.actions[step.action] ?? step.action
         let isWater = step.action == "add_water"
         return listed([
             // A label says "Chickpeas, cooked". At the stove "chickpeas" is enough.
@@ -193,7 +196,7 @@ struct PlateSay {
                 let name = label.prefix { !",(、（".contains($0) }.trimmingCharacters(in: .whitespaces)
                 return index == 0 ? name : inside(name)
             }), does.prefix(1).lowercased(with: language.language.locale) + does.dropFirst()),
-            step.minutes.map { (isWater ? language.format("%d ml", Int((Double($0) * size / 10).rounded()) * 10) : time($0)).unbroken },
+            step.minutes.map { (isWater ? language.format("%d ml", $0) : time($0)).unbroken },
             step.degrees.map { "\($0) °C".unbroken },
         ], breaking: true)
     }

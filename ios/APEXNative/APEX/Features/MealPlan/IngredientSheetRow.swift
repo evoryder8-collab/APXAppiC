@@ -2,6 +2,7 @@ import SwiftUI
 
 /// One food: its name, what it comes to in the kitchen, and its grams between minus and plus.
 struct IngredientRow: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.plateLight) private var light
     @State private var language = LanguageState.shared
     let name: String
@@ -27,6 +28,7 @@ struct IngredientRow: View {
                     Button(action: miss) { label.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) }
                         .buttonStyle(.plain)
                         .accessibilityHint(language.text("I don’t have this"))
+                        .accessibilityIdentifier("ingredients-food")
                     HStack(spacing: 0) {
                         stepper("minus", "Less: %@", -1)
                         amount.frame(minWidth: 58)
@@ -59,7 +61,7 @@ struct IngredientRow: View {
             .monospacedDigit()
             .lineLimit(1)
             .fixedSize()
-            .contentTransition(.numericText(value: grams))
+            .contentTransition(reduceMotion ? .identity : .numericText(value: grams))
             .foregroundStyle(isSet ? light.tint : PlateColor.text)
             .accessibilityLabel("\(name), \(say.grams(grams))")
     }
@@ -71,5 +73,6 @@ struct IngredientRow: View {
         .buttonStyle(.plain)
         .buttonRepeatBehavior(.enabled)
         .accessibilityLabel(language.format(label, name))
+        .accessibilityValue(say.grams(grams))
     }
 }

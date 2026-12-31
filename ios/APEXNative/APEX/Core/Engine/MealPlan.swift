@@ -16,6 +16,8 @@ struct MealPlan: Codable, Equatable, Sendable {
         var kg: Double
         var goal: Goal
         var level: ActivityLevel
+        /// Picked on a plate as "Someone else": remembered, but not at every dinner (`eatAlong`).
+        var onPlate: Bool?
     }
 
     struct Answers: Codable, Equatable, Sendable {
@@ -98,6 +100,8 @@ struct MealPlan: Codable, Equatable, Sendable {
         var serves: Double
         var meal: String
         var foods: [Portion]
+        /// Pasted lines nobody found a food for, as they were typed. Only there when there are any.
+        var unknown: [String]?
     }
 
     /// A dish cooked once for several days (docs/MEAL-PREP.md). No count is stored, every number comes from the boxes. What a later

@@ -27,7 +27,9 @@ final class FirstDayUITests: XCTestCase {
     private func assertJoinSheetOpens(_ app: XCUIApplication, after place: String) {
         XCTAssertTrue(joinSheet(in: app).waitForExistence(timeout: 6), "no sheet after \(place)")
         XCTAssertEqual(app.textFields["train-together-code"].value as? String, "ABC234")
-        XCTAssertFalse(joinSheet(in: app).waitForNonExistence(timeout: 2), "the sheet stays while it joins")
+        // One look can miss the button while its words change. A sheet that closed does not come back.
+        _ = joinSheet(in: app).waitForNonExistence(timeout: 2)
+        XCTAssertTrue(joinSheet(in: app).waitForExistence(timeout: 2), "the sheet stays while it joins")
     }
 
     func testAJoinLinkWaitsForTheEndOfAWorkout() {

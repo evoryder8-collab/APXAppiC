@@ -791,6 +791,7 @@
 "Meal reminder" = "食事のリマインダー";
 "Supplement reminder" = "サプリのリマインダー";
 "Your usual: %@, %d kcal" = "いつもの食事：%@、%d kcal";
+"From your plan: %@, %d kcal" = "プランから：%@、%d kcal";
 "What are you having?" = "何を食べますか？";
 "Log it" = "記録する";
 "Taken" = "飲みました";
@@ -3652,6 +3653,9 @@
 "Linoleic acid (LA)" = "リノール酸 (LA)";
 "Other nutrient" = "その他の栄養素";
 "Food data acknowledgements" = "食品データの謝辞";
+"Where the numbers come from" = "数値の出どころ";
+"The foods of the meal plan" = "食事プランの食品";
+"The values come from these tables. FITR MAX rounded them and took the fibre out of the carbohydrate where a table counts it in. None of these institutions endorses FITR MAX." = "数値はこれらの成分表によるものです。FITR MAXが四捨五入し、食物繊維を炭水化物に含めている表では、その分を差し引いています。これらの機関がFITR MAXを推奨しているわけではありません。";
 "Legal & data" = "法的情報とデータ";
 "Licensing, attribution and provenance stay here instead of cluttering individual nutrient rows." = "ライセンス、出典、来歴はここにまとめ、各栄養素の表示を煩雑にしません。";
 "See where FITR MAX food data comes from and how it is adapted." = "FITR MAXの食品データの出典と、どのように調整されているかを確認できます。";
@@ -5657,6 +5661,7 @@
 "Not now" = "今はしない";
 "Log it once and next time it takes one tap." = "一度記録すると、次からは1タップで済みます。";
 "Your usual" = "いつもの食事";
+"From your plan" = "プランから";
 "Last time, %@" = "前回（%@）";
 "UI Mode" = "画面モード";
 "Individual subscribed user" = "個人の有料会員";
@@ -6568,6 +6573,7 @@
 "lower-body" = "下半身";
 "Nothing was saved." = "何も保存されていません。";
 "Logged: %@" = "記録しました：%@";
+"Logged from your plan: %@" = "プランから記録しました：%@";
 "Your account is still loading. Try again in a moment." = "アカウントを読み込み中です。少し待ってからもう一度お試しください。";
 "You are signed out of FITR MAX." = "FITR MAXにサインインしていません。";
 "Your account is not set up yet." = "アカウントの設定がまだ完了していません。";
@@ -6695,6 +6701,9 @@
 "What goes in" = "材料";
 "The amounts for the whole recipe, weighed raw." = "レシピ全体の分量を、生の重さで入れてください。";
 "Not found: %@" = "見つかりません：%@";
+"You wrote “%@”. Check the food and the amount." = "「%@」と書かれています。食品と分量を確認してください。";
+"That's right" = "これで合っている";
+"We do not know what is in “%@”. Find the food, or leave the line out if it is fine for you." = "「%@」に何が入っているかわかりません。食品を探すか、食べても問題なければこの行を外してください。";
 "Leave it out" = "入れない";
 "Paste a recipe" = "レシピを貼り付ける";
 "Scan a pack" = "パッケージを読み取る";
@@ -6963,6 +6972,7 @@
 "This one is eaten raw. Buy it very fresh, and made for that." = "生で食べます。生食用の、とても新鮮なものを買ってください。";
 "Recipe from %@" = "レシピ：%@";
 "Added. You can still change every amount in your day." = "追加しました。量は一日の記録でいつでも変えられます。";
+"The plan does not know this food, so it only goes into your day." = "プランにない食品なので、一日の記録にだけ入ります。";
 "Add all %d foods to breakfast" = "すべての食品（%d品）を朝食に追加";
 "Add all %d foods to lunch" = "すべての食品（%d品）を昼食に追加";
 "Add all %d foods to dinner" = "すべての食品（%d品）を夕食に追加";
