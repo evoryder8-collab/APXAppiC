@@ -22,6 +22,13 @@ final class CookStove {
         var run = CookRun()
         /// The last tap.
         var touched: Date
+        var before: Before?
+    }
+
+    /// How it was before the last tap, for one that was a mistake.
+    struct Before: Codable, Equatable, Sendable {
+        let run: CookRun
+        let learned: CookPage.Learned
     }
 
     /// An answer from outside the app. It waits until the cookbook is read, and an app that iOS closed meanwhile finds it again.
@@ -150,6 +157,22 @@ final class CookStove {
         write(learned, "learned")
     }
 
+    /// The last tap was a mistake, wherever it was given. Only one goes back, and only the page offers it.
+    var canTakeBack: Bool { cooking?.before != nil }
+
+    func takeBack() {
+        guard var next = cooking, let before = next.before else { return }
+        (learned, next.run, next.before, next.touched) = (before.learned, before.run, nil, .now)
+        write(learned, "learned")
+        // The very first tap took the stove.
+        guard next.run != CookRun() else { return finish() }
+        // A call that comes back may need the lock screen again.
+        if sign == nil { mayBegin = true }
+        cooking = next
+        write(cooking, "cooking")
+        renew()
+    }
+
     /// "Let's eat", or the clocks were stopped.
     func finish() {
         cooking = nil
@@ -213,8 +236,8 @@ final class CookStove {
     private func change(_ now: Date, _ edit: (inout CookRun, Int) -> Void) -> Bool {
         guard var next = cooking else { return false }
         edit(&next.run, Int(now.timeIntervalSince1970 * 1000))
-        guard next.run != cooking?.run else { return false }
-        next.touched = now
+        guard let run = cooking?.run, next.run != run else { return false }
+        (next.before, next.touched) = (Before(run: run, learned: learned), now)
         cooking = next
         write(cooking, "cooking")
         renew()

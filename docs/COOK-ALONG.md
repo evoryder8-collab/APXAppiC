@@ -67,6 +67,8 @@ After every change it tells everybody anew (`renew`): `CookRing.plan` makes at m
 A first ring never waits for another call's second one. `isPageOpen` belongs to the page: while someone looks at it a bell rings there,
 and only once that is heard is the alarm taken away. With the phone locked the alarm rings, page or not.
 The lock screen has 160 points. There the photo steps aside before the words do, and the last clock before the first.
+**A mistaken tap** goes back with `takeBack`, one tap and no more: "It's in the pan" and both answers, wherever they were given. The call
+rings again at its old time, at once if that has passed, and what "Not yet" taught is forgotten. Only the page offers it.
 One dish at a time: before a second one takes the stove, the page asks whether the clocks of the first may stop.
 A stove nobody touched for twelve hours is forgotten. It is kept per account, on this device only.
 
