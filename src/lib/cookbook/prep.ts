@@ -243,7 +243,8 @@ export function prepDays(plan: MealPlan, from: string, facts: PlanFacts, book: C
   return found
 }
 
-const asMeal = ({ batch, box }: BoxAt, plan: MealPlan): PlannedDish => ({
+/** A box as the meal it is. */
+export const asMeal = ({ batch, box }: BoxAt, plan: MealPlan): PlannedDish => ({
   dish: batch.dish, foods: batch.portions[ME] ?? [], way: plan.answers.way, from: batch.day, ...(batch.instead && { instead: batch.instead }),
   box: { batch: batch.id, id: box.id },
 })

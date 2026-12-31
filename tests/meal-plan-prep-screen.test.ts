@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { mineOf, placesOf, potDishes, prepMeals, reach } from '../src/components/plan/prepView.ts'
+import { inPlan, isWaiting, mineOf, placesNow, placesOf, potDishes, prepMeals, reach, uncooked } from '../src/components/plan/prepView.ts'
 import type { Cooking } from '../src/lib/cookbook/cookSteps.ts'
 import { withPot } from '../src/lib/cookbook/flow.ts'
 import type { PlanFacts } from '../src/lib/cookbook/goal.ts'
@@ -66,4 +66,14 @@ test('a pot in the plan is on the shopping list with every box of everyone, and 
 test('only the meals of the person are offered, and never a snack', () => {
   assert.deepEqual(prepMeals(facts), ['breakfast', 'lunch', 'dinner'])
   assert.deepEqual(prepMeals({ ...facts, meals: mealsOf('dinner', 'snack') }), ['dinner'])
+})
+
+test('"Not cooked yet" takes everything back, and a box is the meal it will be', () => {
+  const plan = start({ guests: [ana] }), id = potDishes(plan, sunday, 'dinner', 6, [], facts, book).pick!, waits = { ...plan, batches: [potOf(plan, id, 'dinner', 6, addDays(sunday, 1))] }
+  const done = cooked(waits, id, sunday, facts, book), [batch] = done.batches!, { fridge, freezer } = placesNow(batch)
+  assert.ok(isWaiting(waits.batches[0]) && !isWaiting(batch))
+  assert.equal(fridge + freezer, 12, 'the boxes of both')
+  assert.deepEqual(uncooked(done, id, addDays(sunday, 1)), waits)
+  const planned = inPlan(done, { batch, box: batch.boxes[0] }, wednesday, 'lunch').days[wednesday].lunch!
+  assert.deepEqual([planned.dish, planned.foods, planned.from, planned.box], [id, batch.portions.me, sunday, { batch: id, id: 'me-1' }])
 })

@@ -1,7 +1,7 @@
 import { alternatives, recommend } from '../../lib/cookbook/day.ts'
 import type { PlanFacts } from '../../lib/cookbook/goal.ts'
-import { cooked, forBoxes, keeps, PREP_MEALS, stopsAt, type PrepMeal } from '../../lib/cookbook/prep.ts'
-import type { Batch, Box, Cookbook, CookbookDish, MealPlan } from '../../lib/cookbook/types.ts'
+import { asMeal, cooked, forBoxes, keeps, PREP_MEALS, stopsAt, type BoxAt, type PrepMeal } from '../../lib/cookbook/prep.ts'
+import type { Batch, Box, Cookbook, CookbookDish, MealPlan, PlanMeal } from '../../lib/cookbook/types.ts'
 
 /** What the screens of meal prep ask the rules in prep.ts, put together for one look at a page. */
 
@@ -53,3 +53,16 @@ export function placesOf(batch: Batch, plan: MealPlan, today: string, facts: Pla
 }
 
 export const isWaiting = ({ boxes }: Pick<Batch, 'boxes'>): boolean => boxes.some(({ place, gone }) => place === 'pot' && !gone)
+
+/** Where the boxes of everybody stand now. */
+export const placesNow = ({ boxes }: Pick<Batch, 'boxes'>): { fridge: number; freezer: number } => {
+  const here = boxes.filter(({ gone }) => !gone), fridge = here.filter(({ place }) => place === 'fridge').length
+  return { fridge, freezer: here.length - fridge }
+}
+
+/** "Not cooked yet": the boxes wait for the pot again, on the day it was planned for. */
+export const uncooked = (plan: MealPlan, id: string, day: string): MealPlan =>
+  ({ ...plan, batches: plan.batches?.map((batch) => batch.id === id ? { ...batch, day, boxes: batch.boxes.map(({ thawed: _thawed, ...box }) => ({ ...box, place: 'pot' })) } : batch) })
+
+/** The plan with nothing but this box, as the meal it would be. */
+export const inPlan = (plan: MealPlan, at: BoxAt, day: string, meal: PlanMeal): MealPlan => ({ ...plan, days: { [day]: { [meal]: asMeal(at, plan) } } })

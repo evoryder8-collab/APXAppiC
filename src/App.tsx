@@ -13,6 +13,7 @@ import { FoodStoreProvider, useFoodStore } from './store/FoodStore'
 import { ProgressPhotoStoreProvider } from './store/ProgressPhotoStore'
 import { OrbitStoreProvider } from './orbit/store/OrbitStore'
 import { Toasts } from './components/ui'
+import { BoxCall } from './components/plan/BoxCall'
 import { ACCENTS } from './lib/theme'
 import { startReminderLoop } from './lib/notify'
 import type { MealBlockKind } from './lib/mealBlocks'
@@ -316,6 +317,7 @@ function Shell() {
       {/* Without app access the food store is not there. */}
       {appUnlocked && <Reminders />}
       <Toasts items={toasts} />
+      {appUnlocked && <BoxCall />}
     </PrivateStoreScope>
   )
 }

@@ -25,6 +25,10 @@ export function dayName(day: string, today: string, language: IntroLanguage, wor
   return name[0].toLocaleUpperCase(language) + name.slice(1)
 }
 
+/** "5 April" */
+export const dayOfMonth = (day: string, language: IntroLanguage): string =>
+  new Intl.DateTimeFormat(LOCALE[language], { day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${day}T00:00:00Z`))
+
 /** "2,150" */
 export const count = (value: number, language: IntroLanguage): string => new Intl.NumberFormat(LOCALE[language]).format(Math.round(value))
 
