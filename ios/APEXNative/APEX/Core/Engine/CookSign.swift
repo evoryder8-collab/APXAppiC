@@ -7,8 +7,8 @@ struct CookSign: Codable, Hashable, Sendable {
         let card: Int
         let call: Int
         /// When this stretch began, and when it calls.
-        let from: Date
-        let at: Date
+        var from: Date
+        var at: Date
         /// The lowest first: what can burn comes before what keeps warm.
         let rank: Int
         /// What it is about, what to do, how it should look.
@@ -21,6 +21,8 @@ struct CookSign: Codable, Hashable, Sendable {
         let no: String?
         /// A photo of the app, "cook-photos/check-pork".
         let photo: String?
+        /// The minutes "Not yet" adds, for whoever shows them before the app has answered.
+        var more = 2
 
         /// "Not yet" moves a call, and then it is a new one.
         var id: String { "\(card).\(call).\(Int(at.timeIntervalSince1970))" }

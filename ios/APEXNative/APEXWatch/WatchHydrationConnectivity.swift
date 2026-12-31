@@ -7,6 +7,8 @@ final class WatchHydrationConnectivity: NSObject, WCSessionDelegate {
     var supplementSnapshotHandler: ((WatchSupplementSnapshot) -> Void)?
     var mealSnapshotHandler: ((WatchMealSnapshot) -> Void)?
     var nextStepsHandler: (([NextStepDay]) -> Void)?
+    var cookNewsHandler: ((WatchCookNews) -> Void)?
+    var cookPhotoHandler: (() -> Void)?
     var disconnectHandler: ((String) -> Void)?
     var workoutCommandHandler: ((WatchWorkoutCommand) -> Void)?
     var readyHandler: (() -> Void)?
@@ -68,6 +70,27 @@ final class WatchHydrationConnectivity: NSObject, WCSessionDelegate {
         }
     }
 
+    /// Durable like a meal. Sent twice it changes nothing: it names the call it was given to.
+    func send(_ answer: WatchCookAnswer) {
+        guard let session, session.activationState == .activated, let data = try? JSONEncoder().encode(answer) else { return }
+        let payload: [String: Any] = [WatchCook.answer: data]
+        let isQueued = session.outstandingUserInfoTransfers.contains { transfer in
+            (transfer.userInfo[WatchCook.answer] as? Data).flatMap { try? JSONDecoder().decode(WatchCookAnswer.self, from: $0) }?.id == answer.id
+        }
+        if !isQueued { session.transferUserInfo(payload) }
+        if session.isReachable {
+            session.sendMessage(payload, replyHandler: nil, errorHandler: nil)
+        }
+    }
+
+    /// Returns once everything the phone sent is here, or after a few seconds.
+    func finishReceiving() async {
+        for _ in 0..<50 {
+            try? await Task.sleep(for: .milliseconds(100))
+            guard let session, session.activationState != .activated || session.hasContentPending else { return }
+        }
+    }
+
     func requestLatest() {
         guard let session, session.activationState == .activated, session.isReachable else { return }
         session.sendMessage([WatchSupplementKeys.request: true, HydrationCompanionKeys.supportsAccountDay: true], replyHandler: nil, errorHandler: nil)
@@ -104,6 +127,12 @@ final class WatchHydrationConnectivity: NSObject, WCSessionDelegate {
         receive(userInfo)
     }
 
+    nonisolated func session(_ session: WCSession, didReceive file: WCSessionFile) {
+        // The system deletes the file as soon as this returns.
+        guard let photo = file.metadata?[WatchCook.photo] as? String, WatchCookPhotos.keep(file.fileURL, as: photo) else { return }
+        Task { @MainActor [weak self] in self?.cookPhotoHandler?() }
+    }
+
     nonisolated private func receive(_ payload: [String: Any], notifyReady: Bool = false) {
         let disconnected = payload[HydrationCompanionKeys.disconnected] as? Bool == true
         let revision = payload[HydrationCompanionKeys.disconnectedRevision] as? String
@@ -117,6 +146,7 @@ final class WatchHydrationConnectivity: NSObject, WCSessionDelegate {
         let meals = (payload[WatchMealKeys.snapshot] as? Data)
             .flatMap { try? WatchMealSnapshot.decode($0) }
         let nextSteps = (payload[WatchNextStep.key] as? Data).map(WatchNextStep.decode)
+        let cookNews = (payload[WatchCook.news] as? Data).flatMap(WatchCookNews.decode)
         Task { @MainActor [weak self] in
             guard let self else { return }
             if disconnected {
@@ -129,6 +159,7 @@ final class WatchHydrationConnectivity: NSObject, WCSessionDelegate {
             if let supplements { self.supplementSnapshotHandler?(supplements) }
             if let meals { self.mealSnapshotHandler?(meals) }
             if let nextSteps { self.nextStepsHandler?(nextSteps) }
+            if let cookNews { self.cookNewsHandler?(cookNews) }
             if let command { self.workoutCommandHandler?(command) }
             if notifyReady { self.readyHandler?() }
         }

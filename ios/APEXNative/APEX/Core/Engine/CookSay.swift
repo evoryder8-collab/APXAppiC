@@ -24,6 +24,7 @@ extension CookSign.Call {
         yes = cook["yes_\(what)"] ?? ""
         no = isNext ? nil : cook["no_\(what)"]
         photo = done ?? (photos.indices.contains(about) ? photos[about].card.first : nil)
+        more = page.cards[open.card].start?.more ?? 2
     }
 
     /// "Rice, dry" is no longer dry in the pot.

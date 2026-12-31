@@ -455,6 +455,7 @@ final class AppSession {
     @ObservationIgnored private var watchAnswersInFlight: Set<UUID> = []
     @ObservationIgnored private var publishedNextStep: Int?
     @ObservationIgnored private var watchNextStepTask: Task<Void, Never>?
+    @ObservationIgnored private var watchCookTask: Task<Void, Never>?
     @ObservationIgnored private var watchMealSnapshotCache: (fingerprint: Int, snapshot: WatchMealSnapshot)?
     @ObservationIgnored private var hydrationMutationsInFlight: Set<UUID> = []
     private var bootstrapped = false
@@ -577,6 +578,9 @@ final class AppSession {
         hydrationConnectivity?.mealMutationHandler = { [weak self] mutation in
             await self?.handleWatchMealMutation(mutation)
         }
+        hydrationConnectivity?.cookAnswerHandler = { [weak self] answer in
+            await self?.handleWatchCookAnswer(answer)
+        }
         hydrationConnectivity?.companionRefreshHandler = { [weak self] in
             self?.publishHydrationState()
         }
@@ -588,6 +592,7 @@ final class AppSession {
                 self.publishHydrationState()
             }
         }
+        followStove()
     }
 
     @discardableResult
@@ -4859,26 +4864,76 @@ final class AppSession {
         return true
     }
 
-    private func publishHydrationState() {
-        if isDeveloperSandbox { return }
-        guard let ownerID = verifiedPersistenceOwnerID() else { return }
+    /// The account this iPhone's Watch may show. Where there is one it may not, the Watch is told so.
+    private func companionOwnerID() -> UUID? {
+        if isDeveloperSandbox { return nil }
+        guard let ownerID = verifiedPersistenceOwnerID() else { return nil }
         // Access recovery retains the dashboard for this account. A late
         // activation/request must keep the Watch disconnected until access is
         // granted again, including through the validated offline entitlement.
         guard accountAccessAllowsPrivateWork(for: ownerID) else {
             hydrationConnectivity?.publishDisconnected()
-            return
+            return nil
         }
         // The Watch is this iPhone's wearer's: it stays out of an account that is still deciding or said no.
         guard healthLinkQuestion != ownerID,
               !defaults.bool(forKey: HealthDeviceLink.declinedKey(ownerID: ownerID)) else {
             hydrationConnectivity?.publishDisconnected()
-            return
+            return nil
         }
-        guard let link = hydrationConnectivity,
+        return ownerID
+    }
+
+    private func publishHydrationState() {
+        guard let ownerID = companionOwnerID(), let link = hydrationConnectivity,
               let state = watchDaySnapshot(ownerID: ownerID, supportsAccountDay: link.supportsAccountDay) else { return }
         publishedNextStep = nextStepFingerprint
         link.publish(state.water, supplements: state.supplements, meals: state.meals, nextSteps: nextStepDays())
+        publishStove()
+    }
+
+    /// The Watch hears of every change at the stove, whoever made it.
+    private func followStove() {
+        guard hydrationConnectivity != nil else { return }
+        withObservationTracking {
+            _ = (CookStove.shared.owner, CookStove.shared.cooking, LanguageState.shared.language, WatchCookCompanion.isRungByPhone())
+        } onChange: { [weak self] in
+            Task { @MainActor in
+                self?.publishStove()
+                self?.followStove()
+            }
+        }
+    }
+
+    /// Putting it into words takes a moment, so the last change wins.
+    private func publishStove() {
+        guard let ownerID = companionOwnerID() else { return }
+        let stove = CookStove.shared
+        stove.open(ownerID)
+        watchCookTask?.cancel()
+        watchCookTask = Task { [weak self] in
+            var sign: CookSign?
+            if let meal = stove.cooking {
+                sign = await WatchCookCompanion.sign(meal, ownerID: ownerID, in: LanguageState.shared.language)
+                guard sign != nil else { return }
+            }
+            guard !Task.isCancelled, let self, self.companionOwnerID() == ownerID else { return }
+            self.hydrationConnectivity?.publish(sign, ownerID: ownerID, isRungByPhone: WatchCookCompanion.isRungByPhone())
+        }
+    }
+
+    /// This answer may be what started the app. The stove is on this phone, so nobody waits for the server.
+    func handleWatchCookAnswer(_ answer: WatchCookAnswer) async {
+        await Self.withBackgroundTime {
+            await self.loadForAnswer(newest: false)
+            // Not taken: the Watch keeps it and sends it again.
+            guard self.companionOwnerID() == answer.ownerID,
+                  let (book, _) = await Cookbook.open(in: LanguageState.shared.language) else { return }
+            CookStove.shared.open(answer.ownerID)
+            CookStove.shared.take(answer, book)
+            self.publishStove()
+            await self.watchCookTask?.value
+        }
     }
 
     /// The card also changes without a drink or a tick: a meal, a workout, "Not now", its switch, another language.

@@ -6,6 +6,7 @@ final class HydrationPhoneConnectivity: NSObject, WCSessionDelegate {
     var mutationHandler: ((HydrationCompanionMutation) async -> Void)?
     var supplementMutationHandler: ((WatchSupplementMutation) async -> Void)?
     var mealMutationHandler: ((WatchMealMutation) async -> Void)?
+    var cookAnswerHandler: ((WatchCookAnswer) async -> Void)?
     var companionRefreshHandler: (() -> Void)?
     /// The Watch app was opened and asks for today. That can be what started this app, with no account loaded yet.
     var requestHandler: (() async -> Void)?
@@ -13,6 +14,10 @@ final class HydrationPhoneConnectivity: NSObject, WCSessionDelegate {
     // Unupdated Watches only understand their device's date.
     private(set) var supportsAccountDay = false
     private let defaults = UserDefaults.standard
+    /// The photos the Watch was sent for the dish on the stove.
+    private var sentPhotos: Set<String> = []
+    /// The water on the watch face has the first call on the transfers that wake a closed Watch app, fifty a day.
+    private static let transfersForWater = 20
     private static let visibleSignatureKey =
         "ch.apexperformance.APEX.watch.complication.visible-signature.v1"
 
@@ -74,6 +79,34 @@ final class HydrationPhoneConnectivity: NSObject, WCSessionDelegate {
             defaults.set(visibleSignature, forKey: Self.visibleSignatureKey)
         }
 #endif
+    }
+
+    /// What is on at the stove, or that nothing is. It stays in the package, so a Watch that was away gets it with the next one.
+    func publish(_ sign: CookSign?, ownerID: UUID, isRungByPhone: Bool) {
+        guard let session, session.activationState == .activated else { return }
+        var payload = session.applicationContext
+        let held = (payload[WatchCook.news] as? Data).flatMap(WatchCookNews.decode)
+        let news = WatchCookNews.next(after: held, ownerID: ownerID, sign: sign, isRungByPhone: isRungByPhone)
+        if news != held, let data = try? news.encoded() {
+            payload[WatchCook.news] = data
+            try? session.updateApplicationContext(payload)
+            if session.isReachable {
+                session.sendMessage([WatchCook.news: data], replyHandler: nil, errorHandler: nil)
+            } else if session.isComplicationEnabled, session.remainingComplicationUserInfoTransfers > Self.transfersForWater {
+                session.transferCurrentComplicationUserInfo([WatchCook.news: data])
+            }
+        }
+        guard session.isWatchAppInstalled else { return }
+        let photos = Set(sign?.calls.compactMap(\.photo) ?? [])
+        // The Watch drops its photos once nothing is on.
+        if sign == nil { sentPhotos = [] }
+        for photo in photos.subtracting(sentPhotos) {
+            sentPhotos.insert(photo)
+            Task {
+                guard let file = await Task.detached(operation: { WatchCookCompanion.picture(photo) }).value else { return }
+                session.transferFile(file, metadata: [WatchCook.photo: photo])
+            }
+        }
     }
 
     func publishDisconnected() {
@@ -138,6 +171,12 @@ final class HydrationPhoneConnectivity: NSObject, WCSessionDelegate {
         receive(userInfo)
     }
 
+    nonisolated func session(_ session: WCSession, didFinish fileTransfer: WCSessionFileTransfer, error: Error?) {
+        try? FileManager.default.removeItem(at: fileTransfer.file.fileURL)
+        guard error != nil, let photo = fileTransfer.file.metadata?[WatchCook.photo] as? String else { return }
+        Task { @MainActor [weak self] in self?.sentPhotos.remove(photo) }
+    }
+
     nonisolated private func receive(_ payload: [String: Any]) {
         let mutation = (payload[HydrationCompanionKeys.mutation] as? Data)
             .flatMap { try? HydrationCompanionMutation.decode($0) }
@@ -145,6 +184,8 @@ final class HydrationPhoneConnectivity: NSObject, WCSessionDelegate {
             .flatMap { try? JSONDecoder().decode(WatchSupplementMutation.self, from: $0) }
         let mealMutation = (payload[WatchMealKeys.mutation] as? Data)
             .flatMap { try? JSONDecoder().decode(WatchMealMutation.self, from: $0) }
+        let cookAnswer = (payload[WatchCook.answer] as? Data)
+            .flatMap { try? JSONDecoder().decode(WatchCookAnswer.self, from: $0) }
         let supportsDay = payload[HydrationCompanionKeys.supportsAccountDay] as? Bool == true
         let requestsSnapshot = payload[WatchSupplementKeys.request] as? Bool == true
         Task { @MainActor [weak self] in
@@ -155,6 +196,7 @@ final class HydrationPhoneConnectivity: NSObject, WCSessionDelegate {
             if let mutation { await self?.mutationHandler?(mutation) }
             if let supplementMutation { await self?.supplementMutationHandler?(supplementMutation) }
             if let mealMutation { await self?.mealMutationHandler?(mealMutation) }
+            if let cookAnswer { await self?.cookAnswerHandler?(cookAnswer) }
         }
     }
 }
