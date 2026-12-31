@@ -233,6 +233,25 @@ final class EatingTimeTests: XCTestCase {
         XCTAssertEqual(EatingTime.paceOn(EatingTime.readEatingTimes(row.addons[EatingTime.key]), day: "2099-01-01"), 1)
     }
 
+    /// The phone saves this meal's block beside the slot, because the server knows no recovery slot.
+    func testAMealAfterTrainingStaysOneWhenItsFinishIsMoved() async throws {
+        let (session, _, operation) = try phone(), finished = Date.now.addingTimeInterval(-3_600)
+        let food = LoggedFoodEntry(
+            id: UUID(), mealID: UUID(), userID: owner, foodID: nil, sortOrder: 0, snapshotName: "Rice", snapshotBrand: nil,
+            snapshotPreparationState: "cooked", snapshotNutritionBasis: "per_100g", snapshotKcal100: 130, snapshotProtein100: 3,
+            snapshotCarbs100: 28, snapshotFat100: 0, quantity: 300, unit: "g", equivalentAmount: 300, kcal: 390, proteinG: 9, carbsG: 84, fatG: 0
+        )
+        let draft = MealComposerDraft(
+            id: UUID(), localDate: finished.apexDateKey, mealSlot: "post_workout", displayName: "Nach dem Training", finishedAt: finished,
+            sourcePresetID: nil, sourcePlannedMealID: nil, replaceMealID: nil, loggedAs: "custom", items: [MealComposerItem(entry: food)]
+        )
+        try await session.saveStructuredMeal(draft, operation: operation)
+        try await session.updateLoggedMealFinishedAt(draft.id, to: finished.addingTimeInterval(-600), operation: operation)
+        let moved = try XCTUnwrap(session.data.loggedMeals.first { $0.id == draft.id })
+        XCTAssertEqual(moved.loggedAt.prefix(16), finished.addingTimeInterval(-600).ISO8601Format().prefix(16))
+        XCTAssertEqual(MealBlocks.kind(for: moved), "post_workout")
+    }
+
     /// After a start the phone shows its own copy of the settings, which may be older than the server's row.
     func testAStartTypedOverAnOldCopyWaitsForTheServersRow() async throws {
         let phone = try await StubPhone(signInAge: 600), app = phone.app()

@@ -6134,7 +6134,7 @@ final class AppSession {
             var draft = MealComposerDraft(
                 id: newMealID,
                 localDate: destinationKey,
-                mealSlot: sourceMeal.mealSlot,
+                mealSlot: MealBlocks.kind(for: sourceMeal),
                 displayName: sourceMeal.displayName,
                 finishedAt: copiedClock(from: sourceMeal.loggedAt, onto: destinationDate),
                 sourcePresetID: sourceMeal.sourcePresetID,
@@ -6249,7 +6249,7 @@ final class AppSession {
         let draft = MealComposerDraft(
             id: meal.id,
             localDate: meal.localDate,
-            mealSlot: meal.mealSlot,
+            mealSlot: MealBlocks.kind(for: meal),
             displayName: meal.displayName,
             finishedAt: date,
             sourcePresetID: meal.sourcePresetID,
