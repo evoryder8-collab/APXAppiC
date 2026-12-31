@@ -7,9 +7,10 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { recommend, simpleParts, simplePlate } from '../../src/lib/cookbook/day.ts'
 import { findDish } from '../../src/lib/cookbook/dish.ts'
-import { withPot } from '../../src/lib/cookbook/flow.ts'
+import { answered, listStart, minutesOf, tended, withPot } from '../../src/lib/cookbook/flow.ts'
 import { habit } from '../../src/lib/cookbook/learn.ts'
 import { brokenWeek } from '../../src/lib/cookbook/limits.ts'
+import { sameJSON } from '../../src/lib/cookbook/mergePlan.ts'
 import { addDays } from '../../src/lib/cookbook/numbers.ts'
 import * as prep from '../../src/lib/cookbook/prep.ts'
 import { simpleDish, simpleId, simpleName } from '../../src/lib/cookbook/simple.ts'
@@ -65,6 +66,7 @@ export const CALLS = {
   notFor: ({ batches, people }, { book }) => people.map((answers) => batches.map((batch) => prep.notFor(batch, { answers, recipes: [] }, book))),
   next: ({ plan, days, meals }, { book }) => days.map((day) => meals.map((meal) => refs([prep.next(plan, day, book, meal ?? undefined)].filter(Boolean))[0] ?? null)),
   eatenAs: ({ plan, today, meals, times, facts }, { book }) => times.map((now) => meals.map((meal) => prep.eatenAs(prep.next(plan, today, book, meal), plan, today, { ...facts, now }, book))),
+  eatenOn: ({ batches, today, times, facts }) => times.map((now) => batches.map((batch) => prep.eatenOn(batch, today, { ...facts, now: now ?? undefined }))),
   prepDays: ({ plan, from, facts }, { book }) => prep.prepDays(plan, from, facts, book).map(({ day, meal, ...at }) => `${day} ${meal} ${refs([at])[0]}`),
   withBoxes: ({ plan, from, facts }, { book }) => prep.withBoxes(plan, from, facts, book).days,
   cooked: ({ plan, id, today, facts }, { book }) => places(prep.cooked(plan, id, today, facts, book)),
@@ -82,6 +84,15 @@ export const CALLS = {
   runsLow: ({ plan, days, facts }, { book }) => days.map((day) => prep.runsLow(plan, day, facts, book).map(({ batch, ...low }) => ({ ...low, batch: batch.id }))),
   tidied: ({ plan, days }) => days.map((day) => prep.tidied(plan, day).batches.map(({ id }) => id)),
   withPot: ({ plan, batch, today, facts }, { book }) => { const { days, batches } = withPot(plan, batch, today, facts, book); return { days, batches: places({ batches }) } },
+  /** The person leaves out something more, on this device or on another one: the pots and boxes that stay, and what stands in the days. */
+  leavesOut: ({ plan, leaveOut, today, facts }, { book }) => {
+    const answers = { ...plan.answers, leaveOut }, dishes = (days) => Object.fromEntries(Object.entries(days).map(([day, meals]) => [day, Object.fromEntries(Object.entries(meals).map(([meal, { dish }]) => [meal, dish]))]))
+    return [answered(plan, { leaveOut }, today, facts, book), tended({ ...plan, answers }, today, facts, book).plan]
+      .map((next) => ({ pots: next.batches.map(({ id }) => id), dishes: dishes(next.days), isSettled: sameJSON(tended(next, today, facts, book).plan, next) }))
+  },
+  /** What is still crossed off once a pot has joined the plan, and the first day of the list. */
+  listAfterPot: ({ plan, batch, today, facts }, { book }) => { const next = withPot(plan, batch, today, facts, book); return { bought: next.bought, from: listStart(next, today) } },
+  minutesOf: ({ plan, from, days, facts }, { book }) => { const shown = prep.withBoxes(plan, from, facts, book); return days.map((day) => Object.fromEntries(Object.entries(shown.days[day]).map(([meal, planned]) => [meal, minutesOf(planned, shown, book, cooking)]))) },
   boxedWeek: ({ plan, from, last, facts }, { book }) => brokenWeek(prep.withBoxes(plan, from, facts, book), last, facts, book),
   forBoxes: ({ meal, counts, plan, facts }, { book }) => counts.map((count) => { const { dishes, kitchens } = prep.forBoxes(meal, count, plan, facts, book); return [...dishes.map(({ id }) => id), ...kitchens.flatMap(({ sides }) => sides)] }),
   recommendBoxes: ({ plan, day, meal, seen, count, facts }, { book }) => recommend(plan, day, meal, undefined, seen, facts, prep.forBoxes(meal, count, plan, facts, book), count),
@@ -173,6 +184,9 @@ function questions() {
     { do: 'ate', boxes: ['b2 me-1'], day: on(0), meal: 'dinner' }, { do: 'ate', boxes: ['b2 me-1'], day: on(1), meal: 'dinner' }, { do: 'putBack', boxes: ['b2 me-1'] }, { do: 'ate', boxes: ['b1 me-2'], day: on(1), meal: 'dinner' },
     { do: 'moved', boxes: ['b1 me-3', 'b1 me-4'], to: 'fridge', day: on(2) }, { do: 'moved', boxes: ['b1 me-1'], to: 'freezer', day: on(1) }, { do: 'putAway', boxes: ['b1 me-2', 'b1 me-5'], day: on(3) }, { do: 'ate', boxes: ['b9 me-1'], day: on(3), meal: 'lunch' },
   ] })
+  ask('a dinner box for lunch leaves the one of the guest', 'boxes', { plan: both, steps: [{ do: 'ate', boxes: ['b2 me-1'], day: on(1), meal: 'lunch' }, { do: 'ate', boxes: ['b2 me-2'], day: on(1), meal: 'dinner' }, { do: 'putBack', boxes: ['b2 me-1'] }] })
+  ask('marked long before the mealtime, a box was for yesterday', 'eatenOn', { batches: both.batches, today: on(1), times: ['09:00', '11:59', '12:00', '16:00', '17:59', '18:00', '22:00', null], facts: facts() })
+  ask('but not one that was cooked today, or whose meal is switched off', 'eatenOn', { batches: [curry, { ...ragu, day: on(-1) }], today: SUNDAY, times: ['09:00'], facts: facts({ meals: mealsOf('dinner') }) })
   const eatenUntil = (plan, id, count) => Array.from({ length: count }, (_, at) => at + 1).reduce((now, at) => prep.ate(now, { batch: id, id: `me-${at}` }, { day: on(at), meal: 'lunch' }), plan)
   ask('when to cook again', 'runsLow', { plan: stands, days: [on(0), on(3)], facts: facts() })
   ask('two left, one left, none left, long over', 'runsLow', { plan: eatenUntil(stands, 'b1', 3), days: [on(3), on(4), on(5), on(9)], facts: facts() })
@@ -195,12 +209,25 @@ function questions() {
   mornings('nothing but boxes is no break', isCooked(withBatches(alone, ragu), 'b1', SUNDAY), on(1), facts({ meals: mealsOf('lunch') }))
   ask('a pot in an empty week', 'withPot', { plan: alone, batch: ragu, today: SUNDAY, facts: facts() })
   ask('and breakfasts in the one that stands', 'withPot', { plan: week, batch: oats, today: SUNDAY, facts: facts() })
+  const [ready] = isCooked(withBatches(alone, { ...ragu, id: 'b7', meal: 'dinner' }), 'b7', SUNDAY).batches, strange = { ...ragu, id: 'b8', meal: 'breakfast', portions: { me: [['scan:1', 100]] } }
+  ask('a pot with something they leave out by now goes, and boxes that are cooked stay', 'leavesOut', { plan: withBatches(alone, ready, { ...ragu, day: on(1) }, { ...stew, day: on(2) }, strange), leaveOut: ['egg'], today: SUNDAY, facts: facts() })
+  const later = { [on(6)]: { lunch: { ...chosen, mine: undefined } } }, lunches = facts({ meals: mealsOf('lunch') })
+  ask('and the days it stood for are filled, also when its day is over', 'leavesOut', { plan: { ...waiting, days: later }, leaveOut: ['milk'], today: on(1), facts: lunches })
+  mornings('a pot nobody cooked on its day leaves no empty week', { ...waiting, days: later }, on(1), lunches)
+  const crossed = { [on(-1)]: ['bread', 'onion', 'chicken_breast_raw', 'potato_raw'] }
+  ask('the foods of a new pot are open again on the list', 'listAfterPot', { plan: { ...alone, bought: crossed }, batch: { ...curry, day: on(3) }, today: on(1), facts: facts() })
+  ask('and a pot after the end of the list starts a new one', 'listAfterPot', { plan: { ...alone, bought: crossed }, batch: { ...curry, day: on(6) }, today: on(3), facts: facts() })
+  ask('the day of the pot takes the whole pot, the other days a minute or two', 'minutesOf', { plan: withBatches(two, curry), from: SUNDAY, days: [on(0), on(1), on(2)], facts: facts() })
+  ask('and once it is cooked, no day does', 'minutesOf', { plan: isCooked(withBatches(two, curry), 'b2', SUNDAY), from: SUNDAY, days: [on(0), on(1)], facts: facts() })
   ask('the limits of a week with boxes', 'boxedWeek', { plan: both, from: SUNDAY, last: on(6), facts: facts() })
   const view = prep.withBoxes(stands, on(1), facts({ meals: mealsOf('lunch') }), book)
   ask('a day of boxes is no break', 'startsAgain', { plans: [view, { ...stands, days: { [on(6)]: { lunch: chosen } } }], today: on(1), facts: facts({ meals: mealsOf('lunch') }) })
   ask('what the pots need from the shop', 'shoppingList', { plan: withPot(week, curry, SUNDAY, facts(), book), from: SUNDAY, days: 7 })
   ask('what the pots leave open', 'openPacks', { plan: both, day: on(1) })
+  ask('a pot nobody cooked on its day is still to be bought for', 'shoppingList', { plan: withBatches(two, curry), from: on(1), days: 7 })
+  ask('and leaves nothing open', 'openPacks', { plan: withBatches(two, curry), day: on(1) })
   ask('beans for the pot go into water tonight', 'aheadOf', { plan: withBatches(alone, { ...stew, day: on(1) }), today: SUNDAY, facts: facts() })
+  ask('nor for a pot they may not have by now', 'aheadOf', { plan: { ...withBatches(alone, { ...stew, day: on(1) }), answers: { ...alone.answers, diet: 'vegetarian' } }, today: SUNDAY, facts: facts() })
   ask('and not once it is cooked', 'aheadOf', { plan: isCooked(withBatches(alone, stew), 'b3', on(1)), today: SUNDAY, facts: facts() })
   ask('which dishes so many boxes can be made of', 'forBoxes', { meal: 'lunch', counts: [1, 2, 3, 7], plan: alone, facts: facts() })
   ask('and breakfasts', 'forBoxes', { meal: 'breakfast', counts: [2], plan: alone, facts: facts() })

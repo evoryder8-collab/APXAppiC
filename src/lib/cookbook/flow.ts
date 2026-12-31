@@ -1,5 +1,6 @@
 import { displayFoodName, type FoodRecord } from '../food.ts'
 import type { IntroLanguage } from '../introLanguage.ts'
+import type { Cooking } from './cookSteps.ts'
 import { bend } from './day.ts'
 import { findDish, ownDish, type DishBook } from './dish.ts'
 import { mayEat } from './eater.ts'
@@ -8,12 +9,12 @@ import { eatAlong } from './guest.ts'
 import { habit } from './learn.ts'
 import { isMain, type GaveWay } from './limits.ts'
 import { addDays, daysBetween, inOrder, minuteOfDay, round } from './numbers.ts'
-import { besideBoxes, tidied, withBoxes } from './prep.ts'
+import { allowed, besideBoxes, onStove, tidied, withBoxes, withoutWrongPots } from './prep.ts'
 import { guestFacts, otherFood } from './serving.ts'
 import { MEALS } from './shopping.ts'
 import { setTable, swappedAway, weighAgain } from './table.ts'
 import { cookedAt, isOvernight, keepsDishes, stepsFor } from './tools.ts'
-import { ANYTHING, type Batch, type Cookbook, type CookbookWords, type Guest, type MealPlan, type OwnRecipe, type PlanAnswers, type PlanMeal, type PlannedDish } from './types.ts'
+import { ANYTHING, type Batch, type Box, type Cookbook, type CookbookWords, type Guest, type MealPlan, type OwnRecipe, type PlanAnswers, type PlanMeal, type PlannedDish } from './types.ts'
 import { clearPlan, fillPlan } from './week.ts'
 
 /** What the screens around the plate decide: which meal comes next, when the plan goes on by itself, and what a swap or a break
@@ -52,7 +53,9 @@ export function there<Usual>(plan: MealPlan, { day, meal }: Spot, usual: Readonl
 /** Whether these days are empty only because each of their meals has a box, was eaten or is always the same. */
 function isBoxed(plan: MealPlan, from: string, before: string, facts: PlanFacts, book: Cookbook): boolean {
   if (!plan.batches?.length) return false
-  const all = withBoxes(plan, from, { ...facts, now: undefined }, book), eaten = facts.eaten ?? [], usual = besideBoxes(plan, eaten)
+  // A pot nobody cooked on its day holds no meals any more, but the days it was for are still empty.
+  const batches = plan.batches.map((batch) => ({ ...batch, boxes: batch.boxes.map((box): Box => box.place === 'pot' ? { ...box, place: 'freezer' } : box) }))
+  const all = withBoxes({ ...plan, batches }, from, { ...facts, now: undefined }, book), eaten = facts.eaten ?? [], usual = besideBoxes(plan, eaten)
   for (let day = from; day < before; day = addDays(day, 1)) for (const { meal } of facts.meals) {
     if (!all.days[day]?.[meal] && !eaten.some((each) => each.day === day && each.meal === meal) && !habit(usual, meal)) return false
   }
@@ -100,7 +103,10 @@ function filled(plan: MealPlan, start: string, days: number, today: string, fact
 /** Brings the plan up to today: the next days when few are left, new grams when the target or lunch was another one, and nothing
  * the person leaves out by now. Twice in a row changes nothing more. A break ends on its own day, not earlier. */
 export function tended(before: MealPlan, today: string, facts: PlanFacts, book: Cookbook): Tended {
-  const plan = tidied(before, today), start = fillsFrom(plan, today, facts, book), last = daysAhead(plan, today).at(-1), goesOn = !last || daysBetween(today, last) < DAYS_IN_FRONT
+  const all = tidied(before, today), plan = withoutWrongPots(all, book)
+  // Where a pot stood until now the days are empty, which is no break: its boxes count once more.
+  const start = fillsFrom(plan === all ? all : { ...all, answers: { ...all.answers, diet: 'everything', leaveOut: [] } }, today, facts, book)
+  const last = daysAhead(plan, today).at(-1), goesOn = !last || daysBetween(today, last) < DAYS_IN_FRONT
   return filled(plan, start, goesOn ? Math.max(1, WEEK - daysBetween(today, start)) : daysBetween(start, last) + 1, today, facts, book)
 }
 
@@ -133,7 +139,7 @@ export function answered(plan: MealPlan, change: Partial<PlanAnswers>, today: st
 
 /** The coming days of `next` filled again, except for what was eaten and what the person chose. */
 function refilled(plan: MealPlan, next: MealPlan, today: string, facts: PlanFacts, book: Cookbook, isStricter = false): Tended {
-  const cleared = clearPlan(next, today)
+  const cleared = clearPlan(withoutWrongPots(next, book), today)
   for (const day of daysAhead(plan, today)) for (const meal of MEALS) {
     const planned = plan.days[day][meal], isOver = day === today && !stillToCome(day, meal, facts)
     if (planned && (isOver || isUnknown(planned, plan, book))) cleared.days[day] = { ...cleared.days[day], [meal]: isOver || !isStricter ? planned : undefined }
@@ -142,9 +148,18 @@ function refilled(plan: MealPlan, next: MealPlan, today: string, facts: PlanFact
   return filled(cleared, start, Math.max(WEEK - daysBetween(today, start), daysBetween(start, last) + 1), today, facts, book)
 }
 
+/** What is crossed off was bought before this pot was planned, so its foods are open again. A pot after the end of the running list
+ * needs a new one. */
+function listFor({ day, portions }: Batch, plan: MealPlan, today: string, book: Cookbook): MealPlan['bought'] {
+  const list = listStart(plan, today), { [list]: before = [], ...others } = plan.bought
+  if (daysBetween(list, day) >= WEEK) return newList(plan, today).bought
+  const foods = new Set(Object.values(portions).flat().map(([food]) => book.foods[food]?.buyAs ?? food)), left = before.filter((food) => !foods.has(food))
+  return left.length ? { ...others, [list]: left } : others
+}
+
 /** A big pot joins the plan. The other meals stay, unless a limit of the week breaks next to the boxes. */
 export function withPot(plan: MealPlan, batch: Batch, today: string, facts: PlanFacts, book: Cookbook): MealPlan {
-  const next = { ...plan, batches: [...plan.batches ?? [], batch] }, stays = tended(next, today, facts, book)
+  const next = { ...plan, bought: listFor(batch, plan, today, book), batches: [...plan.batches ?? [], batch] }, stays = tended(next, today, facts, book)
   if (!stays.gaveWay.length) return stays.plan
   const anew = refilled(next, next, today, facts, book)
   return anew.gaveWay.length < stays.gaveWay.length ? anew.plan : stays.plan
@@ -171,9 +186,15 @@ export function nextMain(today: string, facts: PlanFacts): PlanMeal {
   return mains.find((meal) => stillToCome(today, meal, facts)) ?? mains.at(-1) ?? 'dinner'
 }
 
-/** Hands-on minutes of one meal with the tools at home. Nothing for a recipe of the person, whose minutes nobody knows. */
-export const minutesOf = (planned: PlannedDish, plan: Pick<MealPlan, 'answers'>, book: Cookbook): number | undefined =>
-  planned.from ? 2 : cookedAt(planned.dish, plan, book)?.work
+/** Hands-on minutes of one meal with the tools at home. A box is only warmed, but the meal of the day its pot is cooked on takes the
+ * whole pot, or without `cooking` what the recipe says. Nothing for a recipe of the person, whose minutes nobody knows. */
+export function minutesOf(planned: PlannedDish, plan: MealPlan, book: Cookbook, cooking?: Cooking): number | undefined {
+  const recipe = () => cookedAt(planned.dish, plan, book)?.work, { from, box: mine } = planned
+  if (!from) return recipe()
+  const pot = plan.batches?.find(({ id, boxes }) => id === mine?.batch && boxes.some(({ place }) => place === 'pot'))
+  if (!pot || !Object.values(plan.days[pot.day] ?? {}).some(({ box }) => box?.batch === pot.id && box.id === mine!.id)) return 2
+  return cooking ? onStove(pot, plan, book, cooking)?.dish.work : recipe()
+}
 
 /** The meal that finishes the pot of this one, a day or two later. */
 export function againOn(plan: MealPlan, { day, meal }: Spot): Spot | null {
@@ -326,7 +347,7 @@ export type Ahead = { dish: string; what: 'soak' | 'marinate' | 'start'; foods: 
 
 /** What tomorrow's dishes and pots need tonight. */
 export function aheadOf(plan: MealPlan, today: string, facts: PlanFacts, book: Cookbook): Ahead[] {
-  const tomorrow = addDays(today, 1), pots = (plan.batches ?? []).filter(({ day, boxes }) => day === tomorrow && boxes.some(({ place }) => place === 'pot'))
+  const tomorrow = addDays(today, 1), pots = allowed(plan, book).filter(({ day, boxes }) => day === tomorrow && boxes.some(({ place }) => place === 'pot'))
   const meals = mealsOn(plan, tomorrow, facts).map((meal) => plan.days[tomorrow][meal]!).filter(({ from }) => !from)
   return [...meals, ...pots.map((batch) => ({ ...batch, foods: batch.portions.me ?? [] }))].flatMap((planned): Ahead[] => {
     const dish = cookedAt(planned.dish, plan, book)

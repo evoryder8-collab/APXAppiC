@@ -9,7 +9,7 @@ import { APPLIANCES, type Appliance, type MealPlan } from './types.ts'
 /** A plan written by a newer app is kept, but not read, changed or overwritten. */
 const VERSION = 1
 const DAYS_KEPT = 56
-/** How long a batch stays after its last box is gone. */
+/** How long a batch stays after the person's last box is gone. One of a guest may be left over. */
 const EMPTY_KEPT = 30
 const TRIES = 8
 
@@ -59,7 +59,7 @@ export function changePlan(record: PlanRecord, edit: (plan: MealPlan | null) => 
   // The server takes 256 KB. Without this a daily user would reach that after about half a year and nothing would be saved again.
   const first = addDays(today, -DAYS_KEPT), empty = addDays(today, -EMPTY_KEPT)
   const recent = <T>(byDay: Record<string, T>) => Object.fromEntries(Object.entries(byDay).filter(([day]) => day >= first))
-  const batches = next.batches?.filter(({ day, boxes }) => day >= empty || boxes.some(({ gone }) => !gone || gone.day >= empty))
+  const batches = next.batches?.filter(({ day, boxes }) => day >= empty || boxes.some(({ of, gone }) => gone ? gone.day >= empty : of === 'me'))
   return { ...record, unsent: { id, plan: { ...next, days: recent(next.days), bought: recent(next.bought), ...(batches && { batches }) } } }
 }
 
