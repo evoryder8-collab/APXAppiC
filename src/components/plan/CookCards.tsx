@@ -6,7 +6,7 @@ import { measure } from '../../lib/cookbook/plate'
 import { midSentence } from '../../lib/cookbook/reasons'
 import type { PlannedDish } from '../../lib/cookbook/types'
 import type { IntroLanguage } from '../../lib/introLanguage'
-import { isWaiting, type CookView } from './cookView'
+import { isWaiting, tapWord, type CookView } from './cookView'
 import type { CookPageWords } from './cookWords'
 import { kitchenAmount } from './dayWords'
 import { amount } from './say'
@@ -30,7 +30,7 @@ const titleOf = ({ action, minutes }: CookPart, { names }: Pick<CookView, 'names
 
 /** Done, or passed: what the hands do has no clock, so scrolling on is enough. */
 const isDone = ({ page, run }: CookScreen, card: number, here: number): boolean =>
-  page.cards[card].start?.calls.length ? isOff(page, run, card) : card < here
+  page.cards[card].start?.calls.length ? isOff(page, run, card) : card < here && !isWaiting(page, run, card)
 
 /** Photos of all steps in one line, on a desk with their names beside the page. */
 export function CookMap({ screen, here, onGo }: { screen: CookScreen; here: number; onGo: (card: number) => void }) {
@@ -126,7 +126,7 @@ function Lines({ start, cook, isCalm }: { start: CookCard['start']; cook: Record
 
 /** The only button of a step. Once it is on, the same place says what comes and when. */
 function Clock({ screen, card, start, onStart }: { screen: CookScreen; card: number; start: NonNullable<CookCard['start']>; onStart: () => void }) {
-  const { page, photos, run, now, names, pot, book, plate } = screen, { cook } = names, tap = cook[start.bubbles ? 'tap_bubbles' : `tap_${start.place}`]
+  const { page, photos, run, now, names, pot, book, plate } = screen, { cook } = names, tap = cook[tapWord(start)]
   if (!run[card]) return <button type="button" className="main-button cook-go" onClick={onStart}>{tap}</button>
   const open = openCalls(page, run).find((each) => each.card === card), last = start.calls.filter((each) => each.do !== 'next').at(-1)
   return (

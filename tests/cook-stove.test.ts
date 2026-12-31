@@ -1,15 +1,16 @@
 import assert from 'node:assert/strict'
 import test, { beforeEach } from 'node:test'
-import { isSameMeal, readStove, saveStove, saveTold, wasTold, type CookingMeal } from '../src/components/plan/cookStove.ts'
-import { cookView, goesOnAt, isWaiting, wholePot } from '../src/components/plan/cookView.ts'
-import { answer, openCalls, startClock, type CookRun } from '../src/lib/cookbook/cookRun.ts'
-import { APPLIANCES, type CookbookWords, type MealPlan } from '../src/lib/cookbook/types.ts'
+import { isSameMeal, readStove, saveStove, saveTold, takeBack, wasTold, type CookingMeal } from '../src/components/plan/cookStove.ts'
+import { cookView, goesOn, isWaiting, lastTap, placeOf } from '../src/components/plan/cookView.ts'
+import { learnMore } from '../src/lib/cookbook/cook.ts'
+import { answer, callNow, openCalls, startClock, type CookRun } from '../src/lib/cookbook/cookRun.ts'
+import { APPLIANCES, type CookbookWords } from '../src/lib/cookbook/types.ts'
 import { book, cooking, photos } from '../tools/cookbook/cook-cases.mjs'
 import { read } from './fixtures/mealPlan.ts'
 
 const names: CookbookWords = read('names/en'), kit = { book, names }, tables = { cooking, photos }, NOON = Date.UTC(2026, 11, 14, 12), HOUR = 3_600_000
 const mealOf = (dish: string, change: Partial<CookingMeal> = {}): CookingMeal => ({
-  day: '2026-12-14', meal: 'dinner', name: dish, pot: { dish, foods: book.dishes.find(({ id }) => id === dish)!.foods, way: 'tailored' },
+  day: '2026-12-14', meal: 'dinner', name: dish, pot: { dish, foods: book.dishes.find(({ id }) => id === dish)!.foods, way: 'tailored' }, plates: 1,
   appliances: [...APPLIANCES], others: {}, logged: null, learned: {}, run: {}, touched: NOON, ...change,
 })
 
@@ -44,34 +45,65 @@ test('a broken note, or a browser that keeps nothing, is an empty stove', () => 
   assert.deepEqual(readStove('me', NOON), { cooking: null, learned: {} })
 })
 
-test('after every tap the page knows where the hands go on', () => {
+test('after every tap the page goes where the hands are needed, as on the iPhone', () => {
   // 0 blend, 1 marinate, 2 oven on, 3 cut, 4 potatoes in the oven, 5 salad, 6 chicken on the grill after the marinade, 7 potatoes onto the plate
   const { page } = cookView(mealOf('PU072'), kit, tables)!, at = (minutes: number) => NOON + minutes * 60_000
-  let run: CookRun = startClock({}, 1, at(0))
-  assert.equal(goesOnAt(page, run, 2), 2)
-  run = startClock(run, 4, at(5))
-  assert.equal(goesOnAt(page, run, 5), 5)
+  let run: CookRun = {}
+  const goes = (next: CookRun, here: number) => { const to = goesOn(page, run, next, here); run = next; return to }
+  assert.equal(goes(startClock(run, 1, at(0)), 1), 2, 'the marinade leaves the hands free')
+  assert.equal(goes(startClock(run, 4, at(5)), 4), 5)
   assert.ok(isWaiting(page, run, 6) && isWaiting(page, run, 7))
-  assert.equal(goesOnAt(page, run, 6), null, 'only the stove works now')
-  run = startClock(run, 6, at(20))
-  assert.equal(goesOnAt(page, run, 7), null)
-  run = answer(page, run, { card: 4, call: 0 }, true, at(35))
-  assert.equal(goesOnAt(page, run, 6), 7, 'the potatoes are out')
-  run = { ...run, 7: { from: 0, shift: 0, answered: [] } } // passed
-  for (const call of [0, 1]) run = answer(page, run, { card: 6, call }, true, at(45))
-  assert.deepEqual(openCalls(page, run), [])
-  assert.equal(goesOnAt(page, run, 8), 8, 'then you eat')
+  assert.equal(goes(answer(page, run, { card: 1, call: 0 }, true, at(20)), 5), 6, 'the marinade is ready, so the grill is next')
+  assert.equal(goes(startClock(run, 6, at(21)), 6), null, 'serving waits for the potatoes')
+  assert.equal(placeOf(page, run), 6)
+  assert.equal(goes(answer(page, run, { card: 6, call: 0 }, true, at(33)), 6), null, 'turning opens nothing')
+  assert.equal(goes(answer(page, run, { card: 4, call: 0 }, false, at(35)), 6), null, '"Not yet" moves nothing')
+  assert.equal(goes(answer(page, run, { card: 4, call: 0 }, true, at(37)), 6), 7)
+  assert.notEqual(placeOf(page, run), 8, 'the chicken is still on')
 })
 
-test('a dish the plan warms up again is cooked once, with everything in the pot', () => {
-  const pot = mealOf('BR151').pot, plan = { days: { '2026-12-14': { dinner: pot }, '2026-12-15': { lunch: { ...pot, from: '2026-12-14', foods: [...pot.foods.map(([food, grams]) => [food, grams * 2]), ['lemon_juice', 9]] } } } } as unknown as MealPlan
-  const whole = wholePot(mealOf('BR151'), plan), grams = new Map(whole.pot.foods)
-  assert.deepEqual(whole.again, { day: '2026-12-15', meal: 'lunch', today: pot })
-  for (const [food, one] of pot.foods) assert.equal(grams.get(food), one * 3, food)
-  assert.equal(grams.get('lemon_juice'), 9)
-  const alone = mealOf('BR151')
-  assert.equal(wholePot(alone, null), alone)
-  assert.equal(wholePot(mealOf('PU072'), plan).again, undefined, 'another dish than the plan has there')
+test('the page never skips a step that waits for a call', () => {
+  for (const [dish, waits] of [['US132', 4], ['US151', 5]] as const) {
+    const { page } = cookView(mealOf(dish), kit, tables)!, on = page.cards[waits].waits!
+    assert.equal(page.cards[waits + 1].waits, undefined, `${dish}: a later card is free, and its food is not`)
+    assert.equal(goesOn(page, {}, startClock({}, on, NOON), on), null, dish)
+  }
+})
+
+test('whoever does what the page says comes to the plate, in every dish, and sees every step', () => {
+  for (const { id } of book.dishes) {
+    const view = cookView(mealOf(id), kit, tables)
+    if (!view) continue
+    const { page } = view, end = page.cards.length, seen = new Set([0])
+    let run: CookRun = {}, now = 0, here = 0, turns = 0
+    while ((here < end || openCalls(page, run).length) && ++turns < 60) {
+      const old = run, call = callNow(page, run, now), { start } = page.cards[here] ?? {}
+      let next: number | null = null
+      if (call) next = goesOn(page, old, run = answer(page, run, call, true, now), here)
+      else if (start?.calls.length && !run[here] && !isWaiting(page, run, here)) next = goesOn(page, old, run = startClock(run, here, now), here)
+      else if (here + 1 < end && !isWaiting(page, run, here + 1) || !openCalls(page, run).length) next = here + 1 // scrolled
+      else now = Math.max(now, openCalls(page, run)[0].at)
+      here = next ?? here
+      seen.add(here)
+    }
+    assert.ok(turns < 60, `${id} hangs at ${here}`)
+    assert.equal(seen.size, end + 1, `${id} skips a step`)
+  }
+})
+
+test('a tap goes back, once, with what it taught', () => {
+  const { page } = cookView(mealOf('PU072'), kit, tables)!, grill = page.cards[6].start!
+  const first = mealOf('PU072', { run: startClock({}, 6, NOON), before: { run: {}, learned: {} } })
+  assert.deepEqual(lastTap(page, {}, first.run), { card: 6, word: 'tap_grill' })
+  assert.deepEqual(takeBack({ cooking: first, learned: {} }, NOON + 1), { cooking: null, learned: {} }, 'the first tap had taken the stove')
+
+  const pale = answer(page, first.run, { card: 6, call: 0 }, false, NOON + 13 * 60_000), learned = learnMore({}, grill)
+  assert.deepEqual(lastTap(page, first.run, pale), { card: 6, word: 'no_turn' })
+  const back = takeBack({ cooking: { ...first, run: pale, before: { run: first.run, learned: {} } }, learned }, NOON + 1)
+  assert.deepEqual(back, { cooking: { ...mealOf('PU072'), run: first.run, touched: NOON + 1 }, learned: {} })
+  assert.deepEqual(takeBack(back, NOON + 2), back, 'only one goes back')
+  assert.deepEqual(lastTap(page, first.run, answer(page, first.run, { card: 6, call: 0 }, true, NOON + 12 * 60_000)), { card: 6, word: 'yes_turn' })
+  assert.ok(['tap_grill', 'no_turn', 'yes_turn'].every((word) => names.cook[word]))
 })
 
 test('a food from a scan has its name and its grams on the page, and a dish that is gone opens nothing', () => {

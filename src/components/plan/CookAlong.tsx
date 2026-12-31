@@ -2,15 +2,14 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { flushSync } from 'react-dom'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { learnMore, tapsOf } from '../../lib/cookbook/cook'
-import { answer, callNow, openCalls, startClock, type CookRun, type OpenCall } from '../../lib/cookbook/cookRun'
+import { answer, callNow, LATE, openCalls, startClock, type CookRun, type OpenCall } from '../../lib/cookbook/cookRun'
 import { remembered } from '../../lib/cookbook/flow'
 import { loadCooking } from '../../lib/cookbook/load'
 import { CookBar } from './CookBar'
 import { CookMap, cookPhoto, CookStep, type CookScreen } from './CookCards'
-import { COOK_PAGE, isSameMeal, readStove, saveStove, saveTold, wasTold, type CookAsked, type CookingMeal, type Stove } from './cookStove'
-import { cookView, goesOnAt, wholePot, type CookView } from './cookView'
+import { COOK_PAGE, isSameMeal, readStove, saveStove, saveTold, takeBack, wasTold, type CookAsked, type CookingMeal, type CookMeal, type Stove } from './cookStove'
+import { cookView, goesOn, lastTap, placeOf, type CookView } from './cookView'
 import { COOK_WORDS } from './cookWords'
-import { weekday } from './dayWords'
 import { FLOW_WORDS } from './flowWords'
 import type { PlateKit } from './kit'
 import { useReason } from './Meal'
@@ -40,7 +39,7 @@ export function CookAlong() {
 
 function Kitchen({ desk, kit, tables, owner }: { desk: PlanDesk; kit: PlateKit; tables: Tables; owner: string }) {
   const { language, food, running, known } = desk, words = COOK_WORDS[language], plate = PLATE_WORDS[language], flow = FLOW_WORDS[language], navigate = useNavigate()
-  const state = useLocation().state as CookAsked | null, asked = useMemo(() => state?.owner === owner ? wholePot(state.meal, running) : null, [state, owner, running])
+  const state = useLocation().state as CookAsked | null, [kept, keep] = useState<CookMeal | null>(null), asked = state?.owner === owner ? state.meal : kept
   const stove = useStove(owner), { cooking, learned } = stove
   const shown = useMemo((): CookingMeal | null => cooking && (!asked || isSameMeal(cooking, asked)) ? cooking : asked && { ...asked, learned, run: {}, touched: 0 }, [cooking, asked, learned])
   const view = useView(shown, kit, tables), isOther = !!cooking && cooking !== shown, other = useView(isOther ? cooking : null, kit, tables), on = isOther ? other : view
@@ -50,55 +49,59 @@ function Kitchen({ desk, kit, tables, owner }: { desk: PlanDesk; kit: PlateKit; 
   useAwake(isOn)
 
   const [here, follow] = useHere(view?.page.cards.length ?? 0), [guide, onReason] = useReason()
-  const [asking, setAsking] = useState<number | null>(null), [again, setAgain] = useState<number | null>(null), [isTold] = useState(() => wasTold(owner))
+  const [asking, setAsking] = useState<number | null>(null), [isTold] = useState(() => wasTold(owner))
   const [eaten, setEaten] = useState<{ view: CookView; line: string; more: number } | null>(null), [busy, setBusy] = useState(false), [failed, setFailed] = useState(false)
   /** The card the hands were on when a call took them away from it. */
   const left = useRef<number | null>(null)
 
   // Whoever comes back to a stove that is on goes on where the hands are needed next.
   useLayoutEffect(() => {
-    const started = Object.keys(shown?.run ?? {}).map(Number)
-    if (view && started.length) follow(goesOnAt(view.page, shown!.run, Math.max(...started)) ?? Math.max(...started), 'back')
+    if (view && Object.keys(shown!.run).length) follow(placeOf(view.page, shown!.run), 'back')
     else window.scrollTo({ top: 0, behavior: 'instant' })
   }, [view?.dish.id]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  function reply(due: OpenCall, isDone: boolean) {
+    const run = stove.answer(on!.page, due, isDone)
+    if (!isOther && !eaten) goOn(run)
+  }
+  function undo() {
+    // After the very first tap nothing is on any more, and the page still shows this dish.
+    if (!isOther) keep(cooking)
+    stove.undo()
+    left.current = null
+    if (!isOther && !eaten) follow(cooking!.before!.run[tapped!.card] ? null : tapped!.card, 'gently')
+  }
+  const toStove = () => { keep(null); navigate(COOK_PAGE) }
+  const tapped = cooking?.before && on ? lastTap(on.page, cooking.before.run, cooking.run) : null
   const screenOf = (of: CookView, { run, pot }: CookingMeal): CookScreen => ({ ...of, run, pot, now, language, words, plate })
   const bar = (idle?: ReactNode) => cooking && on ? (
     <CookBar screen={screenOf(on, cooking)} calls={calls} call={call} dish={isOther || eaten ? cooking.name : undefined} idle={idle}
-      note={again !== null && <ReasonLine topic="stove_learns" text={on.names.cook.again.replace('{n}', String(again))} onOpen={onReason} />}
-      onAnswer={reply} onGo={(card) => isOther ? navigate(COOK_PAGE) : follow(card)} />
+      tapped={tapped && { ...tapped, isFresh: now - cooking.touched < LATE, undo: flow.undo }} onReason={onReason} onUndo={undo}
+      onAnswer={reply} onGo={(card) => isOther ? toStove() : follow(card)} />
   ) : idle ? <section className="cook-bar" aria-label={words.stove}>{idle}</section> : null
 
   if (eaten) return <Eaten desk={desk} eaten={eaten} onReason={onReason} footer={isOn ? bar() : undefined}>{guide}</Eaten>
   if (!shown || !view) return <Navigate to="/meal-plan" replace />
   const { page, dish, names } = view, { cook } = names, { cards } = page, screen = screenOf(view, shown), last = cards.length
 
-  /** Scrolls to where the hands go on. While only the stove works, the page stays where it is. */
-  const goOn = (run: CookRun, from: number, stay: number) => follow(goesOnAt(page, run, from) ?? stay, 'gently')
+  /** Goes on where the hands are needed next, and after an interruption back to what they were doing. */
+  const goOn = (run: CookRun) => {
+    const old = shown.run, isStart = Object.keys(run).length > Object.keys(old).length, next = goesOn(page, old, run, here)
+    if (!isStart && next !== null && here < next && !run[here]) left.current = here
+    follow(isStart ? left.current ?? next : next, 'gently')
+    if (isStart) left.current = null
+  }
   const start = (card: number) => {
-    setAgain(null)
     saveTold(owner)
-    const run = stove.start(shown, card), from = left.current ?? card + 1
-    left.current = null
-    goOn(run, from, card)
+    goOn(stove.start(shown, card))
   }
-  function reply(due: OpenCall, isDone: boolean) {
-    if (!cooking || !on) return
-    const run = stove.answer(on.page, due, isDone), next = due.what.do === 'next' ? due.what.card! : undefined
-    setAgain(isDone ? null : on.page.cards[due.card].start!.more)
-    if (isOther || eaten) return
-    if (next === undefined || !isDone) return goOn(run, here, here)
-    if (here < next && !run[here]) left.current = here
-    follow(next, 'gently')
-  }
-
   const eat = async () => {
     setBusy(true)
     setFailed(false)
     const { logged, day, meal, pot } = shown, wasIn = !!logged && !!inTheDay(food, day, logged)
     try {
       if (logged && !wasIn) {
-        if (known && running?.days[day]?.[meal]?.dish === pot.dish) desk.change((plan) => remembered(plan, { day, meal }, shown.again?.today ?? pot, known.facts, kit.book))
+        if (known && running?.days[day]?.[meal]?.dish === pot.dish) desk.change((plan) => remembered(plan, { day, meal }, pot, known.facts, kit.book))
         await desk.log(logged, day)
       }
       const sum = (what: 'kcal_100' | 'protein_100') => Math.round((logged?.foods ?? []).reduce((all, { row, grams }) => all + (row[what] ?? 0) * grams / 100, 0))
@@ -128,8 +131,8 @@ function Kitchen({ desk, kit, tables, owner }: { desk: PlanDesk; kit: PlateKit; 
     <Room desk={desk} kitchen={dish.kitchen} className="cook" footer={bar(here < last && <div className="cook-idle"><b>{cook.scroll}</b>{tapsOf(page) > 0 && <span>{cook.scroll_why}</span>}</div>)}>
       <PageTop title={names.dishes[dish.id] ?? shown.name} language={language}>
         <p className="lead">{plate.ready(plate.time(page.minutes))}</p>
+        {shown.plates > 1 && <p className="lead">{words.plates(shown.plates)}</p>}
         <button type="button" className="quiet-link" aria-haspopup="dialog" onClick={() => onReason('cook_along')}>{words.how}</button>
-        {shown.again && <ReasonLine topic="cook_twice" text={flow.pot(weekday(shown.again.day, language), flow.meal[shown.again.meal].toLocaleLowerCase(language))} onOpen={onReason} />}
       </PageTop>
       {page.uncooked.length > 0 && <p className="cook-warns">{cook.uncooked.replace('{foods}', page.uncooked.map((each) => names.foods[each] ?? each).join(', '))}</p>}
       {dish.raw && <p className="cook-warns">{plate.eatenRaw}</p>}
@@ -147,7 +150,7 @@ function Kitchen({ desk, kit, tables, owner }: { desk: PlanDesk; kit: PlateKit; 
       {asking !== null && cooking && (
         <PlanSheet title={words.busy} close={plate.close} onClose={() => setAsking(null)} footer={(
           <>
-            <button type="button" className="main-button" onClick={() => { setAsking(null); navigate(COOK_PAGE) }}>{words.backTo}</button>
+            <button type="button" className="main-button" onClick={() => { setAsking(null); toStove() }}>{words.backTo}</button>
             <button type="button" className="main-button quiet" onClick={() => { flushSync(() => setAsking(null)); start(asking) }}>{words.stopThem}</button>
           </>
         )}><p>{words.busyText(cooking.name)}</p></PlanSheet>
@@ -195,14 +198,15 @@ function useStove(owner: string) {
     /** "It's in the pan". The first tap of a dish takes the stove. */
     start(meal: CookingMeal, card: number): CookRun {
       const now = Date.now(), run = startClock(meal.run, card, now)
-      keep({ ...stove, cooking: { ...meal, run, touched: now } })
+      if (run !== meal.run) keep({ ...stove, cooking: { ...meal, run, touched: now, before: { run: meal.run, learned: stove.learned } } })
       return run
     },
     answer(page: CookView['page'], { card, call }: OpenCall, isDone: boolean): CookRun {
       const { cooking, learned } = stove, now = Date.now(), run = answer(page, cooking!.run, { card, call }, isDone, now)
-      if (run !== cooking!.run) keep({ cooking: { ...cooking!, run, touched: now }, learned: isDone ? learned : learnMore(learned, page.cards[card].start!) })
+      if (run !== cooking!.run) keep({ cooking: { ...cooking!, run, touched: now, before: { run: cooking!.run, learned } }, learned: isDone ? learned : learnMore(learned, page.cards[card].start!) })
       return run
     },
+    undo: () => keep(takeBack(stove, Date.now())),
     finish: () => keep({ ...stove, cooking: null }),
   }
 }
@@ -240,15 +244,16 @@ function useAwake(isOn: boolean) {
 }
 
 /** The card in front of the eyes, and the way to another one. */
-function useHere(count: number): [here: number, follow: (card: number, how?: 'gently' | 'back') => void] {
-  const [here, setHere] = useState(0), moved = useRef(0), byHand = useRef(0)
+function useHere(count: number): [here: number, follow: (card: number | null, how?: 'gently' | 'back') => void] {
+  const [here, setHere] = useState(0), now = useRef(0), moved = useRef(0), byHand = useRef(0)
   useEffect(() => {
     const look = () => {
       // A finger or a wheel moved a moment ago, or the page still rolls from it. A tap that trembles does not scroll.
       if (Date.now() - Math.max(moved.current, byHand.current) < 150) byHand.current = Date.now()
       const { scrollHeight } = document.documentElement, isEnd = window.scrollY > 0 && window.scrollY + window.innerHeight >= scrollHeight - 4
       const tops = Array.from({ length: count + 1 }, (_, card) => document.getElementById(`cook-${card}`)?.getBoundingClientRect().top ?? Infinity)
-      setHere(isEnd ? count : Math.max(0, tops.filter((top) => top <= window.innerHeight * 0.45).length - 1))
+      now.current = isEnd ? count : Math.max(0, tops.filter((top) => top <= window.innerHeight * 0.45).length - 1)
+      setHere(now.current)
     }
     const move = () => { moved.current = Date.now() }
     look()
@@ -263,12 +268,12 @@ function useHere(count: number): [here: number, follow: (card: number, how?: 'ge
       window.removeEventListener('touchmove', move)
     }
   }, [count])
-  /** `gently` is after an answer: it never pulls the page out of someone's hand. `back` is without the way there. */
-  const follow = useCallback((card: number, how?: 'gently' | 'back') => {
-    const step = document.getElementById(`cook-${card}`)
+  /** `gently` is after a tap: it never pulls the page out of someone's hand, and without a card it stays. `back` is without the way there. */
+  const follow = useCallback((card: number | null, how?: 'gently' | 'back') => {
+    const step = document.getElementById(`cook-${card ?? now.current}`)
     // The button that was tapped is gone, and a keyboard goes on from the step.
     step?.querySelector('h2')?.focus({ preventScroll: true })
-    if (how === 'gently' && Date.now() - byHand.current < 250) return
+    if (card === null || how === 'gently' && Date.now() - byHand.current < 250) return
     step?.scrollIntoView({ behavior: how === 'back' || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' })
   }, [])
   return [here, follow]

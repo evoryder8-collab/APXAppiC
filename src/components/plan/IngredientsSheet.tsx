@@ -1,6 +1,7 @@
 import { useRef, useState, type CSSProperties } from 'react'
 import { Link } from 'react-router-dom'
 import { displayFoodName, type FoodRecord } from '../../lib/food'
+import { potOf } from '../../lib/cookbook/flow'
 import type { PlanFacts } from '../../lib/cookbook/goal'
 import { isOvernight, stepsFor } from '../../lib/cookbook/tools'
 import { APPLIANCES, type Appliance, type PlanMeal, type PlannedDish, type Way } from '../../lib/cookbook/types'
@@ -77,6 +78,7 @@ export function IngredientsSheet({ kit, words, table, start, day, meal, eats, gu
     setBusy(false)
   }
   const share: LoggedDish = { name: title, meal, foods: (now.pot?.mine ?? all).map(([key, grams]) => ({ row: others[key] ?? foodRow(key, now.book.foods[key], nameOf(key)), grams })) }
+  const whole = eats === 'self' ? potOf(table.plan, { day, meal }, forTonight(now), table.facts, now.book) : { pot: forTonight(now), plates: eats === 'both' ? 2 : 1 }
   const add = () => save(async () => {
     await onAdd(share, { ...now, others })
     navigator.vibrate?.([10, 40, 14])
@@ -163,7 +165,7 @@ export function IngredientsSheet({ kit, words, table, start, day, meal, eats, gu
       <div role="status"><Cautions keys={table.cautions(all)} names={names} /></div>
       {(cooking.length > 0 || how) && <h3>{words.cooking}</h3>}
       {cooking.length > 0 && owner && !now.planned.from && <Link to={COOK_PAGE} className="main-button quiet cook-now" state={{ owner, meal: {
-        day, meal, name: title, pot: forTonight(now), appliances, logged: eats === 'guest' ? null : share,
+        day, meal, name: title, ...whole, appliances, logged: eats === 'guest' ? null : share,
         others: Object.fromEntries(all.filter(([key]) => others[key]).map(([key]) => [key, { food: now.book.foods[key], name: nameOf(key) }])),
       } } satisfies CookAsked}>{names.cook.now}<ChevronRightIcon className="link-arrow" /></Link>}
       {cooking.length > 0 ? <ol className="steps">{cooking.map((line) => <li key={line}>{line}</li>)}</ol> : how && <p className="how-text">{how}</p>}

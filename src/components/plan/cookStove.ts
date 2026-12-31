@@ -14,8 +14,8 @@ export type CookMeal = {
   appliances: Appliance[]
   /** Foods from a search or a scan, which the cookbook does not know. */
   others: Record<string, { food: CookbookFood; name: string }>
-  /** Another meal of the plan that eats from this pot a day or two later, and what is only for today. */
-  again?: { day: string; meal: PlanMeal; today: PlannedDish }
+  /** How many plates and boxes the amounts are for. */
+  plates: number
   /** What "Let's eat" logs: this person's own share. Null when someone else eats all of it. */
   logged: LoggedDish | null
 }
@@ -28,6 +28,8 @@ export type CookingMeal = CookMeal & {
   run: CookRun
   /** The last tap. */
   touched: number
+  /** How it was before that tap, because hands are wet and fingers slip. The next tap forgets it. */
+  before?: { run: CookRun; learned: Learned }
 }
 export type Stove = { cooking: CookingMeal | null; learned: Learned }
 
@@ -59,6 +61,13 @@ export function readStove(owner: string | undefined, now = Date.now()): Stove {
 export function saveStove(owner: string, { cooking, learned }: Stove) {
   write('cooking', owner, cooking)
   write('learned', owner, learned)
+}
+
+/** The last tap was a mistake. Only one goes back, and the very first one had taken the stove. */
+export function takeBack({ cooking, learned }: Stove, now: number): Stove {
+  if (!cooking?.before) return { cooking, learned }
+  const { before, ...meal } = cooking
+  return { cooking: Object.keys(before.run).length ? { ...meal, run: before.run, touched: now } : null, learned: before.learned }
 }
 
 export const isSameMeal = (a: CookMeal, b: CookMeal): boolean => a.day === b.day && a.meal === b.meal && a.pot.dish === b.pot.dish
