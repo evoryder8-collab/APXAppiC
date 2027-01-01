@@ -1007,7 +1007,7 @@ final class MealMemoryParityTests: XCTestCase {
             to: "func addActivity("
         ))
         XCTAssertTrue(wearable.contains("operation:AccountOperationLease"))
-        XCTAssertTrue(wearable.contains("settings.userID==operation.ownerID"))
+        XCTAssertTrue(wearable.contains("before.userID==operation.ownerID"))
         XCTAssertTrue(wearable.contains("expectedAccountToken:operation.generation"))
         XCTAssertGreaterThanOrEqual(
             wearable.components(separatedBy: "accountOperationIsCurrent(operation)").count - 1,
