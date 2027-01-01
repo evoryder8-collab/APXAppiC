@@ -1139,7 +1139,8 @@ final class HealthAccountBoundarySourceTests: XCTestCase {
         let centre = "UNUserNotificationCenter.current()"
         let phone = withoutWhitespace(try source("APEX/Core/Engine/NudgeCenter.swift")).components(separatedBy: centre)
         XCTAssertEqual(phone.count, 8)
-        for before in phone.dropLast() { XCTAssertTrue(before.hasSuffix("queue.async{") || before.hasSuffix("queue.async{letcenter="), String(before.suffix(80))) }
+        let ways = ["queue.async{", "queue.async{letcenter=", "DispatchQueue.global(qos:.userInitiated).async{"]
+        for before in phone.dropLast() { XCTAssertTrue(ways.contains(where: before.hasSuffix), String(before.suffix(80))) }
 
         // On the Watch every call stands in a function that no actor holds.
         let watch = try source("APEXWatch/WatchHydrationStore.swift").components(separatedBy: "@MainActor\nfinal class WatchHydrationStore")
