@@ -67,6 +67,6 @@ A coach's new plan arrives with the next full read, as in build 484: at the star
 
 ## Not checked
 
-- The orders in Apple's Shortcuts app on iOS 27. They work on iOS 26.5. On the test machines with iOS 27 the Shortcuts app showed no action at all, not even Apple's own, because services it needs were switched off there.
+- The orders in Apple's Shortcuts app on iOS 27. They work on iOS 26.5. On the test machines with iOS 27 the Shortcuts app showed no action at all, not even Apple's own, on both phone sizes. It stayed like that when the background services it may need were switched on, so the cause is unknown. Try them once on a real iPhone.
 - Two real devices signed in to the same account. That is the first thing to try: open the app on the iPhone, log a meal on the website, and watch the iPhone.
 - How much battery and data an hour of live updates takes on a real iPhone.
