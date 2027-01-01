@@ -1162,7 +1162,9 @@ final class HealthAccountBoundarySourceTests: XCTestCase {
 
         let start = try XCTUnwrap(store.range(of: "funcupdatePreferences("))
         let saving = store[start.upperBound...]
-        let sent = try XCTUnwrap(saving.range(of: "connectivity.send(.updating("))
+        let sent = try XCTUnwrap(saving.range(of: "connectivity.send(change)"))
+        // The phone answers with the time of the change. Waiting for any later one, the Watch took nothing from it any more.
+        XCTAssertTrue(saving.contains("pendingPreferenceRevision=change.createdAt"))
         let waits = try XCTUnwrap(saving.range(of: "=await"))
         XCTAssertLessThan(sent.lowerBound, waits.lowerBound)
     }
