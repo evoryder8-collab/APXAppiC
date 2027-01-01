@@ -510,6 +510,7 @@ final class APEXSmokeUITests: XCTestCase {
         XCTAssertTrue(
             scrollUntilVisible(pain, in: app, attempts: 12)
         )
+        lift(pain, in: app)
         pain.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
         XCTAssertEqual(pain.value as? String, "1")
 

@@ -34,6 +34,12 @@ final class StepOrdersUITests: XCTestCase {
     private func makeShortcut(_ action: String) {
         shortcuts.terminate()
         shortcuts.launch()
+        // iOS 27 first tells what is new in its app.
+        let news = shortcuts.buttons["Continue"]
+        if news.waitForExistence(timeout: 3) {
+            news.tap()
+            XCTAssertTrue(news.waitForNonExistence(timeout: 5))
+        }
         // "Create Shortcut" until iOS 26, "New Shortcut" since iOS 27.
         shortcuts.buttons.matching(NSPredicate(format: "label IN {'Create Shortcut', 'New Shortcut'}")).firstMatch.tap()
         let search = shortcuts.searchFields["Search Actions"]

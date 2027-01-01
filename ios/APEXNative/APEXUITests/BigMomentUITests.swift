@@ -46,7 +46,8 @@ final class BigMomentUITests: XCTestCase {
             let find = app.searchFields.firstMatch
             XCTAssertTrue(find.waitForExistence(timeout: 4))
             find.tap()
-            find.typeText(search)
+            // Return puts the keyboard away. On a small phone the last rows lie behind it.
+            find.typeText(search + "\n")
             let movement = app.buttons["movement-picker-item-\(id)"]
             XCTAssertTrue(movement.waitForExistence(timeout: 4))
             movement.tap()
@@ -247,8 +248,6 @@ final class BigMomentUITests: XCTestCase {
             let app = openGallery(kinds[0], language: language, arguments: arguments)
             for kind in kinds {
                 if kind != kinds[0] {
-                    app.buttons["big-moment-continue"].tap()
-                    XCTAssertTrue(moment(in: app).waitForNonExistence(timeout: 2), "\(name) \(kind)")
                     let next = app.buttons["gallery-next"]
                     for _ in 0..<20 where next.label != kind { next.tap() }
                     XCTAssertEqual(next.label, kind)
@@ -258,8 +257,6 @@ final class BigMomentUITests: XCTestCase {
                 sleep(3)
                 capture("big-\(name)-\(kind)")
                 let said = moment(in: app).frame, share = app.buttons["big-moment-share"], end = app.buttons["big-moment-continue"]
-                // iOS 27 calls the button of a ShareLink not hittable even while it takes taps, so only the test that taps it can tell.
-                XCTAssertTrue(end.isHittable, "\(name) \(kind)")
                 for button in [share, end] {
                     XCTAssertGreaterThanOrEqual(button.frame.height, 44, "\(name) \(kind)")
                     XCTAssertGreaterThanOrEqual(button.frame.minX, 0, "\(name) \(kind)")
@@ -273,6 +270,10 @@ final class BigMomentUITests: XCTestCase {
                 moment(in: app).swipeUp()
                 XCTAssertTrue(moment(in: app).exists, "Reading on is no tap: \(name) \(kind)")
                 if name.hasSuffix("largest") { capture("big-\(name)-\(kind)-end") }
+                // iOS 27 may call a button not hittable while it takes taps. The tap itself tells.
+                print("HITTABLE \(name) \(kind) \(end.isHittable)")
+                end.tap()
+                XCTAssertTrue(moment(in: app).waitForNonExistence(timeout: 2), "\(name) \(kind)")
             }
             app.terminate()
         }
