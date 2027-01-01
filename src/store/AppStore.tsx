@@ -83,7 +83,8 @@ import {
   enqueuePendingSyncOperation,
   hasPendingSyncForRecord,
   mergePendingSyncOperations,
-  mergeSettingsAddons,
+  rowChanges,
+  saveChangedColumns,
   settingsAddonChanges,
   nextPendingSyncOperation,
   normalizeDailyLogIntegers,
@@ -760,27 +761,18 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         let requestThrew = false
         inFlightOperationId.current = op.id
         try {
-          /* A settings save carries only the add-on keys this website changed. The rest come from the row as it
-             stands now, so a tab opened earlier cannot write old add-ons back over keys the iPhone saved since. */
-          const stored = op.addon_keys && op.table === 'settings' && op.type === 'upsert' && !Array.isArray(syncPayload)
-            ? await syncClient.from('settings').select('addons').eq('user_id', scope).maybeSingle()
-            : null
-          const sendPayload = stored?.data && !Array.isArray(syncPayload)
-            ? { ...syncPayload, addons: mergeSettingsAddons(
-                (stored.data.addons ?? {}) as Record<string, unknown>,
-                (syncPayload.addons ?? {}) as Record<string, unknown>,
-                op.addon_keys ?? []) }
-            : syncPayload
-          const result = op.table === 'daily_logs' && op.type === 'upsert' && Array.isArray(sendPayload)
-            ? await syncHealthDays(syncClient, scope, sendPayload)
-            : stored?.error ? { error: stored.error } : op.type === 'rpc'
+          const result = op.table === 'daily_logs' && op.type === 'upsert' && Array.isArray(syncPayload)
+            ? await syncHealthDays(syncClient, scope, syncPayload)
+            : op.columns || op.addon_keys
+            ? await saveChangedColumns(syncClient, scope, { ...op, payload: syncPayload })
+            : op.type === 'rpc'
             ? op.rpc_function
               ? await syncClient.rpc(op.rpc_function, op.payload as Record<string, unknown>)
               : { error: { message: 'Queued RPC is missing its function name' } }
             : op.type === 'upsert'
               ? conflictTarget
-                ? await syncClient.from(op.table).upsert(sendPayload, { onConflict: conflictTarget })
-                : await syncClient.from(op.table).upsert(sendPayload)
+                ? await syncClient.from(op.table).upsert(syncPayload, { onConflict: conflictTarget })
+                : await syncClient.from(op.table).upsert(syncPayload)
               : await syncClient
                   .from(op.table)
                   .delete()
@@ -851,6 +843,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       sync_group?: string
       dedupe_key?: string
       addon_keys?: string[]
+      columns?: string[]
     }) => {
       if (!supabase) return
       const queue = loadQueue(scopeRef.current)
@@ -1008,7 +1001,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       mutationRevision.current += 1
       const profile = { ...cur.profile, ...patch, updated_at: new Date().toISOString() }
       persist({ ...cur, profile })
-      enqueue({ table: 'profile', type: 'upsert', payload: profile })
+      enqueue({ table: 'profile', type: 'upsert', payload: profile, columns: [...Object.keys(patch), 'updated_at'] })
     },
     [persist, enqueue],
   )
@@ -1060,7 +1053,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         : cur.profile
       persist({ ...cur, settings, profile })
       enqueue({ table: 'settings', type: 'upsert', payload: settings, sync_group: options?.syncGroup,
-        addon_keys: settingsAddonChanges(cur.settings.addons, settings.addons) })
+        columns: rowChanges(cur.settings, settings), addon_keys: settingsAddonChanges(cur.settings.addons, settings.addons) })
     },
     [persist, enqueue],
   )
@@ -1090,7 +1083,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       updated_at: now,
     }
     persist({ ...cur, hydration_preferences: row })
-    enqueue({ table: 'hydration_preferences', type: 'upsert', payload: row })
+    enqueue({ table: 'hydration_preferences', type: 'upsert', payload: row,
+      columns: existing ? [...Object.keys(patch), 'updated_at'] : undefined })
   }, [enqueue, persist])
 
   const recordFitnessEvidence = useCallback((evidence: NormalizedFitnessEvidence) => {
@@ -1483,6 +1477,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
              A second device can therefore resume an interrupted repair safely. */
           if ((repair.settingsChanged || settingsAddonChanges(fetchedAddons, next.settings?.addons ?? {}).length) && repair.data.settings) {
             enqueue({ table: 'settings', type: 'upsert', payload: repair.data.settings,
+              columns: rowChanges(next.settings, repair.data.settings),
               addon_keys: settingsAddonChanges(fetchedAddons, repair.data.settings.addons) })
           }
           for (const id of repair.removed.meals) {
@@ -1501,14 +1496,15 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
             }
           }
           if (repair.profileChanged && repair.data.profile) {
-            enqueue({ table: 'profile', type: 'upsert', payload: repair.data.profile })
+            enqueue({ table: 'profile', type: 'upsert', payload: repair.data.profile,
+              columns: rowChanges(next.profile, repair.data.profile) })
           }
         }
       } else {
         persist(normalizeAppData(next))
         if (next.settings && settingsAddonChanges(fetchedAddons, next.settings.addons).length) {
           enqueue({ table: 'settings', type: 'upsert', payload: next.settings,
-            addon_keys: settingsAddonChanges(fetchedAddons, next.settings.addons) })
+            columns: [], addon_keys: settingsAddonChanges(fetchedAddons, next.settings.addons) })
         }
       }
       if (fetchRetryTimer.current !== null) {

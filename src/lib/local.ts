@@ -91,6 +91,8 @@ export interface SyncOp {
   dedupe_key?: string
   /* settings: the add-on keys this save changed; absent on a whole-row write */
   addon_keys?: string[]
+  /* rows all devices share: the columns this save changed; absent on a whole-row write */
+  columns?: string[]
 }
 
 export function loadCache(scope = 'local'): AppData | null {

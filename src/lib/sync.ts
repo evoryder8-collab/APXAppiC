@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { DailyLog } from './types.ts'
+import { sameJSON } from './cookbook/mergePlan.ts'
 import { EATING_TIMES, joinEatingTimes } from './eatingTime.ts'
 import { dailyLogId, importedActivityId } from './ids.ts'
 import { SEPARATED_WATCH_RECORDINGS } from './wearableWorkoutLinking.ts'
@@ -38,12 +39,63 @@ export interface PendingSyncOperation {
   /** Local-only: the settings add-on keys this website changed. The rest are read from the server just before the
       write, so a tab opened earlier cannot write old add-ons back over keys the iPhone saved since. Absent: whole row. */
   addon_keys?: string[]
+  /** Local-only: the columns this website changed in a row all devices of a person share (`RowChanges` on the iPhone).
+      Only they are sent, so a copy from before the iPhone's change never undoes it. Absent: whole row. */
+  columns?: string[]
 }
 
-/** The add-on keys whose value differs between two copies, a removed key included. */
-export function settingsAddonChanges(before: Record<string, unknown>, after: Record<string, unknown>): string[] {
-  return [...new Set([...Object.keys(before), ...Object.keys(after)])].filter((key) =>
-    before[key] !== after[key] && JSON.stringify(before[key]) !== JSON.stringify(after[key]))
+/** A value and where it comes from say something only together, and the server refuses a body fat without its source. */
+const SAVED_TOGETHER = [['custom_bmr', 'custom_bmr_source'], ['body_fat_pct', 'body_fat_source', 'body_fat_measured_at']]
+
+/** Add-ons that hold an entry per day, meal or list, and how deep the entries lie. Two devices can each change one of
+    their own, so a change names the entry: `recovery_history/2027-01-01`. (`RowChanges.entryDepth` on the iPhone.) */
+const ENTRY_DEPTH: Readonly<Record<string, number>> = {
+  watch_activity_history: 1, recovery_history: 1, joint_checkins: 1, meal_rhythm_history: 1,
+  meal_protocol_overrides: 1, meal_preset_subtitles: 1, meal_blocks: 2,
+}
+
+/** The entries of a value by name: an object's members, or a list's rows by their day or id. Null: it is one thing. */
+function entriesOf(value: unknown): Map<string, unknown> | null {
+  if (value === undefined) return new Map()
+  if (isObject(value)) return new Map(Object.entries(value))
+  if (!Array.isArray(value)) return null
+  const rows = new Map(value.map((row) => [String(row?.date ?? row?.id ?? ''), row]))
+  return rows.size === value.length && !rows.has('') ? rows : null
+}
+
+function changedEntries(before: unknown, after: unknown, depth: number): string[] {
+  if (sameJSON(before, after)) return []
+  const old = entriesOf(before), now = entriesOf(after)
+  if (depth === 0 || after === undefined || !old || !now) return ['']
+  return [...new Set([...old.keys(), ...now.keys()])].flatMap((name) =>
+    changedEntries(old.get(name), now.get(name), depth - 1).map((rest) => rest ? `${name}/${rest}` : name))
+}
+
+/** The stored value with one changed entry of the local one laid over it. */
+function layEntry(stored: unknown, local: unknown, name: string, depth: number): unknown {
+  const entries = entriesOf(stored), mine = entriesOf(local)
+  if (!name || !entries || !mine) return local
+  const end = depth > 1 ? name.indexOf('/') : -1
+  const [entry, rest] = end < 0 ? [name, ''] : [name.slice(0, end), name.slice(end + 1)]
+  if (mine.has(entry)) entries.set(entry, layEntry(entries.get(entry), mine.get(entry), rest, depth - 1))
+  else entries.delete(entry)
+  if (!Array.isArray(local)) return Object.fromEntries(entries)
+  const rows = [...entries.values()] as Array<{ date?: string }>
+  return rows.every((row) => row.date) ? rows.sort((a, b) => a.date!.localeCompare(b.date!)) : rows
+}
+
+/** The keys whose value differs between two copies, a removed key included, and of a list the entries. */
+export function settingsAddonChanges(before: object, after: object): string[] {
+  const [old, now] = [before, after] as Record<string, unknown>[]
+  const changed = [...new Set([...Object.keys(old), ...Object.keys(now)])].flatMap((key) =>
+    changedEntries(old[key], now[key], ENTRY_DEPTH[key] ?? 0).map((entry) => entry ? `${key}/${entry}` : key))
+  const partners = SAVED_TOGETHER.filter((group) => group.some((key) => changed.includes(key))).flat()
+  return [...new Set([...changed, ...partners.filter((key) => key in old || key in now)])]
+}
+
+/** The columns besides the add-ons that differ between two copies of a row. */
+export function rowChanges(before: object | null, after: object): string[] {
+  return settingsAddonChanges(before ?? {}, after).filter((column) => column !== 'addons')
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -61,8 +113,8 @@ function unionSeparations(server: unknown, local: unknown): unknown {
   return merged
 }
 
-/** The server's add-ons with this website's changed keys laid over them: a changed key takes the website's value, or
-    is removed when the website removed it; every other key keeps the server's value. The separated Watch recordings
+/** The server's add-ons with this website's changes laid over them: a changed key or entry takes the website's value, or
+    is removed when the website removed it; everything else keeps the server's value. The separated Watch recordings
     are merged per recording, and the typed meal starts per meal. */
 export function mergeSettingsAddons(
   server: Record<string, unknown>,
@@ -70,8 +122,10 @@ export function mergeSettingsAddons(
   changed: readonly string[],
 ): Record<string, unknown> {
   const merged = { ...server }
-  for (const key of changed) {
-    if (!Object.prototype.hasOwnProperty.call(local, key)) delete merged[key]
+  for (const name of changed) {
+    const [key, ...entry] = name.split('/')
+    if (entry.length) merged[key] = layEntry(merged[key], local[key], entry.join('/'), ENTRY_DEPTH[key] ?? 0)
+    else if (!Object.prototype.hasOwnProperty.call(local, key)) delete merged[key]
     else merged[key] = key === SEPARATED_WATCH_RECORDINGS ? unionSeparations(server[key], local[key])
       : key === EATING_TIMES ? joinEatingTimes(server[key], local[key]) : local[key]
   }
@@ -251,6 +305,33 @@ export function upsertConflictTarget(table: string): string | undefined {
   return UPSERT_CONFLICT_TARGETS[table]
 }
 
+/** What a save writes into the row the server holds: its changed columns, and the add-ons with only its changed keys
+    laid over the stored ones. Without a list everything counts as changed. */
+function changedValues(operation: PendingSyncOperation, stored: object | null): Record<string, unknown> {
+  const { addons, ...row } = (operationRows(operation).at(-1) ?? {}) as Record<string, unknown>
+  const { columns, addon_keys } = operation
+  const values = columns ? Object.fromEntries(Object.entries(row).filter(([column]) => columns.includes(column))) : row
+  if (addons === undefined || addon_keys?.length === 0) return values
+  const held = stored && ((stored as { addons?: unknown }).addons ?? {}) as Record<string, unknown>
+  return { ...values, addons: addon_keys && held
+    ? mergeSettingsAddons(held, addons as Record<string, unknown>, addon_keys) : addons }
+}
+
+/** Sends a save of a row all devices of a person share.
+    shortcut: the add-ons are read and written in two requests, so two devices that change different add-ons within the
+    same moment can still lose one; a server function that lays the keys over the row is the next step. */
+export async function saveChangedColumns(client: SupabaseClient, owner: string, operation: PendingSyncOperation) {
+  const stored = operation.addon_keys?.length
+    ? await client.from('settings').select('addons').eq('user_id', owner).maybeSingle() : null
+  if (stored?.error) return { error: stored.error }
+  const values = changedValues(operation, stored?.data ?? null)
+  if (Object.keys(values).length === 0) return { error: null }
+  const saved = await client.from(operation.table).update(values).eq('user_id', owner).select('user_id')
+  if (saved.error || saved.data.length > 0) return { error: saved.error }
+  // The account has no such row yet.
+  return client.from(operation.table).upsert(operation.payload, { onConflict: upsertConflictTarget(operation.table) })
+}
+
 /** Supabase rejects a batch that contains a duplicate conflict key. Retain
  * the final local intent for each key before optimistic and network writes. */
 export function dedupeUpsertRows<T extends Record<string, unknown>>(table: string, rows: readonly T[]): T[] {
@@ -331,10 +412,10 @@ export function enqueuePendingSyncOperation(
       !latest.sync_group &&
       !operation.sync_group
     ) {
-      // Both saves' changed add-on keys stay changed; a whole-row save keeps the coalesced save whole.
-      const addonKeys = latest.addon_keys && operation.addon_keys
-        ? [...new Set([...latest.addon_keys, ...operation.addon_keys])]
-        : undefined
+      // What either save changed stays changed; a whole-row save keeps the coalesced save whole.
+      const join = (one?: string[], other?: string[]) => one && other ? [...new Set([...one, ...other])] : undefined
+      const addonKeys = join(latest.addon_keys, operation.addon_keys)
+      const columns = join(latest.columns, operation.columns)
       next[latestMatchingIndex] = {
         ...latest,
         ...operation,
@@ -343,9 +424,11 @@ export function enqueuePendingSyncOperation(
           : operation.payload,
         sync_group: operation.sync_group,
         addon_keys: addonKeys,
+        columns,
         ts: options.ts,
       }
       if (!addonKeys) delete next[latestMatchingIndex].addon_keys
+      if (!columns) delete next[latestMatchingIndex].columns
       return next
     }
   }
@@ -509,17 +592,15 @@ export function replayPendingSingleton<T extends object>(
   serverRow: T | null,
   operations: readonly PendingSyncOperation[],
 ): T | null {
-  const addons = (value: object) => (value as { addons?: Record<string, unknown> }).addons ?? {}
   let row = serverRow
   for (const operation of operations) {
     if (operation.table !== table) continue
     const latest = operationRows(operation).at(-1)
     if (!latest) continue
-    const replayed = normalizeSyncRecord(table, latest)
-    // A save that names its changed add-on keys lays only those over the add-ons the server holds, as its write will.
-    row = operation.type === 'delete' ? null : (operation.addon_keys && row
-      ? { ...replayed, addons: mergeSettingsAddons(addons(row), addons(replayed), operation.addon_keys) }
-      : replayed) as unknown as T
+    const replayed = { ...operation, payload: normalizeSyncRecord(table, latest) }
+    // Only what the save changed is laid over the row the server holds, as its write will.
+    row = operation.type === 'delete' ? null
+      : (row ? { ...row, ...changedValues(replayed, row) } : replayed.payload) as unknown as T
   }
   return row
 }

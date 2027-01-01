@@ -20,6 +20,8 @@ import {
   isUnsendableUpsertBatch,
   mergeSettingsAddons,
   settingsAddonChanges,
+  rowChanges,
+  saveChangedColumns,
 } from '../src/lib/sync.ts'
 import { readdirSync, readFileSync } from 'node:fs'
 import { separateWatchRecordings, watchSeparations } from '../src/lib/wearableWorkoutLinking.ts'
@@ -460,7 +462,7 @@ test('coalesced settings saves keep the add-on keys of each, and a whole-row sav
   // The store marks each settings save with its changed keys and merges them over the server's add-ons before writing.
   const store = readFileSync(new URL('../src/store/AppStore.tsx', import.meta.url), 'utf8')
   assert.match(store, /addon_keys: settingsAddonChanges\(cur\.settings\.addons, settings\.addons\)/)
-  assert.match(store, /mergeSettingsAddons\(/)
+  assert.match(store, /await saveChangedColumns\(/)
 })
 
 test("a website settings save leaves the iPhone's goal history and planned minutes exactly as the server holds them", () => {
@@ -493,6 +495,132 @@ test("a website settings save leaves the iPhone's goal history and planned minut
     .filter((file) => /\.tsx?$/.test(file))
     .filter((file) => /score_goal_history|planned_training_minutes/.test(readFileSync(new URL(`../src/${file}`, import.meta.url), 'utf8')))
   assert.deepEqual(writers, ['lib/nutrition.ts'])
+})
+
+/** The one-row tables of a server, as PostgREST answers them. */
+function oneRowServer(rows: Record<string, Record<string, unknown> | undefined>) {
+  const sent: Array<{ verb: string; table: string; body?: Record<string, unknown> }> = []
+  const client = { from: (table: string) => ({
+    select: () => ({ eq: () => ({ maybeSingle: async () => {
+      sent.push({ verb: 'select', table })
+      return { data: rows[table] ?? null, error: null }
+    } }) }),
+    update: (body: Record<string, unknown>) => ({ eq: () => ({ select: async () => {
+      sent.push({ verb: 'update', table, body })
+      if (rows[table]) rows[table] = { ...rows[table], ...JSON.parse(JSON.stringify(body)) }
+      return { data: rows[table] ? [{ user_id: 'u' }] : [], error: null }
+    } }) }),
+    upsert: async (body: Record<string, unknown>) => {
+      sent.push({ verb: 'upsert', table, body })
+      rows[table] = { ...rows[table], ...JSON.parse(JSON.stringify(body)) }
+      return { error: null }
+    },
+  }) }
+  return { client: client as never, rows, sent }
+}
+
+test('a waiting profile change sends only what the person changed, so a goal chosen on the other device stays', async () => {
+  const loaded = { id: 'p', user_id: 'u', goal: 'recomp', activity_level: 'moderate', weight_kg: 80, updated_at: '1' }
+  // Offline, the person picks another activity level on the website. Meanwhile the iPhone saves a new goal.
+  const waiting = enqueuePendingSyncOperation([], { table: 'profile', type: 'upsert',
+    payload: { ...loaded, activity_level: 'very', updated_at: '2' }, columns: ['activity_level', 'updated_at'] }, { id: 'a', ts: 1 })
+  const server = oneRowServer({ profile: { ...loaded, goal: 'cut', weight_kg: 79 } })
+
+  const shown = replayPendingSingleton('profile', server.rows.profile!, waiting)!
+  assert.deepEqual(shown, { ...loaded, goal: 'cut', weight_kg: 79, activity_level: 'very', updated_at: '2' })
+
+  assert.equal((await saveChangedColumns(server.client, 'u', waiting[0])).error, null)
+  assert.deepEqual(server.rows.profile, shown)
+  assert.deepEqual(server.sent, [{ verb: 'update', table: 'profile', body: { activity_level: 'very', updated_at: '2' } }])
+})
+
+test('a settings change keeps the other switches and add-ons the iPhone saved since', async () => {
+  const loaded = { user_id: 'u', voice_on: true, ticks_on: true, guardian_factor: 1.5, addons: { weight_unit: 'kg', retired: 1 } }
+  const server = oneRowServer({ settings: { ...loaded, ticks_on: false, addons: { ...loaded.addons, time_zone: 'Asia/Bangkok' } } })
+  const save = { table: 'settings', type: 'upsert' as const, payload: { ...loaded, voice_on: false, addons: { weight_unit: 'lb' } },
+    columns: ['voice_on'], addon_keys: ['weight_unit', 'retired'] }
+  await saveChangedColumns(server.client, 'u', save)
+  assert.deepEqual(server.rows.settings, { ...loaded, voice_on: false, ticks_on: false, addons: { weight_unit: 'lb', time_zone: 'Asia/Bangkok' } })
+  // Without a changed add-on nothing has to be read first.
+  server.sent.length = 0
+  await saveChangedColumns(server.client, 'u', { ...save, addon_keys: [] })
+  assert.deepEqual(server.sent, [{ verb: 'update', table: 'settings', body: { voice_on: false } }])
+  // A change that came to nothing is done without a request.
+  server.sent.length = 0
+  assert.equal((await saveChangedColumns(server.client, 'u', { ...save, columns: [], addon_keys: [] })).error, null)
+  assert.deepEqual(server.sent, [])
+})
+
+test('two devices can each change an entry of the same list', () => {
+  const day = (date: string, legs: number) => ({ id: `${date}-${legs}`, date, legs })
+  const block = (id: string, time: string) => ({ id, kind: id, time, enabled: true })
+  const loaded = {
+    joint_checkins: [day('2026-12-01', 1), day('2026-12-15', 2)],
+    meal_protocol_overrides: { 'cut|breakfast': ['Oats'], 'cut|dinner': ['Fish'] },
+    meal_blocks: { blocks: [block('breakfast', '07:00'), block('dinner', '19:00')], custom_blocks: [] },
+    training_induction: { goal: 'cut', days: 3 },
+  }
+  const website = {
+    joint_checkins: [...loaded.joint_checkins, day('2026-12-30', 3)],
+    meal_protocol_overrides: { 'cut|dinner': ['Fish', 'Rice'] },
+    meal_blocks: { ...loaded.meal_blocks, blocks: [block('breakfast', '07:00'), block('dinner', '20:00')] },
+    training_induction: { goal: 'bulk', days: 3 },
+  }
+  const server = {
+    joint_checkins: [loaded.joint_checkins[0], day('2026-12-15', 5), day('2026-12-29', 4)],
+    meal_protocol_overrides: { ...loaded.meal_protocol_overrides, 'bulk|lunch': ['Rice'] },
+    // The database gives the members back in an order of its own.
+    meal_blocks: { custom_blocks: [], blocks: [{ enabled: true, time: '06:30', kind: 'breakfast', id: 'breakfast' }, block('dinner', '19:00')] },
+    training_induction: { goal: 'cut', days: 5 },
+  }
+  const changed = settingsAddonChanges(loaded, website)
+  assert.deepEqual([...changed].sort(), ['joint_checkins/2026-12-30', 'meal_blocks/blocks/dinner',
+    'meal_protocol_overrides/cut|breakfast', 'meal_protocol_overrides/cut|dinner', 'training_induction'])
+  assert.deepEqual(mergeSettingsAddons(server, website, changed), {
+    joint_checkins: [loaded.joint_checkins[0], day('2026-12-15', 5), day('2026-12-29', 4), day('2026-12-30', 3)],
+    meal_protocol_overrides: { 'cut|dinner': ['Fish', 'Rice'], 'bulk|lunch': ['Rice'] },
+    meal_blocks: { custom_blocks: [], blocks: [block('breakfast', '06:30'), block('dinner', '20:00')] },
+    // A plan is one thing: half of one and half of another would fit nobody.
+    training_induction: { goal: 'bulk', days: 3 },
+  })
+  // The first entry of a list that the other device began as well.
+  const first = { joint_checkins: [day('2026-12-30', 3)] }
+  assert.deepEqual(mergeSettingsAddons({ joint_checkins: [day('2026-12-29', 4)] }, first, settingsAddonChanges({}, first)),
+    { joint_checkins: [day('2026-12-29', 4), day('2026-12-30', 3)] })
+  assert.deepEqual(mergeSettingsAddons({}, first, settingsAddonChanges({}, first)), first)
+})
+
+test('a body fat is always sent with where it comes from', () => {
+  const profile = { body_fat_pct: 20, body_fat_source: 'self_estimate', body_fat_measured_at: null, goal: 'cut' }
+  assert.deepEqual(rowChanges(profile, { ...profile, body_fat_pct: 21 }).sort(), ['body_fat_measured_at', 'body_fat_pct', 'body_fat_source'])
+  assert.deepEqual(settingsAddonChanges({}, { custom_bmr: 1700, custom_bmr_source: 'legacy_user_entered' }), ['custom_bmr', 'custom_bmr_source'])
+})
+
+test('an account without the row yet gets it whole, and a refused change stays an error', async () => {
+  const row = { user_id: 'u', voice_on: false, ticks_on: true, addons: { a: 1 } }
+  const save = { table: 'settings', type: 'upsert' as const, payload: row, columns: ['voice_on'], addon_keys: ['a'] }
+  const empty = oneRowServer({})
+  await saveChangedColumns(empty.client, 'u', save)
+  assert.deepEqual(empty.rows.settings, row)
+  const refused = { error: { code: '23514', message: 'check' }, data: null }
+  const client = { from: () => ({ update: () => ({ eq: () => ({ select: async () => refused }) }) }) } as never
+  assert.equal((await saveChangedColumns(client, 'u', { ...save, addon_keys: [] })).error?.code, '23514')
+})
+
+test('two waiting changes of one row send both, and a whole row from an older version stays whole', () => {
+  const change = (payload: Record<string, unknown>, columns?: string[]) => ({ table: 'profile', type: 'upsert' as const, payload, columns })
+  const one = enqueuePendingSyncOperation([], change({ id: 'p', user_id: 'u', goal: 'cut', weight_kg: 80 }, ['goal']), { id: '1', ts: 1 })
+  const both = enqueuePendingSyncOperation(one, change({ id: 'p', user_id: 'u', goal: 'cut', weight_kg: 81 }, ['weight_kg']), { id: '2', ts: 2 })
+  assert.equal(both.length, 1)
+  assert.deepEqual(both[0].columns, ['goal', 'weight_kg'])
+  const older = enqueuePendingSyncOperation([], change({ id: 'p', user_id: 'u', goal: 'cut', weight_kg: 80 }), { id: '1', ts: 1 })
+  const joined = enqueuePendingSyncOperation(older, change({ id: 'p', user_id: 'u', goal: 'cut', weight_kg: 81 }, ['weight_kg']), { id: '2', ts: 2 })
+  assert.ok(!('columns' in joined[0]))
+  // Every save the store queues for a row all devices share names what it changed.
+  const store = readFileSync(new URL('../src/store/AppStore.tsx', import.meta.url), 'utf8')
+  const writes = store.match(/enqueue\(\{ table: '(profile|settings|hydration_preferences)'[^}]*\}\)/g) ?? []
+  assert.equal(writes.length, 6)
+  for (const write of writes) assert.match(write, /columns: /, write)
 })
 
 test('a background activity estimate preserves phone data and pending daily edits through replay', () => {
