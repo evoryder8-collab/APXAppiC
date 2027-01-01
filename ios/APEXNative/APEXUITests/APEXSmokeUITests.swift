@@ -2764,8 +2764,12 @@ final class APEXSmokeUITests: XCTestCase {
         app.buttons["own-food-save"].tap()
         XCTAssertTrue(becomes(confirm, "label == 'Add food · 190 kcal'"))
         app.buttons["own-food-edit"].tap()
-        XCTAssertTrue(app.buttons["own-food-delete"].waitForExistence(timeout: 5))
-        app.buttons["own-food-delete"].tap()
+        let delete = app.buttons["own-food-delete"]
+        XCTAssertTrue(delete.waitForExistence(timeout: 5))
+        // With the barcode above it, it starts under the save button.
+        while delete.frame.maxY > app.buttons["own-food-save"].frame.minY { app.swipeUp() }
+        delete.tap()
+        XCTAssertTrue(app.buttons["Delete"].waitForExistence(timeout: 3))
         app.buttons["Delete"].tap()
         XCTAssertTrue(app.staticTexts["Hold the barcode inside the frame"].waitForExistence(timeout: 5))
         XCTAssertFalse(confirm.exists)
