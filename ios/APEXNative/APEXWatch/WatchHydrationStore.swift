@@ -345,7 +345,7 @@ final class WatchHydrationStore: ObservableObject {
         WatchHydrationFillState(liters: liters, targetLiters: targetLiters).progress
     }
 
-    func updatePreferences(_ value: WatchHydrationPreferences) async throws {
+    func updatePreferences(_ value: WatchHydrationPreferences, startedFrom start: WatchHydrationPreferences) async throws {
         #if DEBUG
         if isSupplementUITestFixture {
             preferences = value
@@ -375,7 +375,7 @@ final class WatchHydrationStore: ObservableObject {
             persistPendingPreferenceRevision()
         }
         // Sent before anything waits. Until the phone has the change, the Watch takes no other settings from it.
-        if let activeOwnerID { connectivity.send(.updating(validated, ownerID: activeOwnerID)) }
+        if let activeOwnerID { connectivity.send(.updating(validated, startedFrom: start, ownerID: activeOwnerID)) }
         requestComplicationReload()
 
         if validated.remindersEnabled, !remindersWereEnabled {

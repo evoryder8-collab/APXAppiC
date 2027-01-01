@@ -71,10 +71,10 @@ function changedEntries(before: unknown, after: unknown, depth: number): string[
     changedEntries(old.get(name), now.get(name), depth - 1).map((rest) => rest ? `${name}/${rest}` : name))
 }
 
-/** The stored value with one changed entry of the local one laid over it. */
+/** The stored value with one changed entry of the local one laid over it. Where nothing is stored the local one goes whole. */
 function layEntry(stored: unknown, local: unknown, name: string, depth: number): unknown {
   const entries = entriesOf(stored), mine = entriesOf(local)
-  if (!name || !entries || !mine) return local
+  if (!name || stored === undefined || !entries || !mine) return local
   const end = depth > 1 ? name.indexOf('/') : -1
   const [entry, rest] = end < 0 ? [name, ''] : [name.slice(0, end), name.slice(end + 1)]
   if (mine.has(entry)) entries.set(entry, layEntry(entries.get(entry), mine.get(entry), rest, depth - 1))

@@ -172,6 +172,8 @@ struct OfflineOperation: Codable, Identifiable, Sendable {
     // False for silent background writes (Health imports, snapshots, shadow telemetry).
     // Nil decodes as true so persisted queues from older builds still alert on user refusals.
     var surfacePermanentFailure: Bool? = nil
+    /// What the save changed in a row all devices share. Nil, as in a queue from build 485 or older: the whole row.
+    var changes: RowChanges? = nil
 
     var surfacesPermanentFailure: Bool { surfacePermanentFailure ?? true }
 
@@ -182,12 +184,7 @@ struct OfflineOperation: Codable, Identifiable, Sendable {
         id: UUID = UUID(),
         surfacePermanentFailure: Bool = true
     ) throws -> OfflineOperation {
-        let payload: Data
-        if table == "profile" {
-            payload = try JSONEncoder.apex.encode(RemoteProfilePayload(value))
-        } else {
-            payload = try JSONEncoder.apex.encode(value)
-        }
+        let payload = table == "profile" ? try encoded(RemoteProfilePayload(value)) : try encoded(value)
         return OfflineOperation(
             id: id,
             kind: .upsert,
@@ -200,6 +197,8 @@ struct OfflineOperation: Codable, Identifiable, Sendable {
             surfacePermanentFailure: surfacePermanentFailure ? nil : false
         )
     }
+
+    static func encoded(_ value: some Encodable) throws -> Data { try JSONEncoder.apex.encode(value) }
 
     static func delete(
         table: String,
@@ -243,7 +242,7 @@ struct OfflineOperation: Codable, Identifiable, Sendable {
 struct FailedOfflineOperation: Codable, Identifiable, Sendable, LocalizedError {
     var errorDescription: String? { reason }
     let id: UUID
-    let operation: OfflineOperation
+    var operation: OfflineOperation
     let reason: String
     let failedAt: Date
     var superseded: Bool? = nil
@@ -493,7 +492,7 @@ private extension OfflineOperation {
             createdAt: createdAt,
             creationOrder: creationOrder,
             insertOnly: insertOnly,
-            parentKeys: parentKeys, deleteLinks: deleteLinks
+            parentKeys: parentKeys, deleteLinks: deleteLinks, changes: changes
         )
     }
 
@@ -1032,7 +1031,10 @@ actor OfflineStore {
             guard !rows.isEmpty, failure.operation.kind == operation.kind,
                   failure.operation.table == operation.table,
                   !rows.isDisjoint(with: backgroundRows(failure.operation)) else { return false }
+            // The newer row holds the values of both, so it also keeps both lists of what changed.
+            let changes = latest.operation.changes.flatMap { one in failure.operation.changes.map { RowChanges(one, $0) } }
             if latest.operation.precedes(failure.operation) { latest = failure }
+            latest.operation.changes = changes
             return true
         }
         failures.append(latest)
@@ -1384,7 +1386,8 @@ extension DashboardData {
                 if let pal = patch.computedPAL { dailyLogs[index].computedPAL = pal }
                 if let mode = patch.activityMode { dailyLogs[index].activityMode = mode }
             case "profile":
-                guard var row = try? decoder.decode(Profile.self, from: payload), row.userID == ownerID else { continue }
+                guard var row = try? write.row(over: profile?.userID == ownerID ? profile : nil),
+                      row.userID == ownerID else { continue }
                 // Membership and avatar requirements come from the current server response.
                 if let profile, profile.userID == ownerID {
                     row.customBMR = profile.customBMR
@@ -1398,10 +1401,11 @@ extension DashboardData {
                 }
                 profile = row
             case "settings":
-                guard let row = try? decoder.decode(UserSettings.self, from: payload), row.userID == ownerID else { continue }
+                guard let row = try? write.row(over: settings?.userID == ownerID ? settings : nil),
+                      row.userID == ownerID else { continue }
                 settings = row
             case "hydration_preferences":
-                guard let row = try? decoder.decode(HydrationAccountPreferences.self, from: payload),
+                guard let row = try? write.row(over: hydrationPreferences?.userID == ownerID ? hydrationPreferences : nil),
                       row.userID == ownerID else { continue }
                 hydrationPreferences = row
             case "hydration_presets":

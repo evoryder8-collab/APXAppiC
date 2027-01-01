@@ -835,6 +835,24 @@ actor SupabaseService {
         try await upsert(rows, table: first.table, onConflict: first.onConflict)
     }
 
+    /// Writes only what changed into a row that all devices of a person share.
+    /// shortcut: the add-ons are read and written in two requests, so two devices that change different add-ons within the
+    /// same moment can still lose one; a server function that lays them over the row is the next step.
+    private func save(_ changes: RowChanges, of operation: OfflineOperation) async throws {
+        struct Stored: Decodable { let addons: RowChanges.Fields? }
+        struct Saved: Decodable { let user_id: UUID }
+        let row = try operation.fields()
+        guard let client, let owner = row["user_id"]?.stringValue else { throw APEXServiceError.invalidOfflineOperation }
+        let stored: [Stored] = changes.addons.isEmpty ? [] : try await client.from(operation.table)
+            .select("addons").eq("user_id", value: owner).execute().value
+        let values = changes.values(of: row, over: stored.first?.addons ?? [:])
+        guard !values.isEmpty else { return }
+        let saved: [Saved] = try await client.from(operation.table).update(values)
+            .eq("user_id", value: owner).select("user_id").execute().value
+        // The account has no such row yet.
+        if saved.isEmpty { try await upsert(row, table: operation.table, onConflict: operation.onConflict) }
+    }
+
     func replay(_ operation: OfflineOperation, ownerID: UUID? = nil) async throws {
         assertRemoteMutationAllowed()
         try await requireSignIn(of: ownerID)
@@ -845,6 +863,8 @@ actor SupabaseService {
             if operation.insertOnly == true, let client {
                 try await client.from(operation.table)
                     .upsert(value, onConflict: operation.onConflict, ignoreDuplicates: true).execute()
+            } else if let changes = operation.changes {
+                try await save(changes, of: operation)
             } else {
                 try await upsert(value, table: operation.table, onConflict: operation.onConflict)
             }

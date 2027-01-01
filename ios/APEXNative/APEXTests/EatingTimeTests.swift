@@ -285,14 +285,14 @@ final class EatingTimeTests: XCTestCase {
         let end = Date.now.addingTimeInterval(8)
         func sent() -> Bool {
             phone.server.seen.contains {
-                $0.hasPrefix("POST /rest/v1/settings") && $0.contains(name) && $0.contains("set_on_the_website")
+                $0.hasPrefix("PATCH /rest/v1/settings") && $0.contains(name) && $0.contains("set_on_the_website")
             }
         }
         while !sent(), Date.now < end { try? await Task.sleep(for: .milliseconds(40)) }
         XCTAssertTrue(sent(), "The server's own row goes back with the start in it")
-        XCTAssertFalse(phone.server.seen.contains {
-            $0.hasPrefix("POST /rest/v1/settings") && !$0.contains("set_on_the_website")
-        })
+        XCTAssertEqual(phone.server.seen.filter {
+            $0.hasPrefix("PATCH /rest/v1/settings") && $0.contains(#""addons""#) && !$0.contains("set_on_the_website")
+        }, [])
         await app.signOut()
     }
 }

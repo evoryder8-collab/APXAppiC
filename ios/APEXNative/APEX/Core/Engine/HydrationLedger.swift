@@ -935,6 +935,9 @@ struct HydrationCompanionMutation: Codable, Equatable, Sendable {
     let eventID: UUID?
     let preferences: WatchHydrationPreferences?
     let createdAt: String
+    /// The settings the Watch showed before this change, so the iPhone takes over only what was changed.
+    /// Nil from a Watch app of build 485 or older.
+    var startedFrom: WatchHydrationPreferences? = nil
 
     static func upserting(_ event: HydrationEvent) -> HydrationCompanionMutation {
         HydrationCompanionMutation(
@@ -954,12 +957,13 @@ struct HydrationCompanionMutation: Codable, Equatable, Sendable {
 
     static func updating(
         _ preferences: WatchHydrationPreferences,
+        startedFrom: WatchHydrationPreferences? = nil,
         ownerID: UUID
     ) -> HydrationCompanionMutation {
         HydrationCompanionMutation(
             id: UUID(), ownerID: ownerID, action: .updatePreferences,
             event: nil, eventID: nil, preferences: preferences,
-            createdAt: Date().ISO8601Format()
+            createdAt: Date().ISO8601Format(), startedFrom: startedFrom
         )
     }
 

@@ -773,14 +773,14 @@ final class AppSession {
         defaults.removeObject(forKey: HealthDeviceLink.pendingKey(ownerID: ownerID))
         let device = HealthDeviceLink.deviceID(in: defaults)
         let read: ServerSettingsGate.HealthRead = { addons in addons = HealthDeviceLink.adding(device, to: addons) }
-        let before = settings.addons
+        let before = settings
         read(&settings.addons)
-        guard settings.addons != before else { return }
+        guard settings != before else { return }
         data.settings = settings
         // Over an older row the link waits and is sent with the server's copy.
         guard serverSettings.sends(read, for: ownerID) else { return }
         await persistUpsert(
-            settings, table: "settings", onConflict: "user_id", ownerID: ownerID,
+            settings, from: before, table: "settings", onConflict: "user_id", ownerID: ownerID,
             expectedAccountToken: operation.generation
         )
     }
@@ -1782,6 +1782,7 @@ final class AppSession {
         do {
             var settings = try await service.createSettingsIfNeeded(userID: userID).rebound(to: userID)
             try requireCurrentAccountOperation(operation)
+            var saved = settings
             // Before anything is marked, which makes the account look set up.
             settings = TrainingInduction.startingInSimple(settings, profile: data.profile)
             let plan = submission.generatedPlan(
@@ -1795,7 +1796,7 @@ final class AppSession {
             settings = plan == nil
                 ? submission.applyingAccountMetadata(to: settings, plan: nil, existingData: data)
                 : submission.markingPlanToCome(in: settings)
-            try await service.upsert(settings, table: "settings", onConflict: "user_id")
+            try await service.replay(.change(settings, from: saved, table: "settings"))
             try requireCurrentAccountOperation(operation)
             data.settings = settings
             if submission.requiresProfile {
@@ -1818,15 +1819,18 @@ final class AppSession {
                 try await recordSignUpWeighIn(submission, operation: operation)
             }
             if let plan {
+                // The daily goals kept in the meantime are not sent yet.
+                saved = settings
                 settings = TrainingInduction.markingPendingPlan(data.settings ?? settings, plan: plan)
-                try await service.upsert(settings, table: "settings", onConflict: "user_id")
+                try await service.replay(.change(settings, from: saved, table: "settings"))
                 try requireCurrentAccountOperation(operation)
                 data.settings = settings
                 try await saveLocalSnapshot(operation: operation)
                 try await service.saveInductionPlan(plan)
                 try requireCurrentAccountOperation(operation)
+                saved = settings
                 settings = submission.applyingAccountMetadata(to: settings, plan: plan)
-                try await service.upsert(settings, table: "settings", onConflict: "user_id")
+                try await service.replay(.change(settings, from: saved, table: "settings"))
                 try requireCurrentAccountOperation(operation)
                 applyInductionPlan(plan, settings: settings)
             }
@@ -2165,6 +2169,8 @@ final class AppSession {
         next = await preservingPendingRows(in: next, ownerID: ownerID, readID: readID,
             startedAtRevision: supplementRefreshRevision, pendingAtStart: pendingAtStart)
         guard accountGeneration.accepts(accountToken) else { throw CancellationError() }
+        // A repair below sends only what it changed, never this copy's other settings over newer ones.
+        let settingsBeforeRepairs = next.settings
         // Two reads can overlap. The older one knows less and must not come last.
         if let dashboardShownAt, dashboardShownAt > readAt { return }
         dashboardShownAt = readAt
@@ -2208,6 +2214,7 @@ final class AppSession {
             ?? settingsWithEatingTimes {
             await persistUpsert(
                 settingsToPersist,
+                from: settingsBeforeRepairs,
                 table: "settings",
                 onConflict: "user_id",
                 ownerID: settingsToPersist.userID,
@@ -2263,21 +2270,24 @@ final class AppSession {
         if isDeveloperSandbox { throw CancellationError() }
         try requireCurrentAccountOperation(operation)
         guard verifiedPersistenceOwnerID(operation.ownerID) == operation.ownerID,
-              var profile,
-              profile.userID == operation.ownerID else { throw CancellationError() }
+              profile?.userID == operation.ownerID else { throw CancellationError() }
         let path: String
         do {
-            path = try await service.uploadAvatar(userID: profile.userID, data: data)
+            path = try await service.uploadAvatar(userID: operation.ownerID, data: data)
         } catch {
                 try requireCurrentAccountOperation(operation)
                 throw error
         }
         try requireCurrentAccountOperation(operation)
+        // As it stands after the upload: a change made meanwhile stays.
+        guard let before = profile else { throw CancellationError() }
+        var profile = before
         profile.avatarPath = path
         profile.updatedAt = Date().ISO8601Format()
         self.data.profile = profile
         await persistUpsert(
             profile,
+            from: before,
             table: "profile",
             onConflict: "user_id",
             ownerID: operation.ownerID,
@@ -2959,6 +2969,7 @@ final class AppSession {
         // The local UI-test fixture is unauthenticated and must not reach the remote store.
         if APEXRuntimeEnvironment.usesLocalUITestFixture() { return }
         #endif
+        let before = settings
         settings.keep(history)
         brainRecomputing = true
         data.settings = settings
@@ -2968,9 +2979,8 @@ final class AppSession {
         guard serverSettings.allowsSave(for: userID) else { return }
         let accountToken = accountGeneration.token
         Task { [weak self] in
-            guard let self, let latest = self.data.settings, latest.userID == userID else { return }
-            await self.persistUpsert(
-                latest, table: "settings", onConflict: "user_id", ownerID: userID,
+            await self?.persistUpsert(
+                settings, from: before, table: "settings", onConflict: "user_id", ownerID: userID,
                 expectedAccountToken: accountToken, surfacePermanentFailure: false)
         }
     }
@@ -4162,20 +4172,33 @@ final class AppSession {
         publishHydrationState()
     }
 
+    /// `start` is what the person saw when they began to change it. What another device changed since then stays.
     func saveHydrationPreferences(
-        _ preferences: HydrationAccountPreferences,
+        _ edited: WatchHydrationPreferences,
+        startedFrom start: WatchHydrationPreferences?,
+        at changedAt: String = Date().ISO8601Format(),
         operation: AccountOperationLease
     ) async throws {
         try requireCurrentAccountOperation(operation)
-        guard preferences.userID == operation.ownerID else { throw CancellationError() }
+        let ownerID = operation.ownerID
+        let before = data.hydrationPreferences.flatMap { $0.userID == ownerID ? $0 : nil }
+        var preferences = edited.accountRow(ownerID: ownerID, existing: before, now: changedAt)
+        if let before, let start {
+            preferences = try OfflineOperation.change(
+                preferences, from: start.accountRow(ownerID: ownerID, existing: before, now: changedAt),
+                table: "hydration_preferences"
+            ).row(over: before)
+            preferences.updatedAt = changedAt
+        }
         data.hydrationPreferences = preferences
         // The quiet hours set the time of a supplement without a clock.
         try? refreshNudges(operation: operation)
         await persistUpsert(
             preferences,
+            from: before,
             table: "hydration_preferences",
             onConflict: "user_id",
-            ownerID: operation.ownerID,
+            ownerID: ownerID,
             expectedAccountToken: operation.generation
         )
         try requireCurrentAccountOperation(operation)
@@ -4187,12 +4210,14 @@ final class AppSession {
         operation: AccountOperationLease
     ) async throws {
         try requireCurrentAccountOperation(operation)
-        guard var profile, profile.userID == operation.ownerID else { throw CancellationError() }
+        guard let before = profile, before.userID == operation.ownerID else { throw CancellationError() }
+        var profile = before
         profile.activityLevel = level
         profile.updatedAt = Date().ISO8601Format()
         data.profile = profile
         await persistUpsert(
             profile,
+            from: before,
             table: "profile",
             onConflict: "user_id",
             ownerID: operation.ownerID,
@@ -4206,12 +4231,14 @@ final class AppSession {
         operation: AccountOperationLease
     ) async throws {
         try requireCurrentAccountOperation(operation)
-        guard var profile, profile.userID == operation.ownerID else { throw CancellationError() }
+        guard let before = profile, before.userID == operation.ownerID else { throw CancellationError() }
+        var profile = before
         profile.goal = goal
         profile.updatedAt = Date().ISO8601Format()
         data.profile = profile
         await persistUpsert(
             profile,
+            from: before,
             table: "profile",
             onConflict: "user_id",
             ownerID: operation.ownerID,
@@ -4232,15 +4259,16 @@ final class AppSession {
     ) async throws {
         try requireCurrentAccountOperation(operation)
         guard let profile, profile.userID == operation.ownerID,
-              var settings = data.settings,
-              settings.userID == operation.ownerID else { throw CancellationError() }
-        settings = settings.rebound(to: operation.ownerID)
+              let before = data.settings,
+              before.userID == operation.ownerID else { throw CancellationError() }
+        var settings = before
         transform(&settings)
         data.settings = settings
         // Meal times and the reminders themselves are settings.
         try? refreshNudges(operation: operation)
         await persistUpsert(
             settings,
+            from: before,
             table: "settings",
             onConflict: "user_id",
             ownerID: operation.ownerID,
@@ -4260,6 +4288,7 @@ final class AppSession {
         let ownerID = profile?.userID ?? settings.userID
         guard TrainingInduction.belongsToAccount(data, userID: ownerID) else { return }
         settings = settings.rebound(to: ownerID)
+        let before = settings
         settings.addons["uiMode"] = .string(mode.rawValue)
         /* Root navigation must change in the button action itself. Deferring
            this mutation to a Task lets a dismissed briefing tear down before
@@ -4275,6 +4304,7 @@ final class AppSession {
                   self.verifiedPersistenceOwnerID(ownerID) == ownerID else { return }
             await self.persistUpsert(
                 settings,
+                from: before,
                 table: "settings",
                 onConflict: "user_id",
                 ownerID: ownerID
@@ -5525,8 +5555,7 @@ final class AppSession {
             }
             do {
                 try await saveHydrationPreferences(
-                    preferences.accountRow(ownerID: ownerID, existing: data.hydrationPreferences, now: mutation.createdAt),
-                    operation: operation
+                    preferences, startedFrom: mutation.startedFrom, at: mutation.createdAt, operation: operation
                 )
             } catch {
                 return
@@ -5590,8 +5619,9 @@ final class AppSession {
 
         if snapshot.sleepDurationHours != nil || snapshot.heartRateVariabilityMS != nil {
             guard accountOperationIsCurrent(operation),
-                  var settings = data.settings,
-                  settings.userID == ownerID else { return }
+                  let before = data.settings,
+                  before.userID == ownerID else { return }
+            var settings = before
             let updatedAt = Date().ISO8601Format()
             let read: ServerSettingsGate.HealthRead = { addons in
                 addons = RecoveryAssessment.addons(
@@ -5602,10 +5632,11 @@ final class AppSession {
             }
             read(&settings.addons)
             data.settings = settings
-            // The screen already shows the read. Sending the whole row waits for the server's copy.
+            // The screen already shows the read. Sending it waits for the server's copy.
             if serverSettings.sends(read, for: ownerID) {
                 await persistUpsert(
                     settings,
+                    from: before,
                     table: "settings",
                     onConflict: "user_id",
                     ownerID: ownerID,
@@ -5627,15 +5658,15 @@ final class AppSession {
         operation: AccountOperationLease
     ) async {
         guard accountOperationIsCurrent(operation),
-              var settings = data.settings,
-              settings.userID == operation.ownerID,
+              let before = data.settings,
+              before.userID == operation.ownerID,
               profile?.userID == operation.ownerID else { return }
+        var settings = before
         let read: ServerSettingsGate.HealthRead = { addons in
-            var history = WearableActivityRecord.history(from: addons["watch_activity_history"])
-            history.removeAll { $0.date == record.date }
-            history.append(record)
-            history.sort { $0.date < $1.date }
-            addons["watch_activity_history"] = .array(history.suffix(730).map(\.jsonValue))
+            // The other days stay as they are stored: the website keeps more about a day than this phone reads.
+            func date(_ day: JSONValue) -> String { day.objectValue?["date"]?.stringValue ?? "" }
+            let others = (addons["watch_activity_history"]?.arrayValue ?? []).filter { date($0) != record.date }
+            addons["watch_activity_history"] = .array((others + [record.jsonValue]).sorted { date($0) < date($1) }.suffix(730))
         }
         read(&settings.addons)
         data.settings = settings
@@ -5643,6 +5674,7 @@ final class AppSession {
         if !importedFromHealth || serverSettings.sends(read, for: operation.ownerID) {
             await persistUpsert(
                 settings,
+                from: before,
                 table: "settings",
                 onConflict: "user_id",
                 ownerID: operation.ownerID,
@@ -6577,15 +6609,17 @@ final class AppSession {
         }
         data.mealPresetItems.append(contentsOf: localItems)
         if subtitle.isEmpty == false {
-            guard var settings = data.settings?.rebound(to: operation.ownerID) else {
+            guard let before = data.settings?.rebound(to: operation.ownerID) else {
                 throw APEXServiceError.configurationMissing
             }
+            var settings = before
             var subtitles = settings.addons["meal_preset_subtitles"]?.objectValue ?? [:]
             subtitles[presetID.uuidString.lowercased()] = .string(subtitle)
             settings.addons["meal_preset_subtitles"] = .object(subtitles)
             data.settings = settings
             await persistUpsert(
                 settings,
+                from: before,
                 table: "settings",
                 onConflict: "user_id",
                 ownerID: operation.ownerID,
@@ -6796,7 +6830,8 @@ final class AppSession {
         operation: AccountOperationLease
     ) async throws {
         try requireCurrentAccountOperation(operation)
-        guard var profile, profile.userID == operation.ownerID else { throw CancellationError() }
+        guard let before = profile, before.userID == operation.ownerID else { throw CancellationError() }
+        var profile = before
         transform(&profile)
         profile.updatedAt = Date().ISO8601Format()
         data.profile = profile
@@ -6804,6 +6839,7 @@ final class AppSession {
         try? refreshNudges(operation: operation)
         await persistUpsert(
             profile,
+            from: before,
             table: "profile",
             onConflict: "user_id",
             ownerID: operation.ownerID,
@@ -9235,6 +9271,7 @@ final class AppSession {
             var settings = try await service.createSettingsIfNeeded(userID: userID)
                 .rebound(to: userID)
             try requireCurrentAccountOperation(operation)
+            var saved = settings
             settings = TrainingInduction.protectingOriginalProgramme(settings, in: data)
 
             /* Archive the current overlay before saving its replacement. The
@@ -9250,9 +9287,10 @@ final class AppSession {
                         userID: userID
                     )
                 )
-                try await service.upsert(settings, table: "settings", onConflict: "user_id")
+                try await service.replay(.change(settings, from: saved, table: "settings"))
                 try requireCurrentAccountOperation(operation)
                 data.settings = settings
+                saved = settings
                 try await saveLocalSnapshot(operation: operation)
             }
             let plan = TrainingInduction.generate(
@@ -9262,15 +9300,16 @@ final class AppSession {
                 generationRevision: TrainingInduction.generationRevision(settings)
             )
             settings = TrainingInduction.markingPendingPlan(settings, plan: plan)
-            try await service.upsert(settings, table: "settings", onConflict: "user_id")
+            try await service.replay(.change(settings, from: saved, table: "settings"))
             try requireCurrentAccountOperation(operation)
             data.settings = settings
+            saved = settings
             try await saveLocalSnapshot(operation: operation)
             try await service.saveInductionPlan(plan)
             try requireCurrentAccountOperation(operation)
             settings = TrainingInduction.Submission.answered(input)
                 .applyingAccountMetadata(to: settings, plan: plan)
-            try await service.upsert(settings, table: "settings", onConflict: "user_id")
+            try await service.replay(.change(settings, from: saved, table: "settings"))
             try requireCurrentAccountOperation(operation)
             serverSettings.savesPlan = false
             applyInductionPlan(plan, settings: settings)
@@ -9372,9 +9411,10 @@ final class AppSession {
               userID == operation.ownerID,
               TrainingInduction.canRestoreOriginalProgramme(in: data),
               let restoration = TrainingInduction.restoration(in: data, userID: userID),
+              let settings = data.settings,
               let restoredSettings = restoration.dashboard.settings else { return }
         do {
-            if !isDeveloperSandbox { try await service.upsert(restoredSettings, table: "settings", onConflict: "user_id") }
+            if !isDeveloperSandbox { try await service.replay(.change(restoredSettings, from: settings, table: "settings")) }
             try requireCurrentAccountOperation(operation)
             data = restoration.dashboard
             data.settings = restoredSettings
@@ -9425,7 +9465,8 @@ final class AppSession {
         try requireCurrentAccountOperation(operation)
         let ownerID = operation.ownerID
         let recordings = data.importedActivities.filter { $0.userID == ownerID && recordingIDs.contains($0.id) }
-        guard !recordings.isEmpty, var settings = data.settings?.rebound(to: ownerID) else { return }
+        guard !recordings.isEmpty, let before = data.settings?.rebound(to: ownerID) else { return }
+        var settings = before
         var separated = settings.addons[WearableWorkoutLinking.separationsKey]?.objectValue ?? [:]
         for recording in recordings {
             let key = (recording.healthKitWorkoutID ?? recording.id).uuidString.lowercased()
@@ -9456,7 +9497,7 @@ final class AppSession {
         }
         data = separating(data)
         recomputeBrain()
-        await persistUpsert(settings, table: "settings", onConflict: "user_id", ownerID: ownerID,
+        await persistUpsert(settings, from: before, table: "settings", onConflict: "user_id", ownerID: ownerID,
                             expectedAccountToken: operation.generation)
         try requireCurrentAccountOperation(operation)
         if queued { startWorkoutSync(operation) }
@@ -9471,9 +9512,10 @@ final class AppSession {
         operation: AccountOperationLease
     ) async throws {
         try requireCurrentAccountOperation(operation)
-        guard var settings = data.settings?.rebound(to: operation.ownerID) else {
+        guard let before = data.settings?.rebound(to: operation.ownerID) else {
             throw APEXServiceError.configurationMissing
         }
+        var settings = before
         var overrides = settings.addons["meal_protocol_overrides"]?.objectValue ?? [:]
         if lines.isEmpty {
             overrides.removeValue(forKey: key)
@@ -9484,6 +9526,7 @@ final class AppSession {
         data.settings = settings
         await persistUpsert(
             settings,
+            from: before,
             table: "settings",
             onConflict: "user_id",
             ownerID: operation.ownerID,
@@ -9723,8 +9766,10 @@ final class AppSession {
         )
     }
 
+    /// `before` is a row that all devices of a person share, as it was before this change: only what differs is sent.
     private func persistUpsert<T: Encodable & Sendable>(
         _ value: T,
+        from before: T? = nil,
         table: String,
         onConflict: String? = nil,
         dependents: [OfflineOperation] = [],
@@ -9754,7 +9799,9 @@ final class AppSession {
         if let persistenceOwnerID {
             let snapshot = data
             do {
-                let write = try OfflineOperation.upsert(
+                let write = try before.map {
+                    try OfflineOperation.change(value, from: $0, table: table, surfacePermanentFailure: surfacePermanentFailure)
+                } ?? .upsert(
                     value,
                     table: table,
                     onConflict: onConflict,
@@ -9941,7 +9988,8 @@ final class AppSession {
 
     private func considerWeeklyCalibration(operation: AccountOperationLease) async throws {
         try requireCurrentAccountOperation(operation)
-        guard var profile, profile.userID == operation.ownerID else { return }
+        guard let before = profile, before.userID == operation.ownerID else { return }
+        var profile = before
         guard let calibration = EnergyEngine.weeklyCalibration(profile: profile, data: data) else { return }
         let previous = profile.calibrationK
         profile.calibrationK = calibration.nextK
@@ -9959,6 +10007,7 @@ final class AppSession {
         data.profile = profile
         await persistUpsert(
             profile,
+            from: before,
             table: "profile",
             onConflict: "user_id",
             ownerID: operation.ownerID,

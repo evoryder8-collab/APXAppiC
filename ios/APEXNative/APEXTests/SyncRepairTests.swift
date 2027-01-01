@@ -2062,13 +2062,16 @@ final class StubPhone {
                       "orbit_campaigns": try json(rows.orbitCampaigns),
                       "orbit_campaign_sessions": try json(rows.orbitCampaignSessions)]
         }
-        let granted = try json([access ?? self.access()])
+        let granted = try json([access ?? self.access()]), changed = try json([["user_id": owner.uuidString]])
         server.answers { [tables] path, method in
             if let reply = first(path, method) { return reply }
             if path.hasSuffix("/token") { return token ?? renewed }
             if path.hasSuffix("get_my_app_access") { return granted }
+            let table = String(path.split(separator: "/").last ?? "")
+            // A row all devices share is changed in place, and the answer names it.
+            if method == "PATCH", ["profile", "settings", "hydration_preferences"].contains(table) { return changed }
             guard method == "GET" else { return .json(200, "null") }
-            return tables[String(path.split(separator: "/").last ?? "")]
+            return tables[table]
         }
     }
 

@@ -890,6 +890,7 @@ struct WatchHydrationSettingsView: View {
     @EnvironmentObject private var hydration: WatchHydrationStore
     @Environment(\.dismiss) private var dismiss
     @State private var draft = WatchHydrationPreferences.default
+    @State private var start = WatchHydrationPreferences.default
     @State private var quietStart = Date()
     @State private var quietEnd = Date()
     @State private var validationMessage: String?
@@ -990,6 +991,7 @@ struct WatchHydrationSettingsView: View {
         guard !didLoad else { return }
         didLoad = true
         draft = hydration.preferences
+        start = draft
         quietStart = date(minutesAfterMidnight: draft.quietHoursStartMinutes)
         quietEnd = date(minutesAfterMidnight: draft.quietHoursEndMinutes)
     }
@@ -999,7 +1001,7 @@ struct WatchHydrationSettingsView: View {
         draft.quietHoursEndMinutes = minutesAfterMidnight(quietEnd)
         Task {
             do {
-                try await hydration.updatePreferences(draft)
+                try await hydration.updatePreferences(draft, startedFrom: start)
                 dismiss()
             } catch {
                 validationMessage = String(localized: String.LocalizationValue(error.localizedDescription))

@@ -52,6 +52,8 @@ final class StubTables: Sendable {
             guard !path.contains("/rpc/"), let sent = try? JSONSerialization.jsonObject(with: Data(body.utf8)) else {
                 return .json(200, "null")
             }
+            // A change finds no row in an account that has none.
+            if method == "PATCH", state.rows[table]?.isEmpty != false { return Self.json([]) }
             var written: [[String: Any]] = []
             for row in sent as? [[String: Any]] ?? [sent as? [String: Any] ?? [:]] {
                 let key = String(describing: row[table == "settings" || table == "profile" ? "user_id" : "id"] ?? "only")

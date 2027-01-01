@@ -1539,6 +1539,7 @@ private struct HydrationManagementSheet: View {
     @State private var language = LanguageState.shared
     let date: Date
     @State private var draft = WatchHydrationPreferences.default
+    @State private var start: WatchHydrationPreferences?
     @State private var loaded = false
     @State private var editingPreset: HydrationPreset?
     @State private var addingPreset = false
@@ -1746,7 +1747,8 @@ private struct HydrationManagementSheet: View {
     private func load() {
         guard !loaded else { return }
         loaded = true
-        draft = session.hydrationPreferences.map(WatchHydrationPreferences.init(account:)) ?? .default
+        start = session.hydrationPreferences.map(WatchHydrationPreferences.init(account:))
+        draft = start ?? .default
     }
 
     private func save() {
@@ -1755,16 +1757,9 @@ private struct HydrationManagementSheet: View {
             if draft.effectiveTargetMode == .custom {
                 draft.targetLiters = try WatchHydrationPreferences.validatedTargetLiters(draft.targetLiters)
             }
-            let preferences = draft.accountRow(
-                ownerID: operation.ownerID,
-                existing: session.hydrationPreferences
-            )
-            Task {
+            Task { [draft] in
                 do {
-                    try await session.saveHydrationPreferences(
-                        preferences,
-                        operation: operation
-                    )
+                    try await session.saveHydrationPreferences(draft, startedFrom: start, operation: operation)
                     guard session.accountOperationIsCurrent(operation) else { return }
                     dismiss()
                 } catch is CancellationError {

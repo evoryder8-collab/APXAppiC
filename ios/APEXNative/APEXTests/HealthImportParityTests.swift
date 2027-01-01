@@ -1336,7 +1336,7 @@ final class HealthAccountBoundarySourceTests: XCTestCase {
         ))
         XCTAssertFalse(reconcile.contains("materializeLegacyHydrationIfNeeded(ownerID:ownerID,date:date)"))
         XCTAssertTrue(watchMutation.contains(
-            "saveHydrationPreferences(preferences.accountRow(ownerID:ownerID,existing:data.hydrationPreferences,now:mutation.createdAt),operation:operation)"
+            "saveHydrationPreferences(preferences,startedFrom:mutation.startedFrom,at:mutation.createdAt,operation:operation)"
         ))
     }
 

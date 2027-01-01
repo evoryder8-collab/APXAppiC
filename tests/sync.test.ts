@@ -588,6 +588,8 @@ test('two devices can each change an entry of the same list', () => {
   assert.deepEqual(mergeSettingsAddons({ joint_checkins: [day('2026-12-29', 4)] }, first, settingsAddonChanges({}, first)),
     { joint_checkins: [day('2026-12-29', 4), day('2026-12-30', 3)] })
   assert.deepEqual(mergeSettingsAddons({}, first, settingsAddonChanges({}, first)), first)
+  // An account whose server row lacks the list gets all of it, not one dinner without the other meals.
+  assert.deepEqual(mergeSettingsAddons({}, website, changed).meal_blocks, website.meal_blocks)
 })
 
 test('a body fat is always sent with where it comes from', () => {
