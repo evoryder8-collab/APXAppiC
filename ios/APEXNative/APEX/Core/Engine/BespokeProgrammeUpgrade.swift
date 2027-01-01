@@ -9,7 +9,9 @@ enum BespokeProgrammeUpgrade {
 
     /// The completion marker cannot pass a failed definition write. Retrying
     /// repeats deterministic upserts, never destructive replacement or deletion.
-    static func deliver(write: (WritePhase) async throws -> Void) async throws {
+    static func deliver(
+        isolation: isolated (any Actor)? = #isolation, write: (WritePhase) async throws -> Void
+    ) async throws {
         for phase in WritePhase.allCases { try await write(phase) }
     }
 
