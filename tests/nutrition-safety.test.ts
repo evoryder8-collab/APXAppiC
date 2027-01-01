@@ -566,7 +566,8 @@ test('nobody underweight is asked to eat below what they burn, whichever figure 
     for (const goal of ['recomp', 'maintain', 'bulk'] as const) {
       const thin = at(45, goal)
       const chosen = goalPresetForPlan(goal, plan)
-      const held = computeTargets(thin, plan, { asOf })
+      // As of today, like the measured day below: a birthday in between would compare two ages.
+      const held = computeTargets(thin, plan)
       const label = `${plan?.trainingGoal ?? 'no plan'} ${goal}`
       assert.equal(held.kcal, chosen.factor < 1 ? held.tdee : Math.round(held.tdee * chosen.factor), label)
       assert.equal(held.reviewReasons.includes('low_body_weight'), chosen.factor < 1, label)
