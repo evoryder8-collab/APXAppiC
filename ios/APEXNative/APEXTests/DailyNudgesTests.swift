@@ -563,6 +563,19 @@ extension DailyNudgesTests {
         XCTAssertFalse(scheduler.addedIdentifiers.isEmpty)
     }
 
+    /// On a busy phone iOS can take a minute over one removal. Someone who taps the switch meanwhile gets their answer.
+    func testAQuestionAboutThePermissionNeverWaitsBehindAnotherCall() async {
+        let line = DispatchQueue(label: "a removal iOS has not answered yet")
+        line.suspend()
+        defer { line.resume() }
+        let scheduler = SystemNudgeNotificationScheduler(queue: line), isAnswered = expectation(description: "answered")
+        Task {
+            _ = await scheduler.readPermission()
+            isAnswered.fulfill()
+        }
+        await fulfillment(of: [isAnswered], timeout: 30)
+    }
+
     func testDelayedDeliveryTapCannotAdoptTheNewActiveOwner() async {
         let defaults = isolatedDefaults()
         let scheduler = RecordingNudgeNotificationScheduler()

@@ -24,6 +24,7 @@ struct SettingsView: View {
     @State private var reminderPermissionRead = false
     /// The person switched reminders on and iOS said no. Nothing is stored for that.
     @State private var remindersRefused = false
+    @State private var isAskingForReminders = false
     @State private var previewRole: DeveloperSandboxRole?
     @Environment(AppSession.self) private var session
     @State private var health = HealthKitManager.shared
@@ -708,6 +709,8 @@ struct SettingsView: View {
     private var reminderStatus: some View {
         let delivery = reminderDelivery
         HStack(alignment: .top, spacing: 8) {
+            // A busy iPhone can take its time to answer, and the switch only moves once it has.
+            if isAskingForReminders { ProgressView().controlSize(.small) }
             if delivery == .refused {
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange).accessibilityHidden(true)
             }
@@ -732,7 +735,9 @@ struct SettingsView: View {
 
     private func setMealReminders(_ on: Bool) {
         guard let operation = session.accountOperationLease() else { return }
+        isAskingForReminders = true
         Task {
+            defer { isAskingForReminders = false }
             do {
                 remindersRefused = try await session.setMealReminders(on, operation: operation) == false
             } catch is CancellationError {

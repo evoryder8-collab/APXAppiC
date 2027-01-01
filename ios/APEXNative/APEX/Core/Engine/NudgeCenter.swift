@@ -27,15 +27,18 @@ enum ReminderAction: String, Sendable {
     }
 }
 
-/// Every call runs on a queue of its own, in order. iOS answers a removal on the thread that asks, and on a busy phone
-/// that can take a minute. On the main thread the whole app would stand still.
+/// Every call that changes something runs on a queue of its own, in order. iOS answers a removal on the thread that
+/// asks, and on a busy phone that can take a minute. On the main thread the whole app would stand still. A question about
+/// the permission changes nothing and never stands in that line: someone has just tapped a switch and waits for it.
 final class SystemNudgeNotificationScheduler: NudgeNotificationScheduling {
     static let shared = SystemNudgeNotificationScheduler()
-    private let queue = DispatchQueue(label: "ch.apexperformance.reminders", qos: .userInitiated)
+    private let queue: DispatchQueue
+
+    init(queue: DispatchQueue = DispatchQueue(label: "ch.apexperformance.reminders", qos: .userInitiated)) { self.queue = queue }
 
     func readPermission() async -> NudgeNotificationPermission {
         let status = await withCheckedContinuation { answer in
-            queue.async {
+            DispatchQueue.global(qos: .userInitiated).async {
                 UNUserNotificationCenter.current().getNotificationSettings { answer.resume(returning: $0.authorizationStatus) }
             }
         }
@@ -47,7 +50,7 @@ final class SystemNudgeNotificationScheduler: NudgeNotificationScheduling {
 
     func requestPermission() async -> Bool {
         await withCheckedContinuation { answer in
-            queue.async {
+            DispatchQueue.global(qos: .userInitiated).async {
                 UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound, .badge]) { granted, _ in
                     answer.resume(returning: granted)
                 }
