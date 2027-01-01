@@ -159,6 +159,8 @@ export class Backend {
         else this.rows(table).push({ ...item })
       }
     }
+    // A change that asks for its rows gets them, so the website sees whether there was one to change.
+    if (method === 'PATCH' && params.has('select')) return send(200, rows)
     return send(method === 'POST' ? 201 : 204)
   }
 }
