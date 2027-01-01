@@ -95,8 +95,13 @@ final class RowChangesTests: XCTestCase {
         let start = WatchHydrationPreferences.default
         var changed = start
         changed.confirmationHaptics.toggle()
-        await app.debugHandleWatchHydrationMutation(.updating(changed, startedFrom: start, ownerID: phone.owner))
+        let message = HydrationCompanionMutation.updating(changed, startedFrom: start, ownerID: phone.owner)
+        await app.debugHandleWatchHydrationMutation(message)
         await app.debugDrainQueue(for: phone.owner)
+        // The Watch waits for an answer of this time. The page itself is not the one it sent.
+        XCTAssertTrue(HydrationPendingPreferencePolicy.phoneChangedLater(
+            pendingRevision: message.createdAt, phoneRevision: app.data.hydrationPreferences?.updatedAt
+        ))
 
         XCTAssertEqual(app.data.hydrationPreferences?.confirmationHaptics, changed.confirmationHaptics)
         XCTAssertEqual(app.data.hydrationPreferences?.showsPresetNames, known.showsPresetNames)
@@ -108,6 +113,7 @@ final class RowChangesTests: XCTestCase {
         // A Watch app of build 485 does not say what it started from, so its page counts as a whole.
         let older = try JSONEncoder().encode(HydrationCompanionMutation.updating(start, ownerID: phone.owner))
         XCTAssertFalse(String(decoding: older, as: UTF8.self).contains("startedFrom"))
+        // The times count in whole seconds, and its page has to be the later one.
         try await Task.sleep(for: .seconds(1.1))
         await app.debugHandleWatchHydrationMutation(.updating(start, ownerID: phone.owner))
         XCTAssertEqual(app.data.hydrationPreferences?.showsPresetNames, start.showsPresetNames)
@@ -122,6 +128,24 @@ final class RowChangesTests: XCTestCase {
         XCTAssertEqual(server.ticksOn, true)
         XCTAssertEqual(server.addons["theme"], .string("dark"))
         await app.signOut()
+    }
+
+    /// The first read can lack the water settings that another device saved a moment ago.
+    func testMadeUpWaterSettingsNeverReplaceStoredOnes() throws {
+        let owner = UUID()
+        let phone = APEXDebugFixture.dashboard(userID: owner)
+        var server = phone
+        server.hydrationPreferences = WatchHydrationPreferences.default.accountRow(ownerID: owner, existing: nil, now: "2027-01-01T10:00:00Z")
+        let stored = server.hydrationPreferences
+        var made = try XCTUnwrap(stored)
+        made.targetML += 500
+        var write = try OfflineOperation.upsert(made, table: "hydration_preferences", onConflict: "user_id")
+        write.insertOnly = true
+        server.applyQueuedNutrition([write], ownerID: owner, phone: phone)
+        XCTAssertEqual(server.hydrationPreferences, stored)
+        server.hydrationPreferences = nil
+        server.applyQueuedNutrition([write], ownerID: owner, phone: phone)
+        XCTAssertEqual(server.hydrationPreferences, made)
     }
 
     /// The website keeps two answers beside a day of activity that the phone has no use for.
@@ -187,6 +211,34 @@ final class RowChangesTests: XCTestCase {
         await app.signOut()
     }
 
+    /// Two changes on the Watch can arrive in the wrong order, and after a later change on another device.
+    func testALateChangeFromTheWatchStillCounts() async throws {
+        let (phone, tables, app, _) = try await phone()
+        let page = WatchHydrationPreferences.default
+        var first = page
+        first.confirmationHaptics.toggle()
+        var second = first
+        second.remindersEnabled.toggle()
+        func sent(_ page: WatchHydrationPreferences, from start: WatchHydrationPreferences, at time: String) throws -> HydrationCompanionMutation {
+            var fields = try object(HydrationCompanionMutation.updating(page, startedFrom: start, ownerID: phone.owner))
+            fields["createdAt"] = time
+            return try JSONDecoder().decode(HydrationCompanionMutation.self, from: JSONSerialization.data(withJSONObject: fields))
+        }
+        await app.debugHandleWatchHydrationMutation(try sent(second, from: first, at: "2027-01-01T10:05:00Z"))
+        await app.debugHandleWatchHydrationMutation(try sent(first, from: page, at: "2027-01-01T10:00:00Z"))
+        await app.debugDrainQueue(for: phone.owner)
+        let server: HydrationAccountPreferences = try held(tables, "hydration_preferences")
+        for row in [server, try XCTUnwrap(app.data.hydrationPreferences)] {
+            XCTAssertEqual(row.confirmationHaptics, second.confirmationHaptics)
+            XCTAssertEqual(row.remindersEnabled, second.remindersEnabled)
+            XCTAssertEqual(row.updatedAt, "2027-01-01T10:05:00Z")
+        }
+        // Where both changed the same setting, the later one stays.
+        await app.debugHandleWatchHydrationMutation(try sent(page, from: second, at: "2027-01-01T09:00:00Z"))
+        XCTAssertEqual(app.data.hydrationPreferences?.updatedAt, "2027-01-01T10:05:00Z")
+        await app.signOut()
+    }
+
     /// Of refused background saves only the newest is kept. It then also stands for what the older one changed.
     func testARefusedBackgroundSaveKeepsWhatTheOneBeforeItChanged() async throws {
         let store = OfflineStore(rootURL: FileManager.default.temporaryDirectory.appendingPathComponent("refused-\(UUID())"))
@@ -194,10 +246,10 @@ final class RowChangesTests: XCTestCase {
         let first = UserSettings(userID: owner, voiceOn: false, ticksOn: false, notificationsOn: false, guardianFactor: 1, addons: [:])
         var second = first, third = first
         second.addons["recovery_history"] = day("2026-12-31", ["sleep": 8])
-        third.addons = second.addons
+        // The app was opened again in between and read the row of the server, without what was refused.
         third.ticksOn = true
         try await store.enqueue(.change(second, from: first, table: "settings", surfacePermanentFailure: false), for: owner)
-        try await store.enqueue(.change(third, from: second, table: "settings", surfacePermanentFailure: false), for: owner)
+        try await store.enqueue(.change(third, from: first, table: "settings", surfacePermanentFailure: false), for: owner)
         let writes = try await store.pendingOperations(for: owner)
         XCTAssertEqual(writes.count, 2)
         for order in [writes, writes.reversed()] {
@@ -206,55 +258,59 @@ final class RowChangesTests: XCTestCase {
             XCTAssertEqual(kept.map(\.operation.id), [writes[1].id])
             XCTAssertEqual(kept.first?.operation.changes?.columns, ["ticks_on"])
             XCTAssertEqual(kept.first?.operation.changes?.addons, ["recovery_history/2026-12-31"])
+            let row = try XCTUnwrap(kept.first).operation.row(over: nil as UserSettings?)
+            XCTAssertEqual(row.addons["recovery_history"], second.addons["recovery_history"])
         }
     }
 
-    func testListsTravelEntryByEntryAndSomeThingsOnlyTogether() throws {
-        func addons(_ value: [String: JSONValue]) -> RowChanges.Fields { ["addons": .object(value)] }
-        func sent(_ before: [String: JSONValue], _ after: [String: JSONValue], over stored: [String: JSONValue]) -> (names: [String], row: [String: JSONValue]?) {
-            let changes = RowChanges(from: addons(before), to: addons(after))
-            return (changes.addons, changes.values(of: addons(after), over: stored)["addons"]?.objectValue)
+    /// tests/fixtures/row-changes.json holds the iPhone and the website (tests/sync.test.ts) to the same answers.
+    func testTheIPhoneSendsWhatTheSharedCasesSay() throws {
+        struct Case: Decodable {
+            let why: String, before, after, server, saved: RowChanges.Fields, columns, addons: [String]
         }
-        func blocks(_ values: [String: String]) -> JSONValue {
-            .object(["version": .number(1), "blocks": .object(values.mapValues { .string($0) })])
+        struct Fixture: Decodable { let cases: [Case] }
+        let file = repository.appending(path: "tests/fixtures/row-changes.json")
+        for one in try JSONDecoder().decode(Fixture.self, from: Data(contentsOf: file)).cases {
+            let changes = RowChanges(from: one.before, to: one.after)
+            XCTAssertEqual([changes.columns, changes.addons], [one.columns, one.addons], one.why)
+            let values = changes.values(of: one.after, over: one.server["addons"]?.objectValue ?? [:])
+            XCTAssertEqual(one.server.merging(values) { $1 }, one.saved, one.why)
         }
-        let meals = sent(["meal_blocks": blocks(["lunch": "12:00", "dinner": "19:00"])],
-                         ["meal_blocks": blocks(["lunch": "12:00", "dinner": "20:00"])],
-                         over: ["meal_blocks": blocks(["lunch": "13:00", "dinner": "19:00", "snack": "16:00"])])
-        XCTAssertEqual(meals.names, ["meal_blocks/blocks/dinner"])
-        XCTAssertEqual(meals.row?["meal_blocks"], blocks(["lunch": "13:00", "dinner": "20:00", "snack": "16:00"]))
+    }
 
-        func row(_ date: String, _ steps: Double) -> JSONValue { .object(["date": .string(date), "steps": .number(steps)]) }
-        let walks = sent(["watch_activity_history": .array([row("2026-12-29", 1), row("2026-12-31", 3)])],
-                         ["watch_activity_history": .array([row("2026-12-31", 4)])],
-                         over: ["watch_activity_history": .array([row("2026-12-29", 1), row("2026-12-30", 2), row("2026-12-31", 3)])])
-        XCTAssertEqual(walks.names, ["watch_activity_history/2026-12-29", "watch_activity_history/2026-12-31"])
-        XCTAssertEqual(walks.row?["watch_activity_history"], .array([row("2026-12-30", 2), row("2026-12-31", 4)]))
-
-        // A list the server does not have, and one without names, go as a whole: one dinner alone would be no meal plan.
-        XCTAssertEqual(sent(["meal_blocks": blocks(["lunch": "12:00"])], ["meal_blocks": blocks(["lunch": "13:00"])], over: [:]).row?["meal_blocks"],
-                       blocks(["lunch": "13:00"]))
-        XCTAssertEqual(sent([:], ["recovery_history": day("2026-12-31", ["sleep": 8])], over: [:]).row,
-                       ["recovery_history": day("2026-12-31", ["sleep": 8])])
-        let unnamed = sent(["joint_checkins": .array([.number(1)])], ["joint_checkins": .array([.number(2)])], over: [:])
-        XCTAssertEqual(unnamed.names, ["joint_checkins"])
-        XCTAssertEqual(unnamed.row, ["joint_checkins": .array([.number(2)])])
-
-        // A plan is one thing: two halves of two plans are no plan.
-        let plan = sent(["training_induction": .object(["weeks": .number(8), "goal": .string("a")])],
-                        ["training_induction": .object(["weeks": .number(12), "goal": .string("a")])],
-                        over: ["training_induction": .object(["weeks": .number(6), "goal": .string("b")])])
-        XCTAssertEqual(plan.row?["training_induction"], .object(["weeks": .number(12), "goal": .string("a")]))
-
-        let apart = sent([:], [WearableWorkoutLinking.separationsKey: .object(["run": .array([.string("b")])])],
-                         over: [WearableWorkoutLinking.separationsKey: .object(["run": .array([.string("a")]), "swim": .array([.string("c")])])])
-        XCTAssertEqual(apart.row?[WearableWorkoutLinking.separationsKey],
-                       .object(["run": .array([.string("a"), .string("b")]), "swim": .array([.string("c")])]))
-
-        let fat = RowChanges(from: ["body_fat_pct": .number(20), "body_fat_source": .string("scale"), "body_fat_measured_at": .null],
-                             to: ["body_fat_pct": .number(19), "body_fat_source": .string("scale"), "body_fat_measured_at": .null])
-        XCTAssertEqual(fat.columns, ["body_fat_measured_at", "body_fat_pct", "body_fat_source"])
+    /// A profile of the phone has no field for what is empty.
+    func testWhatTheProfileLeavesOutWasEmptied() {
+        let first = RowChanges(from: [:], to: ["body_fat_pct": .number(20), "body_fat_source": .string("self_estimate")])
+        XCTAssertEqual(first.values(of: ["body_fat_pct": .number(20), "body_fat_source": .string("self_estimate")], over: [:]),
+                       ["body_fat_pct": .number(20), "body_fat_source": .string("self_estimate"), "body_fat_measured_at": .null])
         let emptied = RowChanges(from: ["target_kcal": .number(2_000)], to: [:])
         XCTAssertEqual(emptied.values(of: [:], over: [:]), ["target_kcal": .null])
+    }
+
+    private let repository = (0 ..< 4).reduce(URL(fileURLWithPath: #filePath)) { url, _ in url.deletingLastPathComponent() }
+
+    /// A whole row would bring this phone's older values back over those of another device.
+    func testEverySaveOfASharedRowSaysWhatItChanged() throws {
+        let app = repository.appending(path: "ios/APEXNative/APEX")
+        let files = try XCTUnwrap(FileManager.default.enumerator(at: app, includingPropertiesForKeys: nil))
+            .compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" }
+        var saves = 0, whole: [String] = []
+        for file in files {
+            let source = try String(contentsOf: file, encoding: .utf8)
+            for table in ["profile", "settings", "hydration_preferences"] {
+                let parts = source.components(separatedBy: "table: \"\(table)\"")
+                for (before, after) in zip(parts, parts.dropFirst()) {
+                    saves += 1
+                    // The app's own first water settings have nothing before them and never replace a stored row.
+                    if before.components(separatedBy: "psert(").last?.contains("from: ") == true
+                        || after.prefix(300).contains("insertOnly: true") { continue }
+                    whole.append("\(file.lastPathComponent) \(table)")
+                }
+                let direct = "\\.from\\(\"\(table)\"\\)\\s*\\.upsert\\("
+                if source.range(of: direct, options: .regularExpression) != nil { whole.append("\(file.lastPathComponent) \(table)") }
+            }
+        }
+        XCTAssertGreaterThan(saves, 20)
+        XCTAssertEqual(whole, [])
     }
 }

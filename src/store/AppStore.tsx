@@ -844,6 +844,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       dedupe_key?: string
       addon_keys?: string[]
       columns?: string[]
+      addon_entries?: string[]
     }) => {
       if (!supabase) return
       const queue = loadQueue(scopeRef.current)
@@ -1001,7 +1002,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       mutationRevision.current += 1
       const profile = { ...cur.profile, ...patch, updated_at: new Date().toISOString() }
       persist({ ...cur, profile })
-      enqueue({ table: 'profile', type: 'upsert', payload: profile, columns: [...Object.keys(patch), 'updated_at'] })
+      enqueue({ table: 'profile', type: 'upsert', payload: profile, ...rowChanges(cur.profile, profile) })
     },
     [persist, enqueue],
   )
@@ -1053,7 +1054,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         : cur.profile
       persist({ ...cur, settings, profile })
       enqueue({ table: 'settings', type: 'upsert', payload: settings, sync_group: options?.syncGroup,
-        columns: rowChanges(cur.settings, settings), addon_keys: settingsAddonChanges(cur.settings.addons, settings.addons) })
+        ...rowChanges(cur.settings, settings) })
     },
     [persist, enqueue],
   )
@@ -1083,8 +1084,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       updated_at: now,
     }
     persist({ ...cur, hydration_preferences: row })
-    enqueue({ table: 'hydration_preferences', type: 'upsert', payload: row,
-      columns: existing ? [...Object.keys(patch), 'updated_at'] : undefined })
+    enqueue({ table: 'hydration_preferences', type: 'upsert', payload: row, ...(existing && rowChanges(existing, row)) })
   }, [enqueue, persist])
 
   const recordFitnessEvidence = useCallback((evidence: NormalizedFitnessEvidence) => {
@@ -1448,7 +1448,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       }
 
       // A repair writes only the add-on keys it changed, so it never sends this copy's other keys over newer ones.
-      const fetchedAddons = next.settings?.addons ?? {}
+      const fetched = next.settings
       const held = dataRef.current.settings
       if (next.settings && held?.user_id === sessionUserId) {
         next.settings = { ...next.settings, addons: keepingEatingTimes(next.settings.addons ?? {}, held.addons) }
@@ -1475,10 +1475,8 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         if (repair.needsRepair) {
           /* Definition rows go first and the profile version marker goes last.
              A second device can therefore resume an interrupted repair safely. */
-          if ((repair.settingsChanged || settingsAddonChanges(fetchedAddons, next.settings?.addons ?? {}).length) && repair.data.settings) {
-            enqueue({ table: 'settings', type: 'upsert', payload: repair.data.settings,
-              columns: rowChanges(next.settings, repair.data.settings),
-              addon_keys: settingsAddonChanges(fetchedAddons, repair.data.settings.addons) })
+          if (repair.data.settings && (repair.settingsChanged || settingsAddonChanges(fetched?.addons ?? {}, next.settings?.addons ?? {}).length)) {
+            enqueue({ table: 'settings', type: 'upsert', payload: repair.data.settings, ...rowChanges(fetched, repair.data.settings) })
           }
           for (const id of repair.removed.meals) {
             enqueue({ table: 'meals', type: 'delete', payload: { id } })
@@ -1496,15 +1494,14 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
             }
           }
           if (repair.profileChanged && repair.data.profile) {
-            enqueue({ table: 'profile', type: 'upsert', payload: repair.data.profile,
-              columns: rowChanges(next.profile, repair.data.profile) })
+            enqueue({ table: 'profile', type: 'upsert', payload: repair.data.profile, ...rowChanges(next.profile, repair.data.profile) })
           }
         }
       } else {
         persist(normalizeAppData(next))
-        if (next.settings && settingsAddonChanges(fetchedAddons, next.settings.addons).length) {
-          enqueue({ table: 'settings', type: 'upsert', payload: next.settings,
-            columns: [], addon_keys: settingsAddonChanges(fetchedAddons, next.settings.addons) })
+        const changes = next.settings && rowChanges(fetched, next.settings)
+        if (next.settings && changes?.addon_keys.length) {
+          enqueue({ table: 'settings', type: 'upsert', payload: next.settings, ...changes })
         }
       }
       if (fetchRetryTimer.current !== null) {

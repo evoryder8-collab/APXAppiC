@@ -42,10 +42,15 @@ export interface PendingSyncOperation {
   /** Local-only: the columns this website changed in a row all devices of a person share (`RowChanges` on the iPhone).
       Only they are sent, so a copy from before the iPhone's change never undoes it. Absent: whole row. */
   columns?: string[]
+  /** Local-only: the same add-ons with the changed entry of a list: `recovery_history/2027-01-01`. */
+  addon_entries?: string[]
+  /** Local-only: the time of the save these lists belong to. */
+  listed_at?: number
 }
 
 /** A value and where it comes from say something only together, and the server refuses a body fat without its source. */
-const SAVED_TOGETHER = [['custom_bmr', 'custom_bmr_source'], ['body_fat_pct', 'body_fat_source', 'body_fat_measured_at']]
+const SAVED_TOGETHER = [['custom_bmr', 'custom_bmr_source'], ['body_fat_pct', 'body_fat_source', 'body_fat_measured_at'],
+  ['target_ml', 'target_mode']]
 
 /** Add-ons that hold an entry per day, meal or list, and how deep the entries lie. Two devices can each change one of
     their own, so a change names the entry: `recovery_history/2027-01-01`. (`RowChanges.entryDepth` on the iPhone.) */
@@ -93,9 +98,23 @@ export function settingsAddonChanges(before: object, after: object): string[] {
   return [...new Set([...changed, ...partners.filter((key) => key in old || key in now)])]
 }
 
-/** The columns besides the add-ons that differ between two copies of a row. */
-export function rowChanges(before: object | null, after: object): string[] {
-  return settingsAddonChanges(before ?? {}, after).filter((column) => column !== 'addons')
+/** What a save changed in a row all devices share: its columns, and of the settings the add-ons. */
+export function rowChanges(before: object | null, after: object) {
+  const addons = (row: object | null) => (row as { addons?: object } | null)?.addons ?? {}
+  const entries = settingsAddonChanges(addons(before), addons(after))
+  return {
+    columns: settingsAddonChanges(before ?? {}, after).filter((column) => column !== 'addons'),
+    addon_keys: addonKeys(entries),
+    addon_entries: entries,
+  }
+}
+
+const addonKeys = (entries: string[]) => [...new Set(entries.map((entry) => entry.split('/')[0]))]
+
+/** What a waiting save changed. A tab still open on build 485 shares the queue and knows only the add-on keys. Once it
+    joined a save of its own into this one, the time differs and the newer lists no longer name everything. */
+function changesOf({ columns, addon_keys, addon_entries, listed_at, ...operation }: PendingSyncOperation & { ts?: number }) {
+  return listed_at === operation.ts ? { columns, addons: addon_entries ?? addon_keys } : { columns: undefined, addons: addon_keys }
 }
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -309,19 +328,19 @@ export function upsertConflictTarget(table: string): string | undefined {
     laid over the stored ones. Without a list everything counts as changed. */
 function changedValues(operation: PendingSyncOperation, stored: object | null): Record<string, unknown> {
   const { addons, ...row } = (operationRows(operation).at(-1) ?? {}) as Record<string, unknown>
-  const { columns, addon_keys } = operation
+  const { columns, addons: changed } = changesOf(operation)
   const values = columns ? Object.fromEntries(Object.entries(row).filter(([column]) => columns.includes(column))) : row
-  if (addons === undefined || addon_keys?.length === 0) return values
+  if (addons === undefined || changed?.length === 0) return values
   const held = stored && ((stored as { addons?: unknown }).addons ?? {}) as Record<string, unknown>
-  return { ...values, addons: addon_keys && held
-    ? mergeSettingsAddons(held, addons as Record<string, unknown>, addon_keys) : addons }
+  return { ...values, addons: changed && held
+    ? mergeSettingsAddons(held, addons as Record<string, unknown>, changed) : addons }
 }
 
 /** Sends a save of a row all devices of a person share.
     shortcut: the add-ons are read and written in two requests, so two devices that change different add-ons within the
     same moment can still lose one; a server function that lays the keys over the row is the next step. */
 export async function saveChangedColumns(client: SupabaseClient, owner: string, operation: PendingSyncOperation) {
-  const stored = operation.addon_keys?.length
+  const stored = changesOf(operation).addons?.length
     ? await client.from('settings').select('addons').eq('user_id', owner).maybeSingle() : null
   if (stored?.error) return { error: stored.error }
   const values = changedValues(operation, stored?.data ?? null)
@@ -414,25 +433,26 @@ export function enqueuePendingSyncOperation(
     ) {
       // What either save changed stays changed; a whole-row save keeps the coalesced save whole.
       const join = (one?: string[], other?: string[]) => one && other ? [...new Set([...one, ...other])] : undefined
-      const addonKeys = join(latest.addon_keys, operation.addon_keys)
-      const columns = join(latest.columns, operation.columns)
+      const earlier = changesOf(latest), later = changesOf(operation)
+      const columns = join(earlier.columns, later.columns)
+      const entries = join(earlier.addons, later.addons)
+      const { addon_keys: _keys, addon_entries: _entries, columns: _columns, listed_at: _listed, ...joined } = { ...latest, ...operation }
       next[latestMatchingIndex] = {
-        ...latest,
-        ...operation,
-        payload: operation.table === 'daily_logs'
-          ? { ...latest.payload, ...operation.payload }
+        ...joined,
+        // Another tab may have made the earlier save, which this copy of the row does not hold.
+        payload: later.columns ? { ...latest.payload, ...changedValues(operation, latest.payload) }
+          : operation.table === 'daily_logs' ? { ...latest.payload, ...operation.payload }
           : operation.payload,
         sync_group: operation.sync_group,
-        addon_keys: addonKeys,
-        columns,
+        ...(entries && { addon_keys: addonKeys(entries), addon_entries: entries }),
+        ...(columns && { columns }),
+        ...((columns || entries) && { listed_at: options.ts }),
         ts: options.ts,
       }
-      if (!addonKeys) delete next[latestMatchingIndex].addon_keys
-      if (!columns) delete next[latestMatchingIndex].columns
       return next
     }
   }
-  next.push({ ...operation, id: options.id, ts: options.ts })
+  next.push({ ...operation, id: options.id, ts: options.ts, ...(operation.columns && { listed_at: options.ts }) })
   return next
 }
 

@@ -246,11 +246,11 @@ describe('server database', { skip: !postgresAvailable }, () => {
 
     // An account without the row gets all of it.
     const settings = { user_id: owner, voice_on: false, ticks_on: true, notifications_on: false, guardian_factor: 1.5, addons: { theme: 'dark' } }
-    await save({ table: 'settings', payload: settings, columns: ['ticks_on'], addon_keys: [] })
+    await save({ table: 'settings', payload: settings, columns: ['ticks_on'], addon_entries: [] })
     assert.deepEqual(stored('settings').addons, { theme: 'dark' })
     db.as(owner, `update public.settings set voice_on = true, avatar_rules_from = '2026-12-20',
       addons = '{"theme": "dark", "recovery_history": {"2026-12-31": {"sleep": 8}}}';`)
-    await save({ table: 'settings', columns: ['guardian_factor'], addon_keys: ['theme', 'recovery_history/2027-01-01'],
+    await save({ table: 'settings', columns: ['guardian_factor'], addon_entries: ['theme', 'recovery_history/2027-01-01'],
       payload: { ...settings, guardian_factor: 1.2, addons: { recovery_history: { '2027-01-01': { sleep: 6 } } } } })
     const held = stored('settings')
     assert.deepEqual([held.voice_on, held.ticks_on, held.guardian_factor, held.avatar_rules_from], [true, true, 1.2, '2026-12-20'])

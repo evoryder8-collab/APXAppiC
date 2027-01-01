@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { GlassCard } from './ui'
 import { ACCENTS } from '../lib/theme'
 import type { RecoveryCheckin, RecoveryDataSource, Settings } from '../lib/types'
-import { assessRecovery, normalizeRecoveryHistory, typedScore } from '../lib/personalProtocol'
+import { assessRecovery, normalizeRecoveryHistory, typedScore, withDay } from '../lib/personalProtocol'
 import { useLanguage } from '../lib/i18n'
 
 interface Props {
@@ -127,10 +127,7 @@ export function RecoveryCheckinCard({ date, settings, onSettingsChange, detailed
             recovery_pct: typedScore(recovery), updated_at: now,
           }
     if (!next) return
-    const nextHistory = [next, ...history.filter((entry) => !(entry.date === date && entry.source === source))]
-      .sort((left, right) => right.date.localeCompare(left.date))
-      .slice(0, 730)
-    onSettingsChange({ addons: { ...settings.addons, recovery_history: nextHistory } })
+    onSettingsChange({ addons: { ...settings.addons, recovery_history: withDay(settings.addons.recovery_history, next) } })
   }
 
   const outOfRange = (source === 'apple' ? [sleepScore] : [sleep, recovery])

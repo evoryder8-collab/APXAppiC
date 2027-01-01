@@ -102,7 +102,7 @@ enum HydrationPendingPreferencePolicy {
         return pending == normalizedIncoming
     }
 
-    /// Changed on the phone after the save on the Watch: the phone turns that save down, so the Watch must not wait for it.
+    /// Changed on the phone after the save on the Watch: the phone keeps its own later change, so the Watch must not wait for its page to come back.
     static func phoneChangedLater(pendingRevision: String?, phoneRevision: String?) -> Bool {
         guard let phoneRevision else { return false }
         return HydrationComplicationRefreshPolicy.shouldAcceptSnapshot(

@@ -26,6 +26,7 @@ enum BespokeProgrammeUpgrade {
         let stagedDays: [ProgramDay]
         let days: [ProgramDay]
         let exercises: [Exercise]
+        let settingsBefore: UserSettings
         let settings: UserSettings
         let dashboard: DashboardData
     }
@@ -35,11 +36,12 @@ enum BespokeProgrammeUpgrade {
               profile.userID == authenticatedOwnerID,
               ProfileIntegrityPolicy.authorizedProtocol(for: profile) == .constantineV85,
               profile.seedVersion == 7,
-              var settings = data.settings, settings.userID == authenticatedOwnerID,
-              settings.addons["training_induction"]?.objectValue == nil,
-              TrainingInduction.pendingDayIDs(settings).isEmpty,
+              let settingsBefore = data.settings, settingsBefore.userID == authenticatedOwnerID,
+              settingsBefore.addons["training_induction"]?.objectValue == nil,
+              TrainingInduction.pendingDayIDs(settingsBefore).isEmpty,
               let main = data.programs.first(where: { $0.userID == authenticatedOwnerID && $0.slug == "main" })
         else { return nil }
+        var settings = settingsBefore
 
         guard let url = Bundle.main.url(forResource: "constantine-v85", withExtension: "json") else {
             throw APEXServiceError.configurationMissing
@@ -116,7 +118,8 @@ enum BespokeProgrammeUpgrade {
             ownerID: authenticatedOwnerID, program: program,
             stagedDays: newDays.filter { day in !data.programDays.contains { $0.id == day.id } }
                 .map { day in var copy = day; copy.isActive = false; return copy },
-            days: retired + newDays, exercises: newExercises, settings: settings, dashboard: next
+            days: retired + newDays, exercises: newExercises,
+            settingsBefore: settingsBefore, settings: settings, dashboard: next
         )
     }
 }

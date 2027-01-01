@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { ACCENTS } from '../lib/theme'
 import type { AppData, Profile, Settings, WatchActivityCheckin as WatchEntry } from '../lib/types'
 import { PAL_LABELS } from '../lib/activity'
-import { normalizeWatchActivityHistory, recommendActivityMode } from '../lib/personalProtocol'
+import { normalizeWatchActivityHistory, recommendActivityMode, withDay } from '../lib/personalProtocol'
 import { bespokePersonaFor } from '../lib/profilePolicy'
 import { translateInterfaceText, useLanguage } from '../lib/i18n'
 
@@ -91,10 +91,7 @@ export function WatchActivityCheckin({
       selected_level: selectedLevel,
       updated_at: new Date().toISOString(),
     }
-    const nextHistory = [next, ...history.filter((entry) => entry.date !== date)]
-      .sort((left, right) => right.date.localeCompare(left.date))
-      .slice(0, 730)
-    onSettingsChange({ addons: { ...settings.addons, watch_activity_history: nextHistory } })
+    onSettingsChange({ addons: { ...settings.addons, watch_activity_history: withDay(settings.addons.watch_activity_history, next) } })
   }
 
   const copy = language === 'ro'

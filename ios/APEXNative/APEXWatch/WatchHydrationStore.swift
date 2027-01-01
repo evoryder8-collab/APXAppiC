@@ -369,13 +369,15 @@ final class WatchHydrationStore: ObservableObject {
         defaults.set(data, forKey: Self.preferencesKey)
         preferences = validated
         persistWidgetState()
-        if let activeOwnerID, let latestWidgetRevision {
-            pendingPreferenceOwnerID = activeOwnerID
-            pendingPreferenceRevision = latestWidgetRevision
-            persistPendingPreferenceRevision()
-        }
         // Sent before anything waits. Until the phone has the change, the Watch takes no other settings from it.
-        if let activeOwnerID { connectivity.send(.updating(validated, startedFrom: start, ownerID: activeOwnerID)) }
+        if let activeOwnerID {
+            let change = HydrationCompanionMutation.updating(validated, startedFrom: start, ownerID: activeOwnerID)
+            pendingPreferenceOwnerID = activeOwnerID
+            // The phone answers with this time, and with more than this page when it knew a change of its own.
+            pendingPreferenceRevision = change.createdAt
+            persistPendingPreferenceRevision()
+            connectivity.send(change)
+        }
         requestComplicationReload()
 
         if validated.remindersEnabled, !remindersWereEnabled {

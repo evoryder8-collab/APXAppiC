@@ -4172,7 +4172,8 @@ final class AppSession {
         publishHydrationState()
     }
 
-    /// `start` is what the person saw when they began to change it. What another device changed since then stays.
+    /// `start` is what the person saw when they began to change it. What another device changed since then stays, and where
+    /// both changed the same setting the later one counts, also when a change from the Watch arrives late.
     func saveHydrationPreferences(
         _ edited: WatchHydrationPreferences,
         startedFrom start: WatchHydrationPreferences?,
@@ -4184,11 +4185,11 @@ final class AppSession {
         let before = data.hydrationPreferences.flatMap { $0.userID == ownerID ? $0 : nil }
         var preferences = edited.accountRow(ownerID: ownerID, existing: before, now: changedAt)
         if let before, let start {
-            preferences = try OfflineOperation.change(
-                preferences, from: start.accountRow(ownerID: ownerID, existing: before, now: changedAt),
-                table: "hydration_preferences"
-            ).row(over: before)
-            preferences.updatedAt = changedAt
+            let shown = start.accountRow(ownerID: ownerID, existing: before, now: changedAt)
+            let isLater = HydrationMutationOrdering.acceptsPreference(incomingRevision: changedAt, currentRevision: before.updatedAt)
+            let (earlier, later) = isLater ? (before, preferences) : (preferences, before)
+            preferences = try OfflineOperation.change(later, from: shown, table: "hydration_preferences").row(over: earlier)
+            preferences.updatedAt = later.updatedAt
         }
         data.hydrationPreferences = preferences
         // The quiet hours set the time of a supplement without a clock.
@@ -4437,7 +4438,8 @@ final class AppSession {
                 onConflict: "user_id",
                 ownerID: ownerID,
                 expectedAccountToken: accountToken,
-                surfacePermanentFailure: false
+                surfacePermanentFailure: false,
+                insertOnly: true
             )
             guard hydrationOperationIsCurrent(ownerID: ownerID, token: accountToken) else { return }
         }
@@ -5544,8 +5546,9 @@ final class AppSession {
             guard !Task.isCancelled, accountOperationIsCurrent(operation) else { return }
             recordHydrationDeleteAcknowledgement(eventID: eventID, ownerID: ownerID)
         case .updatePreferences:
+            // A Watch app of build 485 sends its whole page and does not say what was changed on it.
             guard let preferences = mutation.preferences,
-                  HydrationMutationOrdering.acceptsPreference(
+                  mutation.startedFrom != nil || HydrationMutationOrdering.acceptsPreference(
                       incomingRevision: mutation.createdAt,
                       currentRevision: data.hydrationPreferences?.updatedAt
                   ) else {
@@ -9776,6 +9779,7 @@ final class AppSession {
         ownerID: UUID? = nil,
         expectedAccountToken: UInt64? = nil,
         surfacePermanentFailure: Bool = true,
+        insertOnly: Bool = false,
         onStorageFailure: (any Error) -> Void = { _ in }
     ) async {
         if isDeveloperSandbox { return }
@@ -9799,7 +9803,7 @@ final class AppSession {
         if let persistenceOwnerID {
             let snapshot = data
             do {
-                let write = try before.map {
+                var write = try before.map {
                     try OfflineOperation.change(value, from: $0, table: table, surfacePermanentFailure: surfacePermanentFailure)
                 } ?? .upsert(
                     value,
@@ -9807,6 +9811,8 @@ final class AppSession {
                     onConflict: onConflict,
                     surfacePermanentFailure: surfacePermanentFailure
                 )
+                // Made up by the app, so a row that another device saved stays.
+                if insertOnly { write.insertOnly = true }
                 try await stageWrite(write, for: persistenceOwnerID, dependents: dependents)
                 guard verifiedPersistenceOwnerID(ownerID) == persistenceOwnerID else { return }
                 if let expectedAccountToken, !accountGeneration.accepts(expectedAccountToken) { return }

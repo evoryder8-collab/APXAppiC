@@ -11,6 +11,7 @@ import {
   powderGramsForProtein,
   recommendActivityMode,
   recommendTargetCalibration,
+  withDay,
 } from '../src/lib/personalProtocol.ts'
 import { computeTargets, goalPresetForPlan, presetForPerson } from '../src/lib/nutrition.ts'
 import type { ActivityLevel, Goal, Profile } from '../src/lib/types.ts'
@@ -248,4 +249,11 @@ test('an authored protocol keeps its own figures at any weight', () => {
 test('a typing slip in the morning score is refused, never turned into a perfect score', () => {
   assert.deepEqual(['85', '0', '100', '72.6'].map(typedScore), [85, 0, 100, 73])
   assert.deepEqual(['855', '-5', '100.4', '', ' ', 'e'].map(typedScore), [null, null, null, null, null, null])
+})
+
+test('a day written anew leaves the other days as the iPhone stored them', () => {
+  const stored = [{ date: '2026-12-30', steps: 12_000, source: 'apple_health' }, { date: '2026-12-31', steps: 1, source: 'apple' },
+    { date: '2026-12-31', steps: 2, source: 'other' }]
+  assert.deepEqual(withDay(stored, { date: '2026-12-31', steps: 3 }), [{ date: '2026-12-31', steps: 3 }, stored[0]])
+  assert.deepEqual(withDay(undefined, { date: '2026-12-31' }), [{ date: '2026-12-31' }])
 })

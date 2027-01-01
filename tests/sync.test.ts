@@ -438,12 +438,6 @@ test("a waiting settings save and a repair merged into it keep the goal history 
   assert.deepEqual([...queue[0].addon_keys!].sort(), ['archived_training_day_ids', 'interface_mode'])
   const written = mergeSettingsAddons(server.addons, (queue[0].payload as typeof repaired).addons, queue[0].addon_keys!)
   assert.deepEqual(written, { ...server.addons, interface_mode: 'simple', archived_training_day_ids: [] })
-
-  // Every settings write the store queues names the add-on keys it changed.
-  const store = readFileSync(new URL('../src/store/AppStore.tsx', import.meta.url), 'utf8')
-  const writes = store.match(/enqueue\(\{ table: 'settings'[^}]*\}\)/g) ?? []
-  assert.equal(writes.length, 3)
-  for (const write of writes) assert.match(write, /addon_keys: settingsAddonChanges\(/, write)
 })
 
 test('coalesced settings saves keep the add-on keys of each, and a whole-row save stays whole', () => {
@@ -461,7 +455,7 @@ test('coalesced settings saves keep the add-on keys of each, and a whole-row sav
   assert.equal(whole[0].addon_keys, undefined)
   // The store marks each settings save with its changed keys and merges them over the server's add-ons before writing.
   const store = readFileSync(new URL('../src/store/AppStore.tsx', import.meta.url), 'utf8')
-  assert.match(store, /addon_keys: settingsAddonChanges\(cur\.settings\.addons, settings\.addons\)/)
+  assert.match(store, /\.\.\.rowChanges\(cur\.settings, settings\)/)
   assert.match(store, /await saveChangedColumns\(/)
 })
 
@@ -551,51 +545,15 @@ test('a settings change keeps the other switches and add-ons the iPhone saved si
   assert.deepEqual(server.sent, [])
 })
 
-test('two devices can each change an entry of the same list', () => {
-  const day = (date: string, legs: number) => ({ id: `${date}-${legs}`, date, legs })
-  const block = (id: string, time: string) => ({ id, kind: id, time, enabled: true })
-  const loaded = {
-    joint_checkins: [day('2026-12-01', 1), day('2026-12-15', 2)],
-    meal_protocol_overrides: { 'cut|breakfast': ['Oats'], 'cut|dinner': ['Fish'] },
-    meal_blocks: { blocks: [block('breakfast', '07:00'), block('dinner', '19:00')], custom_blocks: [] },
-    training_induction: { goal: 'cut', days: 3 },
+test('the website sends what the shared cases say, and the server then holds it', async () => {
+  const { cases } = JSON.parse(readFileSync(new URL('fixtures/row-changes.json', import.meta.url), 'utf8'))
+  for (const { why, before, after, server, columns, addons, saved } of cases) {
+    const changes = rowChanges(before, after)
+    assert.deepEqual([changes.columns.sort(), changes.addon_entries.sort()], [columns, addons], why)
+    const held = oneRowServer({ settings: server })
+    await saveChangedColumns(held.client, 'u', { table: 'settings', type: 'upsert', payload: after, ...changes })
+    assert.deepEqual(held.rows.settings, saved, why)
   }
-  const website = {
-    joint_checkins: [...loaded.joint_checkins, day('2026-12-30', 3)],
-    meal_protocol_overrides: { 'cut|dinner': ['Fish', 'Rice'] },
-    meal_blocks: { ...loaded.meal_blocks, blocks: [block('breakfast', '07:00'), block('dinner', '20:00')] },
-    training_induction: { goal: 'bulk', days: 3 },
-  }
-  const server = {
-    joint_checkins: [loaded.joint_checkins[0], day('2026-12-15', 5), day('2026-12-29', 4)],
-    meal_protocol_overrides: { ...loaded.meal_protocol_overrides, 'bulk|lunch': ['Rice'] },
-    // The database gives the members back in an order of its own.
-    meal_blocks: { custom_blocks: [], blocks: [{ enabled: true, time: '06:30', kind: 'breakfast', id: 'breakfast' }, block('dinner', '19:00')] },
-    training_induction: { goal: 'cut', days: 5 },
-  }
-  const changed = settingsAddonChanges(loaded, website)
-  assert.deepEqual([...changed].sort(), ['joint_checkins/2026-12-30', 'meal_blocks/blocks/dinner',
-    'meal_protocol_overrides/cut|breakfast', 'meal_protocol_overrides/cut|dinner', 'training_induction'])
-  assert.deepEqual(mergeSettingsAddons(server, website, changed), {
-    joint_checkins: [loaded.joint_checkins[0], day('2026-12-15', 5), day('2026-12-29', 4), day('2026-12-30', 3)],
-    meal_protocol_overrides: { 'cut|dinner': ['Fish', 'Rice'], 'bulk|lunch': ['Rice'] },
-    meal_blocks: { custom_blocks: [], blocks: [block('breakfast', '06:30'), block('dinner', '20:00')] },
-    // A plan is one thing: half of one and half of another would fit nobody.
-    training_induction: { goal: 'bulk', days: 3 },
-  })
-  // The first entry of a list that the other device began as well.
-  const first = { joint_checkins: [day('2026-12-30', 3)] }
-  assert.deepEqual(mergeSettingsAddons({ joint_checkins: [day('2026-12-29', 4)] }, first, settingsAddonChanges({}, first)),
-    { joint_checkins: [day('2026-12-29', 4), day('2026-12-30', 3)] })
-  assert.deepEqual(mergeSettingsAddons({}, first, settingsAddonChanges({}, first)), first)
-  // An account whose server row lacks the list gets all of it, not one dinner without the other meals.
-  assert.deepEqual(mergeSettingsAddons({}, website, changed).meal_blocks, website.meal_blocks)
-})
-
-test('a body fat is always sent with where it comes from', () => {
-  const profile = { body_fat_pct: 20, body_fat_source: 'self_estimate', body_fat_measured_at: null, goal: 'cut' }
-  assert.deepEqual(rowChanges(profile, { ...profile, body_fat_pct: 21 }).sort(), ['body_fat_measured_at', 'body_fat_pct', 'body_fat_source'])
-  assert.deepEqual(settingsAddonChanges({}, { custom_bmr: 1700, custom_bmr_source: 'legacy_user_entered' }), ['custom_bmr', 'custom_bmr_source'])
 })
 
 test('an account without the row yet gets it whole, and a refused change stays an error', async () => {
@@ -618,11 +576,35 @@ test('two waiting changes of one row send both, and a whole row from an older ve
   const older = enqueuePendingSyncOperation([], change({ id: 'p', user_id: 'u', goal: 'cut', weight_kg: 80 }), { id: '1', ts: 1 })
   const joined = enqueuePendingSyncOperation(older, change({ id: 'p', user_id: 'u', goal: 'cut', weight_kg: 81 }, ['weight_kg']), { id: '2', ts: 2 })
   assert.ok(!('columns' in joined[0]))
+  // A second tab made the first save, so the copy of this tab does not hold it.
+  const other = enqueuePendingSyncOperation(one, change({ id: 'p', user_id: 'u', goal: 'bulk', weight_kg: 81 }, ['weight_kg']), { id: '2', ts: 2 })
+  assert.deepEqual(other[0].payload, { id: 'p', user_id: 'u', goal: 'cut', weight_kg: 81 })
   // Every save the store queues for a row all devices share names what it changed.
   const store = readFileSync(new URL('../src/store/AppStore.tsx', import.meta.url), 'utf8')
-  const writes = store.match(/enqueue\(\{ table: '(profile|settings|hydration_preferences)'[^}]*\}\)/g) ?? []
+  const writes = store.split(/table: '(?:profile|settings|hydration_preferences)'/).slice(1).map((rest) => rest.slice(0, 200))
   assert.equal(writes.length, 6)
-  for (const write of writes) assert.match(write, /columns: /, write)
+  for (const write of writes) assert.match(write, /\.\.\.(\(existing && )?rowChanges\(|\.\.\.changes\b/, write)
+})
+
+test('a tab still open on build 485 loses no change of the queue it shares', async () => {
+  const day = (sleep: number) => ({ sleep })
+  const loaded = { user_id: 'u', voice_on: true, ticks_on: true, addons: { recovery_history: { '2026-12-31': day(7) }, theme: 'dark' } }
+  const mine = { ...loaded, voice_on: false, addons: { ...loaded.addons, recovery_history: { ...loaded.addons.recovery_history, '2027-01-01': day(8) } } }
+  const waiting = enqueuePendingSyncOperation([], { table: 'settings', type: 'upsert', payload: mine, ...rowChanges(loaded, mine) }, { id: '1', ts: 1 })
+  // It reads the keys alone and takes the whole list.
+  assert.deepEqual(waiting[0].addon_keys, ['recovery_history'])
+  // It joins a save of its own as build 485 did: the lists it does not know stay as they were.
+  const theirs = { ...mine, ticks_on: false, addons: { ...mine.addons, theme: 'light' } }
+  const joined = { ...waiting[0], payload: theirs, addon_keys: ['recovery_history', 'theme'], ts: 2 }
+  const server = oneRowServer({ settings: { ...loaded, addons: { ...loaded.addons, time_zone: 'Asia/Bangkok' } } })
+  await saveChangedColumns(server.client, 'u', joined)
+  assert.deepEqual(server.rows.settings, { ...theirs, addons: { ...theirs.addons, time_zone: 'Asia/Bangkok' } })
+  // A change made here afterwards joins that save without narrowing it.
+  const last = { ...theirs, voice_on: true }
+  const again = enqueuePendingSyncOperation([joined], { table: 'settings', type: 'upsert', payload: last, ...rowChanges(theirs, last) }, { id: '2', ts: 3 })
+  assert.equal(again.length, 1)
+  await saveChangedColumns(server.client, 'u', again[0])
+  assert.deepEqual(server.rows.settings, { ...last, addons: { ...last.addons, time_zone: 'Asia/Bangkok' } })
 })
 
 test('a background activity estimate preserves phone data and pending daily edits through replay', () => {

@@ -154,7 +154,7 @@ struct OfflineOperation: Codable, Identifiable, Sendable {
     let id: UUID
     let kind: OfflineOperationKind
     let table: String
-    let payload: Data?
+    var payload: Data?
     let recordID: UUID?
     let onConflict: String?
     let rpcFunction: String?
@@ -1031,10 +1031,9 @@ actor OfflineStore {
             guard !rows.isEmpty, failure.operation.kind == operation.kind,
                   failure.operation.table == operation.table,
                   !rows.isDisjoint(with: backgroundRows(failure.operation)) else { return false }
-            // The newer row holds the values of both, so it also keeps both lists of what changed.
-            let changes = latest.operation.changes.flatMap { one in failure.operation.changes.map { RowChanges(one, $0) } }
-            if latest.operation.precedes(failure.operation) { latest = failure }
-            latest.operation.changes = changes
+            var earlier = failure
+            if latest.operation.precedes(failure.operation) { swap(&latest, &earlier) }
+            if let joined = try? latest.operation.joined(over: earlier.operation) { latest.operation = joined }
             return true
         }
         failures.append(latest)
@@ -1405,6 +1404,7 @@ extension DashboardData {
                       row.userID == ownerID else { continue }
                 settings = row
             case "hydration_preferences":
+                if write.insertOnly == true, hydrationPreferences?.userID == ownerID { continue }
                 guard let row = try? write.row(over: hydrationPreferences?.userID == ownerID ? hydrationPreferences : nil),
                       row.userID == ownerID else { continue }
                 hydrationPreferences = row

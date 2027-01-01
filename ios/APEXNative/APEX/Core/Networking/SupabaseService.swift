@@ -455,7 +455,7 @@ actor SupabaseService {
             case .program:
                 try await client.from("programs").upsert(installation.program, onConflict: "id").execute()
             case .settings:
-                try await client.from("settings").upsert(installation.settings, onConflict: "user_id").execute()
+                try await replay(.change(installation.settings, from: installation.settingsBefore, table: "settings"))
             case .version:
                 try await client.from("profile").update(["seed_version": 8])
                     .eq("user_id", value: installation.ownerID).execute()

@@ -9,8 +9,11 @@ struct RowChanges: Codable, Hashable, Sendable {
     /// The changed add-ons of the settings. Of a list only the entry: `recovery_history/2027-01-01`.
     let addons: [String]
 
-    /// The server refuses a body fat without its source.
-    private static let bodyFat = ["body_fat_pct", "body_fat_source", "body_fat_measured_at"]
+    /// A number and where it comes from say something only together, and the server refuses a body fat without its source.
+    private static let savedTogether = [
+        ["custom_bmr", "custom_bmr_source"], ["body_fat_pct", "body_fat_source", "body_fat_measured_at"],
+        ["target_ml", "target_mode"],
+    ]
     /// Add-ons that hold an entry per day, meal or list, and how deep the entries lie.
     private static let entryDepth = [
         "watch_activity_history": 1, "apple_sleep_history": 1, "recovery_history": 1, "joint_checkins": 1,
@@ -19,19 +22,18 @@ struct RowChanges: Codable, Hashable, Sendable {
     ]
 
     init(from before: Fields, to after: Fields) {
-        var columns = Set(Self.names(from: before, to: after) { _ in 0 }.filter { $0 != "addons" })
-        if !columns.isDisjoint(with: Self.bodyFat) { columns.formUnion(Self.bodyFat) }
-        self.columns = columns.sorted()
+        columns = Self.names(from: before, to: after) { _ in 0 }.filter { $0 != "addons" }
         addons = Self.names(from: before["addons"]?.objectValue ?? [:], to: after["addons"]?.objectValue ?? [:]) {
             Self.entryDepth[$0] ?? 0
         }
     }
 
-    /// Two saves of one row as one: the later row holds the values of both.
-    init(_ one: RowChanges, _ other: RowChanges) {
+    private init(_ one: RowChanges, _ other: RowChanges) {
         columns = Set(one.columns).union(other.columns).sorted()
         addons = Set(one.addons).union(other.addons).sorted()
     }
+
+    func joined(with other: RowChanges) -> RowChanges { RowChanges(self, other) }
 
     /// What a save of `row` puts into the row the server holds: the changed columns, and the server's add-ons with only
     /// the changed ones laid over them.
@@ -54,9 +56,11 @@ struct RowChanges: Codable, Hashable, Sendable {
     }
 
     private static func names(from before: Fields, to after: Fields, depth: (String) -> Int) -> [String] {
-        Set(before.keys).union(after.keys).flatMap { key in
+        var names = Set(Set(before.keys).union(after.keys).flatMap { key in
             changedEntries(from: before[key], to: after[key], depth: depth(key)).map { $0.isEmpty ? key : "\(key)/\($0)" }
-        }.sorted()
+        })
+        for group in savedTogether where !names.isDisjoint(with: group) { names.formUnion(group) }
+        return names.sorted()
     }
 
     private static func changedEntries(from before: JSONValue?, to after: JSONValue?, depth: Int) -> [String] {
@@ -131,11 +135,23 @@ extension OfflineOperation {
 
     /// The row as the server will hold it after this save. A save from an older build is the whole row.
     func row<Row: Codable>(over held: Row?) throws -> Row {
-        var row = try fields()
-        if let changes, let held {
-            let stored = try JSONDecoder().decode(RowChanges.Fields.self, from: Self.encoded(held))
-            row = stored.merging(changes.values(of: row, over: stored["addons"]?.objectValue ?? [:])) { $1 }
-        }
+        let row = try held.map { try fields(over: JSONDecoder().decode(RowChanges.Fields.self, from: Self.encoded($0))) } ?? fields()
         return try JSONDecoder().decode(Row.self, from: Self.encoded(row))
+    }
+
+    private func fields(over stored: RowChanges.Fields) throws -> RowChanges.Fields {
+        let row = try fields()
+        guard let changes else { return row }
+        return stored.merging(changes.values(of: row, over: stored["addons"]?.objectValue ?? [:])) { $1 }
+    }
+
+    /// This save and an earlier one of the same row as one. Its row may have been read anew since and lack what the
+    /// earlier one changed.
+    func joined(over earlier: OfflineOperation) throws -> OfflineOperation {
+        guard let changes else { return self }
+        var joined = self
+        joined.payload = try Self.encoded(fields(over: earlier.fields()))
+        joined.changes = earlier.changes?.joined(with: changes)
+        return joined
     }
 }

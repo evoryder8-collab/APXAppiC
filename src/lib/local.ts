@@ -93,6 +93,9 @@ export interface SyncOp {
   addon_keys?: string[]
   /* rows all devices share: the columns this save changed; absent on a whole-row write */
   columns?: string[]
+  /* the same add-ons with the changed entry of a list, and the time of the save both lists belong to */
+  addon_entries?: string[]
+  listed_at?: number
 }
 
 export function loadCache(scope = 'local'): AppData | null {
