@@ -504,7 +504,7 @@ final class EntitlementTests: XCTestCase {
         let calibration = String(source[start.lowerBound..<end.lowerBound])
 
         XCTAssertTrue(calibration.contains("operation: AccountOperationLease"))
-        XCTAssertTrue(calibration.contains("profile.userID == operation.ownerID"))
+        XCTAssertTrue(calibration.contains("before.userID == operation.ownerID"))
         /* The sampling moved into EnergyEngine.weeklyCalibration, which reads only the rows of
            the profile it is handed. The session hands it the profile it has just checked against
            the lease. EnergyEngineTests proves the isolation by running it. */
