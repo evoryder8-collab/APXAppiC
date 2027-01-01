@@ -4174,6 +4174,8 @@ final class AppSession {
 
     /// `start` is what the person saw when they began to change it. What another device changed since then stays, and where
     /// both changed the same setting the later one counts, also when a change from the Watch arrives late.
+    /// shortcut: a setting changed here and changed back before a late change arrives counts as untouched, a time per
+    /// setting would tell them apart.
     func saveHydrationPreferences(
         _ edited: WatchHydrationPreferences,
         startedFrom start: WatchHydrationPreferences?,

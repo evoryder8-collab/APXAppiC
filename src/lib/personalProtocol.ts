@@ -329,10 +329,14 @@ export function normalizeWatchActivityHistory(value: unknown): WatchActivityChec
   }).sort((left, right) => right.date.localeCompare(left.date)).slice(0, 730)
 }
 
-/** The stored history with one day written anew. The other days keep what the iPhone stored with them. */
-export function withDay<T extends { date: string }>(stored: unknown, day: T): T[] {
-  const others = (Array.isArray(stored) ? stored as T[] : []).filter((entry) => typeof entry?.date === 'string' && entry.date !== day.date)
-  return [day, ...others].sort((left, right) => right.date.localeCompare(left.date)).slice(0, 730)
+/** The stored history with one day written anew. The other days keep what the iPhone stored with them, each one once. */
+export function withDay<T extends { date: string; updated_at?: string }>(stored: unknown, day: T): T[] {
+  const days = new Map<string, T>()
+  for (const entry of Array.isArray(stored) ? stored as T[] : []) {
+    if (typeof entry?.date === 'string' && (days.get(entry.date)?.updated_at ?? '') <= (entry.updated_at ?? '')) days.set(entry.date, entry)
+  }
+  days.set(day.date, day)
+  return [...days.values()].sort((left, right) => right.date.localeCompare(left.date)).slice(0, 730)
 }
 
 export interface ProtocolMeal {

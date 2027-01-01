@@ -252,7 +252,7 @@ test('a typing slip in the morning score is refused, never turned into a perfect
 })
 
 test('a day written anew leaves the other days as the iPhone stored them', () => {
-  const stored = [{ date: '2026-12-30', steps: 12_000, source: 'apple_health' }, { date: '2026-12-31', steps: 1, source: 'apple' },
+  const stored = [{ date: '2026-12-30', steps: 12_000, source: 'apple_health', updated_at: '2' }, { date: '2026-12-30', steps: 9, updated_at: '1' }, { date: '2026-12-31', steps: 1, source: 'apple' },
     { date: '2026-12-31', steps: 2, source: 'other' }]
   assert.deepEqual(withDay(stored, { date: '2026-12-31', steps: 3 }), [{ date: '2026-12-31', steps: 3 }, stored[0]])
   assert.deepEqual(withDay(undefined, { date: '2026-12-31' }), [{ date: '2026-12-31' }])

@@ -87,6 +87,7 @@ import {
   saveChangedColumns,
   settingsAddonChanges,
   nextPendingSyncOperation,
+  queueAfterSending,
   normalizeDailyLogIntegers,
   normalizeSyncPayload,
   normalizeSyncRecord,
@@ -654,14 +655,15 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
       const blockedGroups = new Set<string>()
       for (const key of importingDayKeys.current.get(scope) ?? []) blockedKeys.add(key)
       const active = () => scopeRef.current === scope && accountAccessHasAppAccess(appAccessRef.current)
-      const acknowledge = (id: string) => {
-        const remaining = loadQueue(scope).filter(queued => queued.id !== id)
+      const acknowledge = (sent: SyncOp) => {
+        const remaining = queueAfterSending(loadQueue(scope), sent)
         queuePersistenceDurable.current = saveQueue(remaining, scope)
         return remaining
       }
       // The import owns only the dates in its batch until its conditional writes finish.
       // Unrelated daily_logs writes (such as today's water) and other tables drain immediately.
-      const importDays = async (id: string, days: Record<string, unknown>[], ownedKeys: string[]) => {
+      const importDays = async (op: SyncOp, days: Record<string, unknown>[], ownedKeys: string[]) => {
+        const { id } = op
         const scopeKeys = importingDayKeys.current.get(scope) ?? new Set<string>()
         for (const key of ownedKeys) scopeKeys.add(key)
         importingDayKeys.current.set(scope, scopeKeys)
@@ -675,7 +677,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           if (result.error) throw result.error
           importRetryAfter.current.delete(id)
           importFailureCount.current.delete(id)
-          const remaining = acknowledge(id)
+          const remaining = acknowledge(op)
           setQueueLen(remaining.length)
           if (!remaining.some(op => op.table === 'daily_logs' && Array.isArray(op.payload))) {
             importErrorToasted.current.delete(scope)
@@ -722,7 +724,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
         if (!op) break
         attemptedIds.add(op.id)
         if (isUnsendableUpsertBatch(op)) {
-          queue = acknowledge(op.id)
+          queue = acknowledge(op)
           continue
         }
         const conflictTarget = upsertConflictTarget(op.table)
@@ -753,7 +755,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           const ownedKeys = syncOperationKeys(op)
           for (const key of ownedKeys) blockedKeys.add(key)
           if (Date.now() >= retryAt) {
-            void importDays(op.id, syncPayload, ownedKeys)
+            void importDays(op, syncPayload, ownedKeys)
           }
           continue
         }
@@ -816,7 +818,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
           continue
         }
         if (op.table === 'daily_logs' && Array.isArray(syncPayload)) importedDays = true
-        queue = acknowledge(op.id)
+        queue = acknowledge(op)
       }
       if (scopeRef.current === scope) {
         setQueueLen(loadQueue(scope).length)

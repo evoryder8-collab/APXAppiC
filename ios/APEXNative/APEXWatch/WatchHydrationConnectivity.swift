@@ -28,11 +28,15 @@ final class WatchHydrationConnectivity: NSObject, WCSessionDelegate {
     func send(_ mutation: HydrationCompanionMutation) {
         guard let session, let data = try? mutation.encoded() else { return }
         let payload: [String: Any] = [HydrationCompanionKeys.mutation: data]
+        // The queue keeps the order. A setting sent at once would overtake an older one that still waits there, and the
+        // older one would then undo it.
+        let waitsItsTurn = mutation.action == .updatePreferences
+            && session.outstandingUserInfoTransfers.contains { $0.userInfo[HydrationCompanionKeys.mutation] != nil }
         // Keep a durable OS-managed copy even when the phone is reachable.
         // The phone deduplicates by mutation id, so the immediate path only
         // improves latency and cannot double-log an entry.
         session.transferUserInfo(payload)
-        if session.isReachable {
+        if session.isReachable, !waitsItsTurn {
             session.sendMessage(payload, replyHandler: nil, errorHandler: nil)
         }
     }

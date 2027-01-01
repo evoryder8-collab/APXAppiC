@@ -234,7 +234,11 @@ final class RowChangesTests: XCTestCase {
             XCTAssertEqual(row.updatedAt, "2027-01-01T10:05:00Z")
         }
         // Where both changed the same setting, the later one stays.
-        await app.debugHandleWatchHydrationMutation(try sent(page, from: second, at: "2027-01-01T09:00:00Z"))
+        app.data.hydrationPreferences?.reminderIntervalMinutes = 60
+        var late = second
+        late.reminderIntervalMinutes = 120
+        await app.debugHandleWatchHydrationMutation(try sent(late, from: second, at: "2027-01-01T09:00:00Z"))
+        XCTAssertEqual(app.data.hydrationPreferences?.reminderIntervalMinutes, 60)
         XCTAssertEqual(app.data.hydrationPreferences?.updatedAt, "2027-01-01T10:05:00Z")
         await app.signOut()
     }

@@ -1165,6 +1165,8 @@ final class HealthAccountBoundarySourceTests: XCTestCase {
         let sent = try XCTUnwrap(saving.range(of: "connectivity.send(change)"))
         // The phone answers with the time of the change. Waiting for any later one, the Watch took nothing from it any more.
         XCTAssertTrue(saving.contains("pendingPreferenceRevision=change.createdAt"))
+        let link = withoutWhitespace(try source("APEXWatch/WatchHydrationConnectivity.swift"))
+        XCTAssertTrue(link.contains("ifsession.isReachable,!waitsItsTurn{"), "a setting never overtakes an older one")
         let waits = try XCTUnwrap(saving.range(of: "=await"))
         XCTAssertLessThan(sent.lowerBound, waits.lowerBound)
     }

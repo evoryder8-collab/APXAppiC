@@ -7,6 +7,7 @@ import {
   hasPendingSyncForRecord,
   mergePendingSyncOperations,
   nextPendingSyncOperation,
+  queueAfterSending,
   normalizeDailyLogIntegers,
   normalizeSyncPayload,
   normalizeSyncRecord,
@@ -579,6 +580,9 @@ test('two waiting changes of one row send both, and a whole row from an older ve
   // A second tab made the first save, so the copy of this tab does not hold it.
   const other = enqueuePendingSyncOperation(one, change({ id: 'p', user_id: 'u', goal: 'bulk', weight_kg: 81 }, ['weight_kg']), { id: '2', ts: 2 })
   assert.deepEqual(other[0].payload, { id: 'p', user_id: 'u', goal: 'cut', weight_kg: 81 })
+  // The first tab was sending its save when the second one joined it, so the joined one still has to go out.
+  assert.deepEqual(queueAfterSending(other, one[0]), other)
+  assert.deepEqual(queueAfterSending(other, other[0]), [])
   // Every save the store queues for a row all devices share names what it changed.
   const store = readFileSync(new URL('../src/store/AppStore.tsx', import.meta.url), 'utf8')
   const writes = store.split(/table: '(?:profile|settings|hydration_preferences)'/).slice(1).map((rest) => rest.slice(0, 200))
@@ -586,7 +590,7 @@ test('two waiting changes of one row send both, and a whole row from an older ve
   for (const write of writes) assert.match(write, /\.\.\.(\(existing && )?rowChanges\(|\.\.\.changes\b/, write)
 })
 
-test('a tab still open on build 485 loses no change of the queue it shares', async () => {
+test('a waiting save stays whole when a tab on build 485 joins its own into it', async () => {
   const day = (sleep: number) => ({ sleep })
   const loaded = { user_id: 'u', voice_on: true, ticks_on: true, addons: { recovery_history: { '2026-12-31': day(7) }, theme: 'dark' } }
   const mine = { ...loaded, voice_on: false, addons: { ...loaded.addons, recovery_history: { ...loaded.addons.recovery_history, '2027-01-01': day(8) } } }

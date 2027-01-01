@@ -456,6 +456,11 @@ export function enqueuePendingSyncOperation(
   return next
 }
 
+/** The queue after a save went out. One that another tab joined a change into meanwhile has a later time and stays. */
+export function queueAfterSending<T extends { id: string; ts: number }>(queue: readonly T[], sent: T): T[] {
+  return queue.filter((waiting) => waiting.id !== sent.id || waiting.ts !== sent.ts)
+}
+
 /** Preserve queue order while joining snapshots taken on either side of an
  * async server read. This closes the acknowledgement race where a write was
  * pending when SELECT began but had left the queue before SELECT returned. */
