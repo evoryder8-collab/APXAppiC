@@ -307,7 +307,8 @@ extension XCTestCase {
         sleep(1) // the page goes on by itself after a start
         let strip = app.buttons["cook-close"].frame.maxY
         for _ in 0..<12 where guide.frame.minY < strip { app.scrollViews["cook-page"].swipeDown(velocity: .fast) }
-        XCTAssertTrue(guide.isHittable && guide.frame.minY > strip, "Clear of the photos above the steps")
+        XCTAssertTrue(guide.isHittable && guide.frame.minY > strip,
+                      "Clear of the photos above the steps: \(guide.frame), photos to \(strip), tray \(tray.frame), hittable \(guide.isHittable)")
         tray.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'cook-clock-'")).firstMatch.tap()
         XCTAssertTrue(tray.buttons["cook-back"].waitForExistence(timeout: 4))
         guide.tap()

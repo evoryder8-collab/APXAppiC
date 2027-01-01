@@ -52,6 +52,7 @@ final class CookAlongUITests: XCTestCase {
         openDinner(in: app)
         for up in [true, false, true, false, true, false] {
             XCTAssertTrue(scrollUntilVisible(foods.element(boundBy: 2), in: app))
+            lift(foods.element(boundBy: 2), in: app)
             let before = foods.firstMatch.frame.minY
             let start = foods.element(boundBy: up ? 2 : 1).coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5))
             start.press(forDuration: 0.3, thenDragTo: start.withOffset(CGVector(dx: 0, dy: up ? -120 : 120)), withVelocity: 200, thenHoldForDuration: 0)
