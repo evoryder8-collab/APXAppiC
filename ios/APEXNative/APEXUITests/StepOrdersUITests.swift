@@ -45,6 +45,9 @@ final class StepOrdersUITests: XCTestCase {
         new.tap()
         // "Search Actions" until iOS 26, "Search" since iOS 27, and there the page just left has one of that name too.
         XCTAssertTrue(new.waitForNonExistence(timeout: 10))
+        // With Apple Intelligence, iOS 27 first asks for a description in words.
+        let editor = shortcuts.buttons["Editor"]
+        if editor.waitForExistence(timeout: 2) { editor.tap() }
         let search = shortcuts.searchFields.matching(NSPredicate(format: "label IN {'Search Actions', 'Search'}")).firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 10))
         search.tap()
