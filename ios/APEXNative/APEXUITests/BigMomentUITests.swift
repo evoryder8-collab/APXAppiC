@@ -271,7 +271,6 @@ final class BigMomentUITests: XCTestCase {
                 XCTAssertTrue(moment(in: app).exists, "Reading on is no tap: \(name) \(kind)")
                 if name.hasSuffix("largest") { capture("big-\(name)-\(kind)-end") }
                 // iOS 27 may call a button not hittable while it takes taps. The tap itself tells.
-                print("HITTABLE \(name) \(kind) \(end.isHittable)")
                 end.tap()
                 XCTAssertTrue(moment(in: app).waitForNonExistence(timeout: 2), "\(name) \(kind)")
             }

@@ -41,8 +41,11 @@ final class StepOrdersUITests: XCTestCase {
             XCTAssertTrue(news.waitForNonExistence(timeout: 5))
         }
         // "Create Shortcut" until iOS 26, "New Shortcut" since iOS 27.
-        shortcuts.buttons.matching(NSPredicate(format: "label IN {'Create Shortcut', 'New Shortcut'}")).firstMatch.tap()
-        let search = shortcuts.searchFields["Search Actions"]
+        let new = shortcuts.buttons.matching(NSPredicate(format: "label IN {'Create Shortcut', 'New Shortcut'}")).firstMatch
+        new.tap()
+        // "Search Actions" until iOS 26, "Search" since iOS 27, and there the page just left has one of that name too.
+        XCTAssertTrue(new.waitForNonExistence(timeout: 10))
+        let search = shortcuts.searchFields.matching(NSPredicate(format: "label IN {'Search Actions', 'Search'}")).firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 10))
         search.tap()
         search.typeText(action)
