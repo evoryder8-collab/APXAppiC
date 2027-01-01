@@ -12,6 +12,7 @@ import type { Cookbook, MealPlan } from '../src/lib/cookbook/types.ts'
 import { scopedUuid } from '../src/lib/ids.ts'
 import { generateTrainingPlan } from '../src/lib/trainingInduction.ts'
 import { weighedProfile } from '../src/lib/strengthProgress.ts'
+import { saveChangedColumns, type PendingSyncOperation } from '../src/lib/sync.ts'
 import { guidedSessionId } from '../src/lib/workoutSession.ts'
 import { rebuildOrder } from '../tools/rebuild-database.mjs'
 import { postgresAvailable, startServerDatabase } from './fixtures/server-database.ts'
@@ -222,6 +223,60 @@ describe('server database', { skip: !postgresAvailable }, () => {
     await old.sync()
     assert.equal(old.plan(), null)
     assert.equal(db.sql(`select count(*) from public.meal_plans where user_id = '${eater}' and ended_at is null`), '0')
+  })
+
+  test('a change of a shared row leaves everything else as another device set it', async () => {
+    const owner = addPerson()
+    const rows = (statement: string) =>
+      JSON.parse(db.as(owner, `with changed as (${statement}) select coalesce(json_agg(changed), '[]') from changed;`))
+    const columns = (row: object) => Object.keys(row).map((name) => `"${name}"`).join(', ')
+    const values = (table: string, row: object) =>
+      `(select ${columns(row)} from json_populate_record(null::public.${table}, '${JSON.stringify(row)}'))`
+    // The website's requests, as the API in front of the database writes them out.
+    const client = { from: (table: string) => ({
+      select: () => ({ eq: () => ({ maybeSingle: async () => ({ error: null, data: rows(`select addons from public.${table}`)[0] ?? null }) }) }),
+      update: (row: object) => ({ eq: () => ({ select: async () => ({ error: null,
+        data: rows(`update public.${table} set (${columns(row)}) = ${values(table, row)} where user_id = '${owner}' returning user_id`) }) }) }),
+      upsert: async (row: object) => ({ error: null, data: rows(`insert into public.${table} (${columns(row)}) ${values(table, row)}
+        on conflict (user_id) do update set (${columns(row)}) = ${values(table, row)} returning user_id`) }),
+    }) } as unknown as Parameters<typeof saveChangedColumns>[0]
+    const save = (operation: Omit<PendingSyncOperation, 'type'>) =>
+      saveChangedColumns(client, owner, { type: 'upsert', ...operation } as PendingSyncOperation)
+    const stored = (table: string) => JSON.parse(db.as(owner, `select to_json(r) from public.${table} r;`))
+
+    // An account without the row gets all of it.
+    const settings = { user_id: owner, voice_on: false, ticks_on: true, notifications_on: false, guardian_factor: 1.5, addons: { theme: 'dark' } }
+    await save({ table: 'settings', payload: settings, columns: ['ticks_on'], addon_keys: [] })
+    assert.deepEqual(stored('settings').addons, { theme: 'dark' })
+    db.as(owner, `update public.settings set voice_on = true, avatar_rules_from = '2026-12-20',
+      addons = '{"theme": "dark", "recovery_history": {"2026-12-31": {"sleep": 8}}}';`)
+    await save({ table: 'settings', columns: ['guardian_factor'], addon_keys: ['theme', 'recovery_history/2027-01-01'],
+      payload: { ...settings, guardian_factor: 1.2, addons: { recovery_history: { '2027-01-01': { sleep: 6 } } } } })
+    const held = stored('settings')
+    assert.deepEqual([held.voice_on, held.ticks_on, held.guardian_factor, held.avatar_rules_from], [true, true, 1.2, '2026-12-20'])
+    assert.deepEqual(held.addons, { recovery_history: { '2026-12-31': { sleep: 8 }, '2027-01-01': { sleep: 6 } } })
+
+    const profile = { id: owner, user_id: owner, display_name: 'Person', goal: 'recomp', activity_level: 'moderate', weight_kg: 75,
+      updated_at: '2027-01-01T08:00:00Z' }
+    await save({ table: 'profile', payload: profile, columns: ['weight_kg', 'updated_at'] })
+    db.as(owner, `update public.profile set goal = 'bulk', body_fat_pct = 20, body_fat_source = 'dexa';`)
+    await save({ table: 'profile', payload: { ...profile, activity_level: 'very' }, columns: ['activity_level', 'updated_at'] })
+    await save({ table: 'profile', columns: ['body_fat_pct', 'body_fat_source', 'body_fat_measured_at'],
+      payload: { ...profile, body_fat_pct: null, body_fat_source: null, body_fat_measured_at: null } })
+    const body = stored('profile')
+    assert.deepEqual([body.goal, body.activity_level, body.body_fat_pct, body.body_fat_source], ['bulk', 'very', null, null])
+
+    const water = { user_id: owner, target_ml: 2_500, display_unit: 'liters', reminders_enabled: false }
+    await save({ table: 'hydration_preferences', payload: water })
+    db.as(owner, 'update public.hydration_preferences set target_ml = 3100;')
+    await save({ table: 'hydration_preferences', payload: { ...water, reminders_enabled: true }, columns: ['reminders_enabled'] })
+    const drinks = stored('hydration_preferences')
+    assert.deepEqual([drinks.target_ml, drinks.reminders_enabled], [3_100, true])
+
+    // Another person's row stays out of reach.
+    const stranger = addPerson()
+    db.sql(`insert into public.settings (user_id, voice_on) values ('${stranger}', false)`)
+    assert.deepEqual(rows(`update public.settings set voice_on = true where user_id = '${stranger}' returning user_id`), [])
   })
 
   describe('limits on edge functions', () => {
