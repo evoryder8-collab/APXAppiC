@@ -6697,6 +6697,7 @@
 "Add a recipe" = "Aggiungi una ricetta";
 "Delete this recipe?" = "Eliminare questa ricetta?";
 "Keep it" = "Mantieni";
+"It leaves your meals too." = "Esce anche dai tuoi pasti.";
 "Another dish takes its place in your week." = "Nella tua settimana un altro piatto prende il suo posto.";
 "One food" = "Un alimento";
 "This does not fit into the plan now. It holds something you leave out, a food nobody has checked for allergens, or no meal of its kind is left this week." = "Ora non entra nel piano. Contiene qualcosa che non mangi, un alimento che nessuno ha controllato per gli allergeni, oppure questa settimana non resta un pasto di quel tipo.";
@@ -6997,8 +6998,6 @@
 "Take this one tonight" = "Stasera prendo questo";
 "Take this one" = "Prendo questo";
 "Make my week" = "Prepara la mia settimana";
-"Lunch and dinner" = "Pranzo e cena";
-"Snacks" = "Spuntini";
 "Less: %@" = "Meno: %@";
 "More: %@" = "Più: %@";
 "I don’t have this" = "Non ce l’ho";
@@ -7080,6 +7079,7 @@
 "Take this pot out of the plan?" = "Togliere questa pentola dal piano?";
 "Take it out" = "Togli";
 "The pot for %@ is gone. It holds %@." = "La pentola per %@ non c’è più. Contiene %@.";
+"Its foods leave the shopping list." = "I suoi ingredienti escono dalla lista.";
 "Its foods leave the shopping list, and other dishes come back into your week." = "I suoi ingredienti escono dalla lista e altri piatti tornano nella tua settimana.";
 "Not in the boxes, but fresh on the day: %@" = "Non nelle scatole, ma fresco il giorno stesso: %@";
 "Fill the boxes" = "Riempi le scatole";

@@ -116,6 +116,72 @@ final class PlateScreenTests: XCTestCase {
         XCTAssertTrue(saved.isEmpty, "Looking around is no choice")
     }
 
+    /// The same on a planned meal whose kitchens nobody touched: where the plan would choose nothing of them, the list has one with its sign.
+    func testTheSliderStaysInTheKitchenOfAPlannedMealAlsoWithoutAStove() throws {
+        for kitchen in book.kitchens.map(\.id) {
+            var plan = MealPlan(answers: .init(kitchens: [kitchen], appliances: ["kettle", "microwave"]), madeFor: Self.facts.goal, seed: 1)
+            let empty = PlanTable(plan, Self.facts, book), first = try XCTUnwrap(empty.dishAt(0, Self.day, "dinner")).dish
+            let planned = empty.serve(first, Self.day, "dinner").chosen()
+            plan.days = [Self.day: ["dinner": planned]]
+            let table = PlanTable(plan, Self.facts, book), room = PlateRoom(table: table, day: Self.day, meal: "dinner", planned: planned, library: [])
+            for stop in 0...3 {
+                let dish = try XCTUnwrap(room.dinner(at: stop)).serving.dish
+                XCTAssertTrue(table.isOf(dish, kitchen), "\(kitchen) \(stop): \(dish.id)")
+            }
+        }
+    }
+
+    /// A second kitchen brings its own dish onto the plate. The dinner of the plan is one tap away in the row, with its grams.
+    func testThePlannedDinnerComesBackFromTheRow() async throws {
+        var plan = MealPlan(answers: .init(stop: 1, kitchens: ["thai"]), madeFor: Self.facts.goal, seed: 1)
+        let table = PlanTable(plan, Self.facts, book), own = table.allFor("dinner").filter { $0.stop == 1 }
+        var planned = table.serve(try XCTUnwrap(own.last), Self.day, "dinner").chosen()
+        planned.foods[0].grams += 30
+        plan.days = [Self.day: ["dinner": planned]]
+        let model = await model(.single(day: Self.day, meal: "dinner"), plan)
+        XCTAssertEqual(model.shown?.serving.planned.foods, planned.foods)
+        model.choose(kitchens: ["thai", "italian"])
+        await laid(model) { $0.room?.isPlanned == false && $0.all.count == 4 }
+        XCTAssertNotEqual(model.shown?.serving.dish.id, planned.dish)
+        model.pick(try XCTUnwrap(model.row.first { $0.id == planned.dish }))
+        XCTAssertEqual(model.shown?.serving.dish.id, planned.dish)
+        XCTAssertEqual(model.shown?.serving.planned.foods, planned.foods)
+    }
+
+    /// Two devices: what one of them left out while the other looked at its first week stays left out.
+    func testAWeekThatIsMadeKeepsWhatAnotherDeviceChangedMeanwhile() throws {
+        let opened = MealPlan(answers: .init(kitchens: ["thai"], week: false), madeFor: Self.facts.goal, seed: 1)
+        var next = opened, now = opened
+        (next.answers.week, next.answers.stop) = (true, 2)
+        now.answers.leaveOut = ["nuts"]
+        now.days = ["2027-01-03": ["lunch": PlanTable(now, Self.facts, book).serve(try XCTUnwrap(book.findDish("TH101")), "2027-01-03", "lunch").chosen()]]
+        let made = MealPlanFlow.answered(now, from: opened, to: next, today: Self.day, Self.facts, book).plan
+        XCTAssertEqual([made.answers.week == true ? 1 : 0, made.answers.stop], [1, 2])
+        XCTAssertEqual(made.answers.leaveOut, ["nuts"])
+        XCTAssertEqual(made.days["2027-01-03"]?["lunch"]?.dish, "TH101")
+        XCTAssertFalse(made.days.values.flatMap(\.values).contains { book.findDish($0.dish)?.contains.contains("nuts") == true })
+    }
+
+    /// A dish taken in the library for a day further on does not end the first week there.
+    func testTheFirstWeekHasSevenDaysWhicheverDayADishWasChosenFor() throws {
+        for ahead in 0..<7 {
+            var plan = MealPlan(answers: .init(kitchens: ["thai"]), madeFor: Self.facts.goal, seed: 1)
+            let day = PlanNumbers.addDays(Self.day, ahead)
+            plan.days[day] = ["lunch": PlanTable(plan, Self.facts, book).serve(try XCTUnwrap(book.findDish("TH101")), day, "lunch").chosen()]
+            let week = MealPlanFlow.wholeWeek(plan, today: Self.day, Self.facts, book).plan
+            XCTAssertEqual(MealPlanFlow.daysAhead(week, today: Self.day).count, 7, "\(ahead) days ahead")
+            XCTAssertEqual(week.days[day]?["lunch"]?.dish, "TH101")
+        }
+    }
+
+    func testAMealThatIsTakenOutLeavesNothingBehind() throws {
+        let days = [Self.day: ["lunch": MealPlan.Dish(dish: "TH101", foods: [], way: .tailored), "dinner": .init(dish: "TH112", foods: [], way: .tailored)]]
+        let plan = MealPlan(answers: .init(week: false), madeFor: Self.facts.goal, seed: 1, days: days)
+        let one = MealPlanFlow.takenOut(plan, .init(day: Self.day, meal: "lunch"))
+        XCTAssertEqual(one.days[Self.day]?.keys.sorted(), ["dinner"])
+        XCTAssertTrue(MealPlanFlow.takenOut(one, .init(day: Self.day, meal: "dinner")).days.isEmpty)
+    }
+
     func testTheRowHasManyDishesAndATappedOneGoesIntoTheFirstWeek() async throws {
         let model = await model(), row = model.row
         XCTAssertGreaterThanOrEqual(row.count, 10)
@@ -135,6 +201,8 @@ final class PlateScreenTests: XCTestCase {
         XCTAssertEqual(dinner.dish, model.row[1].id)
         XCTAssertEqual(dinner.mine, true, "The week keeps it")
         XCTAssertEqual(saved.last?.answers.stop, 2)
+        model.pick(model.row[2])
+        XCTAssertEqual(model.wanted?.spot.day, PlanNumbers.addDays(wanted.spot.day, 1), "It takes no place of what is chosen already")
     }
 
     func testTheLibraryTurnsToAnotherMealAndOnlyWhoeverPlansNoWeekKeepsItsKitchen() async throws {
@@ -152,6 +220,29 @@ final class PlateScreenTests: XCTestCase {
             XCTAssertNil(saved.last?.days[Self.day], "No other meal came with it")
             XCTAssertEqual(saved.last?.answers.kitchens, week == nil ? ["mediterranean"] : ["indian"])
         }
+    }
+
+    /// The evening recovery is filled with dinners and snacks, and each of them is weighed and taken as that meal.
+    func testADishOfTheLibraryIsWeighedForTheMealThatWasAsked() async throws {
+        var facts = Self.facts
+        facts.meals.append(.init(meal: "post_workout", time: "21:00"))
+        let plan = MealPlan(answers: .init(kitchens: ["mediterranean"]), madeFor: facts.goal, seed: 1)
+        let model = PlateModel(.single(day: Self.day, meal: "post_workout"), plan, facts, book, today: Self.day) { _ in }
+        model.open()
+        await laid(model)
+        let room = try XCTUnwrap(model.room), dish = try XCTUnwrap(model.library.first)
+        XCTAssertEqual(model.serving(dish)?.goal, room.table.serve(dish, Self.day, "post_workout").goal)
+        XCTAssertNotEqual(model.serving(dish)?.goal, room.table.serve(dish, Self.day, "snack").goal)
+    }
+
+    /// A plan without a week remembers what the slider said where the library was opened, and not the stop of a dish that is planned.
+    func testTheLibraryKeepsTheStopItWasOpenedFrom() async throws {
+        let plan = MealPlan(answers: .init(stop: 1, kitchens: ["thai"], week: false), madeFor: Self.facts.goal, seed: 1)
+        let model = await model(.single(day: Self.day, meal: "dinner"), plan)
+        let dish = try XCTUnwrap(model.library.first { $0.stop == 3 }), serving = try XCTUnwrap(model.serving(dish)?.chosen())
+        model.take(serving, at: 2)
+        XCTAssertEqual(saved.last?.answers.stop, 2)
+        XCTAssertEqual(saved.last?.days[Self.day]?["dinner"]?.dish, dish.id)
     }
 
     /// The way to keep a choice knows the plan it was made on, and the plan changes while the plate is open.

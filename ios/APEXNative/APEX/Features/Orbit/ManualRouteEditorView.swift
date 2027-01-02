@@ -104,12 +104,12 @@ struct ManualRouteEditorView: View {
 
     @ViewBuilder private var routePickers: some View {
         Picker(language.text("Mission"), selection: $mission) {
-            ForEach(["recovery", "easy", "tempo", "hills", "long_run", "exploration"], id: \.self) {
-                Text(language.text($0.replacingOccurrences(of: "_", with: " ").capitalized)).tag($0)
+            ForEach(ready: ["recovery", "easy", "tempo", "hills", "long_run", "exploration"]) { kind in
+                Text(language.text(kind.replacingOccurrences(of: "_", with: " ").capitalized)).tag(kind)
             }
         }
         Picker(language.text("Surface"), selection: $surface) {
-            ForEach(["road", "path", "trail", "mixed"], id: \.self) { Text(language.text($0.capitalized)).tag($0) }
+            ForEach(ready: ["road", "path", "trail", "mixed"]) { kind in Text(language.text(kind.capitalized)).tag(kind) }
         }
     }
 

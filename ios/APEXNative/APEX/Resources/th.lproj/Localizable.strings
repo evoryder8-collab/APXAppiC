@@ -6675,6 +6675,7 @@
 "Add a recipe" = "เพิ่มสูตร";
 "Delete this recipe?" = "ลบสูตรนี้ไหม";
 "Keep it" = "เก็บไว้";
+"It leaves your meals too." = "และจะหายไปจากมื้ออาหารของคุณด้วย";
 "Another dish takes its place in your week." = "จะมีจานอื่นมาแทนในสัปดาห์ของคุณ";
 "One food" = "อาหาร 1 อย่าง";
 "This does not fit into the plan now. It holds something you leave out, a food nobody has checked for allergens, or no meal of its kind is left this week." = "ตอนนี้ใส่ในแผนไม่ได้ อาจมีสิ่งที่คุณไม่กิน มีอาหารที่ยังไม่มีใครตรวจสารก่อภูมิแพ้ หรือสัปดาห์นี้ไม่เหลือมื้อแบบนั้นแล้ว";
@@ -6975,8 +6976,6 @@
 "Take this one tonight" = "คืนนี้กินจานนี้";
 "Take this one" = "เอาจานนี้";
 "Make my week" = "จัดสัปดาห์ของฉัน";
-"Lunch and dinner" = "มื้อกลางวันและมื้อเย็น";
-"Snacks" = "ของว่าง";
 "Less: %@" = "ลด %@";
 "More: %@" = "เพิ่ม %@";
 "I don’t have this" = "ไม่มีสิ่งนี้";
@@ -7058,6 +7057,7 @@
 "Take this pot out of the plan?" = "เอาหม้อนี้ออกจากแผนไหม";
 "Take it out" = "เอาออก";
 "The pot for %@ is gone. It holds %@." = "หม้อของ%@ออกจากแผนแล้ว ในหม้อมี%@";
+"Its foods leave the shopping list." = "วัตถุดิบจะออกจากรายการซื้อของ";
 "Its foods leave the shopping list, and other dishes come back into your week." = "วัตถุดิบจะออกจากรายการซื้อของ และจานอื่นจะกลับมาในสัปดาห์ของคุณ";
 "Not in the boxes, but fresh on the day: %@" = "ไม่ใส่ในกล่อง แต่เติมสดในวันที่กิน: %@";
 "Fill the boxes" = "ใส่กล่อง";

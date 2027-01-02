@@ -73,7 +73,7 @@ struct PrepPot: View {
         .confirmationDialog(language.text("Take this pot out of the plan?"), isPresented: $asksToDrop, titleVisibility: .visible) {
             Button(language.text("Take it out"), role: .destructive, action: drop)
             Button(language.text("Keep it"), role: .cancel) {}
-        } message: { Text(language.text("Its foods leave the shopping list, and other dishes come back into your week.")) }
+        } message: { Text(language.text(plan.answers.week == false ? "Its foods leave the shopping list." : "Its foods leave the shopping list, and other dishes come back into your week.")) }
     }
 
     /// For whoever cooks without the steps.

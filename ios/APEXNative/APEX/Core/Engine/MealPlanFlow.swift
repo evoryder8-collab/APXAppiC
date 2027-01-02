@@ -105,6 +105,13 @@ enum MealPlanFlow {
         return settled(next, from: start, days: max(week - PlanNumbers.daysBetween(today, start), PlanNumbers.daysBetween(start, last) + 1), today: today, facts, book)
     }
 
+    /// Seven days around what was chosen, for whichever day that was.
+    static func wholeWeek(_ plan: MealPlan, today: String, _ facts: PlanFacts, _ book: Cookbook) -> PlanWeek.Filled {
+        var answers = plan.answers
+        answers.week = true
+        return answered(plan, answers, today: today, facts, book)
+    }
+
     /// The same for a plan that a screen was `opened` with and hands back changed. A dish and the swaps in it stay as well, as far as
     /// the new answers allow it.
     static func answered(_ now: MealPlan, from opened: MealPlan, to next: MealPlan, today: String, _ facts: PlanFacts, _ book: Cookbook) -> PlanWeek.Filled {
@@ -257,6 +264,14 @@ enum MealPlanFlow {
     static func placed(_ plan: MealPlan, _ spot: Spot, _ dish: MealPlan.Dish) -> MealPlan {
         var next = plan
         next.days[spot.day, default: [:]][spot.meal] = dish
+        return next
+    }
+
+    /// Nothing comes back for it in a plan without a week, which holds only what the person chose.
+    static func takenOut(_ plan: MealPlan, _ spot: Spot) -> MealPlan {
+        var next = plan
+        next.days[spot.day]?[spot.meal] = nil
+        if next.days[spot.day]?.isEmpty == true { next.days[spot.day] = nil }
         return next
     }
 

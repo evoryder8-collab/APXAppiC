@@ -25,8 +25,8 @@ struct MealPlanWeek: View {
     @State private var openMeal: MealPlanFlow.Spot?
     @State private var page: Page?
     @State private var wish: MealPlanWish?
-    /// The slider and the kitchens of a whole week nobody has made yet.
-    @State private var draft: MealPlan?
+    /// The slider and the kitchens of a whole week nobody has made yet, and the plan it was started from.
+    @State private var draft: (from: MealPlan, to: MealPlan)?
     /// A dish was just taken for this meal. Its day stands open once it is there.
     @State private var landing: MealPlanFlow.Spot?
     @State private var goesOnUntil: String?
@@ -102,7 +102,7 @@ struct MealPlanWeek: View {
             guard let spot = landing, plan.days[spot.day]?[spot.meal] != nil else { return }
             (landing, openMeal) = (nil, spot)
             if spot.day == MealPlanFlow.daysAhead(plan, today: today).first { turned.remove(spot.day) } else { turned.insert(spot.day) }
-            change { scroll.scrollTo(spot.day, anchor: .center) }
+            change { scroll.scrollTo(spot.day) } // no further than it needs, so the title stays whole where there is room
         }
         }
     }
@@ -138,7 +138,7 @@ struct MealPlanWeek: View {
             }
             .plateGlass()
         }
-        if let goesOnUntil {
+        if hasWeek, let goesOnUntil {
             HStack(alignment: .top, spacing: 6) {
                 PlateLine(symbol: "calendar.badge.plus", text: language.format("The plan went on by itself, until %@.", MealPlanNames.weekday(goesOnUntil)), topic: "whole_week")
                 Button {
@@ -224,7 +224,11 @@ struct MealPlanWeek: View {
             Text(language.text("What would you like to cook?")).font(APEXFont.display(22, weight: .bold, cap: 34)).accessibilityAddTraits(.isHeader)
             MealPlanWishes(facts: table.facts, today: today, wish: $wish)
             if let wish {
-                Button(language.text(wish == .week ? "Continue" : "Show me the dishes")) { page = .start(wish, today, table.facts) }
+                Button(language.text(wish == .week ? "Continue" : "Show me the dishes")) {
+                    var next = raw
+                    next.answers.week = true
+                    (draft, page) = ((raw, next), .start(wish, today, table.facts))
+                }
                     .buttonStyle(PlateButton(isWide: true))
                     .accessibilityIdentifier("meal-plan-wish-go")
             }
@@ -249,11 +253,11 @@ struct MealPlanWeek: View {
         case .library:
             PlateSheet {
                 PlateLibrary(MealPlanFlow.nextTime(MealPlanFlow.nextMain(today, table.facts), today, table.facts), plan: plan, facts: table.facts, book: table.book, words: table.words,
-                             today: today, save: replace, log: log) { _ in self.page = nil }
+                             today: today, save: replace, log: log) { self.page = nil }
             }
             .apexTaskSheet()
         case .wholeWeek:
-            PlateView(purpose: .setUp, plan: draft ?? raw, facts: table.facts, book: table.book, words: table.words, today: today, save: { draft = $0 }, log: log, done: makeWeek)
+            PlateView(purpose: .setUp, plan: draft?.to ?? raw, facts: table.facts, book: table.book, words: table.words, today: today, save: { draft?.to = $0 }, log: log, done: makeWeek)
                 .safeAreaPadding(.top, 20) // the grip of the sheet
                 .apexTaskSheet()
         case .shopping: MealPlanShopping(desk: desk, table: table, plan: raw)
@@ -278,12 +282,11 @@ struct MealPlanWeek: View {
 
     /// From now on every meal is planned, around what is there already.
     private func makeWeek() {
-        var next = draft ?? raw
-        next.answers.week = true
-        let (opened, today, facts, book) = (raw, today, table.facts, table.book)
-        (page, draft) = (nil, nil)
+        guard let draft else { return }
+        let (today, facts, book) = (today, table.facts, table.book)
+        page = nil
         Task {
-            await desk.plan(session) { [next] in MealPlanFlow.answered($0, from: opened, to: next, today: today, facts, book) }
+            await desk.plan(session) { MealPlanFlow.answered($0, from: draft.from, to: draft.to, today: today, facts, book) }
             wish = nil
         }
     }
@@ -383,6 +386,7 @@ struct MealPlanDayCard: View {
 /// One meal of a day. Open it says why it is there and what can be done with it.
 struct MealPlanMealRow: View {
     @Environment(AppSession.self) private var session
+    @Environment(MealPlanDesk.self) private var desk: MealPlanDesk?
     @Environment(\.plateLight) private var light
     @Environment(\.dynamicTypeSize) private var textSize
     @State private var language = LanguageState.shared
@@ -546,6 +550,11 @@ struct MealPlanMealRow: View {
                 Button(language.text(spot.day == session.data.accountDay() ? "Something else today" : "Something else that day")) { open(.simpler(spot)) }
                     .buttonStyle(PlateButton(isMain: false))
                     .accessibilityIdentifier("meal-plan-simpler")
+            }
+            if !isPast, plan.answers.week == false, planned.box == nil {
+                Button(language.text("Take it out")) { Task { [spot] in await desk?.change(session) { MealPlanFlow.takenOut($0, spot) } } }
+                    .buttonStyle(PlateButton(isMain: false))
+                    .accessibilityIdentifier("meal-plan-take-out")
             }
         }
     }

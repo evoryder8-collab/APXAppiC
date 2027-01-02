@@ -44,7 +44,7 @@ struct MealPlanRecipes: View {
                 Task { await desk.change(session) { MealPlanFlow.withoutRecipe($0, recipe.id) } }
             }
             Button(language.text("Keep it"), role: .cancel) {}
-        } message: { _ in Text(language.text("Another dish takes its place in your week.")) }
+        } message: { _ in Text(language.text(plan.answers.week == false ? "It leaves your meals too." : "Another dish takes its place in your week.")) }
     }
 
     private func detail(_ recipe: MealPlan.Recipe) -> String {

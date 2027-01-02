@@ -58,11 +58,11 @@ final class MealPlanUITests: XCTestCase {
         capture("one-plate")
         let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'plate-row-'"))
         XCTAssertGreaterThanOrEqual(row.count, 3)
-        let second = row.element(boundBy: 1), name = second.label.components(separatedBy: ", ")[0]
-        XCTAssertTrue(scrollUntilVisible(second, in: app))
-        lift(second, in: app)
-        second.tap()
-        XCTAssertTrue(becomes(second, "isSelected == true"))
+        let next = row.element(boundBy: 1), name = next.label.components(separatedBy: ", ")[0]
+        XCTAssertTrue(scrollUntilVisible(next, in: app))
+        lift(next, in: app)
+        next.tap()
+        XCTAssertTrue(becomes(next, "isSelected == true"))
         XCTAssertTrue(becomes(title, "label CONTAINS %@", name), name)
         capture("one-row")
 
@@ -82,20 +82,51 @@ final class MealPlanUITests: XCTestCase {
         XCTAssertTrue(scrollUntilVisible(dish, in: app))
         dish.tap()
         tap(["ingredients-take"], in: app)
-        let meal = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'meal-plan-meal-' AND identifier ENDSWITH 'lunch' AND label CONTAINS %@", lunch)).firstMatch
-        XCTAssertTrue(meal.waitForExistence(timeout: 10), lunch)
+        func meal(_ name: String) -> XCUIElement {
+            app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'meal-plan-meal-' AND identifier ENDSWITH 'lunch' AND label CONTAINS %@", name)).firstMatch
+        }
+        XCTAssertTrue(meal(lunch).waitForExistence(timeout: 10), lunch)
+        capture("taken")
         XCTAssertTrue(app.staticTexts["Your meals"].exists)
         XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'meal-plan-meal-'")).count, 1, "Nobody asked for more")
         XCTAssertTrue(scrollUpUntilVisible(app.staticTexts["Your meals"], in: app))
         capture("your-meals")
 
-        tap(["meal-plan-wish-week", "meal-plan-wish-go", "plate-done"], in: app)
-        XCTAssertTrue(app.staticTexts["Your week"].waitForExistence(timeout: 12))
+        // A week that was looked at and closed again is forgotten, so it cannot bring back what stood there before.
+        tap(["meal-plan-wish-week", "meal-plan-wish-go"], in: app)
+        let slider = app.otherElements["plate-slider"]
+        XCTAssertTrue(slider.waitForExistence(timeout: 8))
+        let before = slider.value as? String ?? ""
+        slider.coordinate(withNormalizedOffset: CGVector(dx: 0.65, dy: 1)).withOffset(CGVector(dx: 0, dy: -67)).tap()
+        XCTAssertTrue(becomes(slider, "value != %@", before))
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.09)).press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.98)))
+        XCTAssertTrue(slider.waitForNonExistence(timeout: 6))
+        XCTAssertTrue(scrollUpUntilVisible(app.buttons["meal-plan-library"], in: app))
+        tap(["meal-plan-library"], in: app)
+        for name in ["plate-region-asian", "plate-kitchen-thai", "library-lunch"] {
+            XCTAssertTrue(library.buttons[name].waitForExistence(timeout: 6), name)
+            library.buttons[name].tap()
+        }
+        let other = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'plate-dish-TH'")).firstMatch
+        XCTAssertTrue(other.waitForExistence(timeout: 8))
+        let second = other.label.components(separatedBy: ", ")[0]
+        XCTAssertTrue(scrollUntilVisible(other, in: app))
+        other.tap()
+        tap(["ingredients-take"], in: app)
+        XCTAssertTrue(meal(second).waitForExistence(timeout: 10), second)
+
+        tap(["meal-plan-wish-go", "plate-done"], in: app)
+        XCTAssertTrue(app.staticTexts["Your week"].waitForExistence(timeout: 40)) // 0.4 s at most in the shipped app, over 12 s without the optimiser
         XCTAssertGreaterThanOrEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'meal-plan-day-'")).count, 5)
         XCTAssertTrue(scrollUpUntilVisible(app.buttons["meal-plan-settings"], in: app))
         tap(["meal-plan-settings", "meal-plan-no-week"], in: app)
         XCTAssertTrue(app.staticTexts["Your meals"].waitForExistence(timeout: 12))
-        XCTAssertTrue(becomes(meal, "exists == true"), "What they chose stays")
+        XCTAssertTrue(becomes(meal(second), "exists == true"), "What they chose stays")
+        XCTAssertFalse(meal(lunch).exists, "And nothing older comes back")
+        if !app.buttons["meal-plan-take-out"].exists { meal(second).tap() } // it is open already where it was put last
+        tap(["meal-plan-take-out"], in: app)
+        XCTAssertTrue(meal(second).waitForNonExistence(timeout: 8))
+        capture("taken-out")
     }
 
     /// "Cook once, eat for days" right from the first question, for a batch of lunches.

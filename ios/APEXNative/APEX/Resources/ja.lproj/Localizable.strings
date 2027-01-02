@@ -6696,6 +6696,7 @@
 "Add a recipe" = "レシピを追加";
 "Delete this recipe?" = "このレシピを削除しますか？";
 "Keep it" = "残しておく";
+"It leaves your meals too." = "あなたの食事からも外れます。";
 "Another dish takes its place in your week." = "1週間の予定では、代わりに別の料理が入ります。";
 "One food" = "食品1つ";
 "This does not fit into the plan now. It holds something you leave out, a food nobody has checked for allergens, or no meal of its kind is left this week." = "今はプランに入りません。食べないものが入っているか、アレルゲンを確認できていない食品があるか、今週はその食事がもう残っていません。";
@@ -6996,8 +6997,6 @@
 "Take this one tonight" = "今夜はこれにする";
 "Take this one" = "これにする";
 "Make my week" = "1週間分を作る";
-"Lunch and dinner" = "昼食と夕食";
-"Snacks" = "間食";
 "Less: %@" = "%@を減らす";
 "More: %@" = "%@を増やす";
 "I don’t have this" = "これが家にない";
@@ -7079,6 +7078,7 @@
 "Take this pot out of the plan?" = "この鍋を予定から外しますか？";
 "Take it out" = "外す";
 "The pot for %@ is gone. It holds %@." = "%@の鍋は予定から外れました。入っているもの：%@。";
+"Its foods leave the shopping list." = "材料が買い物リストから消えます。";
 "Its foods leave the shopping list, and other dishes come back into your week." = "材料が買い物リストから消え、ほかの料理が週の予定に戻ります。";
 "Not in the boxes, but fresh on the day: %@" = "箱には入れず、食べる日に加えるもの：%@";
 "Fill the boxes" = "箱に詰める";

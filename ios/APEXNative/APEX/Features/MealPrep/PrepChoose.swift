@@ -104,7 +104,7 @@ struct PrepChoose: View {
         }
     }
 
-    /// For this pot only. The plan keeps its own.
+    /// For this pot. Only a plan without a week keeps them.
     private var kitchens: some View {
         PlateKitchens(kitchens: model.book.kitchens, words: words, chosen: model.plan.answers.kitchens) { model.choose(kitchens: $0) }
     }

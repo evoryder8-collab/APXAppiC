@@ -220,10 +220,11 @@ The names are the same in both languages; Swift puts them into enums `PlanPlate`
 
 **The dish on the slider** (`serving.ts`, `PlateServing.swift`)
 - `dishAt(stop, day, meal)`: the dish for a stop, from the chosen kitchens as long as they have any dish for this meal this person
-  may eat. First this stop, then the nearest one, and there the dish that lacks the fewest tools, with its yellow sign. A lunch or dinner that takes five hours or
-  more comes after the others. Another
-  kitchen comes only when the chosen ones have nothing at all, and the page says so (`second_kitchen`). That happens in one place: a
-  Japanese dinner for whoever leaves out gluten or soy.
+  may eat. First this stop, then the nearest one, and there the dish that lacks the fewest tools, with its yellow sign. A lunch or
+  dinner that takes five hours or more comes after the others. Another kitchen comes only when the chosen ones have nothing at all,
+  and the page says so (`second_kitchen`). That happens in one place: a Japanese dinner for whoever leaves out gluten or soy.
+- On a meal that is planned already the slider asks `tonight` first, so the protein of the plan stays where it can. `tonight` may
+  borrow, so what it finds counts only if it is of a chosen kitchen or an own recipe. Otherwise `dishAt` decides.
 - `allFor(meal)`: every dish of the chosen kitchens for that meal this person may eat, the simplest
   stop first. Inside a stop the same order holds: what the tools at home can cook, then what takes hours. The row under the slider is
   the part of it with the stop of the dish on the plate, the library is all of it.
@@ -231,6 +232,7 @@ The names are the same in both languages; Swift puts them into enums `PlanPlate`
 **What a person changes.** The same on both platforms, whatever the screen looks like:
 - Slider, kitchens, diet, leave-outs, one appliance less: `clearPlan`, then `fillPlan`. `fillPlan` alone only fills empty meals.
 - One appliance more, or someone else at dinner: the week stays as it is.
+- "Take it out" (`takenOut`): only without a full week, where nothing comes back for it. In a week a swap does that job.
 - Only the way, tailored or original: the same dishes, weighed again. No new week. Chosen on one meal of the week, it is for this
   meal only, and the meal stays as one the person chose (`mine`).
 - Another food in a dish ("I don't have sardines"): the meal remembers it in `instead`, old food to new food. From then on the

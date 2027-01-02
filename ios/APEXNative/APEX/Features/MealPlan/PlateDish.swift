@@ -167,7 +167,7 @@ private struct PlateDoor: ViewModifier {
             }
             .task(id: leadsToDishes) {
                 says = false
-                guard leadsToDishes, !isKnown, (try? await Task.sleep(for: .milliseconds(700))) != nil else { return }
+                guard leadsToDishes, !isKnown, (try? await Task.sleep(for: .milliseconds(700))) != nil, !isKnown else { return }
                 withAnimation(.snappy(duration: 0.4)) { says = true }
                 for shines in reduceMotion ? [] : [true, false, true, false] {
                     withAnimation(.easeInOut(duration: 0.75)) { glows = shines }

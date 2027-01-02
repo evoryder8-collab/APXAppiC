@@ -10,7 +10,7 @@ default, that knows how many boxes are left. A word in time to cook again. Made 
 
 ### What a person does
 
-1. **Choose.** One slider, 2 to 7 meals. Chips for breakfast, lunch and dinner. The kitchens, for this pot only. One dish on the plate, with the minutes once and
+1. **Choose.** One slider, 2 to 7 meals. Chips for breakfast, lunch and dinner. The kitchens, for this pot. Only a plan without a week keeps them. One dish on the plate, with the minutes once and
    the minutes per meal. "Another one" and "Recommend me" work as on the plate. A dish that cannot be frozen stops the slider at its days in
    the fridge and says why.
 2. **Cook.** The shopping list and the steps for the whole pot.

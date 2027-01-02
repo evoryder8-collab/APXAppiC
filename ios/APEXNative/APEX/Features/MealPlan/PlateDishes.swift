@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// "All dishes": the whole cookbook for one meal of one day. The kitchens chosen here are only for looking. Names, minutes and scores
-/// stand there at once, and the plates are weighed behind them, so that scrolling never waits.
+/// "All dishes": the whole cookbook for one meal of one day. The kitchens chosen here are only for looking, except in a plan
+/// without a week, which keeps them with the dish. Names, minutes and scores stand there at once, and the plates are weighed behind them.
 struct PlateLibrary: View {
     @State private var language = LanguageState.shared
     @State private var model: PlateModel
@@ -13,11 +13,11 @@ struct PlateLibrary: View {
     let first: Int?
     let save: (MealPlan) -> Void
     let log: PlateView.Log
-    /// A dish was taken for this meal.
-    let done: (MealPlanFlow.Spot) -> Void
+    /// A dish was taken.
+    let done: () -> Void
 
     init(_ spot: MealPlanFlow.Spot, plan: MealPlan, facts: PlanFacts, book: Cookbook, words: Cookbook.Words, today: String, kitchens: [String]? = nil, first: Int? = nil,
-         save: @escaping (MealPlan) -> Void, log: @escaping PlateView.Log, done: @escaping (MealPlanFlow.Spot) -> Void) {
+         save: @escaping (MealPlan) -> Void, log: @escaping PlateView.Log, done: @escaping () -> Void) {
         (self.plan, say, self.first, self.save, self.log, self.done) = (plan, PlateSay(words: words), first, save, log, done)
         _model = State(initialValue: PlateModel(.single(day: spot.day, meal: spot.meal), plan, facts, book, today: today, kitchens: kitchens ?? plan.answers.kitchens, save: save))
     }
@@ -115,8 +115,8 @@ struct PlateLibrary: View {
     private func name(_ day: String) -> String { MealPlanNames.day(day, today: model.today) }
 
     private func take(_ dish: MealPlan.Dish) {
-        model.take(dish)
-        done(.init(day: model.day, meal: model.meal))
+        model.take(dish, at: first ?? plan.answers.stop)
+        done()
     }
 
     private struct Weighing: Equatable {
@@ -184,17 +184,17 @@ struct PlateIngredients: View {
         ZStack {
             PlateBackdrop(light: light, stop: 0)
             if let start, let room = model.room {
-                let dish = start.dish, meal = room.meal(of: dish)
+                let dish = start.dish
                 IngredientPage(
-                    start: start, table: room.table, day: room.day, meal: meal, eats: model.eats, guest: room.guest, say: say, recipes: model.plan.recipes,
+                    start: start, table: room.table, day: room.day, meal: room.meal, eats: model.eats, guest: room.guest, say: say, recipes: model.plan.recipes,
                     isAdded: model.logged[dish.id] != nil, changeWay: { model.choose($0) },
                     // The dish the plan already has here was taken knowingly.
                     have: model.planned?.dish == dish.id ? nil : { model.choose(appliances: $0) },
                     add: { serving in
-                        if await log(serving.mine, meal, say.dish(dish, recipes: model.plan.recipes), room.day) { model.added(serving, as: dish.id) }
+                        if await log(serving.mine, room.meal, say.dish(dish, recipes: model.plan.recipes), room.day) { model.added(serving, as: dish.id) }
                     },
                     eaten: { model.added($0, as: dish.id) },
-                    take: model.isSingle && model.eats == .myself && meal == model.meal ? take : nil, isTonight: model.isTonight
+                    take: model.isSingle && model.eats == .myself ? take : nil, isTonight: model.isTonight
                 )
             }
         }

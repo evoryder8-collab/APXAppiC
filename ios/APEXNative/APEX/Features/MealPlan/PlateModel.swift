@@ -23,6 +23,7 @@ struct PlateRoom: Sendable {
     /// False once the person tapped another kitchen. Then the plate shows what that one has, and no longer the dish of the plan.
     var isPlanned = true
     var simple = SimplePick()
+    let library: [Cookbook.Dish]
 
     func dinner(at stop: Int) -> PlateDinner? {
         if simple.isOn, let plate = simplePlate(at: stop) { return plate }
@@ -31,9 +32,10 @@ struct PlateRoom: Sendable {
                 guard eats == .myself else { return dinner(PlanPlate.changedDish(dish, planned, table.book)) }
                 return table.servePlanned(planned, day, meal).map { PlateDinner(serving: $0, reasons: table.plan.reasons(planned)) }
             }
-            if let near = PlanDay.tonight(table.plan, day, meal, stop: stop, table.facts, table.book), let dish = table.dish(near.planned.dish) {
+            if let near = PlanDay.tonight(table.plan, day, meal, stop: stop, table.facts, table.book), let dish = table.dish(near.planned.dish),
+               dish.kitchen == "own" || table.plan.answers.kitchens.contains(where: { table.isOf(dish, $0) }) {
                 return dinner(dish)
-            }
+            } // nothing of these kitchens the plan would choose, so what the list has first
         }
         guard let shown = table.dishAt(stop, day, meal) else { return nil }
         return dinner(shown.dish, because: shown.from.map { [.init(kind: .secondKitchen, kitchen: $0)] } ?? [])
@@ -56,14 +58,15 @@ struct PlateRoom: Sendable {
     }
 
     func dinner(_ dish: Cookbook.Dish, because: [MealPlan.Reason] = []) -> PlateDinner {
-        let serving = table.serve(dish, day, meal, with: guest), chicken = (serving.planned.why ?? []).filter { $0.kind == .plainChicken }
+        let serving = serving(dish), chicken = (serving.planned.why ?? []).filter { $0.kind == .plainChicken }
         return PlateDinner(serving: serving, reasons: because.filter { $0.kind != .plainChicken } + chicken)
     }
 
-    /// The meal a dish of the list would be eaten as.
-    func meal(of dish: Cookbook.Dish) -> String { dish.meal == "breakfast" || dish.meal == "snack" ? dish.meal : meal }
-
-    func serving(_ dish: Cookbook.Dish) -> PlateServing { table.serve(dish, day, meal(of: dish), with: guest) }
+    /// The dish the plan has here keeps its grams, from wherever it is opened.
+    func serving(_ dish: Cookbook.Dish) -> PlateServing {
+        if let planned, planned.dish == dish.id, eats == .myself, let kept = table.servePlanned(planned, day, meal) { return kept }
+        return table.serve(dish, day, meal, with: guest)
+    }
 }
 
 /// The plate as the person left it: their choices, and the dinner that follows from them.
@@ -96,8 +99,8 @@ final class PlateModel {
     /// "Another one" went past every dish that fits.
     private(set) var isLast = false
     private(set) var room: PlateRoom?
-    /// The library: every dish of the chosen kitchens for this meal.
-    private(set) var library: [Cookbook.Dish] = []
+    /// Every dish of the chosen kitchens for this meal.
+    var library: [Cookbook.Dish] { room?.library ?? [] }
     /// "Simple plate", for every kitchen.
     private(set) var simple: SimplePick
     /// Dishes that went into the food log from here, with the grams they have there.
@@ -268,11 +271,11 @@ final class PlateModel {
     }
 
     /// "Take this one tonight": only this one meal of the plan changes. Whoever plans no week is never asked for their kitchens, so
-    /// the plan remembers where this dish came from.
-    func take(_ dish: MealPlan.Dish) {
+    /// the plan remembers where this dish came from. `slider` is the stop the library was opened from, or the plan's own.
+    func take(_ dish: MealPlan.Dish, at slider: Int? = nil) {
         plan.swaps += room?.table.swappedAway(day, meal, dish) ?? []
         plan.days[day, default: [:]][meal] = dish
-        if plan.answers.week == false { (lasting.kitchens, plan.answers.stop) = (plan.answers.kitchens, stop) }
+        if plan.answers.week == false { (lasting.kitchens, plan.answers.stop) = (plan.answers.kitchens, slider ?? stop) }
         keep()
     }
 
@@ -294,14 +297,16 @@ final class PlateModel {
     func pick(_ dish: Cookbook.Dish) {
         guard let room else { return }
         unpick()
-        if dish.id != planned?.dish { picked = Picked(dinner: room.dinner(dish), mood: nil, seen: [dish.id], isOwn: true) }
+        if dish.id != (dinners[stop] ?? nil)?.serving.dish.id { picked = Picked(dinner: room.dinner(dish), mood: nil, seen: [dish.id], isOwn: true) }
         settle()
     }
 
-    /// The dish of the row that goes into the first week, and when it is eaten.
+    /// The dish of the row that goes into the first week, and when it is eaten: the next time that holds no other choice yet.
     var wanted: (spot: MealPlanFlow.Spot, dish: MealPlan.Dish)? {
         guard purpose == .setUp, let picked, picked.isOwn else { return nil }
-        return (MealPlanFlow.nextTime(meal, today, facts), picked.dinner.serving.chosen(isTonight: false))
+        var day = MealPlanFlow.nextTime(meal, today, facts).day
+        while plan.days[day]?[meal] != nil { day = PlanNumbers.addDays(day, 1) }
+        return (.init(day: day, meal: meal), picked.dinner.serving.chosen(isTonight: false))
     }
 
     /// Once more before the week is made: what the slider says, and the dish they tapped.
@@ -357,9 +362,9 @@ final class PlateModel {
         let (plan, facts, book, day, meal) = (plan, eats == .guest ? theirs : facts, book, day, meal)
         let eats = eats, guest = eats == .both ? theirs : nil, planned = planned, isPlanned = plan.answers.kitchens == home, first = stop, old = picked, simple = simple
         laying = Task { [weak self] in
-            let (room, library) = await Task.detached(priority: .userInitiated) {
+            let room = await Task.detached(priority: .userInitiated) {
                 let table = PlanTable(plan, facts, book)
-                return (PlateRoom(table: table, day: day, meal: meal, eats: eats, guest: guest, planned: planned, isPlanned: isPlanned, simple: simple), table.allFor(meal))
+                return PlateRoom(table: table, day: day, meal: meal, eats: eats, guest: guest, planned: planned, isPlanned: isPlanned, simple: simple, library: table.allFor(meal))
             }.value
             if let old {
                 let again = await Task.detached(priority: .userInitiated) { room.dinner(old.dinner.serving.dish, because: old.dinner.reasons) }.value
@@ -371,7 +376,7 @@ final class PlateModel {
                 let dinner = await Task.detached(priority: .userInitiated) { room.dinner(at: stop) }.value
                 guard !Task.isCancelled, let self else { return }
                 found[stop] = .some(dinner)
-                (self.room, self.library, self.dinners) = (room, library, found)
+                (self.room, self.dinners) = (room, found)
                 settle()
             }
         }

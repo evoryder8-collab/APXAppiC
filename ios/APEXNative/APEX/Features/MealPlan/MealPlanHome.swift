@@ -17,7 +17,7 @@ struct MealPlanHome: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var language = LanguageState.shared
     @State private var desk = MealPlanDesk()
-    /// The answers of a plan nobody has saved yet. Leaving before "Make my week" leaves nothing behind.
+    /// The answers of a plan nobody has saved yet. Leaving before its last button leaves nothing behind.
     @State private var draft: MealPlan?
     @State private var stage: Stage?
     /// What opens first once the plan is there: the plate of the one meal, or the pot.
@@ -74,10 +74,7 @@ struct MealPlanHome: View {
         let plan = draft
         first = wish == .week ? nil : .start(wish, today, facts)
         Task {
-            if await desk.plan(session, from: plan, {
-                let first = MealPlanFlow.tended($0, today: today, facts, book)
-                return .init(plan: first.plan, gaveWay: first.gaveWay)
-            }), wish == .week {
+            if await desk.plan(session, from: plan, { wish == .week ? MealPlanFlow.wholeWeek($0, today: today, facts, book) : .init(plan: $0) }), wish == .week {
                 stage = .ready
             }
         }

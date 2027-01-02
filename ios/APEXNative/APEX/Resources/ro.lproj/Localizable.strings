@@ -6675,6 +6675,7 @@
 "Add a recipe" = "Adaugă o rețetă";
 "Delete this recipe?" = "Ștergi această rețetă?";
 "Keep it" = "Păstrează";
+"It leaves your meals too." = "Dispare și din mesele tale.";
 "Another dish takes its place in your week." = "Alt fel îi ia locul în săptămâna ta.";
 "One food" = "Un aliment";
 "This does not fit into the plan now. It holds something you leave out, a food nobody has checked for allergens, or no meal of its kind is left this week." = "Acum nu încape în plan. Are ceva ce lași deoparte, un aliment pe care nu l-a verificat nimeni pentru alergeni, sau săptămâna asta nu mai e nicio masă de felul acesta.";
@@ -6975,8 +6976,6 @@
 "Take this one tonight" = "Asta mănânc diseară";
 "Take this one" = "O iau pe asta";
 "Make my week" = "Fă-mi planul săptămânii";
-"Lunch and dinner" = "Prânz și cină";
-"Snacks" = "Gustări";
 "Less: %@" = "Mai puțin: %@";
 "More: %@" = "Mai mult: %@";
 "I don’t have this" = "Nu am asta";
@@ -7058,6 +7057,7 @@
 "Take this pot out of the plan?" = "Scoți oala asta din plan?";
 "Take it out" = "Scoate-o";
 "The pot for %@ is gone. It holds %@." = "Oala pentru %@ nu mai e în plan. Conține %@.";
+"Its foods leave the shopping list." = "Alimentele ei ies de pe listă.";
 "Its foods leave the shopping list, and other dishes come back into your week." = "Alimentele ei ies de pe listă, iar în săptămâna ta revin alte feluri.";
 "Not in the boxes, but fresh on the day: %@" = "Nu în cutii, ci proaspăt în ziua aceea: %@";
 "Fill the boxes" = "Umple cutiile";

@@ -110,7 +110,7 @@ struct PlateView: View {
         .overlay(alignment: .bottom) {
             if isSliderClear || purpose == .setUp {
                 PlateFooter {
-                    if purpose == .setUp, model.wanted != nil || !plan.days.isEmpty {
+                    if purpose == .setUp, model.wanted != nil || !MealPlanFlow.daysAhead(plan, today: today).isEmpty {
                         PlateLine(text: language.text("Your week is built around what you chose.")).accessibilityIdentifier("plate-chosen").transition(.opacity)
                     }
                     Button(language.text(purpose == .setUp ? "Make my week" : "Done"), action: finish).accessibilityIdentifier("plate-done")
@@ -134,7 +134,7 @@ struct PlateView: View {
 
     private var library: PlateLibrary {
         PlateLibrary(model.isSingle ? .init(day: model.day, meal: model.meal) : MealPlanFlow.nextTime(model.meal, today, facts), plan: plan, facts: facts, book: book, words: words,
-                     today: today, kitchens: model.plan.answers.kitchens, first: model.stop, save: save, log: log) { _ in
+                     today: today, kitchens: model.plan.answers.kitchens, first: model.stop, save: save, log: log) {
             sheet = nil
             if purpose != .setUp { done() } // in the setup the plate comes back, and its button makes the week
         }
