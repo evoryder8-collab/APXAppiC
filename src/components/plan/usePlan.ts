@@ -7,7 +7,7 @@ import { habit } from '../../lib/cookbook/learn'
 import type { GaveWay } from '../../lib/cookbook/limits'
 import { answersOn, sameJSON } from '../../lib/cookbook/mergePlan'
 import { loadCooking } from '../../lib/cookbook/load'
-import { besideBoxes, withBoxes } from '../../lib/cookbook/prep'
+import { besideBoxes, putBack, withBoxes } from '../../lib/cookbook/prep'
 import { forTonight, mealItems } from '../../lib/cookbook/serving'
 import type { Batch, Cookbook, MealPlan, PlanAnswers, PlanMeal, PlannedDish } from '../../lib/cookbook/types'
 import { displayFoodName, foodNeedsPrivateMaterialization, isPlannedPrescriptionFood, rankFoods, type ComposerFoodItem, type FoodRecord } from '../../lib/food'
@@ -22,6 +22,7 @@ import { loadKit, withReasons, type PlateKit } from './kit'
 import type { Finder } from './MissingFood'
 import { savePlanMark } from './planMarks'
 import { isWaiting } from './prepView'
+import { takeBox } from './takeBox'
 import { think } from './think'
 import { untouched } from './untouched'
 
@@ -177,13 +178,16 @@ export function usePlan() {
       .map((item) => ({ ...item, food: { ...item.food, name: displayFoodName(item.food, language) } }))
     return logItems(dish.meal, dish.name, items, day)
   }
-  /** What a hand changed on a dish the plan has for this meal is remembered when it is logged. */
+  /** What a hand changed on a dish the plan has for this meal is remembered when it is logged. A meal of a later day that is eaten now
+   * counts for today, and one out of a box takes its box along. */
   const diary: Diary = {
-    find, onTakeOut: (id) => food.deleteMeal(id), isLogged: (id) => food.meals.some((each) => each.id === id),
-    onAdd: (dish, serving, day) => {
-      const spot = { day, meal: dish.meal }
+    find, onTakeOut: (id, { planned: { box } }) => food.deleteMeal(id, undefined, box && (() => change((plan) => putBack(plan, box)))), isLogged: (id) => food.meals.some((each) => each.id === id),
+    onAdd: async (dish, serving, day) => {
+      const spot = { day, meal: dish.meal }, eaten = { ...spot, day: day < known!.today ? day : known!.today }, { box } = serving.planned
       if (running?.days[day]?.[dish.meal]?.dish === serving.dish.id) change((plan) => remembered(plan, spot, forTonight(serving), known!.facts, book!))
-      return log(dish, day)
+      const take = box && takeBox(running!, box, eaten, owner, known!, book!), id = await log(dish, eaten.day)
+      take?.(change)
+      return id
     },
   }
   const logItems = async (meal: PlanMeal, name: string, items: ComposerFoodItem[], day: string): Promise<string> =>

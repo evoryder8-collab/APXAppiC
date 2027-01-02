@@ -72,6 +72,9 @@ final class MealPlanFlowTests: XCTestCase {
         XCTAssertTrue((0..<3).allSatisfy { resting.days[day($0)]?.isEmpty ?? true })
         XCTAssertEqual(MealPlanFlow.startsAgain(resting, today: today, known), day(3))
         XCTAssertEqual(resting.days[day(4)], plan.days[day(4)], "What was planned for later stays")
+        XCTAssertEqual((0..<5).map { MealPlanFlow.isInBreak(resting, day($0), today: today, known) }, [true, true, true, false, false])
+        XCTAssertTrue(MealPlanFlow.isInBreak(resting, day(1), today: today, facts(at: "23:30")), "Late in the evening it is still one")
+        XCTAssertFalse(MealPlanFlow.isInBreak(plan, today, today: today, known))
         XCTAssertEqual(MealPlanFlow.tended(resting, today: today, known, book).plan, resting, "Nothing fills a break")
         XCTAssertNil(MealPlanFlow.startsAgain(MealPlanFlow.tended(resting, today: day(3), known, book).plan, today: day(3), known))
         let back = MealPlanFlow.resumed(resting, today: today, known, book).plan
@@ -390,6 +393,14 @@ final class MealPlanFlowTests: XCTestCase {
         var plan = MealPlanFlow.withRecipe(try week(known), recipe, today: today, known, book)
         XCTAssertEqual(plan.recipes, [recipe])
         XCTAssertEqual(MealPlanFlow.placeFor(recipe, in: plan, today: today, known), .init(day: today, meal: "dinner"))
+        var free = MealPlan(answers: answers(plan) { $0.week = false }, madeFor: known.goal, seed: 1, recipes: [recipe])
+        XCTAssertEqual(MealPlanFlow.placeFor(recipe, in: free, today: today, known), .init(day: today, meal: "dinner"), "Without a week it is the next dinner")
+        XCTAssertEqual(MealPlanFlow.placeFor(recipe, in: free, today: today, facts(at: "23:30"))?.day, day(1))
+        recipe.meal = "post_workout"
+        XCTAssertNil(MealPlanFlow.placeFor(recipe, in: free, today: today, known), "Nobody asked for that meal")
+        recipe.meal = "dinner"
+        free.days[today] = ["dinner": .init(dish: "RO103", foods: [], way: .original, from: day(-1), box: .init(batch: "a", id: "b"))]
+        XCTAssertNil(PlanTable(free, known, book).servePlanned(try XCTUnwrap(free.days[today]?["dinner"]), today, "dinner")?.chosen().box, "Chosen, it is a dish to cook and no box")
         plan.days[today]?["dinner"] = .init(dish: "own:abc", foods: [.init("pasta_dry", 100), .init("chicken_breast_raw", 150)], way: .original, mine: true)
         recipe.foods = [.init("pasta_dry", 200), .init("chicken_breast_raw", 200)]
         plan = MealPlanFlow.withRecipe(plan, recipe, today: today, known, book)

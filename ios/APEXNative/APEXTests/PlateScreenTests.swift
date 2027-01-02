@@ -236,6 +236,19 @@ final class PlateScreenTests: XCTestCase {
         XCTAssertNotEqual(model.serving(dish)?.goal, room.table.serve(dish, Self.day, "snack").goal)
     }
 
+    func testATappedDishGoesWhenAnotherDeviceLeavesOutWhatIsInIt() async throws {
+        let plan = MealPlan(answers: .init(kitchens: ["mediterranean"]), madeFor: Self.facts.goal, seed: 1), model = await model(.single(day: Self.day, meal: "dinner"), plan)
+        var other = plan
+        other.answers.leaveOut = ["milk"]
+        let eaten = Set(PlanTable(other, Self.facts, book).listed.map(\.id)), dish = try XCTUnwrap(model.row.first { !eaten.contains($0.id) })
+        model.pick(dish)
+        XCTAssertEqual(model.shown?.serving.dish.id, dish.id)
+        model.adopt(other) { _ in }
+        await laid(model) { $0.picked == nil && $0.all.count == 4 }
+        XCTAssertNil(model.picked)
+        XCTAssertTrue(eaten.contains(try XCTUnwrap(model.shown?.serving.dish.id)))
+    }
+
     /// A plan without a week remembers what the slider said where the library was opened, and not the stop of a dish that is planned.
     func testTheLibraryKeepsTheStopItWasOpenedFrom() async throws {
         let plan = MealPlan(answers: .init(stop: 1, kitchens: ["thai"], week: false), madeFor: Self.facts.goal, seed: 1)

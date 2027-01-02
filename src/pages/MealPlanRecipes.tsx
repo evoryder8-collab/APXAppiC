@@ -29,7 +29,7 @@ function Recipes({ desk, plan }: { desk: PlanDesk; plan: MealPlan }) {
   const serve = async (own: OwnRecipe) => {
     const spot = placeFor(own, plan, today, facts), dish = `own:${own.id}`
     setBusy(own.id)
-    const isThere = spot && plan.days[spot.day][spot.meal]?.dish === dish
+    const isThere = spot && plan.days[spot.day]?.[spot.meal]?.dish === dish
     const offer = spot && !isThere ? (await think(kit!.book, 'alternatives', plan, spot.day, spot.meal, facts)).find(({ planned }) => planned.dish === dish) : null
     if (spot && offer) desk.change((now) => placed(now, spot, offer.planned))
     setBusy(null)

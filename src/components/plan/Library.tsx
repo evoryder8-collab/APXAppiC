@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { nextTime, type Spot } from '../../lib/cookbook/flow'
+import { inBreak, nextTime, type Spot } from '../../lib/cookbook/flow'
 import { inTime, type PlanFacts } from '../../lib/cookbook/goal'
 import { addDays } from '../../lib/cookbook/numbers'
 import { allFor, serve, servePlanned } from '../../lib/cookbook/serving'
@@ -19,7 +19,7 @@ import { SmallPlate, ToolLine } from './Tools'
 import { PLATE_WORDS } from './words'
 
 /** The way into the day. */
-export type Diary = { find: Finder; onAdd: (dish: LoggedDish, serving: OpenedServing, day: string) => Promise<string>; onTakeOut: (id: string) => Promise<void>; isLogged: (id: string) => boolean }
+export type Diary = { find: Finder; onAdd: (dish: LoggedDish, serving: OpenedServing, day: string) => Promise<string>; onTakeOut: (id: string, serving: OpenedServing) => Promise<void>; isLogged: (id: string) => boolean }
 
 /** "All dishes": the whole cookbook for one meal of one day. The kitchens tapped here are for looking. Only
  * a plan without a week goes on with them once a dish was taken. Names, minutes and scores
@@ -40,8 +40,8 @@ export function Library({ kit, plan, facts, today, meal: asked, day: wanted = nu
   const table = useMemo(() => setTable({ ...plan, answers: { ...plan.answers, kitchens } }, facts, book), [plan, kitchens, facts, book])
   const dishes = useMemo(() => allFor(table, meal), [table, meal]), stops: Stop[] = first === undefined ? [0, 1, 2, 3] : [first, ...([0, 1, 2, 3] as Stop[]).filter((stop) => stop !== first)]
   const there = plan.days[day]?.[meal]
-  /** The dish that stands there keeps the grams of the plan. */
-  const weigh = (dish: CookbookDish) => there?.dish === dish.id && !there.from ? servePlanned(table, dish, there, day, meal) : serve(table, dish, day, meal)
+  /** The dish that stands there keeps the grams of the plan, or of its box. */
+  const weigh = (dish: CookbookDish) => there?.dish === dish.id && (!there.from || there.box) ? servePlanned(table, dish, there, day, meal) : serve(table, dish, day, meal)
 
   const [weighed, setWeighed] = useState<ReadonlyMap<string, Goal>>(new Map())
   useEffect(() => {
@@ -57,9 +57,10 @@ export function Library({ kit, plan, facts, today, meal: asked, day: wanted = nu
     return () => window.clearTimeout(timer)
   }, [dishes, table, day, meal, there]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const [open, setOpen] = useState<OpenedServing | null>(null), [added, setAdded] = useState<Record<string, { id: string; serving: OpenedServing }>>({})
-  const mark = (dish: string) => `${day} ${meal} ${dish}`, inDay = (dish: string) => { const now = added[mark(dish)]; return now && diary?.isLogged(now.id) ? now : undefined }
-  const show = (dish: CookbookDish) => setOpen(inDay(dish.id)?.serving ?? weigh(dish))
+  /** `at` tells one opening from the next, so a tap while the last sheet still goes away opens a new one. */
+  const [open, setOpen] = useState<{ at: number; start: OpenedServing } | null>(null), [added, setAdded] = useState<Record<string, { id: string; serving: OpenedServing }>>({})
+  const mark = (dish: string) => `${chosen} ${meal} ${dish}`, inDay = (dish: string) => { const now = added[mark(dish)]; return now && diary?.isLogged(now.id) ? now : undefined }
+  const show = (dish: CookbookDish) => setOpen({ at: Date.now(), start: inDay(dish.id)?.serving ?? weigh(dish) })
   return (
     <>
       <PlanSheet title={words.allDishes} close={words.close} onClose={onClose}>
@@ -101,11 +102,11 @@ export function Library({ kit, plan, facts, today, meal: asked, day: wanted = nu
           )
         })}
       </PlanSheet>
-      {open && <IngredientsSheet kit={kit} words={words} table={table} start={open} day={day} meal={meal} eats="self" guest={facts} back={words.allDishes}
-        find={diary?.find} isAdded={!!inDay(open.dish.id)} isTonight={day === today && meal === 'dinner'}
-        onAdd={diary && (async (each, serving) => { const id = await diary.onAdd(each, serving, day); setAdded((now) => ({ ...now, [mark(open.dish.id)]: { id, serving } })) })}
-        onTakeOut={() => diary!.onTakeOut(added[mark(open.dish.id)].id)} onTools={there?.dish === open.dish.id ? undefined : onTools}
-        onTake={onTake && ((dish) => onTake(dish, { day, meal }, kitchens))} onReason={onReason} onClose={() => setOpen(null)} />}
+      {open && <IngredientsSheet key={open.at} kit={kit} words={words} table={table} start={open.start} day={day} meal={meal} eats="self" guest={facts} back={words.allDishes}
+        find={diary?.find} isAdded={!!inDay(open.start.dish.id)} isTonight={day === today && meal === 'dinner'}
+        onAdd={diary && (async (each, serving) => { const id = await diary.onAdd(each, serving, day); setAdded((now) => ({ ...now, [mark(open.start.dish.id)]: { id, serving } })) })}
+        onTakeOut={() => { const { id, serving } = added[mark(open.start.dish.id)]; return diary!.onTakeOut(id, serving) }} onTools={there?.dish === open.start.dish.id ? undefined : onTools}
+        onTake={onTake && !open.start.planned.box && !inBreak(plan, day, today, facts) ? (dish) => onTake(dish, { day, meal }, kitchens) : undefined} onReason={onReason} onClose={() => setOpen((now) => now === open ? null : now)} />}
     </>
   )
 }

@@ -237,7 +237,7 @@ describe('the plate of the meal plan', () => {
   it('brings the planned dish back with its own grams after another kitchen was added', async () => {
     const week = plannedWeek(), day = addDays(TODAY, 1), lunch = week.days[day].lunch!, [[food, grams], ...rest] = lunch.foods
     week.days[day].lunch = { ...lunch, foods: [[food, grams + 45], ...rest], hand: [food], mine: true }
-    const page = await open(planBackend(week).backend, { hash: `${hash}?day=${day}&meal=lunch` }), name: string = names.dishes[lunch.dish], sheet = page.getByRole('dialog')
+    const { backend, saved } = planBackend(week), page = await open(backend, { hash: `${hash}?day=${day}&meal=lunch` }), name: string = names.dishes[lunch.dish], sheet = page.getByRole('dialog')
     const weighed = async () => {
       await page.getByRole('button', { name: words.ingredients, exact: true }).click()
       const all = await sheet.locator('.food output').allInnerTexts()
@@ -246,6 +246,7 @@ describe('the plate of the meal plan', () => {
       return all
     }
     await title(page, name)
+    await until(() => saved.length > 0) // first the week is fitted to the target of this person
     const planned = await weighed(), row = page.locator('.dish-row-photos label')
     assert.match(planned[0], new RegExp(`^${grams + 45}\\s`))
     // The list of all dishes and the page of the dish say the same number.

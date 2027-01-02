@@ -52,7 +52,7 @@ extension PlateServing {
     /// The way it goes into the plan when the person takes it for one meal. "Only for tonight" would be wrong under Thursday's lunch.
     func chosen(isTonight: Bool = true) -> MealPlan.Dish {
         var next = planned
-        (next.from, next.mine) = (nil, true)
+        (next.from, next.box, next.mine) = (nil, nil, true)
         let why = (isTonight ? [.init(kind: .tonightOnly)] : []) + (planned.why ?? []).filter { [.plainChicken, .yourHand, .lessSalt].contains($0.kind) }
         next.why = why.isEmpty ? nil : why
         return next

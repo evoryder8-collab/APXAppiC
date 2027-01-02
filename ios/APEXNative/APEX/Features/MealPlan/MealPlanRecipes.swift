@@ -60,20 +60,18 @@ struct MealPlanRecipes: View {
     private func serve(_ recipe: MealPlan.Recipe) {
         let (plan, today, facts, book) = (plan, session.data.accountDay(), table.facts, table.book)
         Task {
-            let found = await Task.detached(priority: .userInitiated) { () -> (MealPlanFlow.Spot, PlanDay.Offer)? in
-                guard let spot = MealPlanFlow.placeFor(recipe, in: plan, today: today, facts),
-                      let offer = PlanDay.alternatives(plan, spot.day, spot.meal, facts, book).first(where: { $0.planned.dish == "own:\(recipe.id)" })
-                else { return nil }
-                return (spot, offer)
+            let spot = MealPlanFlow.placeFor(recipe, in: plan, today: today, facts), dish = "own:\(recipe.id)"
+            let served = spot.map { language.format("On the table: %1$@, %2$@.", MealPlanNames.day($0.day, today: today), language.text(MealBlocks.label(for: $0.meal))) }
+            if let spot, plan.days[spot.day]?[spot.meal]?.dish == dish { return said[recipe.id] = served }
+            let offer = await Task.detached(priority: .userInitiated) {
+                spot.flatMap { PlanDay.alternatives(plan, $0.day, $0.meal, facts, book).first { $0.planned.dish == dish } }
             }.value
-            guard let (spot, offer) = found else {
+            guard let spot, let offer else {
                 said[recipe.id] = MealPlanFlow.lineInTheWay(recipe, plan.answers, book).map { Self.nobodyKnows($0, language) }
                     ?? language.text("This does not fit into the plan now. It holds something you leave out, a food nobody has checked for allergens, or no meal of its kind is left this week.")
                 return
             }
-            if await desk.change(session, { MealPlanFlow.placed($0, spot, offer.planned) }) {
-                said[recipe.id] = language.format("On the table: %1$@, %2$@.", MealPlanNames.day(spot.day, today: today), language.text(MealBlocks.label(for: spot.meal)))
-            }
+            if await desk.change(session, { MealPlanFlow.placed($0, spot, offer.planned) }) { said[recipe.id] = served }
         }
     }
 }

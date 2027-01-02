@@ -28,7 +28,7 @@ export function PlanNow({ boxes }: { boxes: boolean }) {
           <b>{meal.name}</b>
           <span>{mealFigures(meal, desk)}</span>
         </>
-      ) : !hasWeek && <><b>{words.ask.title}</b><span>{DOOR[language].any}</span></>}
+      ) : known && kit && !hasWeek && <><b>{words.ask.title}</b><span>{DOOR[language].any}</span></>}
       <span className="door-week">{hasWeek ? words.week : words.meals}<ChevronRightIcon className="door-more" /></span>
       {meal?.dish?.photo && <img src={photoAddress(`${meal.dish.photo}.avif`)} width={1000} height={1000} alt="" loading="lazy" draggable={false} onError={stayAway} />}
     </Link>

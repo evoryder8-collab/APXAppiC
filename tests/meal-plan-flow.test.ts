@@ -245,6 +245,9 @@ test('a break has no meals until its last day, and the plan does not fill it', (
   const later = addDays(today, 2), still = flow.tended(rest, later, facts, book).plan
   assert.equal(flow.startsAgain(still, later, facts), back)
   assert.equal(flow.startsAgain(plan, today, facts), null)
+  const isIn = (now: MealPlan, at: number, time = '09:00') => flow.inBreak(now, addDays(today, at), today, { ...facts, now: time })
+  assert.deepEqual([0, 1, 4, 5, 6].map((at) => isIn(rest, at)), [true, true, true, false, false])
+  assert.deepEqual([isIn(rest, 1, '23:30'), isIn(plan, 0), isIn(plan, 1, '23:30')], [true, false, false], 'late in the evening it is still one')
   const early = flow.resumed(still, later, facts, book)
   assert.deepEqual(flow.daysAhead(early, later).slice(0, 3), [later, addDays(later, 1), addDays(later, 2)])
   assert.deepEqual(early.days[back], rest.days[back])
@@ -286,6 +289,9 @@ test('a changed recipe is weighed again where it stands, and an own recipe goes 
   const known = flow.withRecipe(plan, recipe, today, facts, book), spot = flow.placeFor(recipe, known, today, facts)!
   assert.deepEqual(spot, { day: today, meal: 'dinner' })
   assert.deepEqual(flow.placeFor(recipe, known, today, { ...facts, now: '23:00' }), { day: addDays(today, 1), meal: 'dinner' })
+  const noWeek = { ...known, days: {}, answers: { ...known.answers, week: false } }
+  assert.deepEqual(['18:00', '23:00'].map((now) => flow.placeFor(recipe, noWeek, today, { ...facts, now })?.day), [today, addDays(today, 1)], 'without a week it is the next dinner')
+  assert.equal(flow.placeFor({ ...recipe, meal: 'post_workout' }, noWeek, today, facts), null, 'nobody asked for that meal')
   const mine = alternatives(known, spot.day, spot.meal, facts, book).find(({ planned }) => planned.dish === 'own:r')!
   assert.ok(Math.abs(mine.totals.kcal / goalOf(spot.day, spot.meal, facts).kcal - 1) < .25)
   const cooked = flow.swapped(known, spot, mine.planned), less = { ...recipe, foods: recipe.foods.slice(0, 3) }

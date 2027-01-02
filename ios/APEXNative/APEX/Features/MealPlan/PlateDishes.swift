@@ -200,7 +200,7 @@ struct PlateIngredients: View {
                         if await log(serving.mine, room.meal, say.dish(dish, recipes: model.plan.recipes), room.day) { model.added(serving, as: dish.id) }
                     },
                     eaten: { model.added($0, as: dish.id) },
-                    take: model.isSingle && model.eats == .myself ? take : nil, isTonight: model.isTonight
+                    take: model.isSingle && model.eats == .myself && start.planned.box == nil && !MealPlanFlow.isInBreak(model.plan, room.day, today: model.today, model.facts) ? take : nil, isTonight: model.isTonight
                 )
             }
         }

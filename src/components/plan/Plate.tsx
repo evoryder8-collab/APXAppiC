@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Link } from 'react-router-dom'
-import { nextTime, type Spot } from '../../lib/cookbook/flow'
+import { inBreak, nextTime, type Spot } from '../../lib/cookbook/flow'
 import { goalOf, type PlanFacts } from '../../lib/cookbook/goal'
 import { recommend, tonight } from '../../lib/cookbook/day'
 import { changedDish } from '../../lib/cookbook/plate'
@@ -84,7 +84,7 @@ export function Plate({ kit, plan, facts, wants, today, day, meal, onAnswers, di
   /** `at` tells one opening from the next, so a tap while the last sheet still goes away opens a new one. */
   const [open, setOpen] = useState<{ at: number; start: OpenedServing } | null>(null)
   const [topic, onReason] = useState<string | null>(null)
-  const [picked, setPicked] = useState<Picked | null>(null), [noneLeft, setNoneLeft] = useState(false)
+  const [pickedLast, setPicked] = useState<Picked | null>(null), [noneLeft, setNoneLeft] = useState(false)
   const ingredients = useRef<HTMLButtonElement>(null)
   const [tipAt, setTipAt] = useState(0), [advantageAt, setAdvantageAt] = useState(0)
   const [added, setAdded] = useState<Record<string, { id: string; eats: Eats; serving: OpenedServing }>>({})
@@ -102,6 +102,9 @@ export function Plate({ kit, plan, facts, wants, today, day, meal, onAnswers, di
   const [someone] = useState<Guest>(() => ({ id: crypto.randomUUID(), ...SOMEONE, onPlate: true })), guest = answers.guests[0] ?? someone
   const theirs = useMemo(() => guestFacts(guest, facts), [guest, facts])
   const table = useMemo(() => setTable(plan, eats === 'guest' ? theirs : facts, book), [plan, facts, theirs, eats, book])
+
+  // Another device may leave out something in it meanwhile.
+  const picked = pickedLast && table.listed.some(({ id }) => id === pickedLast.dish.id) ? pickedLast : null
 
   // Opened on one dinner of the plan: that dinner first, then the nearest one at each stop.
   const planned = single?.dish, stays = !!planned && answers.kitchens.join() === single!.kitchens.join()
@@ -168,7 +171,7 @@ export function Plate({ kit, plan, facts, wants, today, day, meal, onAnswers, di
   const chosen = () => forTonight(single ? serving! : serve(table, dish!, spot.day, spot.meal), isTonight)
   const stands = plan.days[spot.day]?.[spot.meal]?.dish
   // The plan holds foods of the cookbook only, so a dish with a scanned one stays out of it.
-  const isOther = !!onTake && !!dish && eats === 'self' && (single || (picked?.isOwn && spot.day === today)) && dish.id !== stands && !Object.keys(serving?.others ?? {}).length
+  const isOther = !!onTake && !!dish && eats === 'self' && (single || (picked?.isOwn && spot.day === today && !inBreak(plan, today, today, facts))) && dish.id !== stands && !Object.keys(serving?.others ?? {}).length
   const isAnother = picked && !picked.isOwn && !noneLeft
   const recommendMe = (
     <button type="button" className={single || isOther ? 'quiet-link' : 'main-button quiet'} aria-haspopup={hasMoods && !isAnother ? 'dialog' : undefined}
@@ -283,7 +286,7 @@ export function Plate({ kit, plan, facts, wants, today, day, meal, onAnswers, di
       {open && diary && <IngredientsSheet key={open.at} kit={kit} words={words} table={table} start={open.start} day={day} meal={meal} eats={eats} guest={theirs}
         find={diary.find} isAdded={!!inDay(open.start.dish.id)}
         onAdd={async (each, serving) => { const id = await diary.onAdd(each, serving, day); setAdded((now) => ({ ...now, [open.start.dish.id]: { id, eats, serving } })) }}
-        onTakeOut={() => diary.onTakeOut(added[open.start.dish.id].id)} onWay={(way) => onAnswers({ way, stop })}
+        onTakeOut={() => { const { id, serving } = added[open.start.dish.id]; return diary.onTakeOut(id, serving) }} onWay={(way) => onAnswers({ way, stop })}
         onTools={open.start.dish.id === planned?.dish ? undefined : (appliances) => onAnswers({ appliances, stop })}
         isTonight={isTonight} onTake={single && onTake && eats === 'self' ? (dish) => take(dish, spot) : undefined}
         onReason={onReason} onClose={() => setOpen((now) => now === open ? null : now)} />}

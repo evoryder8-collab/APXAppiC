@@ -312,6 +312,11 @@ enum MealPlanFlow {
         return first
     }
 
+    /// Whether this day lies in a break. A dish taken there would end it, because the plan is filled from its first day on.
+    static func isInBreak(_ plan: MealPlan, _ day: String, today: String, _ facts: PlanFacts) -> Bool {
+        startsAgain(plan, today: today, facts.withoutTime).map { day < $0 } ?? false // late in the evening it is still one
+    }
+
     /// The break ends now. The days that were planned for later stay.
     static func resumed(_ plan: MealPlan, today: String, _ facts: PlanFacts, _ book: Cookbook) -> PlanWeek.Filled {
         guard let first = daysAhead(plan, today: today).first, first > today else { return .init(plan: plan) }
@@ -320,8 +325,9 @@ enum MealPlanFlow {
 
     // MARK: - Own recipes
 
-    /// The next meal this recipe is for. A dinner may be eaten at lunch where nobody planned a dinner.
+    /// The next meal this recipe is for. Without a week it is the next time that meal is eaten.
     static func placeFor(_ recipe: MealPlan.Recipe, in plan: MealPlan, today: String, _ facts: PlanFacts) -> Spot? {
+        if plan.answers.week == false { return facts.enabled.contains(recipe.meal) ? nextTime(recipe.meal, today, facts) : nil }
         for day in daysAhead(plan, today: today) where day != today || PlanGoal.stillToCome(day, recipe.meal, facts) {
             if plan.days[day]?[recipe.meal] != nil { return Spot(day: day, meal: recipe.meal) }
         }

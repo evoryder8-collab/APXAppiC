@@ -4,7 +4,9 @@ import type { Page, WebSocketRoute } from '@playwright/test'
 import { FLOW_WORDS } from '../src/components/plan/flowWords.ts'
 import { PLATE_WORDS } from '../src/components/plan/words.ts'
 import { addDays } from '../src/lib/cookbook/numbers.ts'
+import { setTable } from '../src/lib/cookbook/table.ts'
 import type { MealPlan, PlannedDish } from '../src/lib/cookbook/types.ts'
+import { mealsOf } from '../tools/cookbook/people.mjs'
 import { book, email, ME, planBackend, plannedWeek, read } from './fixtures/mealPlan.ts'
 import { NOW, startWebsite, TODAY, type Backend, type Website } from './fixtures/website.ts'
 
@@ -227,6 +229,35 @@ describe('the meal plan keeps what a person did', () => {
     const count = await until(() => true).then(() => a.waitForTimeout(2500)).then(() => saved.length)
     await a.waitForTimeout(2500)
     assert.equal(saved.length, count)
+    assert.deepEqual([...a.errors, ...b.errors], [])
+    await a.context().close()
+  })
+
+  it('lets go of a tapped dish when the other tab leaves out what is in it', async () => {
+    const { backend, saved } = planBackend(week), a = await open(backend), b = watched(await a.context().newPage()), names = read('names/en').dishes
+    const goal = week.madeFor, known = { goal, lowest: 1200, meals: mealsOf('breakfast', 'lunch', 'snack', 'dinner') }
+    const without = new Set(setTable({ ...week, answers: { ...week.answers, leaveOut: ['milk'] } }, known, book).listed.map(({ id }) => id))
+    await b.addInitScript(() => sessionStorage.setItem('apex.entry-granted.v1', '1'))
+    await b.goto(a.url().replace(/#.*/, `#/meal-plan/plate?day=${TODAY}&meal=dinner`))
+    await b.locator('.dish-row-photos label').first().waitFor()
+    // The slider came to rest, so this plate has answers of its own.
+    await b.getByRole('slider').focus()
+    await b.keyboard.press('ArrowRight')
+    await b.waitForTimeout(2000)
+    const gone = book.dishes.filter(({ id, kitchen }) => kitchen === 'mediterranean' && !without.has(id)).map(({ id }) => names[id] as string), row = b.locator('.dish-row-photos label')
+    const shown = await row.evaluateAll((all) => all.map((each) => each.textContent!)), at = shown.findIndex((text) => gone.some((name) => text.includes(name)))
+    assert.ok(at >= 0, shown.join())
+    const name = gone.find((each) => shown[at].includes(each))!
+    await row.nth(at).click()
+    await b.getByRole('heading', { level: 1, name }).waitFor()
+    await a.bringToFront()
+    await leavesOut(a, milk)
+    await done(a)
+    await until(() => saved.some(({ answers }) => answers.leaveOut.includes('milk')))
+    await b.bringToFront()
+    await b.getByRole('heading', { level: 1, name }).waitFor({ state: 'detached' })
+    const left = await row.evaluateAll((all) => all.map((each) => each.textContent!))
+    assert.ok(left.length > 0 && !left.some((text) => gone.some((each) => text === each)), left.join())
     assert.deepEqual([...a.errors, ...b.errors], [])
     await a.context().close()
   })
@@ -469,6 +500,25 @@ describe('the meal plan keeps what a person did', () => {
       } as DateConstructor
     })
     await page.locator('.day-meals [aria-expanded=true]').filter({ hasText: words.meal.dinner }).waitFor()
+    await page.context().close()
+  })
+
+  it('leaves the plate of a dinner once its day is over', async () => {
+    const { backend } = planBackend({ ...week, days: {}, answers: { ...week.answers, week: false } }), page = await open(backend, `/meal-plan/plate?day=${TODAY}&meal=dinner`)
+    await prepared(page, () => {
+      const real = window.setInterval
+      window.setInterval = ((run: () => void, wait: number) => real(run, wait === 60_000 ? 200 : wait)) as typeof window.setInterval
+    })
+    await page.locator('.plate-meal').waitFor()
+    await page.evaluate(() => {
+      const Then = Date, later = 20 * 3_600_000 // six in the morning
+      window.Date = class extends Then {
+        constructor(...parts: []) { if (parts.length) super(...parts); else super(Then.now() + later) }
+        static now() { return Then.now() + later }
+      } as DateConstructor
+    })
+    await page.waitForFunction(() => location.hash === '#/meal-plan')
+    await page.getByRole('heading', { level: 1, name: words.meals }).waitFor()
     await page.context().close()
   })
 

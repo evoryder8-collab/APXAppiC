@@ -210,6 +210,20 @@ describe('meal prep and the simple plate', () => {
     await page.context().close()
 
     const plan = first.saved.at(-1)!
+    // Eaten out of the library, the box is gone from the fridge, and back in it when the meal is taken out.
+    const { backend, saved } = planBackend(plan), week = await open(backend), sheet = week.getByRole('dialog'), plate = PLATE_WORDS.en, gone = () => boxesOf(saved).filter((box) => box.gone).length
+    await week.press(new RegExp(`^${plate.allDishes}`))
+    for (const name of ['French', FLOW_WORDS.en.meal.dinner]) await sheet.getByRole('button', { name, exact: true }).click()
+    await sheet.locator('[aria-current=true]').click()
+    await sheet.last().getByRole('button', { name: /^Add all/ }).waitFor()
+    assert.equal(await sheet.last().getByRole('button', { name: new RegExp(`^(${plate.tonight}|${plate.takeIt})$`) }).count(), 0, 'a box is no dish to cook')
+    await sheet.last().getByRole('button', { name: /^Add all/ }).click()
+    await until(() => gone() === 1)
+    await sheet.last().getByRole('button', { name: plate.takeOut.dinner }).click()
+    await until(() => gone() === 0)
+    assert.deepEqual(week.errors, [])
+    await week.context().close()
+
     const days = Object.fromEntries(Object.entries(plan.days).map(([day, meals]) => [day, day > TODAY && meals.dinner ? { ...meals, dinner: { ...meals.dinner, mine: true as const } } : meals]))
     const again = await open(planBackend({ ...plan, days }).backend, { hash: `/meal-plan/prep?batch=${plan.batches![0].id}` })
     await again.locator('.boxes li').first().waitFor()

@@ -370,9 +370,13 @@ final class PlateModel {
                 return PlateRoom(table: table, day: day, meal: meal, eats: eats, guest: guest, planned: planned, isPlanned: isPlanned, simple: simple, library: table.allFor(meal))
             }.value
             if let old {
-                let again = await Task.detached(priority: .userInitiated) { room.dinner(old.dinner.serving.dish, because: old.dinner.reasons) }.value
+                // Another device may leave out something in it meanwhile.
+                let again = await Task.detached(priority: .userInitiated) { () -> PlateDinner? in
+                    let dish = old.dinner.serving.dish
+                    return room.table.listed.contains { $0.id == dish.id } ? room.dinner(dish, because: old.dinner.reasons) : nil
+                }.value
                 guard !Task.isCancelled, let self else { return }
-                if picked?.seen == old.seen { picked = Picked(dinner: again, mood: old.mood, seen: old.seen, isOwn: old.isOwn) }
+                if picked?.seen == old.seen { picked = again.map { Picked(dinner: $0, mood: old.mood, seen: old.seen, isOwn: old.isOwn) } }
             }
             var found: [Int: PlateDinner?] = [:]
             for stop in (0...3).sorted(by: { abs($0 - first) < abs($1 - first) }) {

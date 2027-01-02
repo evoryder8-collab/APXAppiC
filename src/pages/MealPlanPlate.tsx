@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useSearchParams } from 'react-router-dom'
 import { FLOW_WORDS } from '../components/plan/flowWords'
 import { Plate } from '../components/plan/Plate'
 import { savePlanMark } from '../components/plan/planMarks'
@@ -22,16 +22,15 @@ export function MealPlanPlate() {
   useEffect(() => { if (known && !draft) setDraft(draftPlan(known.facts.goal, language, Math.floor(Math.random() * 2 ** 30))) }, [known, draft, language])
   const day = params.get('day') ?? known?.today ?? '', asked = params.get('meal') as PlanMeal | null
   const planned = (asked && running?.days[day]?.[asked]) || undefined
-  // A browser may bring this page back days later. Then it is no longer about that meal.
   const isFree = !!running && !hasWeek && /^\d{4}-\d\d-\d\d$/.test(day) && !!known && day >= known.today && known.facts.meals.some(({ meal }) => meal === asked), isSingle = !!planned || isFree
   const kitchens = useMemo(() => running && known && kit ? homeOf(running, planned?.dish, known.facts, kit.book) : [], [running, planned?.dish, known, kit])
   // Only for this meal, so what is chosen here does not change the plan's own answers before the dish is taken.
-  const [tonight, setTonight] = useState<PlanAnswers | null>(null)
-  const plan = useMemo(() => isSingle ? { ...running!, answers: tonight ?? { ...running!.answers, kitchens, stop: (planned && kit && findDish(planned.dish, [], kit.book)?.stop) ?? running!.answers.stop } }
+  const [tonight, setTonight] = useState<Partial<PlanAnswers>>({})
+  const plan = useMemo(() => isSingle ? { ...running!, answers: { ...running!.answers, kitchens, stop: (planned && kit && findDish(planned.dish, [], kit.book)?.stop) ?? running!.answers.stop, ...tonight } }
     : running ? { ...running, answers: { ...running.answers, ...desk.answering } } : draft, [isSingle, planned, running, tonight, kitchens, desk.answering, draft, kit])
   const onAnswers = (change: Partial<PlanAnswers>, isClosing?: boolean) => {
     if (isSingle) {
-      setTonight((now) => ({ ...(now ?? plan!.answers), ...change }))
+      setTonight((now) => ({ ...now, ...change }))
       if (change.appliances) void desk.answer({ appliances: change.appliances }, isClosing) // every meal is cooked in the same kitchen
     } else if (running) void desk.answer(change, isClosing)
     else setDraft((now) => now && { ...now, answers: { ...now.answers, ...change } })
@@ -40,6 +39,8 @@ export function MealPlanPlate() {
   const meal = isSingle ? asked : known && mainOf(known.facts)
 
   if (!kit || !known || !plan || !meal) return <Waiting desk={desk} />
+  // A browser may bring this page back days later, and midnight may pass while it is open.
+  if (asked && running && !isSingle) return <Navigate to="/meal-plan" replace />
   return (
     <Plate key={`${day} ${meal} ${language}`} kit={kit} plan={plan} facts={known.facts} wants={known.wants} today={known.today} day={day} meal={meal} onAnswers={onAnswers}
       prep={!!running && desk.stored.allowed} diary={desk.diary} single={isSingle ? { dish: planned, kitchens } : undefined}

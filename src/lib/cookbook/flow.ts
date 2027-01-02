@@ -270,14 +270,21 @@ export const startsAgain = (plan: MealPlan, today: string, facts: PlanFacts): st
   return first && first > today && facts.meals.some(({ meal }) => stillToCome(today, meal, facts) && !plan.days[today]?.[meal] && !habit(eaten, meal)) ? first : null
 }
 
+/** Whether this day lies in a break. A dish taken there would end it, because the plan is filled from its first day on. */
+export function inBreak(plan: MealPlan, day: string, today: string, facts: PlanFacts): boolean {
+  const back = startsAgain(plan, today, { ...facts, now: undefined }) // late in the evening it is still one
+  return !!back && day < back
+}
+
 /** The break ends now. The days that were planned for later stay. */
 export function resumed(plan: MealPlan, today: string, facts: PlanFacts, book: Cookbook): MealPlan {
   const [first] = daysAhead(plan, today)
   return first && first > today ? filled(plan, today, daysBetween(today, first), today, facts, book).plan : plan
 }
 
-/** The next meal of the week this recipe is for. */
+/** The next meal of the week this recipe is for. Without a week it is the next time that meal is eaten. */
 export const placeFor = (recipe: OwnRecipe, plan: MealPlan, today: string, facts: PlanFacts): Spot | null => {
+  if (plan.answers.week === false) return facts.meals.some(({ meal }) => meal === recipe.meal) ? nextTime(recipe.meal, today, facts) : null
   const day = daysAhead(plan, today).find((each) => plan.days[each][recipe.meal] && (each > today || stillToCome(each, recipe.meal, facts)))
   return day ? { day, meal: recipe.meal } : null
 }

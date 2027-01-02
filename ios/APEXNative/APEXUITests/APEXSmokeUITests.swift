@@ -333,9 +333,13 @@ final class APEXSmokeUITests: XCTestCase {
         app.buttons["Hide keyboard"].tap()
         XCTAssertTrue(savePoints.waitForExistence(timeout: 3))
         XCTAssertFalse(savePoints.isEnabled)
-        // One drag can stop short of the end.
-        let joint = app.textFields["avatar.points.joint"]
-        for _ in 0..<3 where joint.value as? String != "0" { app.sliders["Joint Health Balance"].adjust(toNormalizedSliderPosition: 0) }
+        // This drag can stop a step short of the end, and another one is too short to count. A finger goes past the end.
+        let joint = app.textFields["avatar.points.joint"], slider = app.sliders["Joint Health Balance"]
+        slider.adjust(toNormalizedSliderPosition: 0)
+        if joint.value as? String != "0" {
+            let end = slider.coordinate(withNormalizedOffset: CGVector(dx: 0, dy: 0.5))
+            end.withOffset(CGVector(dx: 16, dy: 0)).press(forDuration: 0.1, thenDragTo: end.withOffset(CGVector(dx: -30, dy: 0)))
+        }
         XCTAssertEqual(joint.value as? String, "0")
         XCTAssertTrue(savePoints.isEnabled)
         capture("onboarding-starting-points")
