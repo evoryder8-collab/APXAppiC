@@ -20,6 +20,8 @@ struct MealPlanHome: View {
     /// The answers of a plan nobody has saved yet. Leaving before "Make my week" leaves nothing behind.
     @State private var draft: MealPlan?
     @State private var stage: Stage?
+    /// What opens first once the plan is there: the plate of the one meal, or the pot.
+    @State private var first: MealPlanWeek.Page?
 
     var body: some View {
         let stored = session.mealPlan, light = light(of: stored?.plan ?? draft)
@@ -51,10 +53,10 @@ struct MealPlanHome: View {
                 case .cards:
                     GuideCards(meals: cards(session.shownPlan(table.book) ?? plan, table), onDismiss: { stage = nil }, onOpenPlan: { stage = nil })
                 case nil:
-                    MealPlanWeek(desk: desk, table: table, plan: session.shownPlan(table.book) ?? plan, raw: plan, close: { dismiss() })
+                    MealPlanWeek(desk: desk, table: table, plan: session.shownPlan(table.book) ?? plan, raw: plan, first: first, close: { dismiss() })
                 }
             } else if desk.isPlanning {
-                MealPlanWait(text: "Making your week")
+                MealPlanWait(text: first == nil ? "Making your week" : nil)
             } else if !stored.isKnown {
                 MealPlanStop(title: "We could not look yet", text: "You may already have a plan from another device. With a connection it opens here by itself.")
             } else if let answers = Binding($draft) {
@@ -65,21 +67,24 @@ struct MealPlanHome: View {
         }
     }
 
-    private func make() {
-        guard let draft, let table = desk.table else { return }
+    private func make(_ wish: MealPlanWish) {
+        guard var draft, let table = desk.table else { return }
         let today = session.data.accountDay(), (facts, book) = (table.facts, table.book)
+        if wish != .week { (draft.answers.week, draft.days) = (false, [:]) }
+        let plan = draft
+        first = wish == .week ? nil : .start(wish, today, facts)
         Task {
-            if await desk.plan(session, from: draft, {
+            if await desk.plan(session, from: plan, {
                 let first = MealPlanFlow.tended($0, today: today, facts, book)
                 return .init(plan: first.plan, gaveWay: first.gaveWay)
-            }) {
+            }), wish == .week {
                 stage = .ready
             }
         }
     }
 
-    private func log(_ portions: [MealPlan.Portion], _ meal: String, _ name: String) async -> Bool {
-        await desk.log(session, portions, named: name, as: meal, on: session.data.accountDay())
+    private func log(_ portions: [MealPlan.Portion], _ meal: String, _ name: String, _ day: String) async -> Bool {
+        await desk.log(session, portions, named: name, as: meal, on: day)
     }
 
     private func light(of plan: MealPlan?) -> PlateLight {

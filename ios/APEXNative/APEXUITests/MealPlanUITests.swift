@@ -1,16 +1,19 @@
 import XCTest
 
-/// From the card on the Simple page to a week that runs, the way someone goes who eats everything and eats alone.
+/// From the card on the Simple page to one meal, one pot or a week that runs, the way someone goes who eats everything and eats alone.
 @MainActor
 final class MealPlanUITests: XCTestCase {
     override func setUp() { continueAfterFailure = false }
 
-    func testSixTapsToAWeekOfMeals() {
+    /// The questions on the way to the plate of a whole week.
+    private static let week = ["meal-plan-door", "meal-plan-wish-week", "meal-plan-next", "meal-plan-next", "meal-plan-next", "meal-plan-none", "meal-plan-next"]
+
+    func testEightTapsToAWeekOfMeals() {
         let app = openDoor()
         capture("door")
         let start = Date()
         var taps = 0
-        for name in ["meal-plan-door", "meal-plan-next", "meal-plan-next", "meal-plan-none", "meal-plan-next", "plate-done"] {
+        for name in Self.week + ["plate-done"] {
             let button = app.buttons[name].firstMatch
             XCTAssertTrue(button.waitForExistence(timeout: 8), name)
             XCTAssertTrue(becomes(button, "isHittable == true"), name)
@@ -35,6 +38,75 @@ final class MealPlanUITests: XCTestCase {
         item.tap()
         XCTAssertTrue(becomes(item, "isSelected == true"), "One tap crosses a food off")
         capture("shopping")
+    }
+
+    /// Somebody who cooks once: one dinner out of many, no week around it. The photo leads to all dishes, and a pot is one tap away.
+    func testOneDinnerIsChosenOutOfManyAndNoWeekIsMade() {
+        let app = openDoor(), title = app.descendants(matching: .any)["plate-title"].firstMatch
+        tap(["meal-plan-door"], in: app)
+        XCTAssertTrue(app.buttons["meal-plan-wish-one"].waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["meal-plan-next"].isEnabled, "Nothing is chosen for anyone")
+        capture("wish")
+        tap(["meal-plan-wish-one", "meal-plan-wish-dinner"], in: app)
+        capture("wish-one")
+        tap(["meal-plan-next", "meal-plan-next", "meal-plan-next", "meal-plan-none"], in: app)
+        XCTAssertTrue(app.buttons["Show me the dishes"].waitForExistence(timeout: 6))
+        tap(["meal-plan-next"], in: app)
+        XCTAssertTrue(title.waitForExistence(timeout: 15))
+        XCTAssertTrue(app.staticTexts["plate-meal"].label.hasSuffix("Dinner"))
+        sleep(1)
+        capture("one-plate")
+        let row = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'plate-row-'"))
+        XCTAssertGreaterThanOrEqual(row.count, 3)
+        let second = row.element(boundBy: 1), name = second.label.components(separatedBy: ", ")[0]
+        XCTAssertTrue(scrollUntilVisible(second, in: app))
+        lift(second, in: app)
+        second.tap()
+        XCTAssertTrue(becomes(second, "isSelected == true"))
+        XCTAssertTrue(becomes(title, "label CONTAINS %@", name), name)
+        capture("one-row")
+
+        // The photo stands right above the name.
+        XCTAssertTrue(scrollUpUntilVisible(app.staticTexts["plate-meal"], in: app))
+        title.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0)).withOffset(CGVector(dx: 0, dy: -70)).tap()
+        let library = app.scrollViews["plate-library"]
+        XCTAssertTrue(library.waitForExistence(timeout: 6))
+        capture("library")
+        // The plate behind it has the same kitchens.
+        for name in ["plate-region-asian", "plate-kitchen-indian", "library-lunch"] { library.buttons[name].tap() }
+        XCTAssertTrue(becomes(library.buttons["library-lunch"], "isSelected == true"))
+        let dish = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'plate-dish-IN'")).firstMatch
+        XCTAssertTrue(dish.waitForExistence(timeout: 8))
+        capture("library-indian")
+        let lunch = dish.label.components(separatedBy: ", ")[0]
+        XCTAssertTrue(scrollUntilVisible(dish, in: app))
+        dish.tap()
+        tap(["ingredients-take"], in: app)
+        let meal = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'meal-plan-meal-' AND identifier ENDSWITH 'lunch' AND label CONTAINS %@", lunch)).firstMatch
+        XCTAssertTrue(meal.waitForExistence(timeout: 10), lunch)
+        XCTAssertTrue(app.staticTexts["Your meals"].exists)
+        XCTAssertEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'meal-plan-meal-'")).count, 1, "Nobody asked for more")
+        XCTAssertTrue(scrollUpUntilVisible(app.staticTexts["Your meals"], in: app))
+        capture("your-meals")
+
+        tap(["meal-plan-wish-week", "meal-plan-wish-go", "plate-done"], in: app)
+        XCTAssertTrue(app.staticTexts["Your week"].waitForExistence(timeout: 12))
+        XCTAssertGreaterThanOrEqual(app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'meal-plan-day-'")).count, 5)
+        XCTAssertTrue(scrollUpUntilVisible(app.buttons["meal-plan-settings"], in: app))
+        tap(["meal-plan-settings", "meal-plan-no-week"], in: app)
+        XCTAssertTrue(app.staticTexts["Your meals"].waitForExistence(timeout: 12))
+        XCTAssertTrue(becomes(meal, "exists == true"), "What they chose stays")
+    }
+
+    /// "Cook once, eat for days" right from the first question, for a batch of lunches.
+    func testAPotOfLunchesIsChosenRightFromTheStart() {
+        let app = openDoor()
+        tap(["meal-plan-door", "meal-plan-wish-pot", "meal-plan-wish-lunch", "meal-plan-next", "meal-plan-next", "meal-plan-next", "meal-plan-none"], in: app)
+        XCTAssertTrue(app.descendants(matching: .any)["prep-title"].firstMatch.waitForExistence(timeout: 20), "Nobody is asked who else eats lunch")
+        XCTAssertTrue(app.buttons["prep-lunch"].isSelected)
+        sleep(1)
+        capture("pot-first")
+        XCTAssertTrue(scrollUntilVisible(app.buttons["plate-region-asian"], in: app), "Another kitchen is one tap away")
     }
 
     func testADoctorsWordComesBeforeThePlan() {
@@ -65,7 +137,7 @@ final class MealPlanUITests: XCTestCase {
             app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", name, needs)).firstMatch
         }
 
-        tap("meal-plan-door")
+        for name in Self.week.prefix(3) { tap(name) }
         XCTAssertTrue(oven.waitForExistence(timeout: 8))
         capture("kitchen-question")
         oven.tap()
@@ -148,11 +220,27 @@ final class MealPlanUITests: XCTestCase {
         XCTAssertTrue(dinner.label.hasPrefix(dish), "One tool more leaves the week as it is")
     }
 
+    /// A title was measured on another thread while the page under it still moved, and the app stopped.
+    func testTheFirstQuestionsTurnBackAndForthInAHurry() {
+        let app = openDoor(), next = app.buttons["meal-plan-next"]
+        tap(["meal-plan-door"], in: app)
+        XCTAssertTrue(app.buttons["meal-plan-wish-week"].waitForExistence(timeout: 8))
+        for round in 0..<12 {
+            for name in ["one", "week", "pot", "week"] { app.buttons["meal-plan-wish-\(name)"].tap() }
+            next.tap()
+            XCTAssertTrue(app.buttons["tool-oven"].waitForExistence(timeout: 6), "\(round)")
+            app.buttons["Back"].tap()
+            XCTAssertTrue(app.buttons["meal-plan-wish-week"].waitForExistence(timeout: 6), "\(round)")
+        }
+    }
+
     /// The button stands at the same place on every page, and a second quick tap answered a question nobody had read.
     func testTwoQuickTapsAnswerOneQuestion() {
         let app = openDoor(), next = app.buttons["meal-plan-next"]
-        tap(["meal-plan-door"], in: app)
-        XCTAssertTrue(app.buttons["tool-oven"].waitForExistence(timeout: 8))
+        tap(["meal-plan-door", "meal-plan-wish-week"], in: app)
+        next.doubleTap()
+        XCTAssertTrue(app.buttons["tool-oven"].waitForExistence(timeout: 8), "The kitchen was asked")
+        XCTAssertFalse(app.staticTexts["What do you eat?"].exists)
         next.doubleTap()
         XCTAssertTrue(app.staticTexts["What do you eat?"].waitForExistence(timeout: 4), "The allergies were asked")
         XCTAssertFalse(app.buttons["meal-plan-none"].exists)
@@ -327,7 +415,7 @@ final class MealPlanUITests: XCTestCase {
 
     /// The shortest way to a running week, with the dinner of `day` open.
     private func openWeek(_ app: XCUIApplication, _ day: String) {
-        tap(["meal-plan-door", "meal-plan-next", "meal-plan-next", "meal-plan-none", "meal-plan-next", "plate-done", "meal-plan-week"], in: app)
+        tap(Self.week + ["plate-done", "meal-plan-week"], in: app)
         // Late in the evening today is over, and the week opens tomorrow by itself.
         if !app.buttons["meal-plan-meal-\(day)-dinner"].waitForExistence(timeout: 2) { tap(["meal-plan-day-\(day)"], in: app) }
         tap(["meal-plan-meal-\(day)-dinner"], in: app)
@@ -335,7 +423,7 @@ final class MealPlanUITests: XCTestCase {
 
     /// Past the kitchen and the diet.
     private func openSafety(_ app: XCUIApplication) {
-        app.buttons["meal-plan-door"].tap()
+        tap(Array(Self.week.prefix(3)), in: app)
         XCTAssertTrue(app.buttons["tool-oven"].waitForExistence(timeout: 8))
         app.buttons["meal-plan-next"].tap()
         XCTAssertTrue(app.buttons["tool-oven"].waitForNonExistence(timeout: 4))

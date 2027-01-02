@@ -32,6 +32,7 @@ struct PrepChoose: View {
                             .accessibilityHidden(true)
                         meals.padding(.top, 14)
                         panel(offer).padding(.top, 14)
+                        kitchens.padding(.top, 12)
                         below(offer).padding(.top, 14)
                     } else if model.isLooking {
                         MealPlanWait(text: "Looking for a dish").frame(minHeight: room.size.height * 0.7)
@@ -41,6 +42,7 @@ struct PrepChoose: View {
                                       hint: language.text("Your kitchens have no dish here that fits you and keeps in boxes. Another kitchen may have one."))
                                 .padding(.trailing, 50)
                             meals
+                            kitchens
                             PlateLine(text: language.text("How this works"), topic: "meal_prep")
                         }
                     }
@@ -100,6 +102,11 @@ struct PrepChoose: View {
             }
             .sensoryFeedback(.selection, trigger: model.meal)
         }
+    }
+
+    /// For this pot only. The plan keeps its own.
+    private var kitchens: some View {
+        PlateKitchens(kitchens: model.book.kitchens, words: words, chosen: model.plan.answers.kitchens) { model.choose(kitchens: $0) }
     }
 
     private func panel(_ offer: PrepOffer) -> some View {

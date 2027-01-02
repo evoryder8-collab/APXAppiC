@@ -182,6 +182,26 @@ test('a recipe that is taken away stays on the days that are over, and another d
   assert.ok(book.dishes.some(({ id }) => id === days[day].dinner?.dish))
 })
 
+test('whoever plans no week has only what they chose, for as long as they like', () => {
+  const none = made({ week: false })
+  assert.deepEqual(none.days, {})
+  const one = flow.placed(none, { day: today, meal: 'dinner' }, { ...plan.days[today].dinner!, mine: true }), later = flow.tended(one, addDays(today, 1), { ...facts, now: '08:00' }, book)
+  assert.deepEqual(flow.tended(one, today, facts, book), { plan: one, gaveWay: [] })
+  assert.deepEqual(later, { plan: one, gaveWay: [] })
+  assert.equal(flow.nextMeal(later.plan, addDays(today, 1), facts), null)
+  assert.equal(flow.startsAgain(flow.placed(none, { day: addDays(today, 2), meal: 'dinner' }, plan.days[today].dinner!), today, facts), null, 'a dish for Wednesday is no break until then')
+  const stricter = flow.answered(one, { leaveOut: ['gluten', 'milk', 'soy', 'fish', 'egg', 'nuts', 'sesame', 'celery', 'mustard'] }, today, facts, book)
+  assert.ok(Object.values(stricter.days).every((day) => !Object.values(day).some((each) => !each.mine)), 'another answer fills nothing')
+})
+
+test('the whole week comes around what was chosen, and goes again without it', () => {
+  const one = flow.placed(made({ week: false }), { day: addDays(today, 1), meal: 'dinner' }, { ...plan.days[today].dinner!, mine: true })
+  const whole = flow.answered(one, { week: true }, today, facts, book)
+  assert.equal(flow.daysAhead(whole, today).length, 7)
+  assert.equal(whole.days[addDays(today, 1)].dinner!.dish, plan.days[today].dinner!.dish)
+  assert.deepEqual(flow.answered(whole, { week: false }, today, facts, book).days, one.days)
+})
+
 test('a swap is remembered, a food that was taken off counts by itself, and both can come back', () => {
   const spot = { day: today, meal: 'dinner' as const }, old = plan.days[today].dinner!, food = old.foods[0][0]
   const without: PlannedDish = { ...old, foods: old.foods.slice(1), hand: [food] }

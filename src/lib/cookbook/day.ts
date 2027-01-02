@@ -140,14 +140,15 @@ export function tonight(plan: MealPlan, day: string, meal: PlanMeal, stop: Stop,
   const table = setTable(plan, facts, book), goal = goalOf(day, meal, facts), kind = kindOf(meal, facts.meals.map((each) => each.meal))
   const dish = now && table.dish(now.dish), hero = heroOf(now?.foods ?? [], book)
   const [chosen, region, others] = kitchensAround(plan.answers, book)
-  const home = chosen[0] === 'pure' || !dish || dish.kitchen === 'own' ? chosen[0] : dish.kitchen
+  const home = dish && chosen.includes(dish.kitchen) ? dish.kitchen : chosen[0]
   const away = (each: CookbookDish) => {
     const { key, sort } = heroOf(each.foods, book)
     const kitchen = table.isOf(each, home) ? 0 : chosen.some((id) => table.isOf(each, id)) ? 1 : region.includes(each.kitchen) ? 2 : others.includes(each.kitchen) ? 3 : 9
     return kitchen + (key === hero.key ? 0 : sort === hero.sort ? 0.2 : 0.8) - (each.photo ? 0.1 : 0)
   }
-  const near = table.offered.filter((each) => suits(each, kind) && each.stop === stop && each.id !== now?.dish)
-    .map((each) => ({ each, far: away(each) })).filter(({ far }) => far < 9)
+  const fits = table.offered.filter((each) => suits(each, kind) && each.stop === stop && each.id !== now?.dish)
+  const own = fits.filter((each) => chosen.some((id) => table.isOf(each, id))) // another kitchen only when these have nothing
+  const near = (own.length ? own : fits).map((each) => ({ each, far: away(each) })).filter(({ far }) => far < 9)
     .sort((a, b) => a.far - b.far || inOrder(a.each.id, b.each.id)).slice(0, 16)
   let best: Offer | null = null, bestFar = Infinity
   for (const { each, far } of near) {

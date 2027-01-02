@@ -3,10 +3,10 @@ import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { alternatives, recommend, tonight } from '../src/lib/cookbook/day.ts'
 import type { PlanFacts } from '../src/lib/cookbook/goal.ts'
-import { dishAt, moreAt } from '../src/lib/cookbook/serving.ts'
+import { allFor, dishAt } from '../src/lib/cookbook/serving.ts'
 import { setTable } from '../src/lib/cookbook/table.ts'
 import { inKitchen, isOvernight, lacks, stepsFor } from '../src/lib/cookbook/tools.ts'
-import { MOODS, type Appliance, type Cookbook, type CookbookStep, type PlanAnswers, type Stop } from '../src/lib/cookbook/types.ts'
+import { APPLIANCES, MOODS, type Appliance, type Cookbook, type CookbookStep, type PlanAnswers, type Stop } from '../src/lib/cookbook/types.ts'
 import { fillPlan } from '../src/lib/cookbook/week.ts'
 import { dayOf, mealsOf, newPlan } from '../tools/cookbook/people.mjs'
 
@@ -48,26 +48,26 @@ test('the example in the guide is true', () => {
   assert.match(read('../guide/en').topics.your_tools.example, /Sea bass then takes 13 minutes at 180 degrees, not 16 at 200/)
 })
 
-test('a list shows first what can be cooked, then what lacks one tool, then two, and hides nothing', () => {
-  for (const stop of [0, 1, 2, 3] as Stop[]) for (const kitchen of ['italian', 'british', 'indian']) {
-    const all = moreAt(setTable(planFor({ kitchens: [kitchen] }), facts, book), stop, ''), some = moreAt(setTable(planFor({ kitchens: [kitchen], appliances: ['hob', 'kettle'] }), facts, book), stop, '')
-    assert.deepEqual(some.map((each) => each.dish.id).sort(), all.map((each) => each.dish.id).sort(), `${kitchen} ${stop} hides something`)
-    const missing = some.map((each) => lacks(each.dish))
-    assert.deepEqual(missing, [...missing].sort((a, b) => a - b), `${kitchen} ${stop}`)
-    const order = all.map((each) => each.dish.id), can = some.filter((each) => !lacks(each.dish)).map((each) => each.dish.id)
-    assert.deepEqual(can, order.filter((id) => can.includes(id)), 'inside a group the order stays')
+test('the library shows first what can be cooked at every stop, then what lacks a tool, and hides nothing', () => {
+  for (const kitchen of ['italian', 'british', 'indian']) {
+    const all = allFor(setTable(planFor({ kitchens: [kitchen] }), facts, book), 'dinner'), some = allFor(setTable(planFor({ kitchens: [kitchen], appliances: ['hob', 'kettle'] }), facts, book), 'dinner')
+    assert.deepEqual(some.map(({ id }) => id).sort(), all.map(({ id }) => id).sort(), `${kitchen} hides something`)
+    for (const stop of [0, 1, 2, 3]) {
+      const missing = some.filter((each) => each.stop === stop).map(lacks)
+      assert.deepEqual(missing, [...missing].sort((a, b) => a - b), `${kitchen} ${stop}`)
+    }
   }
 })
 
-test('the slider stops at a dish that can be cooked, and only shows another when nobody has one', () => {
-  for (const stop of [0, 1, 2, 3] as Stop[]) for (const { id } of book.kitchens) {
-    const shown = dishAt(setTable(planFor({ kitchens: [id], appliances: less('oven') }), facts, book), first, 'dinner', stop)
-    assert.equal(lacks(shown!.dish), 0, `${id} ${stop}`)
+test('a kitchen keeps to its own dishes whatever tool is missing, and the sign says what is', () => {
+  for (const tool of APPLIANCES) for (const stop of [0, 1, 2, 3] as Stop[]) for (const { id } of book.kitchens) {
+    const table = setTable(planFor({ kitchens: [id], appliances: less(tool) }), facts, book), { dish: shown, from } = dishAt(table, first, 'dinner', stop)!
+    assert.ok(!from && table.isOf(shown, id) && shown.stop === stop, `${id} ${stop} without ${tool}: ${shown.id}`)
+    assert.equal(lacks(shown), Math.min(...table.listed.filter((each) => each.stop === stop && table.isOf(each, id) && ['lunch', 'dinner'].includes(each.meal)).map(lacks)), 'the fewest missing')
   }
-  const oven = { ...book, dishes: book.dishes.filter(({ needs }) => needs?.includes('oven')) }
-  const table = setTable(planFor({ appliances: ['kettle'] }), facts, oven), shown = dishAt(table, first, 'dinner', 1)!
-  assert.ok(lacks(shown.dish) > 0)
-  assert.equal(lacks(shown.dish), Math.min(...table.listed.filter(({ stop, meal }) => stop === 1 && (meal === 'dinner' || meal === 'lunch')).map(lacks)), 'the fewest missing')
+  // What was seen on 2 January: Thai, Normal, no stove ticked, and the app showed Tandoori chicken.
+  const thai = dishAt(setTable(planFor({ kitchens: ['thai'], appliances: ['kettle', 'microwave', 'oven'] }), facts, book), first, 'dinner', 2)!
+  assert.deepEqual([thai.dish.kitchen, thai.dish.missing], ['thai', ['hob']])
 })
 
 test('what the app chooses by itself can always be cooked, and a dish the person picked stands', () => {

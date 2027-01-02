@@ -92,6 +92,9 @@ extension AppSession {
 }
 
 extension MealPlan {
+    /// Why a meal stands in the plan. "Tomorrow is as before" says nothing where no tomorrow is planned.
+    func reasons(_ planned: Dish) -> [Reason] { (planned.why ?? []).filter { answers.week != false || $0.kind != .tonightOnly } }
+
     /// A plan nobody has saved yet, with what most people would answer. The kitchen is a guess from the language, one tap
     /// away from any other. `seed` is any whole number.
     static func draft(for goal: DayGoal, in language: AppLanguage, seed: Int) -> MealPlan {

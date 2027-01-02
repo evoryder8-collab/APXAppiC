@@ -29,6 +29,8 @@ struct MealPlan: Codable, Equatable, Sendable {
         var way: Way = .tailored
         var appliances: [String] = ["kettle", "microwave", "hob", "oven", "blender"]
         var guests: [Guest] = []
+        /// False for whoever plans no week: only what they choose is in the plan, and the app fills no meal by itself.
+        var week: Bool?
     }
 
     struct Portion: Codable, Hashable, Sendable {

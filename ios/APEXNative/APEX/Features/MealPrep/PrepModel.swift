@@ -148,6 +148,13 @@ final class PrepModel {
         look(.any(mood: nil, seen: []))
     }
 
+    func choose(kitchens: [String]) {
+        guard kitchens != plan.answers.kitchens else { return }
+        plan.answers.kitchens = kitchens
+        (picked, isLast) = (nil, false)
+        look(.any(mood: nil, seen: []))
+    }
+
     func choose(count next: Int) { wanted = min(max(next, Self.fewest), offer?.most ?? MealPrep.mostBoxes) }
 
     func choose(day next: String) {

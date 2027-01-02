@@ -9,7 +9,7 @@ import type { PlanFacts } from '../src/lib/cookbook/goal.ts'
 import { changedDish } from '../src/lib/cookbook/plate.ts'
 import { setTable } from '../src/lib/cookbook/table.ts'
 import type { Cookbook, CookbookDish, CookbookWords, PlanAnswers, PlanMeal, PlannedDish, Stop } from '../src/lib/cookbook/types.ts'
-import { dishAt, fitAgain, foodRow, forTonight, guestFacts, leaveOut, leftRaw, mayHold, mealItems, moreAt, otherFood, serve, servePlanned, setByHand, standIns, takeInstead } from '../src/lib/cookbook/serving.ts'
+import { allFor, dishAt, fitAgain, foodRow, forTonight, guestFacts, leaveOut, leftRaw, mayHold, mealItems, otherFood, serve, servePlanned, setByHand, standIns, takeInstead } from '../src/lib/cookbook/serving.ts'
 import { reasonLine } from '../src/lib/cookbook/reasons.ts'
 
 const read = (name: string) => JSON.parse(readFileSync(new URL(`../shared/cookbook/${name}.json`, import.meta.url), 'utf8'))
@@ -49,29 +49,50 @@ test('a dish with a photo of its own comes before one without, but never before 
   assert.equal(shown([other, second, main, ...rest], 'dinner'), main.id)
   assert.equal(shown([other, second, ...rest], 'dinner'), '#')
   assert.equal(shown([other, ...rest], 'dinner'), '!')
-  const usual = shown(bare, 'breakfast'), late = moreAt(table, 0, usual).findLast(({ meal }) => meal === 'breakfast')!.dish
+  const usual = shown(bare, 'breakfast'), late = allFor(table, 'breakfast').findLast(({ id, stop }) => stop === 0 && id !== usual)!
   assert.equal(shown(bare.map((dish) => dish.id === late.id ? { ...dish, photo: late.id.toLowerCase() } : dish), 'breakfast'), late.id)
 })
 
-test('a diet the photos do not suit gets a dish without one, and says when it comes from another kitchen', () => {
-  let elsewhere = 0
+test('a diet the photos do not suit gets a dish of the same kitchen, from the nearest stop when this one has none', () => {
   for (const { id } of book.kitchens) for (const stop of [0, 1, 2, 3] as const) {
-    const shown = dishAt(tableOf({ kitchens: [id], diet: 'vegan' }), DAY, 'dinner', stop)
-    assert.ok(shown, `${id} ${stop}`)
+    const table = tableOf({ kitchens: [id], diet: 'vegan' }), shown = dishAt(table, DAY, 'dinner', stop)!
     assert.equal(shown.dish.diet, 'vegan')
-    if (shown.from) elsewhere++
+    assert.ok(!shown.from && table.isOf(shown.dish, id), `${id} ${stop}: ${shown.dish.id}`)
+    const away = allFor(table, 'dinner').map((each) => Math.abs(each.stop - stop))
+    assert.equal(Math.abs(shown.dish.stop - stop), Math.min(...away), `${id} ${stop} has a nearer one`)
   }
-  assert.ok(elsewhere < 12, `${elsewhere} of 120 from another kitchen`)
 })
 
-test('the list has every other dish of the chosen kitchens at this stop, once', () => {
-  const dish = dinner(), more = moreAt(table, 0, dish.id), ids = more.map((each) => each.dish.id)
+test('a kitchen that has nothing at all for someone asks another one, and says so', () => {
+  const japanese = tableOf({ kitchens: ['japanese'], leaveOut: ['soy'] }), shown = dishAt(japanese, DAY, 'dinner', 2)!
+  assert.equal(allFor(japanese, 'dinner').length, 0)
+  assert.equal(shown.from, shown.dish.kitchen)
+  assert.ok(dishAt(tableOf({ kitchens: ['japanese', 'thai'], leaveOut: ['soy'] }), DAY, 'dinner', 2)!.dish.kitchen === 'thai', 'the second chosen kitchen comes first')
+})
+
+test('a lunch or dinner that stands for hours comes after those that can still be cooked today', () => {
+  const isLong = ({ wait }: CookbookDish) => wait >= 300
+  for (const { id } of book.kitchens) {
+    const table = tableOf({ kitchens: [id] })
+    for (const meal of ['lunch', 'dinner'] as const) for (const stop of [0, 1, 2, 3] as const) {
+      const here = allFor(table, meal).filter((dish) => dish.stop === stop), first = here.findIndex(isLong)
+      assert.ok(first < 0 || here.slice(first).every(isLong), `${id} ${stop} ${meal}`)
+      assert.ok(here.every(isLong) || !isLong(dishAt(table, DAY, meal, stop)!.dish), `${id} ${stop} ${meal} on the slider`)
+    }
+  }
+  assert.ok(book.dishes.some((dish) => isLong(dish) && dish.meal === 'lunch'))
+})
+
+test('the library has every dish of the chosen kitchens for a meal once, the simplest first', () => {
+  const dinners = allFor(table, 'dinner'), ids = dinners.map(({ id }) => id)
   assert.equal(new Set(ids).size, ids.length)
-  assert.ok(ids.length > 10 && !ids.includes(dish.id))
-  assert.ok(more.every((each) => each.dish.stop === 0 && table.isOf(each.dish, 'mediterranean')))
-  const two = moreAt(tableOf({ kitchens: ['mediterranean', 'thai'] }), 0, dish.id)
-  assert.ok(two.length > more.length)
-  assert.deepEqual(two.slice(0, more.length).map((each) => each.dish.id), ids, 'the first kitchen comes first')
+  assert.deepEqual([...ids].sort(), book.dishes.filter(({ kitchen, meal }) => kitchen === 'mediterranean' && (meal === 'dinner' || meal === 'lunch')).map(({ id }) => id).sort())
+  assert.deepEqual(dinners.map(({ stop }) => stop), dinners.map(({ stop }) => stop).sort())
+  const lunches = allFor(table, 'lunch')
+  assert.deepEqual(lunches.map(({ id }) => id).sort(), [...ids].sort(), 'lunch and dinner share their dishes')
+  for (const [meal, all] of [['dinner', dinners], ['lunch', lunches]] as const) assert.equal(all[0].meal, meal)
+  assert.ok(allFor(table, 'breakfast').every(({ meal }) => meal === 'breakfast') && allFor(table, 'snack').every(({ meal }) => meal === 'snack'))
+  assert.equal(allFor(tableOf({ kitchens: ['mediterranean', 'thai'] }), 'dinner').length, ids.length + allFor(tableOf({ kitchens: ['thai'] }), 'dinner').length)
 })
 
 test('a gram moved by hand moves nothing else until the rest is fitted, and then it stays', () => {

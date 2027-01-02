@@ -56,62 +56,89 @@ final class PlateServingTests: XCTestCase {
             return PlanTable(plan, facts, Cookbook(foods: whole.foods, dishes: some, kitchens: whole.kitchens, steps: whole.steps, actions: whole.actions)).dishAt(1, Self.day, meal)?.dish.id
         }
         // The last of the list each time, so that nothing but the photo can have chosen it.
-        let dinner = try XCTUnwrap(table.moreAt(1, not: main.id).last { dish in
-            dish.kitchen == "thai" && ["lunch", "dinner"].contains(dish.meal) && !foods.allSatisfy(Set(dish.foods.map(\.food)).contains)
+        let dinner = try XCTUnwrap(table.allFor("dinner").last { dish in
+            dish.stop == 1 && dish.id != main.id && !foods.allSatisfy(Set(dish.foods.map(\.food)).contains)
         })
         XCTAssertEqual(shown("dinner", with: dinner), main.id)
         var facts = Self.facts
         facts.hidden = [try XCTUnwrap(foods.first { !dinner.foods.map(\.food).contains($0) })]
         XCTAssertEqual(shown("dinner", with: dinner, facts), dinner.id)
 
-        let usual = shown("breakfast"), breakfast = try XCTUnwrap(table.moreAt(1, not: nil).last { $0.kitchen == "thai" && $0.meal == "breakfast" && $0.id != usual })
+        let usual = shown("breakfast"), breakfast = try XCTUnwrap(table.allFor("breakfast").last { $0.stop == 1 && $0.id != usual })
         XCTAssertEqual(shown("breakfast", with: breakfast), breakfast.id)
     }
 
-    func testADietThePhotosDoNotSuitGetsADishWithoutOneAndSaysWhereItIsFrom() {
-        var elsewhere = 0
+    func testADietThePhotosDoNotSuitGetsADishOfTheSameKitchenFromTheNearestStop() throws {
         for kitchen in book.kitchens {
-            let table = table([kitchen.id], .vegan)
+            let table = table([kitchen.id], .vegan), all = table.allFor("dinner")
             for stop in 0...3 {
-                let shown = table.dishAt(stop, Self.day, "dinner")
-                XCTAssertEqual(shown?.dish.diet, "vegan", "\(kitchen.id) \(stop)")
-                if shown?.from != nil { elsewhere += 1 }
+                let shown = try XCTUnwrap(table.dishAt(stop, Self.day, "dinner"))
+                XCTAssertEqual(shown.dish.diet, "vegan", "\(kitchen.id) \(stop)")
+                XCTAssertNil(shown.from, "\(kitchen.id) \(stop)")
+                XCTAssertTrue(table.isOf(shown.dish, kitchen.id), "\(kitchen.id) \(stop): \(shown.dish.id)")
+                XCTAssertEqual(abs(shown.dish.stop - stop), all.map { abs($0.stop - stop) }.min(), "\(kitchen.id) \(stop) has a nearer one")
             }
         }
-        XCTAssertLessThan(elsewhere, 12)
     }
 
-    func testTheListHasEveryOtherDishOfTheKitchensOnceAndTheFirstKitchenFirst() throws {
-        let one = table(), shown = try dinner(one).dish.id, more = one.moreAt(0, not: shown).map(\.id)
-        XCTAssertGreaterThan(more.count, 10)
-        XCTAssertEqual(Set(more).count, more.count)
-        XCTAssertFalse(more.contains(shown))
-        let two = table(["mediterranean", "thai"]).moreAt(0, not: shown).map(\.id)
-        XCTAssertGreaterThan(two.count, more.count)
-        XCTAssertEqual(Array(two.prefix(more.count)), more)
+    func testAKitchenThatHasNothingAtAllForSomeoneAsksAnotherOneAndSaysSo() throws {
+        func table(_ kitchens: [String]) -> PlanTable {
+            PlanTable(MealPlan(answers: .init(leaveOut: ["soy"], kitchens: kitchens), madeFor: Self.facts.goal, seed: 1), Self.facts, book)
+        }
+        let japanese = table(["japanese"]), shown = try XCTUnwrap(japanese.dishAt(2, Self.day, "dinner"))
+        XCTAssertTrue(japanese.allFor("dinner").isEmpty)
+        XCTAssertEqual(shown.from, shown.dish.kitchen)
+        XCTAssertEqual(table(["japanese", "thai"]).dishAt(2, Self.day, "dinner")?.dish.kitchen, "thai", "The second chosen kitchen comes first")
     }
 
-    func testTheSliderStopsAtADishThatCanBeCookedAndShowsAnotherOnlyWhenNobodyHasOne() throws {
+    func testTheLibraryHasEveryDishOfTheKitchensForAMealOnceAndTheSimplestFirst() {
+        let table = table(), dinners = table.allFor("dinner"), lunches = table.allFor("lunch")
+        XCTAssertEqual(dinners.map(\.id).sorted(), book.dishes.filter { $0.kitchen == "mediterranean" && ["lunch", "dinner"].contains($0.meal) }.map(\.id).sorted())
+        XCTAssertEqual(dinners.map(\.stop), dinners.map(\.stop).sorted())
+        XCTAssertEqual(lunches.map(\.id).sorted(), dinners.map(\.id).sorted(), "Lunch and dinner share their dishes")
+        XCTAssertEqual([dinners.first?.meal, lunches.first?.meal], ["dinner", "lunch"])
+        XCTAssertTrue(table.allFor("breakfast").allSatisfy { $0.meal == "breakfast" })
+        XCTAssertEqual(self.table(["mediterranean", "thai"]).allFor("dinner").count, dinners.count + self.table(["thai"]).allFor("dinner").count)
+    }
+
+    func testALunchOrDinnerThatStandsForHoursComesAfterThoseThatCanStillBeCookedToday() throws {
         for kitchen in book.kitchens {
-            for stop in 0...3 {
-                let shown = try XCTUnwrap(table([kitchen.id], with: ["kettle", "microwave", "hob", "blender"], book).dishAt(stop, Self.day, "dinner"))
-                XCTAssertNil(shown.dish.missing, "\(kitchen.id) \(stop)")
+            let table = table([kitchen.id])
+            for meal in ["lunch", "dinner"] {
+                let all = table.allFor(meal)
+                for stop in 0...3 {
+                    let waits = all.filter { $0.stop == stop }.map { $0.wait >= 300 }, name = "\(kitchen.id) \(stop) \(meal)"
+                    XCTAssertEqual(waits, waits.sorted { !$0 && $1 }, name)
+                    XCTAssertEqual(try XCTUnwrap(table.dishAt(stop, Self.day, meal)).dish.wait >= 300, waits.allSatisfy { $0 }, name)
+                }
             }
         }
-        let baked = Cookbook(foods: book.foods, dishes: book.dishes.filter { $0.needs?.contains("oven") == true }, kitchens: book.kitchens, steps: book.steps, actions: book.actions)
-        let table = table(["italian"], with: ["kettle"], baked), shown = try XCTUnwrap(table.dishAt(1, Self.day, "dinner")).dish
-        XCTAssertGreaterThan(shown.lacks, 0)
-        XCTAssertEqual(shown.lacks, table.listed.filter { $0.stop == 1 && PlanTable.suits($0, .main) }.map(\.lacks).min(), "The fewest missing")
     }
 
-    func testTheListHidesNothingAndShowsFirstWhatCanBeCooked() {
+    /// What was seen on 2 January: Thai, Normal, no stove ticked, and the app showed Tandoori chicken.
+    func testAKitchenKeepsToItsOwnDishesWhateverToolIsMissingAndTheSignSaysWhatIs() throws {
+        for tool in Cookbook.appliances {
+            for kitchen in book.kitchens {
+                let table = table([kitchen.id], with: Cookbook.appliances.filter { $0 != tool }, book), all = table.allFor("dinner")
+                for stop in 0...3 {
+                    let shown = try XCTUnwrap(table.dishAt(stop, Self.day, "dinner")), name = "\(kitchen.id) \(stop) without \(tool): \(shown.dish.id)"
+                    XCTAssertTrue(shown.from == nil && table.isOf(shown.dish, kitchen.id) && shown.dish.stop == stop, name)
+                    XCTAssertEqual(shown.dish.lacks, all.filter { $0.stop == stop }.map(\.lacks).min(), name)
+                }
+            }
+        }
+        let thai = try XCTUnwrap(table(["thai"], with: ["kettle", "microwave", "oven"], book).dishAt(2, Self.day, "dinner")).dish
+        XCTAssertEqual(thai.kitchen, "thai")
+        XCTAssertEqual(thai.missing, ["hob"])
+    }
+
+    func testTheLibraryHidesNothingAndShowsFirstWhatCanBeCooked() {
         for kitchen in ["italian", "british", "indian"] {
+            let all = table([kitchen]).allFor("dinner"), some = table([kitchen], with: ["hob", "kettle"], book).allFor("dinner")
+            XCTAssertEqual(Set(some.map(\.id)), Set(all.map(\.id)), "\(kitchen) hides something")
             for stop in 0...3 {
-                let all = table([kitchen]).moreAt(stop, not: "").map(\.id), some = table([kitchen], with: ["hob", "kettle"], book).moreAt(stop, not: "")
-                XCTAssertEqual(Set(some.map(\.id)), Set(all), "\(kitchen) \(stop) hides something")
-                XCTAssertEqual(some.map(\.lacks), some.map(\.lacks).sorted(), "\(kitchen) \(stop)")
-                let can = some.filter { $0.lacks == 0 }.map(\.id)
-                XCTAssertEqual(can, all.filter(can.contains), "Inside a group the order stays")
+                let lacks = some.filter { $0.stop == stop }.map(\.lacks)
+                XCTAssertEqual(lacks, lacks.sorted(), "\(kitchen) \(stop)")
             }
         }
     }

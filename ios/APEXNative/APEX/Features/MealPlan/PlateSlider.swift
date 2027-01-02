@@ -70,7 +70,7 @@ struct PlateSlider: View {
     /// Each name under its stop, and only the chosen one where four do not fit beside each other.
     private var names: some View {
         ViewThatFits(in: .horizontal) {
-            PlateStopNames(inset: 4 + Self.knob / 2) { ForEach(0..<4) { name($0) } }
+            PlateStopNames(inset: 4 + Self.knob / 2) { ForEach(ready: 0..<4) { name($0) } }
             name(stop)
         }
     }

@@ -74,7 +74,7 @@ struct PlateNumber: View {
         // "20 min am Tag" is wider than "25 min a day", and a number is never cut off. Both numbers keep one height and one baseline.
         ZStack(alignment: Alignment(horizontal: .center, vertical: .lastTextBaseline)) {
             Text(verbatim: "0").font(APEXFont.display(27, cap: 40)).hidden()
-            ViewThatFits(in: .horizontal) { ForEach([27.0, 22, 18], id: \.self) { number($0) } }
+            ViewThatFits(in: .horizontal) { ForEach(ready: [27.0, 22, 18]) { number($0) } }
         }
     }
 

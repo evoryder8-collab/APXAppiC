@@ -172,8 +172,7 @@ enum PlanDay {
         }
         let table = PlanTable(plan, facts, book), goal = PlanGoal.goalOf(day, meal, facts), kind = table.kind(of: meal), hero = hero(of: now?.foods ?? [], book)
         let around = PlanTable.kitchensAround(plan.answers, book)
-        let own = now.flatMap { table.dish($0.dish)?.kitchen }.flatMap { $0 == "own" ? nil : $0 }
-        let home = around.chosen.first == "pure" ? "pure" : own ?? around.chosen.first ?? ""
+        let home = now.flatMap { table.dish($0.dish)?.kitchen }.flatMap { around.chosen.contains($0) ? $0 : nil } ?? around.chosen.first ?? ""
         func away(_ each: Cookbook.Dish) -> Double {
             let (key, sort) = self.hero(of: each.foods, book)
             let kitchen: Double = table.isOf(each, home) ? 0 : around.chosen.contains { table.isOf(each, $0) } ? 1
@@ -181,8 +180,9 @@ enum PlanDay {
             let other: Double = key == hero.key ? 0 : sort == hero.sort ? 0.2 : 0.8
             return kitchen + other - (each.photo == nil ? 0 : 0.1)
         }
-        let near = table.offered.compactMap { each -> (dish: Cookbook.Dish, far: Double)? in
-            guard PlanTable.suits(each, kind), each.stop == stop, each.id != now?.dish else { return nil }
+        let fits = table.offered.filter { PlanTable.suits($0, kind) && $0.stop == stop && $0.id != now?.dish }
+        let own = fits.filter { each in around.chosen.contains { table.isOf(each, $0) } } // another kitchen only when these have nothing
+        let near = (own.isEmpty ? fits : own).compactMap { each -> (dish: Cookbook.Dish, far: Double)? in
             let far = away(each)
             return far < 9 ? (each, far) : nil
         }.sorted { $0.far == $1.far ? PlanNumbers.inOrder($0.dish.id, $1.dish.id) : $0.far < $1.far }

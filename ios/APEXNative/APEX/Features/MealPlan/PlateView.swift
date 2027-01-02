@@ -22,7 +22,7 @@ struct PlateView: View {
     private nonisolated static let footer: CGFloat = 82
 
     /// Puts a plate into the food log as this meal, under the name of its dish. False when that did not work.
-    typealias Log = @MainActor (_ portions: [MealPlan.Portion], _ meal: String, _ name: String) async -> Bool
+    typealias Log = @MainActor (_ portions: [MealPlan.Portion], _ meal: String, _ name: String, _ day: String) async -> Bool
 
     let purpose: Purpose
     let plan: MealPlan
@@ -66,11 +66,11 @@ struct PlateView: View {
         GeometryReader { room in
             // On a short phone the plate gives way, so the slider that changes it is in sight.
             // In the setup the button is always there, and the plate leaves it room above the first kitchens.
-            let size = min(room.size.width * 0.9, room.size.height * 0.36, max(168, room.size.height - (purpose == .setUp ? 560 : model.simple.isOn ? 530 : 476)), 420)
+            let size = min(room.size.width * 0.9, room.size.height * 0.36, max(168, room.size.height - (purpose == .setUp ? 560 : model.isSingle ? 556 : model.simple.isOn ? 530 : 476)), 420)
             ScrollViewReader { page in
                 ScrollView {
                     VStack(spacing: 0) {
-                        PlateDish(model: model, say: say, size: size, open: { sheet = $0 }, take: take,
+                        PlateDish(model: model, say: say, size: size, open: open, take: take,
                                   prep: prep.map { open in { open(model.meal, $0) } })
                             .onGeometryChange(for: Bool.self) { $0.frame(in: .scrollView).minY < -size } action: { isPlateGone = $0 }
                         PlatePanel(model: model, openEater: { sheet = .eater }) { move(to: $0) }
@@ -78,6 +78,7 @@ struct PlateView: View {
                             .onGeometryChange(for: Bool.self) { [height = room.size.height] in
                                 $0.frame(in: .scrollView).maxY < height - Self.footer
                             } action: { isSliderClear = $0 }
+                        if !model.simple.isOn { PlateRow(model: model, say: say) { open(.dishes) }.padding(.top, 12) }
                         PlateKitchens(kitchens: book.kitchens, words: words, chosen: model.plan.answers.kitchens) { choose($0) }
                             .padding(.top, 14)
                         PlateExtras(model: model, say: say, tip: $tip, advantage: advantage, open: { sheet = $0 })
@@ -109,6 +110,9 @@ struct PlateView: View {
         .overlay(alignment: .bottom) {
             if isSliderClear || purpose == .setUp {
                 PlateFooter {
+                    if purpose == .setUp, model.wanted != nil || !plan.days.isEmpty {
+                        PlateLine(text: language.text("Your week is built around what you chose.")).accessibilityIdentifier("plate-chosen").transition(.opacity)
+                    }
                     Button(language.text(purpose == .setUp ? "Make my week" : "Done"), action: finish).accessibilityIdentifier("plate-done")
                 }
                     .transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity))
@@ -119,13 +123,26 @@ struct PlateView: View {
         .foregroundStyle(PlateColor.text)
         .modifier(PlateRoomLight(light: model.light))
         .sheet(item: $sheet) { sheet in
-            PlateSheets(sheet: sheet, model: model, say: say, advantage: $advantage, log: log, take: take)
+            PlateSheets(sheet: sheet, model: model, say: say, advantage: $advantage, log: log, take: take, library: { library })
                 .modifier(PlateRoomLight(light: model.light))
                 .modifier(MealPlanMessage())
         }
         .task { model.open() }
         .onChange(of: plan) { _, next in model.adopt(next, save: save) }
         .onDisappear { model.rest() }
+    }
+
+    private var library: PlateLibrary {
+        PlateLibrary(model.isSingle ? .init(day: model.day, meal: model.meal) : MealPlanFlow.nextTime(model.meal, today, facts), plan: plan, facts: facts, book: book, words: words,
+                     today: today, kitchens: model.plan.answers.kitchens, first: model.stop, save: save, log: log) { _ in
+            sheet = nil
+            if purpose != .setUp { done() } // in the setup the plate comes back, and its button makes the week
+        }
+    }
+
+    private func open(_ next: Sheet) {
+        if next == .dishes { model.rest() } // the library starts from the plan as it is kept
+        sheet = next
     }
 
     private func move(to stop: Int) {
@@ -145,7 +162,7 @@ struct PlateView: View {
     }
 
     private func finish() {
-        model.rest()
+        model.finish()
         done()
     }
 }

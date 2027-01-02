@@ -20,6 +20,10 @@ This is the reference for the iPhone app and the website. Both read the same fil
    for. A food without a salt value cannot be in a plan.
 6. **No blame.** No red number, no "you went over", no praise for eating less, no streak.
 7. **The plan proposes, the log is the truth.** A plan never writes into `logged_meals` by itself.
+8. **A tapped kitchen shows its own dishes only.** Somebody in Thai never gets Tandoori Chicken, whatever tool, diet or allergy
+   stands in the way. See "The dish on the slider".
+9. **Much to choose from, and one button that chooses.** A stop on the slider is never one dish. The others of that stop stand right
+   under it, and one tap leads to all dishes of the cookbook.
 
 ## Files
 
@@ -187,7 +191,10 @@ The names are the same in both languages; Swift puts them into enums `PlanPlate`
   normal lunches, three quick breakfasts.
 - Kitchens: the first one counts most. When it is thin at this stop, or the limits do not hold with the chosen kitchens alone
   (mostly the salt of the week, then protein or fibre), the second fills up, then the same region, then the rest. The dish
-  says so (`second_kitchen`). The plate uses the same line when the first kitchen has nothing this person eats at that stop.
+  says so (`second_kitchen`). Only a week that fills itself borrows like this. For the slider see "The dish on the slider".
+- `answers.week === false`: the person wants no full week. `fillPlan` adds nothing, `startsAgain` is never true, and what they chose
+  themselves and their boxes stay. Without the field there is a week, so every older plan keeps its own. Builds 483 to 486 do
+  not know the field: on a phone with one of them the empty days are filled again. Nothing a person chose is lost by that.
 - Cook once, eat twice (`cook_twice`): a dish that serves two or more may return as tomorrow's lunch, never later. The
   minutes count once. Yesterday's pot only counts while the person may still eat all of it: today's answers and hidden foods
   are asked again, for the dish and for every food on that plate.
@@ -208,8 +215,18 @@ The names are the same in both languages; Swift puts them into enums `PlanPlate`
 - `learnSwaps(plan)`: a food swapped away twice stops coming.
 - `habit(history, meal)`: the same foods in this meal five days running, and the plan leaves that meal alone. The meal is
   empty in the plan; the screens show the person's usual there, with the line of `your_habit`.
-- `tonight(plan, day, meal, stop, ...)`: the nearest dish at another stop: same kitchen, same main protein if possible.
+- `tonight(plan, day, meal, stop, ...)`: the nearest dish at another stop: one of the chosen kitchens, same main protein if possible.
 - `alternatives(plan, day, meal, ...)`: dishes to swap to, the best fit first, and those that lack a tool at the end.
+
+**The dish on the slider** (`serving.ts`, `PlateServing.swift`)
+- `dishAt(stop, day, meal)`: the dish for a stop, from the chosen kitchens as long as they have any dish for this meal this person
+  may eat. First this stop, then the nearest one, and there the dish that lacks the fewest tools, with its yellow sign. A lunch or dinner that takes five hours or
+  more comes after the others. Another
+  kitchen comes only when the chosen ones have nothing at all, and the page says so (`second_kitchen`). That happens in one place: a
+  Japanese dinner for whoever leaves out gluten or soy.
+- `allFor(meal)`: every dish of the chosen kitchens for that meal this person may eat, the simplest
+  stop first. Inside a stop the same order holds: what the tools at home can cook, then what takes hours. The row under the slider is
+  the part of it with the stop of the dish on the plate, the library is all of it.
 
 **What a person changes.** The same on both platforms, whatever the screen looks like:
 - Slider, kitchens, diet, leave-outs, one appliance less: `clearPlan`, then `fillPlan`. `fillPlan` alone only fills empty meals.
@@ -295,7 +312,10 @@ Answers to the safety question (pregnant or breastfeeding, insulin, kidney disea
 ## Screens
 
 1. **Door.** A card on the Simple page and on the Advanced nutrition page. "Your day is 2,150 kcal with 150 g protein.
-   Let's make it easy to eat." Under it: "Part of the paid plan. Free during the beta."
+   Let's make it easy to eat." Under it: "One meal, one pot for days or your whole week", then "Part of the paid plan. Free during the beta."
+   Then the first question, **"What would you like to cook?"** One meal, "Cook once, eat for days", or "My whole week". The first two
+   ask for which meal right there, with the next one chosen. Whoever wants one meal or one pot answers the questions below and
+   is at the dishes, without a week and without the page "Your plan is ready". They are asked who else eats only for a dinner.
 2. **Your kitchen.** Eight appliances with a photo, the five usual ones ticked, or those of the plan before. One button: "That's my kitchen".
 3. **What you eat.** Diet and what to leave out.
 4. **Safety.** "Does any of this apply to you?" None is one tap.
@@ -304,7 +324,14 @@ Answers to the safety question (pregnant or breastfeeding, insulin, kidney disea
    moves; "For you, goal tailored", which does not. Ingredients, more dishes, tips, own kitchen equipment.
 7. **Ready.** The next meal first, then the cards: each meal with its numbers, where to find it, the whole week, swap
    anything, and what the plan does by itself.
-8. **The week.** All days, swap, shopping list, guide.
+8. **The week.** All days, swap, shopping list, guide. Without a full week the page is called "Your meals", holds what the person chose,
+   and asks "What would you like to cook?" again. "My whole week" there leads over the plate. Back from a week: settings, "No full
+   week?", "Only what I choose".
+
+**All dishes.** The library: kitchens on top, then breakfast, lunch, dinner or a snack, then the day, then every dish in the four
+groups of the slider. It opens from the week, from the link beside the row under the slider, and with a tap on the big photo of every
+plate. Until a phone or browser saw that tap once, the plate glows twice when it opens and a bubble says "Tap for more choices". The
+kitchens chosen in the library are only for looking. They stay in the plan only for whoever plans no week, because nobody asked them.
 
 From then on the plan is a third basis of the usual meal: Next card, meal page, reminder, widget, Watch and Siri log it
 with one tap. At the top of the Predefined List stands "From your plan". A habit formed after the plan began comes

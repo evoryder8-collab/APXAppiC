@@ -79,6 +79,11 @@ struct MealPlanCard: View {
                 .accessibilityLabel(language.text("Put this card away"))
                 .accessibilityIdentifier("meal-plan-card-away")
             }
+            Text(language.text("One meal, one pot for days or your whole week"))
+                .font(APEXFont.body(16, weight: .medium, cap: 30))
+                .foregroundStyle(PlateColor.text)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.trailing, hasRoom ? 60 : 0)
             Text(language.text(stored.allowed ? "Part of the paid plan. Free during the beta." : "Part of the paid plan. Your first day is free to see."))
                 .font(APEXFont.body(15, cap: 28))
                 .foregroundStyle(PlateColor.words)
@@ -93,7 +98,7 @@ struct MealPlanCard: View {
 
     private func running(_ plan: MealPlan, _ table: MealPlanDesk.Table) -> some View {
         let today = session.data.accountDay(), next = MealPlanFlow.next(session.shownPlan(table.book) ?? plan, today: today, table.facts)
-        let meal = next.flatMap { session.plannedMeal($0.meal, on: $0.day, table.book, table.words) }
+        let meal = next.flatMap { session.plannedMeal($0.meal, on: $0.day, table.book, table.words) }, hasWeek = plan.answers.week != false
         return Button { isOpen = true } label: {
             VStack(alignment: .leading, spacing: 6) {
                 if let meal {
@@ -105,8 +110,11 @@ struct MealPlanCard: View {
                         .font(APEXFont.body(15, cap: 28))
                         .foregroundStyle(PlateColor.words)
                         .padding(.trailing, hasRoom ? 100 : 0)
+                } else if !hasWeek {
+                    Text(language.text("What would you like to cook?")).font(APEXFont.display(23, weight: .bold, cap: 32))
+                    Text(language.text("One meal, one pot for days or your whole week")).font(APEXFont.body(15, cap: 28)).foregroundStyle(PlateColor.words)
                 }
-                Label(language.text("Your week"), systemImage: "calendar")
+                Label(language.text(hasWeek ? "Your week" : "Your meals"), systemImage: "calendar")
                     .font(APEXFont.body(15, weight: .semibold, cap: 28))
                     .foregroundStyle(light(plan.answers.kitchens.first, table).tint)
                     .padding(.top, 6)

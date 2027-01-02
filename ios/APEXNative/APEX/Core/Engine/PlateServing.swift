@@ -105,24 +105,40 @@ extension PlanTable {
         var from: String?
     }
 
-    /// The dish of this stop, from the first kitchen that has one. Its main dinner comes first, then its second one for those who cannot
-    /// eat that, then any other dish with a photo, then the rest. One that lacks a tool comes only when nobody has one that can be cooked.
+    /// What keeps someone from cooking it now: a missing tool, or else hours of waiting. Only a breakfast may stand overnight.
+    private static func hurdle(_ dish: Cookbook.Dish) -> Double { Double(dish.lacks) + (dish.wait >= 300 && dish.meal != "breakfast" ? 0.5 : 0) }
+
+    /// The dish of this stop, and a kitchen keeps to its own: what the tools at home can cook, then what lacks one, then the nearest
+    /// stop with a dish for this person. Only when the chosen kitchens have nothing at all for them does another one stand in. The main
+    /// dinner of a stop comes first, then its second one for those who cannot eat that, then any other dish with a photo, then the rest.
     func dishAt(_ stop: Int, _ day: String, _ meal: String) -> Shown? {
         let goal = PlanGoal.goalOf(day, meal, facts), kind = kind(of: meal), around = Self.kitchensAround(plan.answers, book)
-        let all = listed.filter { $0.stop == stop && Self.suits($0, kind) }
-        for lacks in Set(all.map(\.lacks)).sorted() {
-            let here = all.filter { $0.lacks == lacks }
-            for kitchens in around.chosen.map({ [$0] }) + [around.region, around.others] {
-                let ranks = Dictionary(grouping: here.filter { dish in kitchens.contains { isOf(dish, $0) } }) { dish in
-                    // Pure takes dishes from every kitchen, but only its own dinners stand for it.
-                    let main = kitchens.contains(dish.kitchen) ? "\(dish.kitchen)-\(stop)" : ""
-                    return dish.photo.map { $0 == main ? 0 : $0 == main + "v" ? 1 : 2 } ?? 3
+        let all = listed.filter { Self.suits($0, kind) }, stops = (0...3).sorted { (abs($0 - stop), $0) < (abs($1 - stop), $1) }
+        for near in [around.chosen.map { [$0] }, [around.region], [around.others]] {
+            for at in stops {
+                for kitchens in near {
+                    let here = all.filter { dish in dish.stop == at && kitchens.contains { isOf(dish, $0) } }, fewest = here.map(Self.hurdle).min()
+                    let ranks = Dictionary(grouping: here.filter { Self.hurdle($0) == fewest }) { dish in
+                        // Pure takes dishes from every kitchen, but only its own dinners stand for it.
+                        let main = kitchens.contains(dish.kitchen) ? "\(dish.kitchen)-\(at)" : ""
+                        return dish.photo.map { $0 == main ? 0 : $0 == main + "v" ? 1 : 2 } ?? 3
+                    }
+                    guard let first = ranks.min(by: { $0.key < $1.key })?.value, let dish = first.count == 1 ? first[0] : best(of: first, goal) else { continue }
+                    return Shown(dish: dish, from: kitchens.first == around.chosen.first ? nil : dish.kitchen)
                 }
-                guard let first = ranks.min(by: { $0.key < $1.key })?.value, let dish = first.count == 1 ? first[0] : best(of: first, goal) else { continue }
-                return Shown(dish: dish, from: kitchens.first == around.chosen.first ? nil : dish.kitchen)
             }
         }
         return nil
+    }
+
+    /// The library: every dish of the chosen kitchens for this meal, the simplest stop first. Inside a stop what the tools at home can
+    /// cook comes first, then what is made for this very meal, because lunch and dinner share their dishes.
+    func allFor(_ meal: String) -> [Cookbook.Dish] {
+        let chosen = Self.kitchensAround(plan.answers, book).chosen, kind = kind(of: meal)
+        return listed.filter { dish in dish.kitchen != "own" && Self.suits(dish, kind) && chosen.contains { isOf(dish, $0) } }.sorted { a, b in
+            a.stop != b.stop ? a.stop < b.stop : Self.hurdle(a) != Self.hurdle(b) ? Self.hurdle(a) < Self.hurdle(b) : (a.meal == meal) != (b.meal == meal) ? a.meal == meal
+                : a.score != b.score ? a.score > b.score : PlanNumbers.inOrder(a.id, b.id)
+        }
     }
 
     /// The best fit of a few likely ones. Weighing takes some milliseconds a dish, so the plain recipe sorts them first.
@@ -137,19 +153,6 @@ extension PlanTable {
             if hit == 0 { break }
         }
         return best
-    }
-
-    /// Every other dish of the chosen kitchens at this stop. What the tools at home can cook comes first. Breakfasts and snacks only
-    /// while those meals are switched on.
-    func moreAt(_ stop: Int, not shown: String?) -> [Cookbook.Dish] {
-        let chosen = Self.kitchensAround(plan.answers, book).chosen
-        return listed.compactMap { dish -> (dish: Cookbook.Dish, place: Int)? in
-            guard dish.stop == stop, dish.id != shown, dish.kitchen != "own", ["lunch", "dinner"].contains(dish.meal) || facts.enabled.contains(dish.meal),
-                  let place = chosen.firstIndex(where: { isOf(dish, $0) }) else { return nil }
-            return (dish, place)
-        }.sorted { a, b in
-            a.dish.lacks != b.dish.lacks ? a.dish.lacks < b.dish.lacks : a.place != b.place ? a.place < b.place : a.dish.score != b.dish.score ? a.dish.score > b.dish.score : PlanNumbers.inOrder(a.dish.id, b.dish.id)
-        }.map(\.dish)
     }
 
     /// The same table with the amounts worked out the other way.

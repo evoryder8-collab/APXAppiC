@@ -8,7 +8,7 @@ import { alternatives, bend, recommend, tonight } from '../../src/lib/cookbook/d
 import { ownDish } from '../../src/lib/cookbook/dish.ts'
 import { dishFor, isPure, keeps, mayEat, sidesFor } from '../../src/lib/cookbook/eater.ts'
 import { foodFinder } from '../../src/lib/cookbook/finder.ts'
-import { aheadOf, answered, daysAhead, forTheShop, halfADay, isUnknown, knowing, lineInTheWay, paused, placeFor, resumed, startsAgain, tended, wentOn, withoutRecipe, withRecipe } from '../../src/lib/cookbook/flow.ts'
+import { aheadOf, answered, daysAhead, forTheShop, halfADay, isUnknown, knowing, lineInTheWay, nextMain, nextTime, paused, placeFor, resumed, startsAgain, tended, wentOn, withoutRecipe, withRecipe } from '../../src/lib/cookbook/flow.ts'
 import { goalOf, mealGoal, stillToCome } from '../../src/lib/cookbook/goal.ts'
 import { eatAlong } from '../../src/lib/cookbook/guest.ts'
 import { habit, learnHand, learnSwaps } from '../../src/lib/cookbook/learn.ts'
@@ -16,7 +16,7 @@ import { brokenWeek, countPlate, helpsFor } from '../../src/lib/cookbook/limits.
 import { sameJSON } from '../../src/lib/cookbook/mergePlan.ts'
 import { addDays, daysBetween, dice, inOrder, round } from '../../src/lib/cookbook/numbers.ts'
 import { measure, replaceFood, servePlate, sharePlate, totals, verdict } from '../../src/lib/cookbook/plate.ts'
-import { dishAt, fitAgain, forTonight, guestFacts, leaveOut, leftRaw, mayHold, moreAt, otherFood, serve, servePlanned, setByHand, standIns, takeInstead } from '../../src/lib/cookbook/serving.ts'
+import { allFor, dishAt, fitAgain, forTonight, guestFacts, leaveOut, leftRaw, mayHold, otherFood, serve, servePlanned, setByHand, standIns, takeInstead } from '../../src/lib/cookbook/serving.ts'
 import { openPacks, shoppingList } from '../../src/lib/cookbook/shopping.ts'
 import { putInstead, setTable, swappedAway, takeOff, weighAgain } from '../../src/lib/cookbook/table.ts'
 import { inKitchen, isOvernight, keepsDishes, lacks, stepsFor } from '../../src/lib/cookbook/tools.ts'
@@ -134,6 +134,7 @@ export const CALLS = {
   answered: ({ plan, answers, today, facts }, { book }) => answered(plan, answers, today, facts, book).days,
   paused: ({ plan, today, days, facts }, { book }) => paused(plan, today, days, facts, book).days,
   resumed: ({ plan, today, facts }, { book }) => resumed(plan, today, facts, book).days,
+  nextMeals: ({ today, facts }) => [nextMain(today, facts), ...facts.meals.map(({ meal }) => nextTime(meal, today, facts))],
   startsAgain: ({ plans, today, facts }) => plans.map((plan) => startsAgain(plan, today, facts)),
   halfADay: ({ meals }) => meals.map((each) => halfADay({ goal: MAN, lowest: 1500, meals: mealsOf(...each) }) ?? null),
   /** What the shop is asked for, and what the cupboard then holds. */
@@ -142,7 +143,7 @@ export const CALLS = {
     const table = setTable({ ...plan, answers: { ...plan.answers, kitchens: mine } }, facts, book)
     return [0, 1, 2, 3].map((stop) => { const shown = dishAt(table, day, meal, stop); return shown && shown.dish.id + (shown.from ? ` from ${shown.from}` : '') })
   }),
-  moreAt: ({ plan, facts, stop, not }, { book }) => moreAt(setTable(plan, facts, book), stop, not).map(({ dish }) => dish.id),
+  allFor: ({ plan, facts, meal }, { book }) => allFor(setTable(plan, facts, book), meal).map(({ id }) => id),
   /** One plate, step by step: weighed or as planned, then what a hand does to it, and the way it goes into the plan in the end. */
   serve: ({ plan, facts, day, meal, dish, guest, steps = [] }, { book }) => {
     const table = setTable(plan, facts, book), planned = plan.days[day]?.[meal], say = ({ planned, totals, hit, pot }) => ({ planned, kcal: totals.kcal, salt: totals.salt, hit, pot })
@@ -418,6 +419,11 @@ function questions() {
   reply('someone else at dinner changes no dish', mixed, { guests: [guest] }, TWO, 'few')
   reply('no fish from now on: what was chosen goes too, what was eaten stays', mixed, { leaveOut: ['fish'] }, had, 'few')
   reply('another stop: what was chosen stays, and so does what this version does not know', mixed, { stop: 2 }, TWO, 'few')
+  reply('no week from now on: what was chosen stays', mixed, { week: false }, TWO, 'few')
+  const single = mealsAt([[D[0], { lunch: pan({ mine: true }) }], [D[2], { dinner: wrap({ mine: true }) }]], { week: false })
+  tend('one chosen meal, and no week around it', single, TWO, 'few')
+  tend('it makes room for a big lunch like every other', mealsAt([[D[0], { dinner: pan({ foods: sized(COUSCOUS, 1.35), mine: true }) }]], { week: false }), { ...TWO, now: '15:00', eaten: [ate15(D[0], 2.2)] }, 'few')
+  reply('a week from now on, around what was chosen', single, { week: true }, TWO, 'few')
   reply('an answer during a break does not end it', mealsAt(days(5, () => ({ dinner: wrap() })).slice(3)), { stop: 2 }, DINNERS, 'few')
 
   const four = mealsAt(days(4, (i) => ({ lunch: pan(i === 3 ? { mine: true } : {}), dinner: wrap() })))
@@ -426,6 +432,12 @@ function questions() {
   ask('no break, nothing to end', 'resumed', { plan: { ...four, days: { [D[0]]: four.days[D[0]] } }, today: D[0], facts: TWO }, 'few')
   const later = { ...four, days: { [D[2]]: four.days[D[2]] } }, rest = [later, four, { ...four, days: {} }, { ...four, days: { [D[0]]: {}, ...later.days } }]
   ask('when the plan starts again', 'startsAgain', { plans: rest, today: D[0], facts: TWO })
+  const clock = (name, over) => ask(name, 'nextMeals', { today: D[0], facts: { ...TWO, ...over } })
+  clock('the next meal at noon', { now: '12:10' })
+  clock('the next meal when lunch is eaten already', { now: '12:10', eaten: [ate15(D[0], 1)] })
+  clock('the next meal late in the evening', { now: '23:20' })
+  clock('the next meal of someone who only plans breakfast and snacks', { meals: mealsOf('breakfast', 'snack'), now: '09:45' })
+  ask('whoever plans no week has no break', 'startsAgain', { plans: rest.map((plan) => ({ ...plan, answers: { ...plan.answers, week: false } })), today: D[0], facts: TWO })
   ask('late in the evening there is nothing left to miss', 'startsAgain', { plans: rest, today: D[0], facts: { ...TWO, now: '23:30' } })
   ask('the same breakfast every day is no break', 'startsAgain', { plans: rest, today: addDays(D[0], 5), facts: { ...facts(MAN), meals: mealsOf('breakfast'), eaten: oats } })
   ask('a meal that is half the day or more', 'halfADay', { meals: [['dinner'], ['lunch', 'dinner'], ['breakfast', 'dinner'], ['breakfast', 'lunch'], ['snack', 'dinner'], ['breakfast', 'snack'], ['lunch', 'post_workout'], ['breakfast', 'post_workout'], ['post_workout'], ['breakfast', 'snack', 'post_workout'], FOUR, [...FOUR, 'post_workout']] })
@@ -442,10 +454,15 @@ function questions() {
   const KITCHENS = shared.kitchens.map(({ id }) => [id]), shown = (name, given, meal, over, kitchens) => ask(name, 'dishAt', { plan: newPlan(MAN, over), facts: given, day: D[0], meal, ...(kitchens && { kitchens }) })
   shown('the dinner of every kitchen at every stop', facts(MAN), 'dinner', {}, KITCHENS)
   shown('for a vegan with a stove and a kettle', facts(MAN), 'dinner', { diet: 'vegan', appliances: ['hob', 'kettle'] }, KITCHENS)
+  shown('without a stove every kitchen keeps to its own', facts(MAN), 'dinner', { appliances: ['kettle', 'microwave', 'oven', 'blender'] }, KITCHENS)
+  shown('a kitchen with no dinner at all for someone asks another one', facts(MAN), 'dinner', { leaveOut: ['soy'] }, [['japanese'], ['japanese', 'thai'], ['thai']])
   shown('breakfast from two kitchens, without egg and milk', facts(WOMAN), 'breakfast', { kitchens: ['thai', 'british'], leaveOut: ['egg', 'milk'] })
   shown('a hidden food is on none of them', facts(MAN, { hidden: ['chicken_breast_raw', 'salmon_raw', 'egg'] }), 'lunch', { kitchens: ['japanese'] })
-  ask('every other dish of two kitchens at a stop, with a stove only', 'moreAt', { plan: newPlan(MAN, { kitchens: ['thai', 'italian'], appliances: ['hob'] }), facts: { ...facts(MAN), meals: mealsOf('lunch', 'dinner') }, stop: 1, not: 'TH08' })
-  ask('breakfasts and snacks only while they are on', 'moreAt', { plan: newPlan(MAN, { kitchens: ['british'], diet: 'vegetarian' }), facts: { ...facts(MAN), meals: mealsOf('breakfast', 'dinner') }, stop: 0, not: '' })
+  const library = (name, meal, over) => ask(name, 'allFor', { plan: newPlan(MAN, over), facts: facts(MAN), meal })
+  library('every dinner of two kitchens, with a stove only', 'dinner', { kitchens: ['thai', 'italian'], appliances: ['hob'] })
+  library('every lunch of one kitchen', 'lunch', { kitchens: ['thai'] })
+  library('every breakfast for a vegetarian', 'breakfast', { kitchens: ['british'], diet: 'vegetarian' })
+  library('every snack that is pure', 'snack', { kitchens: ['pure'] })
 
   const handed = (name, given, steps, over, goals = facts(MAN)) => ask(name, 'serve', { plan: { ...newPlan(MAN, over), days: {} }, facts: goals, day: D[0], meal: 'dinner', ...given, steps })
   const onDay = (planned) => ({ plan: { ...newPlan(MAN), days: { [D[0]]: { dinner: planned } } } })
@@ -508,6 +525,8 @@ function questions() {
   const swapped = { ...small, days: { ...small.days, [day]: { ...small.days[day], dinner: { ...couscous, foods: COUSCOUS.map(([key, grams]) => key === 'sardine_oil' ? ['tuna', 100] : [key, grams]), instead: { sardine_oil: 'tuna' }, mine: true } } } }
   ask('no sardines, then a bigger lunch', 'bend', { plan: swapped, day, eaten: [lunch(1.5)], facts: now })
   ask('almost no cooking tonight', 'tonight', { plan: small, day, meal: 'dinner', stop: 0, facts: now })
+  const borrowed = { ...newPlan(MAN, { stop: 1, kitchens: ['thai', 'italian'] }), days: { [day]: { dinner: plate('IN145', foodsOf('IN145')) } } }
+  for (const stop of [0, 2, 3]) ask(`from a dish of another kitchen back to the chosen ones, stop ${stop}`, 'tonight', { plan: borrowed, day, meal: 'dinner', stop, facts: now })
   ask('a short night', 'tonight', { plan: small, day, meal: 'dinner', stop: 0, facts: now, because: { kind: 'short_night', minutes: 40 } })
   ask('the best three to swap to', 'alternatives', { plan: small, day, meal: 'dinner', facts: now, first: 3 })
   ask('what lacks a tool comes after everything that can be cooked', 'alternatives', { plan: { ...small, answers: { ...small.answers, appliances: ['hob'] } }, day, meal: 'dinner', facts: now, first: 60 })

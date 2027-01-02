@@ -197,6 +197,9 @@ export function nextMain(today: string, facts: PlanFacts): PlanMeal {
   return mains.find((meal) => stillToCome(today, meal, facts)) ?? mains.at(-1) ?? 'dinner'
 }
 
+/** When this meal is eaten next: today, or tomorrow when it is over. */
+export const nextTime = (meal: PlanMeal, today: string, facts: PlanFacts): Spot => ({ day: stillToCome(today, meal, facts) ? today : addDays(today, 1), meal })
+
 /** Hands-on minutes of one meal with the tools at home. A box is only warmed, but the meal of the day its pot is cooked on takes the
  * whole pot, or without `cooking` what the recipe says. Nothing for a recipe of the person, whose minutes nobody knows. */
 export function minutesOf(planned: PlannedDish, plan: MealPlan, book: Cookbook, cooking?: Cooking): number | undefined {
@@ -250,8 +253,9 @@ export function paused(plan: MealPlan, today: string, days: number, facts: PlanF
 }
 
 /** The day the plan starts again, during a break: today has nothing although there is still something to eat. A meal that is empty
- * because the person always has the same there, or a box, is no break. */
+ * because the person always has the same there, or a box, is no break. Whoever plans no week has none. */
 export const startsAgain = (plan: MealPlan, today: string, facts: PlanFacts): string | null => {
+  if (plan.answers.week === false) return null
   const first = daysAhead(plan, today).find((day) => Object.values(plan.days[day]).some(({ box }) => !box)), eaten = besideBoxes(plan, facts.eaten ?? [])
   return first && first > today && facts.meals.some(({ meal }) => stillToCome(today, meal, facts) && !plan.days[today]?.[meal] && !habit(eaten, meal)) ? first : null
 }

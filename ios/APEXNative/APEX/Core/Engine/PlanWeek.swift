@@ -60,6 +60,7 @@ enum PlanWeek {
         return turn % 2 == 0 ? 0 : 1 + (turn - 1) / 2 % (chosen - 1)
     }
 
+    /// With `week` off nothing is filled: what is there follows the target, and what must not stay goes.
     static func fillPlan(_ plan: MealPlan, from: String, days: Int, _ facts: PlanFacts, _ book: Cookbook) -> Filled {
         let moved = clearlyMoved(facts.goal, plan.madeFor)
         var now = plan
@@ -68,6 +69,7 @@ enum PlanWeek {
         for each in MealPrep.prepDays(plan, from: from, facts, book) { now.days[each.day]?[each.meal] = nil }
         now = withoutLost(now, from, facts, book)
         if moved { now = weighAnew(now, from, facts, book) }
+        if plan.answers.week == false { return Filled(plan: now) }
         let boxes = MealPrep.boxDays(now, from: from, facts, book)
         var done = Filled(plan: now)
         for start in stride(from: 0, to: days, by: 7) {

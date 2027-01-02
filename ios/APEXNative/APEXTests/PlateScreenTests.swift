@@ -95,6 +95,65 @@ final class PlateScreenTests: XCTestCase {
         XCTAssertEqual(kept.days["2026-12-31"], plan.days["2026-12-31"])
     }
 
+    /// What was seen on 2 January: an Indian dinner in the plan, a tap on Thai, and the chicken stayed on the plate.
+    func testATappedKitchenShowsItsOwnDinnerOnAPlannedMealToo() async throws {
+        var plan = MealPlan(answers: .init(stop: 2, kitchens: ["mediterranean"]), madeFor: Self.facts.goal, seed: 1)
+        let tandoori = PlanTable(plan, Self.facts, book).serve(try XCTUnwrap(book.findDish("IN145")), Self.day, "dinner").chosen()
+        plan.days = [Self.day: ["dinner": tandoori]]
+        let model = await model(.single(day: Self.day, meal: "dinner"), plan)
+        XCTAssertEqual(model.shown?.serving.dish.id, "IN145")
+        XCTAssertEqual(model.plan.answers.kitchens, ["indian"], "The kitchen of the dish is the marked one")
+        model.choose(kitchens: ["thai"])
+        await laid(model) { $0.shown?.serving.dish.kitchen == "thai" }
+        for stop in 0...3 {
+            model.move(to: stop)
+            XCTAssertEqual(model.shown?.serving.dish.kitchen, "thai", "\(stop)")
+        }
+        model.move(to: 2)
+        model.choose(kitchens: ["indian"])
+        await laid(model) { $0.shown?.serving.dish.id == "IN145" }
+        XCTAssertEqual(model.shown?.serving.planned.foods, tandoori.foods, "And back again it is the dinner of the plan")
+        XCTAssertTrue(saved.isEmpty, "Looking around is no choice")
+    }
+
+    func testTheRowHasManyDishesAndATappedOneGoesIntoTheFirstWeek() async throws {
+        let model = await model(), row = model.row
+        XCTAssertGreaterThanOrEqual(row.count, 10)
+        XCTAssertEqual(row.first?.id, model.shown?.serving.dish.id)
+        XCTAssertNil(model.wanted)
+        model.pick(row[3])
+        XCTAssertEqual(model.shown?.serving.dish.id, row[3].id)
+        XCTAssertEqual(model.row.map(\.id), row.map(\.id), "The row stands still under the finger")
+        XCTAssertNil(model.askedFor)
+        model.move(to: 2)
+        XCTAssertNil(model.wanted, "The slider shows the dish of the app again")
+        XCTAssertTrue(model.row.allSatisfy { $0.stop == 2 })
+        model.pick(model.row[1])
+        let wanted = try XCTUnwrap(model.wanted)
+        model.finish()
+        let dinner = try XCTUnwrap(saved.last?.days[wanted.spot.day]?["dinner"])
+        XCTAssertEqual(dinner.dish, model.row[1].id)
+        XCTAssertEqual(dinner.mine, true, "The week keeps it")
+        XCTAssertEqual(saved.last?.answers.stop, 2)
+    }
+
+    func testTheLibraryTurnsToAnotherMealAndOnlyWhoeverPlansNoWeekKeepsItsKitchen() async throws {
+        for week in [nil, false] {
+            (saved, kept) = ([], [])
+            let plan = MealPlan(answers: .init(kitchens: ["mediterranean"], week: week), madeFor: Self.facts.goal, seed: 1)
+            let model = await model(.single(day: Self.day, meal: "dinner"), plan)
+            model.turn(to: .init(day: "2026-12-31", meal: "breakfast"))
+            model.choose(kitchens: ["indian"])
+            await laid(model) { $0.library.first?.kitchen == "indian" && $0.room?.meal == "breakfast" }
+            XCTAssertTrue(model.library.allSatisfy { $0.kitchen == "indian" && $0.meal == "breakfast" })
+            let dish = try XCTUnwrap(model.library.last), serving = try XCTUnwrap(model.serving(dish))
+            model.take(serving.chosen())
+            XCTAssertEqual(saved.last?.days["2026-12-31"]?["breakfast"]?.dish, dish.id)
+            XCTAssertNil(saved.last?.days[Self.day], "No other meal came with it")
+            XCTAssertEqual(saved.last?.answers.kitchens, week == nil ? ["mediterranean"] : ["indian"])
+        }
+    }
+
     /// The way to keep a choice knows the plan it was made on, and the plan changes while the plate is open.
     func testAPlanThatComesBackBringsItsOwnWayToKeepAChoice() async throws {
         let model = await model(.single(day: Self.day, meal: "dinner"))

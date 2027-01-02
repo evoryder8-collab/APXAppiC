@@ -237,6 +237,8 @@ export type PlanAnswers = {
   way: Way
   appliances: Appliance[]
   guests: Guest[]
+  /** False for whoever plans no week: only what they choose is in the plan, and the app fills no meal by itself. */
+  week?: boolean
 }
 
 /** Why the plan did something by itself. Every kind has a page in the guide (tests/meal-plan-guide.test.ts). */

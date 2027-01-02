@@ -42,7 +42,7 @@ struct PrepHome: View {
                     PrepFill(batch: batch, plan: plan, book: table.book, words: table.words) { dismiss() }
                 }
             } else if let model {
-                PrepChoose(model: model, words: table.words, dish: dish, isSaving: desk.isPlanning, close: { dismiss() }, cook: { add($0) })
+                PrepChoose(model: model, words: table.words, dish: dish, isSaving: desk.isPlanning, close: { dismiss() }, cook: { add($0, kitchens: model.plan.answers.kitchens) })
                     .overlay { if desk.isPlanning { ZStack { PlateBackdrop(light: model.light); MealPlanWait(text: "Making room in your week") } } }
             } else {
                 MealPlanWait().frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -89,10 +89,15 @@ struct PrepHome: View {
         }
     }
 
-    private func add(_ batch: MealPlan.Batch, orElse: @escaping () -> Void = {}) {
+    /// Whoever plans no week is never asked for their kitchens, so the plan remembers where this pot came from.
+    private func add(_ batch: MealPlan.Batch, kitchens: [String]? = nil, orElse: @escaping () -> Void = {}) {
         let (today, facts, book) = (session.data.accountDay(), table.facts, table.book)
         Task {
-            if await desk.plan(session, { .init(plan: MealPlanFlow.withPot($0, batch, today: today, facts, book)) }) {
+            if await desk.plan(session, {
+                var plan = $0
+                if plan.answers.week == false, let kitchens { plan.answers.kitchens = kitchens }
+                return .init(plan: MealPlanFlow.withPot(plan, batch, today: today, facts, book))
+            }) {
                 withAnimation(APEXMotion.calm) { pot = batch.id }
             } else { orElse() }
         }

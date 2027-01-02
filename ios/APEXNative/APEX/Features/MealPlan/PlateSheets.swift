@@ -8,6 +8,7 @@ struct PlateSheets: View {
     @Binding var advantage: Int
     let log: PlateView.Log
     let take: (MealPlan.Dish) -> Void
+    let library: () -> PlateLibrary
 
     var body: some View {
         switch sheet {
@@ -15,7 +16,7 @@ struct PlateSheets: View {
             if let dish = model.shown?.serving.dish {
                 PlateSheet { PlateIngredients(dish: dish, model: model, say: say, log: log, take: take) }.apexTaskSheet()
             }
-        case .dishes: PlateSheet { PlateDishes(model: model, say: say, log: log, take: take) }.apexTaskSheet()
+        case .dishes: PlateSheet { library() }.apexTaskSheet()
         case .moods:
             PlateSheet {
                 PlateMoods(moods: { await model.moods() }, plain: {

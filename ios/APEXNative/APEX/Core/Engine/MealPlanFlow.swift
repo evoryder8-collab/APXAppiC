@@ -216,6 +216,17 @@ enum MealPlanFlow {
         return nil
     }
 
+    /// The next lunch or dinner of today, or the last one when both are over. For whoever has no plan yet.
+    static func nextMain(_ today: String, _ facts: PlanFacts) -> String {
+        let mains = PlanGoal.inTime(facts).map(\.meal).filter { PlanLimits.isMain($0, facts.enabled) }
+        return mains.first { PlanGoal.stillToCome(today, $0, facts) } ?? mains.last ?? "dinner"
+    }
+
+    /// When this meal is eaten next: today, or tomorrow when it is over.
+    static func nextTime(_ meal: String, _ today: String, _ facts: PlanFacts) -> Spot {
+        Spot(day: PlanGoal.stillToCome(today, meal, facts) ? today : PlanNumbers.addDays(today, 1), meal: meal)
+    }
+
     /// The meals of one day in the order they are eaten.
     static func meals(_ plan: MealPlan, _ day: String, _ facts: PlanFacts) -> [Spot] {
         PlanGoal.inTime(facts).map(\.meal).filter { plan.days[day]?[$0] != nil }.map { Spot(day: day, meal: $0) }
@@ -275,8 +286,9 @@ enum MealPlanFlow {
     }
 
     /// The day the plan starts again, during a break: today has nothing although there is still something to eat. A meal that is
-    /// empty because the person always has the same there, or a box, is no break.
+    /// empty because the person always has the same there, or a box, is no break. Whoever plans no week has none.
     static func startsAgain(_ plan: MealPlan, today: String, _ facts: PlanFacts) -> String? {
+        if plan.answers.week == false { return nil }
         let eaten = MealPrep.besideBoxes(plan, facts.eaten)
         guard let first = daysAhead(plan, today: today).first(where: { plan.days[$0]?.values.contains { $0.box == nil } == true }), first > today,
               facts.enabled.contains(where: {

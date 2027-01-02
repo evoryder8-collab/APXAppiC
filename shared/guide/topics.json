@@ -1,6 +1,8 @@
 [
+{"id": "what_to_cook", "chapter": "plan", "symbol": "fork.knife"},
 {"id": "slider", "chapter": "plan", "symbol": "slider.horizontal.3"},
 {"id": "kitchens", "chapter": "plan", "symbol": "globe.europe.africa"},
+{"id": "all_dishes", "chapter": "plan", "symbol": "books.vertical"},
 {"id": "pure", "chapter": "plan", "symbol": "leaf"},
 {"id": "simple_plate", "chapter": "plan", "symbol": "circle.grid.2x2"},
 {"id": "recommend_me", "chapter": "plan", "symbol": "sparkles"},

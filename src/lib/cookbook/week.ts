@@ -69,10 +69,12 @@ const kitchenAt = (turn: number, chosen: number): number =>
 
 export type Filled = { plan: MealPlan; gaveWay: GaveWay[] }
 
+/** With `week` off nothing is filled: what is there follows the target, and what must not stay goes. */
 export function fillPlan(plan: MealPlan, from: string, days: number, facts: PlanFacts, book: Cookbook): Filled {
   const moved = clearlyMoved(facts.goal, plan.madeFor)
   let now: MealPlan = withoutLost({ ...withoutBoxed(plan, from, facts, book), madeFor: moved || !Object.keys(plan.days).length ? facts.goal : plan.madeFor }, from, facts, book)
   if (moved) now = weighAnew(now, from, facts, book)
+  if (plan.answers.week === false) return { plan: now, gaveWay: [] }
   const gaveWay: GaveWay[] = [], boxes = boxDays(now, from, facts, book)
   for (let start = 0; start < days; start += 7) {
     const filled = fillWeek(now, addDays(from, start), Math.min(7, days - start), start === 0, boxes, facts, book)

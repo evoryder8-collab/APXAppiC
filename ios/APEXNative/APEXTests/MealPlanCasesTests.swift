@@ -217,6 +217,9 @@ final class MealPlanCasesTests: XCTestCase {
         case "answered": return try json(MealPlanFlow.answered(given.read("plan"), given.read("answers"), today: given.read("today"), given.facts(), book).plan.days)
         case "paused": return try json(MealPlanFlow.paused(given.read("plan"), today: given.read("today"), days: given.read("days"), given.facts(), book).plan.days)
         case "resumed": return try json(MealPlanFlow.resumed(given.read("plan"), today: given.read("today"), given.facts(), book).plan.days)
+        case "nextMeals":
+            let today: String = try given.read("today"), facts = try given.facts()
+            return try .array([json(MealPlanFlow.nextMain(today, facts))] + facts.meals.map { try json(MealPlanFlow.nextTime($0.meal, today, facts)) })
         case "startsAgain":
             let today: String = try given.read("today"), facts = try given.facts()
             return try json(given.read("plans", [MealPlan].self).map { MealPlanFlow.startsAgain($0, today: today, facts) })
@@ -236,7 +239,7 @@ final class MealPlanCasesTests: XCTestCase {
                 let table = PlanTable(plan, facts, book)
                 return (0...3).map { table.dishAt($0, day, meal).map { shown in shown.dish.id + (shown.from.map { " from \($0)" } ?? "") } }
             })
-        case "moreAt": return try json(PlanTable(given.read("plan"), given.facts(), book).moreAt(given.read("stop"), not: given.read("not")).map(\.id))
+        case "allFor": return try json(PlanTable(given.read("plan"), given.facts(), book).allFor(given.read("meal")).map(\.id))
         case "serve":
             let plan: MealPlan = try given.read("plan"), facts = try given.facts(), day: String = try given.read("day"), meal: String = try given.read("meal")
             let table = PlanTable(plan, facts, book), guest: MealPlan.Guest? = given.has("guest") ? try given.read("guest") : nil

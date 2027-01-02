@@ -85,6 +85,11 @@ test('tonight only: another stop, the same kitchen, and the same main food when 
   assert.equal(tonight(plan, day, 'dinner', 0, { ...facts, hidden: Object.keys(book.foods) }, book), null)
 })
 
+test('the slider of one meal goes back to the chosen kitchens, even from a dish of another one', () => {
+  const thai = { ...plan, answers: { ...plan.answers, kitchens: ['thai'] }, days: { [day]: { dinner: { dish: 'IN145', foods: dish('IN145').foods, way: 'tailored' as const } } } }
+  for (const stop of [0, 1, 3] as const) assert.equal(dish(tonight(thai, day, 'dinner', stop, facts, book)!.planned.dish).kitchen, 'thai', `stop ${stop}`)
+})
+
 test('dishes to swap to: the best fit first, never the one on the plate, and own recipes among them', () => {
   const own = { id: 'own:1', name: 'x', serves: 2, meal: 'dinner' as const, foods: [['chicken_breast_raw', 400], ['pasta_dry', 160], ['olive_oil', 16], ['tomato', 400]] as [string, number][] }
   const offers = alternatives({ ...plan, recipes: [own] }, day, 'dinner', facts, book)

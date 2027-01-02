@@ -10,14 +10,16 @@ struct MealPlanFresh {
     func takesAnswer(at now: ContinuousClock.Instant = .now) -> Bool { since.map { now - $0 >= .milliseconds(500) } ?? true }
 }
 
-/// Five questions before the first dinner. Whoever eats everything and eats alone answers each with one tap.
+/// The few questions before the first dinner. Whoever eats everything and eats alone answers each with one tap. Only a whole week ends
+/// at the plate: for one meal or one pot the dishes come right after the last question.
 struct MealPlanSetup: View {
-    private enum Step: Int, CaseIterable { case tools, diet, safety, table, plate }
+    private enum Step { case wish, tools, diet, safety, table, plate }
 
     @Environment(AppSession.self) private var session
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var language = LanguageState.shared
-    @State private var step = Step.tools
+    @State private var step = Step.wish
+    @State private var wish: MealPlanWish?
     @State private var question = MealPlanFresh()
     /// The answer of the plan before this one is ticked.
     @State private var isKnown = false
@@ -25,7 +27,7 @@ struct MealPlanSetup: View {
     let table: MealPlanDesk.Table
     @Binding var draft: MealPlan
     let log: PlateView.Log
-    let make: () -> Void
+    let make: (MealPlanWish) -> Void
     let close: () -> Void
 
     var body: some View {
@@ -33,6 +35,14 @@ struct MealPlanSetup: View {
             header
             Group {
                 switch step {
+                case .wish:
+                    page {
+                        VStack(alignment: .leading, spacing: 20) {
+                            PlateHead(title: language.text("What would you like to cook?"))
+                            MealPlanWishes(facts: table.facts, today: session.data.accountDay(), wish: $wish)
+                            PlateLine(text: language.text("How this works"), topic: "what_to_cook")
+                        }
+                    } footer: { next().disabled(wish == nil) }
                 case .tools:
                     ToolQuestion(has: Binding(get: { draft.answers.appliances }, set: { (draft.answers.appliances, hasTicked) = ($0, true) }),
                                  hint: isKnown ? "This is what you told us last time. Tap to change." : "The usual things are ticked. Tap to change.")
@@ -55,7 +65,7 @@ struct MealPlanSetup: View {
                     page { MealPlanGuestQuestion(guests: $draft.answers.guests) } footer: { next() }
                 case .plate:
                     PlateView(purpose: .setUp, plan: draft, facts: table.facts, book: table.book, words: table.words, today: session.data.accountDay(),
-                              save: { draft = $0 }, log: log, done: { if question.takesAnswer() { make() } })
+                              save: { draft = $0 }, log: log, done: { move(1) })
                 }
             }
             .frame(maxHeight: .infinity)
@@ -64,21 +74,28 @@ struct MealPlanSetup: View {
             .transition(.opacity)
         }
         .task {
-            guard let had = await session.lastTools(), step == .tools, !hasTicked else { return }
+            guard let had = await session.lastTools(), !hasTicked else { return }
             (draft.answers.appliances, isKnown) = (had, true)
         }
     }
 
+    /// Who else eats is only asked for a dinner.
+    private var steps: [Step] {
+        let all: [Step] = [.wish, .tools, .diet, .safety]
+        guard let wish, wish != .week else { return all + [.table, .plate] }
+        return wish.meal == "dinner" ? all + [.table] : all
+    }
+
+    private var here: Int { steps.firstIndex(of: step) ?? 0 }
+
     private var header: some View {
         HStack(spacing: 14) {
-            MealPlanClose(symbol: "chevron.left", label: "Back") { if step != .tools { move(-1) } else if question.takesAnswer() { close() } }
+            MealPlanClose(symbol: "chevron.left", label: "Back") { if step != .wish { move(-1) } else if question.takesAnswer() { close() } }
             HStack(spacing: 6) {
-                ForEach(Step.allCases, id: \.self) { each in
-                    Capsule().fill(PlateColor.text.opacity(each.rawValue <= step.rawValue ? 0.95 : 0.22)).frame(height: 5)
-                }
+                ForEach(steps.indices, id: \.self) { Capsule().fill(PlateColor.text.opacity($0 <= here ? 0.95 : 0.22)).frame(height: 5) }
             }
             .accessibilityElement()
-            .accessibilityLabel(language.format("Step %d of %d", step.rawValue + 1, Step.allCases.count))
+            .accessibilityLabel(language.format("Step %d of %d", here + 1, steps.count))
             MealPlanClose(action: close)
         }
         .frame(maxWidth: 560)
@@ -100,13 +117,15 @@ struct MealPlanSetup: View {
     }
 
     private func next(_ text: String = "Continue") -> some View {
-        Button(language.text(text)) { move(1) }
+        Button(language.text(here == steps.count - 1 ? "Show me the dishes" : text)) { move(1) }
             .buttonStyle(PlateButton(isWide: true))
             .accessibilityIdentifier("meal-plan-next")
     }
 
     private func move(_ by: Int) {
-        guard question.takesAnswer(), let next = Step(rawValue: step.rawValue + by) else { return }
+        guard question.takesAnswer(), let wish else { return }
+        guard steps.indices.contains(here + by) else { return make(wish) }
+        let next = steps[here + by]
         question.appeared()
         withAnimation(reduceMotion ? nil : APEXMotion.calm) { step = next }
         UIAccessibility.post(notification: .screenChanged, argument: nil)

@@ -14,7 +14,7 @@ struct PlateDish: View {
 
     /// Another dish than the plan has for this one meal. The plan only takes what was weighed for the person themselves.
     private var other: MealPlan.Dish? {
-        let isAsked = model.isSingle || isSimple && PlanGoal.stillToCome(model.day, model.meal, model.facts)
+        let isAsked = model.isSingle || (isSimple || model.picked?.isOwn == true) && PlanGoal.stillToCome(model.day, model.meal, model.facts)
         guard isAsked, model.eats == .myself, let shown = dinner?.serving.chosen(isTonight: model.isTonight),
               shown.dish != model.plan.days[model.day]?[model.meal]?.dish else { return nil }
         return shown
@@ -26,6 +26,13 @@ struct PlateDish: View {
 
     var body: some View {
         VStack(spacing: 0) {
+            if model.isSingle {
+                Text([MealPlanNames.day(model.day, today: model.today), language.text(MealBlocks.label(for: model.meal))].joined(separator: ", "))
+                    .font(APEXFont.body(15, weight: .semibold, cap: 30))
+                    .foregroundStyle(PlateColor.words)
+                    .padding(.bottom, 8)
+                    .accessibilityIdentifier("plate-meal")
+            }
             if model.purpose != .setUp {
                 PlateSwitch(kitchen: say.words.kitchens[model.plan.answers.kitchens.first ?? ""] ?? "", isSimple: model.simple.isOn) {
                     var next = model.simple
@@ -43,7 +50,8 @@ struct PlateDish: View {
                 }
                 .animation(APEXMotion.calm, value: dinner?.serving.dish.id)
                 .toolSign(dinner?.serving.dish, on: size)
-                .accessibilityHidden(true) // the name stands below
+                .modifier(PlateDoor(leadsToDishes: dinner != nil && !isSimple) { if dinner != nil { open(isSimple ? .simple : .dishes) } })
+                .accessibilityHidden(true) // the name stands below, and the link to all dishes too
             title.padding(.top, 14)
             // The last question before the first plan is only how simple, and which kitchens.
             if model.purpose != .setUp {
@@ -58,7 +66,7 @@ struct PlateDish: View {
         ZStack(alignment: .top) {
             ForEach(Array(model.all.enumerated()), id: \.offset) { PlateTitle(dinner: $0.element, say: say, eats: model.eats).hidden() }
             if let dinner {
-                PlateTitle(dinner: dinner, say: say, eats: model.eats, recipes: model.plan.recipes, isLast: model.isLast, askedFor: askedFor)
+                PlateTitle(dinner: dinner, say: say, eats: model.eats, recipes: model.plan.recipes, isLast: model.isLast, askedFor: isSimple ? nil : model.askedFor, isRecommended: model.picked?.isOwn == false)
                     .id(dinner.serving.dish.id)
                     .transition(reduceMotion ? .opacity : .asymmetric(insertion: .opacity.combined(with: .offset(y: 6)), removal: .opacity))
             } else {
@@ -67,9 +75,6 @@ struct PlateDish: View {
         }
         .animation(.easeOut(duration: 0.28), value: dinner?.serving.dish.id)
     }
-
-    /// The stop "Recommend me" had to leave, because nothing was left there.
-    private var askedFor: Int? { model.picked.flatMap { $0.dinner.serving.dish.stop == model.stop ? nil : model.stop } }
 
     private var buttons: some View {
         FlowLayout(spacing: 10, isCentred: true) {
@@ -98,25 +103,21 @@ struct PlateDish: View {
 
     private var recommend: some View {
         Button {
-            if let picked = model.picked, !model.isLast {
+            if let picked = model.picked, !picked.isOwn, !model.isLast {
                 Task { await model.recommend(picked.mood, seen: picked.seen) }
             } else {
                 open(.moods)
             }
         } label: {
-            Label(language.text(model.picked != nil && !model.isLast ? "Another one" : "Recommend me"), systemImage: "sparkles")
+            Label(language.text(model.picked?.isOwn == false && !model.isLast ? "Another one" : "Recommend me"), systemImage: "sparkles")
         }
         .accessibilityIdentifier("plate-recommend")
     }
 
     private var links: some View {
-        FlowLayout(spacing: 14, lineSpacing: 0, isCentred: true) {
-            if isSimple {
-                if other != nil { ingredients.buttonStyle(PlateLink()) }
-            } else {
-                if model.isSingle { recommend.buttonStyle(PlateLink()).disabled(dinner == nil) }
-                more
-            }
+        FlowLayout(spacing: 2, lineSpacing: 0, isCentred: true) {
+            if isSimple, other != nil { ingredients.buttonStyle(PlateLink()) }
+            if !isSimple, model.isSingle { recommend.buttonStyle(PlateLink()).disabled(dinner == nil) }
             if let prep, MealPrep.meals.contains(model.meal) {
                 Button { prep(dinner?.serving.dish.id) } label: {
                     HStack(spacing: 5) {
@@ -129,20 +130,52 @@ struct PlateDish: View {
             }
         }
     }
+}
 
-    @ViewBuilder
-    private var more: some View {
-        let count = dinner?.more.count ?? 0
-        Button { open(.dishes) } label: {
-            HStack(spacing: 5) {
-                Text(language.format(PlateSay.more[dinner?.serving.dish.stop ?? model.stop], count))
-                Image(systemName: "chevron.right").font(.system(size: 12, weight: .bold)).accessibilityHidden(true)
+/// The photo leads to all the other dishes. Nobody expects that of a picture, so until it was tapped once the plate glows and says so.
+private struct PlateDoor: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.plateLight) private var light
+    @AppStorage("plate-photo-tapped") private var isKnown = false
+    @State private var language = LanguageState.shared
+    @State private var says = false
+    @State private var glows = false
+    let leadsToDishes: Bool
+    let open: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .background { Circle().fill(light.warm).blur(radius: 24).padding(-10).opacity(glows ? 0.9 : 0) }
+            .overlay(alignment: .bottom) {
+                if says {
+                    Text(language.text("Tap for more choices"))
+                        .font(APEXFont.body(15, weight: .semibold, cap: 28))
+                        .foregroundStyle(PlateColor.onLight)
+                        .padding(.horizontal, 15)
+                        .padding(.vertical, 9)
+                        .background(light.glow, in: Capsule())
+                        .shadow(color: .black.opacity(0.45), radius: 12, y: 6)
+                        .fixedSize()
+                        .transition(reduceMotion ? .opacity : .scale(scale: 0.8, anchor: .bottom).combined(with: .opacity))
+                }
             }
-        }
-        .buttonStyle(PlateLink())
-        .opacity(count > 0 ? 1 : 0)
-        .accessibilityHidden(count == 0)
-        .accessibilityIdentifier("plate-more")
+            .contentShape(Circle())
+            .onTapGesture {
+                if leadsToDishes { isKnown = true }
+                says = false
+                open()
+            }
+            .task(id: leadsToDishes) {
+                says = false
+                guard leadsToDishes, !isKnown, (try? await Task.sleep(for: .milliseconds(700))) != nil else { return }
+                withAnimation(.snappy(duration: 0.4)) { says = true }
+                for shines in reduceMotion ? [] : [true, false, true, false] {
+                    withAnimation(.easeInOut(duration: 0.75)) { glows = shines }
+                    try? await Task.sleep(for: .milliseconds(750))
+                }
+                try? await Task.sleep(for: .seconds(reduceMotion ? 6 : 3))
+                withAnimation(APEXMotion.calm) { says = false }
+            }
     }
 }
 
@@ -154,7 +187,9 @@ private struct PlateTitle: View {
     let eats: PlateEats
     var recipes: [MealPlan.Recipe] = []
     var isLast = false
+    /// The stop on the slider, when nothing fits there.
     var askedFor: Int?
+    var isRecommended = false
 
     var body: some View {
         let dish = dinner.serving.dish, simple = SimplePlate.simpleTitle(dish.id, say.words), cautions = say.cautions(dinner.serving)
@@ -170,7 +205,7 @@ private struct PlateTitle: View {
             let totals = simple == nil ? dinner.serving.totals : nil // a simple plate has them larger, below
             ViewThatFits(in: .horizontal) {
                 Text(say.facts(dish, totals)).lineLimit(1)
-                VStack(spacing: 2) { ForEach(say.factLines(dish, totals), id: \.self) { Text($0) } }
+                VStack(spacing: 2) { ForEach(ready: say.factLines(dish, totals)) { Text($0) } }
             }
             .font(APEXFont.body(14.5, weight: .medium, cap: 30))
             .foregroundStyle(PlateColor.words)
@@ -191,7 +226,7 @@ private struct PlateTitle: View {
             if let askedFor {
                 PlateLine(text: language.format(
                     "Nothing else fits at “%1$@”, so this one is from “%2$@”.", language.text(PlateSlider.names[askedFor]), language.text(PlateSlider.names[dish.stop])
-                ), topic: "recommend_me")
+                ), topic: isRecommended ? "recommend_me" : "slider")
             }
             if isLast {
                 Text(language.text("That was the last one that fits. Another kitchen has more."))

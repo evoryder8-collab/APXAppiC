@@ -52,18 +52,15 @@ struct MealPlanSettings: View {
                 .plateGlass()
             }
 
-            VStack(alignment: .leading, spacing: 12) {
-                Text(language.text("Take a break")).font(APEXFont.display(21, cap: 34)).accessibilityAddTraits(.isHeader)
-                Text(language.text("Holidays, a wedding, a full fridge. The plan goes on by itself afterwards."))
-                    .font(APEXFont.body(15, cap: 30))
-                    .foregroundStyle(PlateColor.words)
-                    .fixedSize(horizontal: false, vertical: true)
-                FlowLayout(spacing: 10) {
+            if answers.week != false {
+                stop("Take a break", "Holidays, a wedding, a full fridge. The plan goes on by itself afterwards.") {
                     Button(language.text("3 days")) { pause(3) }.buttonStyle(PlateButton(isMain: false))
                     Button(language.text("1 week")) { pause(7) }.buttonStyle(PlateButton(isMain: false))
                 }
+                stop("No full week?", "Then the app stops filling your days. What you chose yourself and your boxes stay.") {
+                    Button(language.text("Only what I choose"), action: endWeek).buttonStyle(PlateButton(isMain: false)).accessibilityIdentifier("meal-plan-no-week")
+                }
             }
-            .plateGlass()
 
             Button(language.text("End this plan"), role: .destructive) { asksToEnd = true }
                 .buttonStyle(PlateLink())
@@ -82,6 +79,18 @@ struct MealPlanSettings: View {
             Text([language.text("Your answers, the coming days and your own recipes go with it. What you logged stays."),
                   isKeepingBoxes ? language.text("I no longer count your boxes then.") : nil].compactMap(\.self).joined(separator: " "))
         }
+    }
+
+    private func stop(_ title: String, _ text: String, @ViewBuilder _ buttons: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(language.text(title)).font(APEXFont.display(21, cap: 34)).accessibilityAddTraits(.isHeader)
+            Text(language.text(text))
+                .font(APEXFont.body(15, cap: 30))
+                .foregroundStyle(PlateColor.words)
+                .fixedSize(horizontal: false, vertical: true)
+            FlowLayout(spacing: 10) { buttons() }
+        }
+        .plateGlass()
     }
 
     private var isKeepingBoxes: Bool { plan.batches?.contains { $0.boxes.contains { $0.gone == nil } } == true }
@@ -109,7 +118,7 @@ struct MealPlanSettings: View {
                           // The slider's last move is told once the page is gone, after `onDismiss`.
                           if self.page == nil { apply() }
                       },
-                      log: { await desk.log(session, $0, named: $2, as: $1, on: session.data.accountDay()) }, done: { self.page = nil },
+                      log: { await desk.log(session, $0, named: $2, as: $1, on: $3) }, done: { self.page = nil },
                       prep: { prep = .choose(meal: $0, dish: $1) })
                 .sheet(item: $prep) { PrepHome(desk: desk, table: table, start: $0).modifier(MealPlanMessage()) }
                 .apexTaskSheet()
@@ -147,6 +156,17 @@ struct MealPlanSettings: View {
         let (today, facts, book) = (session.data.accountDay(), table.facts, table.book)
         Task {
             if await desk.plan(session, { MealPlanFlow.paused($0, today: today, days: days, facts, book) }) { dismiss() }
+        }
+    }
+
+    private func endWeek() {
+        let (today, facts, book) = (session.data.accountDay(), table.facts, table.book)
+        Task {
+            if await desk.plan(session, {
+                var answers = $0.answers
+                answers.week = false
+                return MealPlanFlow.answered($0, answers, today: today, facts, book)
+            }) { dismiss() }
         }
     }
 

@@ -90,9 +90,9 @@ struct ToolTiles: View {
     var body: some View {
         let all = Cookbook.appliances, perRow = textSize.isAccessibilitySize ? 1 : 2
         VStack(spacing: 10) {
-            ForEach(Array(stride(from: 0, to: all.count, by: perRow)), id: \.self) { start in
+            ForEach(ready: stride(from: 0, to: all.count, by: perRow)) { start in
                 HStack(spacing: 10) {
-                    ForEach(all[start..<min(start + perRow, all.count)], id: \.self) { tool in
+                    ForEach(ready: all[start..<min(start + perRow, all.count)]) { tool in
                         // Alone in its row a photo needs more height, or only a strip of it is seen.
                         ToolTile(tool: tool, isOn: has.contains(tool), height: perRow == 1 ? 139 : height) {
                             has = all.filter { ($0 == tool) != has.contains($0) }

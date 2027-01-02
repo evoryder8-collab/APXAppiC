@@ -26,7 +26,7 @@ struct IngredientSheet: View {
                         start: opened.serving, table: opened.table, day: day, meal: meal, eats: .myself, say: PlateSay(words: words), recipes: plan.recipes,
                         isAdded: isAdded,
                         changed: opened.serving.planned.box == nil ? { serving in keep { Self.put(serving, day, meal, into: &$0, facts, book) } } : nil,
-                        add: { serving in isAdded = await log(serving.mine, meal, PlateSay(words: words).dish(serving.dish, recipes: plan.recipes)) },
+                        add: { serving in isAdded = await log(serving.mine, meal, PlateSay(words: words).dish(serving.dish, recipes: plan.recipes), day) },
                         eaten: { _ in isAdded = true },
                         openPot: opened.serving.planned.box.map { box in { openPot(box.batch) } }
                     )

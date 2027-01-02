@@ -3,8 +3,17 @@ import SwiftUI
 /// The plan day by day. Today stands open with its next meal, and everything else is one tap away.
 struct MealPlanWeek: View {
     enum Page: Identifiable, Hashable {
-        case foods(MealPlanFlow.Spot), swap(MealPlanFlow.Spot), simpler(MealPlanFlow.Spot), prep(PrepHome.Start), shopping, settings
+        case foods(MealPlanFlow.Spot), swap(MealPlanFlow.Spot), simpler(MealPlanFlow.Spot), prep(PrepHome.Start), library, wholeWeek, shopping, settings
         var id: Self { self }
+
+        /// Where an answer to "What would you like to cook?" leads.
+        static func start(_ wish: MealPlanWish, _ today: String, _ facts: PlanFacts) -> Page {
+            switch wish {
+            case .one(let meal): .simpler(MealPlanFlow.nextTime(meal, today, facts))
+            case .pot(let meal): .prep(.choose(meal: meal, dish: nil))
+            case .week: .wholeWeek
+            }
+        }
     }
 
     @Environment(AppSession.self) private var session
@@ -15,6 +24,11 @@ struct MealPlanWeek: View {
     @State private var turned: Set<String> = []
     @State private var openMeal: MealPlanFlow.Spot?
     @State private var page: Page?
+    @State private var wish: MealPlanWish?
+    /// The slider and the kitchens of a whole week nobody has made yet.
+    @State private var draft: MealPlan?
+    /// A dish was just taken for this meal. Its day stands open once it is there.
+    @State private var landing: MealPlanFlow.Spot?
     @State private var goesOnUntil: String?
     @State private var asksForSimple = false
     let desk: MealPlanDesk
@@ -25,21 +39,31 @@ struct MealPlanWeek: View {
     let raw: MealPlan
     let close: () -> Void
 
+    init(desk: MealPlanDesk, table: MealPlanDesk.Table, plan: MealPlan, raw: MealPlan, first: Page? = nil, close: @escaping () -> Void) {
+        (self.desk, self.table, self.plan, self.raw, self.close) = (desk, table, plan, raw, close)
+        _page = State(initialValue: first)
+    }
+
     private var today: String { session.data.accountDay() }
     /// While the plan is closed for this account, its first day stays open to read.
     private var isWhole: Bool { session.mealPlan?.allowed != false }
+    /// Without it the page holds only what the person chose, and asks what comes next.
+    private var hasWeek: Bool { raw.answers.week != false }
 
     var body: some View {
         // Boxes reach further than the plan does. A page of four weeks would only hold one dinner a day.
         let last = max(MealPlanFlow.daysAhead(raw, today: today).last ?? today, PlanNumbers.addDays(today, MealPlanFlow.week - 1))
         let days = MealPlanFlow.daysAhead(plan, today: today).filter { $0 <= last }, next = MealPlanFlow.next(plan, today: today, table.facts)
+        ScrollViewReader { scroll in
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
                 header
                 notes
                 if isWhole {
-                    shopping
+                    if !hasWeek, days.isEmpty { wishes }
+                    if hasWeek || !days.isEmpty || raw.batches?.contains(where: \.isWaiting) == true { shopping }
                     prep
+                    library
                 }
                 ForEach(isWhole ? days : Array(days.prefix(1)), id: \.self) { day in
                     MealPlanDayCard(
@@ -47,11 +71,14 @@ struct MealPlanWeek: View {
                         toggle: { change { if turned.remove(day) == nil { turned.insert(day) } } },
                         pick: { spot in change { openMeal = spot } }, open: { page = $0 }
                     )
+                    .id(day)
                     if day == days.first { MealPlanNotes(desk: desk, table: table, plan: plan) }
                 }
                 if !isWhole {
                     PlateLine(symbol: "lock", text: language.text("The other days are part of the paid plan."))
                         .plateGlass(padding: 14)
+                } else if !hasWeek, !days.isEmpty {
+                    wishes
                 }
             }
             .frame(maxWidth: 560, alignment: .leading)
@@ -65,12 +92,19 @@ struct MealPlanWeek: View {
         .accessibilityIdentifier("meal-plan-week-page")
         .opacity(desk.isPlanning ? 0 : 1)
         .accessibilityHidden(desk.isPlanning)
-        .overlay { if desk.isPlanning { MealPlanWait(text: "Making your week") } }
+        .overlay { if desk.isPlanning { MealPlanWait(text: hasWeek || wish == .week ? "Making your week" : nil) } }
         .sheet(item: $page) { page in
             sheet(page).modifier(PlateRoomLight(light: light)).modifier(MealPlanMessage())
         }
         .onChange(of: session.dataRevision, initial: true) { look() }
-        .onChange(of: plan) { look() }
+        .onChange(of: plan) {
+            look()
+            guard let spot = landing, plan.days[spot.day]?[spot.meal] != nil else { return }
+            (landing, openMeal) = (nil, spot)
+            if spot.day == MealPlanFlow.daysAhead(plan, today: today).first { turned.remove(spot.day) } else { turned.insert(spot.day) }
+            change { scroll.scrollTo(spot.day, anchor: .center) }
+        }
+        }
     }
 
     /// What this phone keeps next to the plan is no observed value, so it is read when something could have changed it.
@@ -82,7 +116,7 @@ struct MealPlanWeek: View {
 
     private var header: some View {
         HStack(alignment: .top, spacing: 10) {
-            PlateHead(title: language.text("Your week"))
+            PlateHead(title: language.text(hasWeek ? "Your week" : "Your meals"))
             MealPlanClose(symbol: "slider.horizontal.3", label: "Your plan") { page = .settings }
                 .accessibilityIdentifier("meal-plan-settings")
             MealPlanClose(action: close)
@@ -171,12 +205,31 @@ struct MealPlanWeek: View {
             )) { page = .prep(.pot(pot.id)) }
                 .plateGlass(padding: 16)
                 .accessibilityIdentifier("meal-plan-pot")
-        } else if !hasBoxes {
+        } else if !hasBoxes, hasWeek { // without a week the question below leads there
             MealPlanRow(symbol: "square.stack.3d.up", title: language.text("Cook once, eat for days"),
                         detail: language.text("Up to 7 meals from one pot, and nothing to remember")) { page = .prep(.choose(meal: nil, dish: nil)) }
                 .plateGlass(padding: 16)
                 .accessibilityIdentifier("meal-plan-prep")
         }
+    }
+
+    private var library: some View {
+        MealPlanRow(symbol: "books.vertical", title: language.text("All dishes"), detail: language.text("Every kitchen, for breakfast, lunch, dinner or a snack")) { page = .library }
+            .plateGlass(padding: 16)
+            .accessibilityIdentifier("meal-plan-library")
+    }
+
+    private var wishes: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text(language.text("What would you like to cook?")).font(APEXFont.display(22, weight: .bold, cap: 34)).accessibilityAddTraits(.isHeader)
+            MealPlanWishes(facts: table.facts, today: today, wish: $wish)
+            if let wish {
+                Button(language.text(wish == .week ? "Continue" : "Show me the dishes")) { page = .start(wish, today, table.facts) }
+                    .buttonStyle(PlateButton(isWide: true))
+                    .accessibilityIdentifier("meal-plan-wish-go")
+            }
+        }
+        .padding(.top, 8)
     }
 
     // MARK: - Pages
@@ -185,14 +238,24 @@ struct MealPlanWeek: View {
         switch page {
         case .foods(let spot):
             IngredientSheet(day: spot.day, meal: spot.meal, plan: plan, facts: table.facts, book: table.book, words: table.words,
-                            save: replace, log: { await log($0, $1, $2, on: spot.day) }, openPot: { self.page = .prep(.pot($0)) })
+                            save: replace, log: log, openPot: { self.page = .prep(.pot($0)) })
         case .simpler(let spot):
             PlateView(purpose: .single(day: spot.day, meal: spot.meal), plan: plan, facts: table.facts, book: table.book, words: table.words,
-                      today: today, simple: simplePick, save: replace, log: { await log($0, $1, $2, on: spot.day) }, done: { self.page = nil },
+                      today: today, simple: simplePick, save: replace, log: log, done: { self.page = nil },
                       prep: { self.page = .prep(.choose(meal: $0, dish: $1)) })
                 .apexTaskSheet()
         case .swap(let spot): MealPlanSwap(desk: desk, table: table, plan: plan, spot: spot)
         case .prep(let start): PrepHome(desk: desk, table: table, start: start)
+        case .library:
+            PlateSheet {
+                PlateLibrary(MealPlanFlow.nextTime(MealPlanFlow.nextMain(today, table.facts), today, table.facts), plan: plan, facts: table.facts, book: table.book, words: table.words,
+                             today: today, save: replace, log: log) { _ in self.page = nil }
+            }
+            .apexTaskSheet()
+        case .wholeWeek:
+            PlateView(purpose: .setUp, plan: draft ?? raw, facts: table.facts, book: table.book, words: table.words, today: today, save: { draft = $0 }, log: log, done: makeWeek)
+                .safeAreaPadding(.top, 20) // the grip of the sheet
+                .apexTaskSheet()
         case .shopping: MealPlanShopping(desk: desk, table: table, plan: raw)
         case .settings: MealPlanSettings(desk: desk, table: table, plan: raw, close: close)
         }
@@ -202,6 +265,8 @@ struct MealPlanWeek: View {
 
     private func replace(_ next: MealPlan) {
         let (opened, today, facts, book) = (plan, session.data.accountDay(), table.facts, table.book)
+        landing = next.days.lazy.flatMap { day, meals in meals.map { (spot: MealPlanFlow.Spot(day: day, meal: $0.key), dish: $0.value.dish) } }
+            .first { opened.days[$0.spot.day]?[$0.spot.meal]?.dish != $0.dish }?.spot
         Task {
             if PlanTools.keepsDishes(opened.answers, next.answers) {
                 await desk.change(session) { PlanMerge.plan(from: opened, to: next, onto: $0, book: book) }
@@ -211,7 +276,19 @@ struct MealPlanWeek: View {
         }
     }
 
-    private func log(_ portions: [MealPlan.Portion], _ meal: String, _ name: String, on day: String) async -> Bool {
+    /// From now on every meal is planned, around what is there already.
+    private func makeWeek() {
+        var next = draft ?? raw
+        next.answers.week = true
+        let (opened, today, facts, book) = (raw, today, table.facts, table.book)
+        (page, draft) = (nil, nil)
+        Task {
+            await desk.plan(session) { [next] in MealPlanFlow.answered($0, from: opened, to: next, today: today, facts, book) }
+            wish = nil
+        }
+    }
+
+    private func log(_ portions: [MealPlan.Portion], _ meal: String, _ name: String, _ day: String) async -> Bool {
         await desk.log(session, portions, named: name, as: meal, on: day)
     }
 
@@ -423,15 +500,15 @@ struct MealPlanMealRow: View {
     }
 
     @ViewBuilder private func reasons(_ planned: MealPlan.Dish) -> some View {
-        let again = MealPlanFlow.again(plan, spot)
-        if again != nil || planned.why?.isEmpty == false {
+        let again = MealPlanFlow.again(plan, spot), whys = plan.reasons(planned)
+        if again != nil || !whys.isEmpty {
             VStack(alignment: .leading, spacing: 0) {
                 if let again {
                     PlateLine(symbol: "square.stack.3d.up", text: language.format(
                         "One pot, two meals. The other half is for %1$@: %2$@.", MealPlanNames.weekday(again.day), language.text(MealBlocks.label(for: again.meal))
                     ), topic: "cook_twice")
                 }
-                ForEach(planned.why ?? [], id: \.self) { why in
+                ForEach(whys, id: \.self) { why in
                     PlanReasonLine(reason: why, names: table.words, amount: why.food.flatMap { food in why.grams.map { names.amount(food, $0, table.book) } })
                 }
             }
