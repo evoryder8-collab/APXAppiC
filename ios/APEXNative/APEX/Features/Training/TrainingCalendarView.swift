@@ -445,10 +445,10 @@ private struct FlowLegend: View {
 
     @ViewBuilder
     private var chips: some View {
-        ForEach(items, id: \.code) { meta in
+        ForEach(ready: items) { meta in
             chip(colors: meta.gradient, text: "\(meta.code) \(language.text(meta.label))")
         }
-        ForEach(states, id: \.self) { state in
+        ForEach(ready: states) { state in
             Label(language.text(state.label), systemImage: state.symbolName)
                 .font(APEXFont.mono(9, weight: .bold))
                 .foregroundStyle(APEXColor.secondaryInk)

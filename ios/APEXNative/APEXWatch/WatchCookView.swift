@@ -58,7 +58,7 @@ private struct WatchCookClocks: View {
                 VStack(alignment: .leading, spacing: 2) {
                     WatchCookFood(call: first)
                     ViewThatFits(in: .horizontal) {
-                        ForEach([58, 46, 38], id: \.self) { time(first, size: $0) }
+                        ForEach(ready: [58, 46, 38]) { time(first, size: $0) }
                     }
                     ProgressView(timerInterval: first.from...max(first.from, first.at), countsDown: false) {} currentValueLabel: {}
                         .tint(WatchTint.ember)
@@ -69,7 +69,7 @@ private struct WatchCookClocks: View {
                 }
                 .accessibilityElement(children: .combine)
             }
-            ForEach(calls.dropFirst()) { call in
+            ForEach(ready: calls.dropFirst()) { call in
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     time(call, size: 20 * scale).foregroundStyle(WatchTint.gold)
                     VStack(alignment: .leading, spacing: 0) {

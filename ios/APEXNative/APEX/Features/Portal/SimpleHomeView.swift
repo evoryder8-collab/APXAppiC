@@ -3269,7 +3269,7 @@ private struct SupplementPickerRow: View {
 
     @ViewBuilder
     private var dosePills: some View {
-        ForEach(entry.presetDoses, id: \.self) { value in
+        ForEach(ready: entry.presetDoses) { value in
             dosePill(
                 label: SupplementCatalogue.localizedDose(entry.formattedDose(value), language: language),
                 selected: !typingCustom && (chosen ?? entry.presetDoses.first) == value

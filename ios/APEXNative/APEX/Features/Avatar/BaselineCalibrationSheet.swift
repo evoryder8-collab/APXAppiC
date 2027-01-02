@@ -657,7 +657,7 @@ struct BaselineCalibrationSheet: View {
             // "Körperzusammensetzungsbericht" needs the smallest size.
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 14) { symbol; words(); Spacer(minLength: 6); chevron }
-                ForEach([CGFloat.infinity, 41, 19], id: \.self) { cap in
+                ForEach(ready: [CGFloat.infinity, 41, 19]) { cap in
                     VStack(alignment: .leading, spacing: 10) {
                         HStack { symbol; Spacer(); chevron }
                         words(cap)
@@ -691,7 +691,7 @@ struct BaselineCalibrationSheet: View {
                     .font(.system(size: 22, weight: .semibold))
                 // "Sprunggelenkswinkel" takes a smaller size instead of breaking.
                 ViewThatFits(in: .horizontal) {
-                    ForEach([CGFloat.infinity, 38, 30, 25], id: \.self) { cap in
+                    ForEach(ready: [CGFloat.infinity, 38, 30, 25]) { cap in
                         WholeWordText(text: language.text(title)).font(APEXFont.body(14, weight: .bold, cap: cap))
                     }
                 }

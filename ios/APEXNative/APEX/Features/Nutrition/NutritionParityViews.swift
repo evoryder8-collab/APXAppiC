@@ -2427,7 +2427,7 @@ struct NutritionCalendarSheet: View {
             } else {
                 ScrollView {
                     VStack(spacing: 8) {
-                        ForEach(meals) { meal in
+                        ForEach(ready: meals) { meal in
                             Button {
                                 if selectedMealIDs.contains(meal.id) {
                                     selectedMealIDs.remove(meal.id)

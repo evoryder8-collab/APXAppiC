@@ -333,7 +333,7 @@ struct ProgressComparisonView: View {
     private func syncToggle(stacked: Bool = false) -> some View {
         let layout = stacked ? AnyLayout(VStackLayout(spacing: 3)) : AnyLayout(HStackLayout(spacing: 3))
         return layout {
-            ForEach([true, false], id: \.self) { value in
+            ForEach(ready: [true, false]) { value in
                 Button { synced = value } label: {
                     Text(language.text(value ? "SYNCED" : "UNLOCKED"))
                         .font(APEXFont.mono(9, weight: .bold))

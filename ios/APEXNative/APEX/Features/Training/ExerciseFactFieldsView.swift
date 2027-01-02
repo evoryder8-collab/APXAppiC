@@ -289,7 +289,7 @@ struct ExerciseFactFieldsView: View {
 
     private func rirOptions(_ range: ClosedRange<Int>) -> some View {
         HStack(spacing: 0) {
-            ForEach(range, id: \.self) { option in
+            ForEach(ready: range) { option in
                 let selected = values.rir == option
                 Button {
                     closeKeyboard()

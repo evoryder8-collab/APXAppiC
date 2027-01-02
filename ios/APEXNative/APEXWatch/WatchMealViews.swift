@@ -539,7 +539,7 @@ private struct WatchMealFigure: View {
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            ForEach(sizes, id: \.self) { size in
+            ForEach(ready: sizes) { size in
                 text(size)
                     .monospacedDigit()
                     .lineLimit(1)

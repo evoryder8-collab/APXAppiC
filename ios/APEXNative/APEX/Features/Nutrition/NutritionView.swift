@@ -1519,7 +1519,7 @@ struct WholeWordText: View {
     var body: some View {
         LongestWordLayout {
             Text(text)
-            ForEach(Array(Self.pieces(text).enumerated()), id: \.offset) { Text($0.element).hidden() }
+            ForEach(ready: Self.pieces(text)) { Text($0).hidden() }
         }
     }
 

@@ -433,16 +433,16 @@ struct FoodAmountSheet: View {
             let metrics = portionMetrics
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 16) {
-                    ForEach(metrics) { metric in
+                    ForEach(ready: metrics) { metric in
                         portionMetric(metric)
                     }
                 }
                 .fixedSize(horizontal: true, vertical: false)
 
                 Grid(alignment: .leading, horizontalSpacing: 16, verticalSpacing: 5) {
-                    ForEach(Array(stride(from: 0, to: metrics.count, by: 3)), id: \.self) { start in
+                    ForEach(ready: stride(from: 0, to: metrics.count, by: 3)) { start in
                         GridRow {
-                            ForEach(start ..< min(start + 3, metrics.count), id: \.self) { index in
+                            ForEach(ready: start ..< min(start + 3, metrics.count)) { index in
                                 portionMetric(metrics[index])
                             }
                         }
@@ -451,7 +451,7 @@ struct FoodAmountSheet: View {
                 .fixedSize(horizontal: true, vertical: false)
 
                 VStack(alignment: .leading, spacing: 4) {
-                    ForEach(metrics) { metric in
+                    ForEach(ready: metrics) { metric in
                         portionMetric(metric)
                     }
                 }

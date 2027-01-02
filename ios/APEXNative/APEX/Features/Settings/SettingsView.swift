@@ -244,7 +244,7 @@ struct SettingsView: View {
                 ViewThatFits(in: .horizontal) {
                     metricRow(metrics)
                     VStack(spacing: 12) { metricRow(metrics.prefix(2)); metricRow(metrics.suffix(2)) }
-                    VStack(spacing: 12) { ForEach(metrics, id: \.title) { identityMetric($0.title, $0.value) } }
+                    VStack(spacing: 12) { ForEach(ready: metrics) { identityMetric($0.title, $0.value) } }
                 }
             }
         }
@@ -263,7 +263,7 @@ struct SettingsView: View {
 
     private func metricRow(_ metrics: some RandomAccessCollection<(title: String, value: String?)>) -> some View {
         HStack(spacing: 8) {
-            ForEach(Array(metrics), id: \.title) { identityMetric($0.title, $0.value) }
+            ForEach(ready: metrics) { identityMetric($0.title, $0.value) }
         }
     }
 
@@ -462,7 +462,7 @@ struct SettingsView: View {
 
     private func mealBlockRows(_ layout: AnyLayout) -> some View {
         VStack(spacing: 9) {
-            ForEach(mealBlocks, id: \.id) { block in
+            ForEach(ready: mealBlocks) { block in
                 layout {
                     HStack(spacing: 10) {
                         Button { updateMealBlock(block.id, enabled: !block.enabled) } label: {

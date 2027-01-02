@@ -597,7 +597,7 @@ struct ProgressJourneyStrip: View {
                 // a step smaller rather than broken or cut.
                 DottedFlow(spacing: 7, dot: 0, raise: 0, lineSpacing: 0) {
                     ViewThatFits(in: .horizontal) {
-                        ForEach(compact ? [24, 18, 14] : [32, 24, 18], id: \.self) { size in
+                        ForEach(ready: compact ? [24, 18, 14] : [32, 24, 18]) { size in
                             leadValue(lead.value, size: CGFloat(size))
                         }
                     }

@@ -3205,7 +3205,7 @@ struct WorkoutPlayerView: View {
     /// As large as its longest word allows, so that no exercise name breaks inside a word.
     private func wholeWords(_ text: String, size: CGFloat, smallest: CGFloat) -> some View {
         ViewThatFits(in: .horizontal) {
-            ForEach([CGFloat.infinity, 54, 40, 30, 26, 20, 17].filter { $0 > smallest }, id: \.self) { cap in
+            ForEach(ready: [CGFloat.infinity, 54, 40, 30, 26, 20, 17].filter { $0 > smallest }) { cap in
                 WholeWordText(text: text).font(APEXFont.display(min(size, cap), cap: cap))
             }
             WholeWordText(text: text).font(APEXFont.display(smallest, cap: smallest))

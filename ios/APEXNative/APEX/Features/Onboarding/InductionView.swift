@@ -512,7 +512,7 @@ struct InductionView: View {
                     .foregroundStyle(isAccepted.wrappedValue ? APEXColor.green : APEXColor.secondaryInk)
                 // "Datenschutzerklärung" takes a smaller size instead of breaking.
                 ViewThatFits(in: .horizontal) {
-                    ForEach([CGFloat.infinity, 36, 25], id: \.self) { cap in
+                    ForEach(ready: [CGFloat.infinity, 36, 25]) { cap in
                         WholeWordText(text: title).font(APEXFont.body(14, weight: .semibold, cap: cap))
                     }
                 }
@@ -1123,7 +1123,7 @@ struct InductionView: View {
             HStack {
                 // A long word takes a smaller size instead of breaking.
                 ViewThatFits(in: .horizontal) {
-                    ForEach([CGFloat.infinity, 40, 32, 23], id: \.self) { cap in
+                    ForEach(ready: [CGFloat.infinity, 40, 32, 23]) { cap in
                         WholeWordText(text: label)
                             .font(APEXFont.body(15, weight: selected ? .bold : .regular, cap: cap))
                     }

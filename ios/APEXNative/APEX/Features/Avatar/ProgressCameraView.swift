@@ -627,7 +627,7 @@ struct ProgressCameraView: View {
                 // Beside the slider "Kamera wechseln" has no room for a whole word on a narrow phone: the symbol then.
                 ViewThatFits(in: .horizontal) {
                     timerRow(cap: 16) { WholeWordText(text: language.text("Flip camera")) }
-                    ForEach([16, 13.5, 11] as [CGFloat], id: \.self) { cap in
+                    ForEach(ready: [16, 13.5, 11] as [CGFloat]) { cap in
                         timerRow(cap: cap) {
                             Image(systemName: "arrow.triangle.2.circlepath.camera").frame(width: 24, height: 38)
                         }
@@ -700,7 +700,7 @@ struct ProgressCameraView: View {
 
     private var timerPicker: some View {
         HStack(spacing: 4) {
-            ForEach([3, 5, 10], id: \.self) { value in
+            ForEach(ready: [3, 5, 10]) { value in
                 Button { timerSeconds = value } label: {
                     Text("\(value)s")
                         .font(APEXFont.mono(11, weight: .bold, cap: 18))

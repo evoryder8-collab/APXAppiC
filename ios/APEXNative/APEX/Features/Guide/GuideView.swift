@@ -197,7 +197,7 @@ struct GuideTitle: View {
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
-            ForEach([CGFloat(46), 36, 28, 22], id: \.self) { cap in
+            ForEach(ready: [CGFloat(46), 36, 28, 22]) { cap in
                 WholeWordText(text: text).font(APEXFont.display(min(size, cap), cap: cap))
             }
         }

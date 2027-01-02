@@ -309,7 +309,7 @@ struct WatchHydrationView: View {
         let shown = celebrationTitleShown
         return VStack(spacing: 1) {
             ViewThatFits(in: .horizontal) {
-                ForEach([25, 21, 18], id: \.self) { size in
+                ForEach(ready: [25, 21, 18]) { size in
                     Text("Goal reached")
                         .font(.system(size: CGFloat(size), weight: .heavy, design: .rounded))
                         .lineLimit(1)

@@ -427,12 +427,12 @@ struct AvatarView: View {
                         }
                         // "Gelenkgesundheit" and "Wiederholungsbereichs" take a smaller size instead of breaking.
                         ViewThatFits(in: .horizontal) {
-                            ForEach([CGFloat(40), 31], id: \.self) { cap in
+                            ForEach(ready: [CGFloat(40), 31]) { cap in
                                 WholeWordText(text: needHeadline(for: stat)).font(APEXFont.display(20, cap: cap))
                             }
                         }
                         ViewThatFits(in: .horizontal) {
-                            ForEach([CGFloat.infinity, 36, 25], id: \.self) { cap in
+                            ForEach(ready: [CGFloat.infinity, 36, 25]) { cap in
                                 WholeWordText(text: language.text(needExplanation(for: stat)))
                                     .font(APEXFont.body(13, weight: .medium, cap: cap))
                             }
@@ -465,8 +465,8 @@ struct AvatarView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         // One line where the three fit, one per line on a narrow phone.
                         ViewThatFits(in: .horizontal) {
-                            HStack { ForEach(parts) { strengthPart($0) } }
-                            VStack(alignment: .leading, spacing: 4) { ForEach(parts) { strengthPart($0) } }
+                            HStack { ForEach(ready: parts) { strengthPart($0) } }
+                            VStack(alignment: .leading, spacing: 4) { ForEach(ready: parts) { strengthPart($0) } }
                         }
                         Text(language.text("These are separate signals so progress and imbalances remain immediately understandable."))
                             .font(APEXFont.body(10, weight: .medium)).foregroundStyle(APEXColor.secondaryInk)
@@ -490,7 +490,7 @@ struct AvatarView: View {
                 Text(language.text("FITR MAX ASSESSMENT")).font(APEXFont.mono(10)).tracking(2).foregroundStyle(APEXColor.secondaryInk)
                 // "Hochleistungsphase" takes a smaller size instead of breaking.
                 ViewThatFits(in: .horizontal) {
-                    ForEach([CGFloat(40), 30], id: \.self) { cap in
+                    ForEach(ready: [CGFloat(40), 30]) { cap in
                         WholeWordText(text: language.text(assessmentHeadline)).font(APEXFont.display(25, cap: cap))
                     }
                 }
@@ -777,7 +777,7 @@ struct AvatarView: View {
 
     private func periodPicker(dark: Bool) -> some View {
         HStack(spacing: 2) {
-            ForEach([30, 90], id: \.self) { days in
+            ForEach(ready: [30, 90]) { days in
                 Button { trendDays = days } label: {
                     Text(language.text("\(days)D")).font(APEXFont.mono(9))
                         .foregroundStyle(trendDays == days ? (dark ? APEXColor.ink : .white) : (dark ? .white.opacity(0.48) : APEXColor.secondaryInk))
@@ -1119,7 +1119,7 @@ private struct AvatarRadarChart: View {
                 VStack(spacing: 2) {
                     // The names keep their place around the shape, so a long one takes a smaller size. 76 points stay inside a 375 point phone's card.
                     ViewThatFits(in: .horizontal) {
-                        ForEach([CGFloat(16), 12, 8], id: \.self) { cap in
+                        ForEach(ready: [CGFloat(16), 12, 8]) { cap in
                             WholeWordText(text: language.text(shortName(stat.name)))
                                 .font(APEXFont.mono(8, weight: .semibold, cap: cap))
                         }
@@ -1225,7 +1225,7 @@ private struct StrengthHistoryCard: View {
                 Text(language.text("STRENGTH HISTORY")).font(APEXFont.mono(10)).tracking(2).foregroundStyle(APEXColor.violet)
                 // "Belastungssteigerung" takes a smaller size instead of breaking.
                 ViewThatFits(in: .horizontal) {
-                    ForEach([CGFloat(40), 29], id: \.self) { cap in
+                    ForEach(ready: [CGFloat(40), 29]) { cap in
                         WholeWordText(text: language.text("Progressive overload")).font(APEXFont.display(25, cap: cap))
                     }
                 }

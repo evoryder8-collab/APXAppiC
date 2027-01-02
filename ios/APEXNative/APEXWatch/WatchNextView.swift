@@ -74,7 +74,7 @@ struct WatchNextPage: View {
 
     private func words(_ moment: NextStepDay.Moment) -> some View {
         ViewThatFits(in: .vertical) {
-            ForEach(moment.kind == .water ? [30, 25] : [23, 20, 17, 15, 14], id: \.self) { words(moment, size: $0) }
+            ForEach(ready: moment.kind == .water ? [30, 25] : [23, 20, 17, 15, 14]) { words(moment, size: $0) }
             // Longer than the page: it turns with the Digital Crown and thins out above the button.
             ScrollView { words(moment, size: 15).padding(.bottom, 14) }
                 .mask(LinearGradient(stops: [.init(color: .black, location: 0.84), .init(color: .clear, location: 1)],
