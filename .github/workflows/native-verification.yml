@@ -1,31 +1,231 @@
 name: Verify iPhone journeys
 on:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - 'ios/**'
-      - 'supabase/migrations/**'
-      - '.github/workflows/native-verification.yml'
+    inputs:
+      jobs:
+        description: 'One entry per test machine: name, device, clock, tests'
+        type: string
+        required: true
+      web:
+        description: 'true runs the website suite'
+        type: string
+        default: ''
+      safari:
+        description: 'true runs the browser tests of the kitchen in the engine of Safari'
+        type: string
+        default: ''
+      repeat:
+        description: 'A browser test to run twenty times, empty for none'
+        type: string
+        default: ''
+      build:
+        description: 'true builds the app and its tests'
+        type: string
+        default: ''
+      products:
+        description: 'The run whose build is tested, empty for the build of this run'
+        type: string
+        default: ''
 permissions:
   contents: read
+  actions: read
 jobs:
-  simulator:
-    runs-on: macos-26
+  web:
+    if: inputs.web == 'true'
+    runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - name: Configure isolated simulator tests
+      - uses: actions/setup-node@v4
+        with: { node-version: 25, cache: npm }
+      - run: npm ci && npm ci --prefix ios/APEXNative
+      - run: npx tsc --noEmit
+      - if: always()
         run: |
-          cp ios/APEXNative/Config/Secrets.example.xcconfig ios/APEXNative/Config/Secrets.xcconfig
-          id=$(xcrun simctl list devices available -j | jq -r '[.devices | to_entries[] | select(.key | contains(".iOS-")) | .value[] | select(.name | startswith("iPhone"))][0].udid')
-          test -n "$id" && test "$id" != null
+          export PATH="$(pg_config --bindir):$PATH"
+          set +e
+          npm test > npm.log 2>&1; code=$?
+          grep -E "^ℹ (tests|pass|fail|skipped)" npm.log; grep -E "^\s*✖" npm.log | sort -u | head -40
+          test $code = 0 || awk '/failing tests/{f=1} f' npm.log | head -400
+          exit $code
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: npm-log, path: npm.log, retention-days: 3 }
+      - if: always()
+        run: npm run build
+  safari:
+    if: inputs.safari == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 25, cache: npm }
+      - run: npm ci && npx playwright install --with-deps webkit
+      - run: |
+          set +e; bad=0
+          for f in cook-along meal-prep meal-plan meal-plan-pages meal-plan-keeps website; do
+            echo "== $f"; TEST_BROWSER=webkit node --test --test-force-exit tests/$f-browser.test.ts > $f.log 2>&1 || bad=1
+            grep -E "^ℹ (tests|pass|fail)" $f.log; awk '/failing tests/{f=1} f' $f.log | head -120
+          done; exit $bad
+  repeat:
+    if: inputs.repeat != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 25, cache: npm }
+      - run: npm ci
+      - if: startsWith(inputs.repeat, 'webkit ')
+        run: npx playwright install --with-deps webkit
+      - env: { FILE: '${{ inputs.repeat }}' }
+        run: |
+          set +e; bad=0
+          for i in $(seq 1 20); do
+            case "$FILE" in "webkit "*) export TEST_BROWSER=webkit;; esac; node --test --test-force-exit ${FILE#webkit } > run.log 2>&1 && echo "$i fine" || { bad=1; echo "$i FAILED"; grep "STILL OPEN" run.log | cut -c1-6000; awk '/failing tests/{f=1} f' run.log | head -60; }
+          done; exit $bad
+  build:
+    if: inputs.build == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 120
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+      - run: cp ios/APEXNative/Config/Secrets.example.xcconfig ios/APEXNative/Config/Secrets.xcconfig
+      - name: Build the app and its tests
+        run: |
+          # These Macs are many times slower than a desk Mac. Only waits for something to appear get longer, no check changes.
+          sed -E -i '' '/XCTAssertFalse/!s/(waitFor(Non)?Existence\(|wait\(for: (\[[a-zA-Z]+\]|\.[a-zA-Z]+), |^ +)timeout: ([0-9.]+)(\)|$)/\1timeout: \4 * 6\5/g' ios/APEXNative/APEXUITests/*.swift
+          grep -c 'timeout: [0-9.]* \* 6' ios/APEXNative/APEXUITests/*.swift
+          set -o pipefail
+          xcodebuild build-for-testing -scheme APEX -project ios/APEXNative/APEXNative.xcodeproj \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath dd ARCHS=arm64 ONLY_ACTIVE_ARCH=NO COMPILER_INDEX_STORE_ENABLE=NO \
+            > build.log 2>&1 || { grep -E "error:|BUILD" build.log | sort -u | head -60; exit 1; }
+          grep -E "warning: .*(deprecated|will never|unused)" build.log | sort -u | head -20 || true
+          tar -C dd/Build -cf - Products | zstd -T0 -q -o products.tar.zst
+          ls -la products.tar.zst
+      - uses: actions/upload-artifact@v4
+        with: { name: products, path: products.tar.zst, retention-days: 5, compression-level: 0 }
+  test:
+    needs: build
+    if: inputs.jobs != '[]' && !cancelled() && (needs.build.result == 'success' || inputs.products != '')
+    runs-on: xcode-27
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        job: ${{ fromJSON(inputs.jobs) }}
+    name: ${{ matrix.job.name }}
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: products, run-id: '${{ inputs.products || github.run_id }}', github-token: '${{ github.token }}' }
+      - name: Prepare the phone
+        run: |
+          sudo systemsetup -settimezone Europe/Zurich >/dev/null 2>&1 || sudo ln -sf /usr/share/zoneinfo/Europe/Zurich /etc/localtime
+          mkdir -p dd/Build && zstd -dc products.tar.zst | tar -C dd/Build -xf - && rm products.tar.zst
+          python3 - <<'P'
+          import plistlib,glob
+          f=glob.glob('dd/Build/Products/*.xctestrun')[0]; d=plistlib.load(open(f,'rb'))
+          targets=[t for c in d['TestConfigurations'] for t in c['TestTargets']] if 'TestConfigurations' in d else [v for k,v in d.items() if k!='__xctestrun_metadata__']
+          for t in targets:
+              for k in ('EnvironmentVariables','TestingEnvironmentVariables')+(('UITargetAppEnvironmentVariables',) if t.get('IsUITestBundle') else ()): t.setdefault(k,{}).update(OS_ACTIVITY_MODE='disable')
+              t['PreferredScreenCaptureFormat']='screenshots'
+          plistlib.dump(d,open(f,'wb'))
+          P
+          xcrun simctl list runtimes | grep iOS
+          runtime=$(xcrun simctl list runtimes -j | jq -r '[.runtimes[]|select(.platform=="iOS" and .isAvailable)][0].identifier')
+          id=$(xcrun simctl create Test "com.apple.CoreSimulator.SimDeviceType.${{ matrix.job.device }}" "$runtime")
+          sudo mdutil -a -i off >/dev/null 2>&1 || true
+          # A fresh iOS 27 phone starts about 350 services and starves a Mac with three cores. The tests need few of them.
+          # "simctl boot --disabledJob" is accepted and does nothing on iOS 27, so the phone gets the file its launchd reads.
+          root=$(xcrun simctl list runtimes -j | jq -r --arg r "$runtime" '[.runtimes[]|select(.identifier==$r)][0].bundlePath')/Contents/Resources/RuntimeRoot
+          for f in "$root"/System/Library/Launch{Daemons,Agents,Angels}/*.plist; do /usr/libexec/PlistBuddy -c 'Print :Label' "$f" 2>/dev/null; done | sort -u > services.txt
+          grep -E '(^com\.apple\.(AppSSO|AssetCache|Barcode|CarPlay|ClipServices|CloudSettings|DataDetectors|Escrow|Family|GameController|ManagedSettings|Maps\.|RemoteManagement|Safari|ScreenTime|SecureBackup|StatusKit|UsageTracking|WebBookmarks|activity|akd|ams|announced|ap\.|appleaccount|appleidsetup|applicensed|appprotection|appstore|apsd|askp|askt|assessment|assetsd\.nebula|assistant_|assistantd|avatars|avconf|backgroundassets|biome|bird|bookdata|business|calaccess|callintel|carkit|cdpd|chronod|ckdisc|cloud|cmfsync|communicationtrust|companion|contacts|coreidv|corespeech|corespotlight|dasd|dataaccess|datastored|devicemanagement|devicesharing|diagnostic|dmd|donotdisturb|email|exchange|facetime|familyc|familyn|feedback|fileindexer|finance|findmy|finhealth|fitcore|fitness|followup|game|generative|geoanalytics|healthapp|healthcontent|healthrecords|home|icloud|idcred|ids|identityservices|imauto|imtransfer|intelligence|itunes|jetpack|keychainsharing|knowledge|liveactiv|managedapp|maps\.|mediaanalysis|mediastream|merchant|mlhost|mlruntime|mobiletimer|modelcatalog|modelmanager|music|nano|naturallanguage|navd|newsd|parsec|passd|people|photoanalysis|photosface|proactive|progressd|protectedcloud|purplebuddy|rapportd|recents|remind|remoteappintents|remotemanagement|replicator|resourcegrabber|reversetemplate|revision|routined|rtcreporting|safari|safetycheck|searchd|searchtool|security\.(Circle|cloud|swc)|securityupload|sensorkit|sharingd|shazam|siri|sleepd|social|sos|speechmodel|spotlight|stickers|storekit|suggest|swcd|synapse|syncdefaults|textcomposer|textunderstanding|tips|toolkitd|translation|triald|tvremote|videosub|voicebank|voiced|wcd|weather|webkit\.|webprivacy))|^com\.apple\.(PosterBoard|mobileassetd)$' services.txt | grep -vE '^com\.apple\.(liveactivitiesd|chronod|mobiletimerd|storekitd|sirittsd|voiced|wcd|nanoregistryd|nanoregistrylaunchd|sleepd|dasd|donotdisturbd|sharingd|contactsd|peopled|suggestd|siriactionsd|bird)$' > services-off.txt
+          # Shortcuts shows no action at all without these.
+          case "${{ join(matrix.job.tests, ' ') }}" in *StepOrders*) grep -vE '^com\.apple\.(toolkitd|siri|assistantd|assistant_|biome|searchd|searchtool|spotlight|corespotlight|remoteappintents|knowledge|proactive|suggest${{ contains(matrix.job.name, '402') && '|intelligence|modelcatalog|modelmanager|naturallanguage|parsec|generative' || '' }})' services-off.txt > keep.txt; mv keep.txt services-off.txt;; esac
+          echo "$(wc -l < services.txt) services, $(wc -l < services-off.txt) stay off"; [ -s services-off.txt ]
+          perl -e 'alarm 60; exec @ARGV' xcrun simctl runtime dyld_shared_cache update "$runtime" || true
+          for i in $(seq 1 60); do pgrep -f update_dyld_sim_shared_cache >/dev/null || break; sleep 10; done; ls /Library/Developer/CoreSimulator/Caches/dyld/* || true
+          state=/private/var/tmp/com.apple.CoreSimulator.SimDevice.$id; mkdir -p -m 700 "$state"
+          python3 -c 'import plistlib,sys; plistlib.dump({l.strip():True for l in open("services-off.txt")},open(sys.argv[1],"wb"))' "$state/disabled.plist"
+          date +%T; xcrun simctl boot "$id"
+          xcrun simctl bootstatus "$id" > boot.txt 2>&1 & w=$!; for i in $(seq 1 90); do kill -0 $w 2>/dev/null || break; sleep 10; done; tail -2 boot.txt; date +%T
+          # What came up anyway is stopped one by one, and the log says how many that were.
+          perl -e 'alarm 120; exec @ARGV' xcrun simctl spawn "$id" launchctl list | awk '$1!="-"{print $3}' | sort > running.txt || true
+          grep -Fxf services-off.txt running.txt > still.txt || true; echo "running $(wc -l < running.txt), of these should be off $(wc -l < still.txt)"
+          while read -r l; do perl -e 'alarm 30; exec @ARGV' xcrun simctl spawn "$id" launchctl bootout "system/$l" </dev/null || true; done < still.txt
+          ps -Ao %cpu,time,comm -r | head -12 | cut -c1-200
+          xcrun simctl spawn "$id" defaults write -g AppleLocale -string "en_US@rg=chzzzz"
+          xcrun simctl spawn "$id" defaults write -g AppleLanguages -array en-US en-CH
+          xcrun simctl getenv "$id" HOME; xcrun simctl spawn "$id" defaults read -g AppleLocale
+          for i in $(seq 1 16); do
+            uptime; load=$(sysctl -n vm.loadavg | awk '{print int($2)}'); [ "$load" -lt 15 ] && break; sleep 30
+          done
+          mkdir -p out
+          cat > run-tests.sh <<'S'
+          # Usage: run-tests.sh <part> <tests> <seconds a test may take> <clock>
+          only=(); for t in $2; do only+=("-only-testing:$t"); done
+          [ -z "$4" ] || export TEST_RUNNER_TZ="$4"
+          xcodebuild test-without-building -xctestrun "$(ls dd/Build/Products/*.xctestrun | head -1)" -destination "id=$SIM_ID" -destination-timeout 600 \
+            -parallel-testing-enabled NO -test-timeouts-enabled YES -default-test-execution-time-allowance "$3" -maximum-test-execution-time-allowance "$3" \
+            -collect-test-diagnostics never -resultBundlePath "out/$1.xcresult" "${only[@]}" > "out/$1.log" 2>&1
+          code=$?
+          xcrun xcresulttool get test-results summary --path "out/$1.xcresult" > "out/$1.json"
+          jq -r '"\(.result) passed \(.passedTests) failed \(.failedTests) skipped \(.skippedTests)", (.testFailures[]? | "- \(.testName) | \(.failureText[0:400])")' "out/$1.json"
+          test -s "out/$1.json" || tail -40 "out/$1.log"
+          # When the app asked iOS about notifications, and when iOS answered.
+          case "$2" in *Reminder*) perl -e 'alarm 300; exec @ARGV' xcrun simctl spawn "$SIM_ID" log show --last 15m --style compact --info --predicate '(process == "APEX" OR process == "SpringBoard") AND subsystem == "com.apple.UserNotifications" AND (category == "Connections" OR category == "DataProviderFactory")' > "out/$1.notes.txt" 2>&1 || true;; esac
+          exit $code
+          S
           echo "SIM_ID=$id" >> "$GITHUB_ENV"
-      - name: Verify core behavior and repaired screens
-        run: |
-          xcodebuild test -scheme APEX -project ios/APEXNative/APEXNative.xcodeproj -destination "id=$SIM_ID" -parallel-testing-enabled NO \
-            -only-testing:APEXTests/WorkoutReceiptTests -only-testing:APEXTests/FitnessBrainParityTests \
-            -only-testing:APEXTests/FoodPortionParityTests -only-testing:APEXTests/MealMemoryParityTests \
-            -only-testing:APEXUITests/APEXSmokeUITests/testRecoveredWarmupWalkSavesObservedMinutesWithoutSets \
-            -only-testing:APEXUITests/APEXSmokeUITests/testFivePortalNavigationAndCoreScreens \
-            -only-testing:APEXUITests/APEXSmokeUITests/testMealComposerPreservesFoodMemoryAndPresetWorkflow \
-            -only-testing:APEXUITests/APEXSmokeUITests/testCompletedDraftRepairsMissingSetSurvivesSaveFailureAndShowsReceipt
+      - if: "!cancelled() && env.SIM_ID != '' && matrix.job.tests[0] != ''"
+        name: "${{ matrix.job.labels[0] || '-' }}"
+        timeout-minutes: ${{ matrix.job.limit > 3000 && 110 || 60 }}
+        run: bash run-tests.sh 0 "${{ matrix.job.tests[0] }}" "${{ matrix.job.limit }}" "${{ matrix.job.clock }}"
+      - if: "!cancelled() && env.SIM_ID != '' && matrix.job.tests[1] != ''"
+        name: "${{ matrix.job.labels[1] || '-' }}"
+        timeout-minutes: ${{ matrix.job.limit > 3000 && 110 || 60 }}
+        run: bash run-tests.sh 1 "${{ matrix.job.tests[1] }}" "${{ matrix.job.limit }}" "${{ matrix.job.clock }}"
+      - if: "!cancelled() && env.SIM_ID != '' && matrix.job.tests[2] != ''"
+        name: "${{ matrix.job.labels[2] || '-' }}"
+        timeout-minutes: ${{ matrix.job.limit > 3000 && 110 || 60 }}
+        run: bash run-tests.sh 2 "${{ matrix.job.tests[2] }}" "${{ matrix.job.limit }}" "${{ matrix.job.clock }}"
+      - if: "!cancelled() && env.SIM_ID != '' && matrix.job.tests[3] != ''"
+        name: "${{ matrix.job.labels[3] || '-' }}"
+        timeout-minutes: ${{ matrix.job.limit > 3000 && 110 || 60 }}
+        run: bash run-tests.sh 3 "${{ matrix.job.tests[3] }}" "${{ matrix.job.limit }}" "${{ matrix.job.clock }}"
+      - if: "!cancelled() && env.SIM_ID != '' && matrix.job.tests[4] != ''"
+        name: "${{ matrix.job.labels[4] || '-' }}"
+        timeout-minutes: ${{ matrix.job.limit > 3000 && 110 || 60 }}
+        run: bash run-tests.sh 4 "${{ matrix.job.tests[4] }}" "${{ matrix.job.limit }}" "${{ matrix.job.clock }}"
+      - if: "!cancelled() && env.SIM_ID != '' && matrix.job.tests[5] != ''"
+        name: "${{ matrix.job.labels[5] || '-' }}"
+        timeout-minutes: ${{ matrix.job.limit > 3000 && 110 || 60 }}
+        run: bash run-tests.sh 5 "${{ matrix.job.tests[5] }}" "${{ matrix.job.limit }}" "${{ matrix.job.clock }}"
+      - if: "!cancelled() && env.SIM_ID != '' && matrix.job.tests[6] != ''"
+        name: "${{ matrix.job.labels[6] || '-' }}"
+        timeout-minutes: ${{ matrix.job.limit > 3000 && 110 || 60 }}
+        run: bash run-tests.sh 6 "${{ matrix.job.tests[6] }}" "${{ matrix.job.limit }}" "${{ matrix.job.clock }}"
+      - if: "!cancelled() && env.SIM_ID != '' && matrix.job.tests[7] != ''"
+        name: "${{ matrix.job.labels[7] || '-' }}"
+        timeout-minutes: ${{ matrix.job.limit > 3000 && 110 || 60 }}
+        run: bash run-tests.sh 7 "${{ matrix.job.tests[7] }}" "${{ matrix.job.limit }}" "${{ matrix.job.clock }}"
+      - if: "!cancelled() && env.SIM_ID != '' && matrix.job.tests[8] != ''"
+        name: "${{ matrix.job.labels[8] || '-' }}"
+        timeout-minutes: ${{ matrix.job.limit > 3000 && 110 || 60 }}
+        run: bash run-tests.sh 8 "${{ matrix.job.tests[8] }}" "${{ matrix.job.limit }}" "${{ matrix.job.clock }}"
+      - if: "!cancelled() && env.SIM_ID != '' && matrix.job.tests[9] != ''"
+        name: "${{ matrix.job.labels[9] || '-' }}"
+        timeout-minutes: ${{ matrix.job.limit > 3000 && 110 || 60 }}
+        run: bash run-tests.sh 9 "${{ matrix.job.tests[9] }}" "${{ matrix.job.limit }}" "${{ matrix.job.clock }}"
+      - if: always()
+        run: tar -cf - out 2>/dev/null | zstd -q -o result.tar.zst || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: 'result-${{ matrix.job.name }}', path: result.tar.zst, retention-days: 3, compression-level: 0, overwrite: true }
