@@ -57,6 +57,7 @@ describe('the meal plan keeps what a person did', () => {
   const [milk] = words.hides.milk, [egg] = words.hides.egg, [peanut] = words.hides.peanut
   /** A question takes an answer once somebody can have read it. */
   const answer = async (page: Watched, name: string) => { await page.getByRole('button', { name, exact: true }).waitFor(); await page.waitForTimeout(550); await page.press(name) }
+  const wantsWeek = async (page: Watched) => { await page.getByRole('radio', { name: new RegExp(`^${words.ask.week}`) }).check(); await answer(page, words.next) }
 
   it('stands as it was when the person comes back to it', async () => {
     const { backend, saved } = planBackend(week)
@@ -84,6 +85,7 @@ describe('the meal plan keeps what a person did', () => {
     await page.context().close()
 
     const setup = await open(planBackend(null).backend)
+    await wantsWeek(setup)
     await answer(setup, words.myKitchen)
     await setup.press(words.choose)
     await setup.tick(peanut)
@@ -270,6 +272,29 @@ describe('the meal plan keeps what a person did', () => {
     await page.context().close()
   })
 
+  it('keeps what the phone said and chose while the plate before a whole week was open', async () => {
+    const own = (day: string) => ({ dinner: { ...week.days[day].dinner!, mine: true as const } }), [first, second] = [addDays(TODAY, 1), addDays(TODAY, 3)]
+    const { backend, saved } = planBackend({ ...week, days: { [first]: own(first) }, answers: { ...week.answers, week: false } }), page = await open(backend)
+    await wantsWeek(page)
+    await page.locator('.dish-row').waitFor()
+    await page.waitForTimeout(2500) // the meal is saved for this person's own target
+    const [row] = backend.rows('meal_plans') as unknown as { revision: number; plan: MealPlan }[]
+    Object.assign(row, { revision: row.revision + 1, plan: { ...row.plan, days: { ...row.plan.days, [second]: own(second) }, answers: { ...row.plan.answers, leaveOut: ['milk'] } } })
+    const chosen = [first, second].filter((day) => !own(day).dinner.foods.some(([key]) => book.foods[key].tags.includes('milk')))
+    assert.ok(chosen.includes(second))
+    await comeBack(page)
+    await answer(page, words.make)
+    await page.getByRole('heading', { name: words.ready }).waitFor()
+    await until(() => saved.at(-1)?.answers.week === true)
+    const { answers, days } = saved.at(-1)!
+    assert.deepEqual(answers.leaveOut, ['milk'])
+    assert.equal(withMilk(saved.at(-1)!), 0)
+    for (const day of chosen) assert.equal(days[day].dinner!.dish, week.days[day].dinner!.dish, day)
+    assert.ok(Object.values(days).filter((meals) => Object.keys(meals).length >= 3).length >= 6, 'and the week is there')
+    assert.deepEqual(page.errors, [])
+    await page.context().close()
+  })
+
   it('keeps a tick when the person leaves with the browser\'s way back, or reloads at once', async () => {
     const { backend, saved } = planBackend(week), page = await open(backend, '/')
     await prepared(page, slowly)
@@ -307,6 +332,7 @@ describe('the meal plan keeps what a person did', () => {
 
   it('answers one question with a double tap, and is ready again after half a second', async () => {
     const page = await open(planBackend(null).backend), button = page.getByRole('button', { name: words.myKitchen, exact: true })
+    await wantsWeek(page)
     await button.waitFor()
     await page.waitForTimeout(550)
     const { x, y, width, height } = (await button.boundingBox())!, tap = () => page.mouse.click(x + width / 2, y + height / 2)
@@ -456,7 +482,7 @@ describe('the meal plan keeps what a person did', () => {
     await page.getByRole('heading', { name: words.broken }).waitFor()
     await page.evaluate(() => { location.hash = '/meal-plan' })
     await page.press(words.settings.end)
-    await page.getByRole('heading', { name: plate.equipmentTitle }).waitFor()
+    await page.getByRole('heading', { name: words.ask.title }).waitFor()
     await until(() => backend.writes.some(({ table }) => table === 'end_meal_plan'))
     assert.deepEqual(page.errors, [])
     await page.context().close()
@@ -485,6 +511,7 @@ describe('the meal plan keeps what a person did', () => {
     const { backend, saved } = planBackend(null), page = await open(backend, '/')
     await prepared(page, slowly)
     await page.evaluate(() => { location.hash = '/meal-plan' })
+    await wantsWeek(page)
     for (const name of [words.myKitchen, words.everything, words.none, words.next, words.make]) await answer(page, name)
     await page.getByRole('heading', { name: words.making }).waitFor()
     await page.goBack()

@@ -11,10 +11,11 @@ import type { CookbookDish, MealPlan } from '../../lib/cookbook/types'
 import { ChevronRightIcon } from '../Icons'
 import { dayName, dishName, weekday } from './dayWords'
 import { FLOW_WORDS } from './flowWords'
+import { Kitchens } from './Kitchens'
 import { MealCautions, MealPicture, useReason } from './Meal'
 import { PlanSheet } from './PlanSheet'
 import { plannedMeal } from './plannedMeal'
-import { FEWEST, mineOf, placesOf, prepMeals, reach, type potDishes, type Reach } from './prepView'
+import { FEWEST, homeOf, mineOf, placesOf, prepMeals, reach, type potDishes, type Reach } from './prepView'
 import { PREP_WORDS, type PrepWords } from './prepWords'
 import { ReasonLine } from './ReasonLine'
 import { BackToWeek, PlanStop, Room } from './Room'
@@ -30,13 +31,15 @@ const NO_BREAK = '\u00a0'
 const LONG_WEEK = 7
 
 /** "Cook once, eat all week": one meal, one dish, how many times, and the day of the pot. */
-export function PrepChoose({ desk, plan, cooking }: { desk: PlanDesk; plan: MealPlan; cooking: Cooking }) {
+export function PrepChoose({ desk, plan: saved, cooking }: { desk: PlanDesk; plan: MealPlan; cooking: Cooking }) {
   const { kit, known, language, food } = desk, { book, names } = kit!, { today, facts } = known!, words = PREP_WORDS[language], flow = FLOW_WORDS[language], plate = PLATE_WORDS[language]
-  const navigate = useNavigate(), [params] = useSearchParams(), on = prepMeals(facts), again = plan.batches?.find(({ id }) => id === params.get('again'))
+  const navigate = useNavigate(), [params] = useSearchParams(), on = prepMeals(facts), again = saved.batches?.find(({ id }) => id === params.get('again'))
   /** Without a dish until the app has one. The slider never changes it. */
   const [{ meal, dish: picked }, setAt] = useState<{ meal: PrepMeal; dish: string | null }>(() => ({
     meal: again?.meal ?? on.find((each) => each === params.get('meal')) ?? on.at(-1) ?? 'dinner', dish: again?.dish ?? params.get('dish'),
   }))
+  // For this pot only. A week keeps the kitchens it has.
+  const [kitchens, setKitchens] = useState(() => homeOf(saved, picked, facts, book)), plan = useMemo(() => ({ ...saved, answers: { ...saved.answers, kitchens } }), [saved, kitchens])
   const [wanted, setWanted] = useState(again ? mineOf(again).length : 6), [seen, setSeen] = useState<string[]>([])
   const [day, setDay] = useState<string | null>(null), cook = day ?? cookDay(plan, meal, today, facts, book)
   const [sheet, setSheet] = useState<'dishes' | 'day' | null>(null), [busy, setBusy] = useState(false), [guide, onReason] = useReason()
@@ -73,6 +76,7 @@ export function PrepChoose({ desk, plan, cooking }: { desk: PlanDesk; plan: Meal
       {on.map((each) => <button key={each} type="button" aria-pressed={each === meal} onClick={() => { setAt((at) => ({ meal: each, dish: reaches(at.dish, each) ? at.dish : null })); setSeen([]) }}>{flow.meal[each]}</button>)}
     </div>
   )
+  const picker = <Kitchens kitchens={book.kitchens} chosen={kitchens} onChoose={(next) => { setKitchens(next); setAt({ meal, dish: null }); setSeen([]) }} names={names} words={plate} />
   const top = (
     <div className="prep-top"><BackToWeek language={language} />
       {kit!.guide.topics.meal_prep && <button type="button" className="quiet-link" aria-haspopup="dialog" onClick={() => onReason('meal_prep')}>{words.how}</button>}
@@ -81,7 +85,7 @@ export function PrepChoose({ desk, plan, cooking }: { desk: PlanDesk; plan: Meal
   if (!desk.stored.allowed) return <Navigate to="/meal-plan" replace />
   if (!view) {
     return found ? (
-      <Room desk={desk} className="prep">{top}<div className="prep-name" role="status"><h1>{words.none}</h1><p className="lead">{words.noneText}</p></div>{meals}{guide}</Room>
+      <Room desk={desk} className="prep">{top}<div className="prep-name" role="status"><h1>{words.none}</h1><p className="lead">{words.noneText}</p></div>{meals}{picker}{guide}</Room>
     ) : <PlanStop title={plate.setting} />
   }
 
@@ -92,7 +96,7 @@ export function PrepChoose({ desk, plan, cooking }: { desk: PlanDesk; plan: Meal
     const isHere = staying()
     setBusy(true)
     try {
-      const to = await startPot(desk, made, meal, cook, count)
+      const to = await startPot(desk, made, meal, cook, count, { kitchens })
       if (isHere()) navigate(to, { replace: true })
     } finally { setBusy(false) }
   }
@@ -124,6 +128,7 @@ export function PrepChoose({ desk, plan, cooking }: { desk: PlanDesk; plan: Meal
         {ends.why && count === most && <p className="reason">{words.ends(most, whyEnds(ends, words, names.foods))}</p>}
         {meal === 'dinner' && eatAlong(plan.answers.guests).length > 0 && <ReasonLine topic="both_of_us" text={flow.shop.both} onOpen={onReason} />}
       </div>
+      {picker}
       {sheet === 'day' && (
         <PlanSheet title={words.whichDay} close={plate.close} onClose={() => setSheet(null)}>
           <div className="picks">
@@ -171,7 +176,7 @@ function PotDishes({ desk, plan, meal, count, cooking, dishes, title, onChoose, 
   const time = (minutes: number) => plate.time(minutes).replaceAll(' ', NO_BREAK)
   return (
     <PlanSheet title={capital(title, language)} close={plate.close} onClose={onClose} footer={<button type="button" className="main-button" onClick={onForMe}>{words.choose}</button>}>
-      <ul className="rows">
+      <ul className="rows library">
         {rows.map(({ dish, made }) => (
           <li key={dish.id}><button type="button" className="with-plate" onClick={() => onChoose(dish.id)}>
             <SmallPlate dish={dish} /><b>{dishName(dish.id, plan, names, flow)}</b><span>{time(made.dish.work)} {words.ready(time(made.dish.wait))}</span>

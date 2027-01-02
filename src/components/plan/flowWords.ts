@@ -14,6 +14,7 @@ type OfADay = Exclude<Limit, 'no_dish' | 'variety' | 'same_dish' | 'salt_week' |
 export type FlowWords = {
   back: string; next: string; step: (now: number, all: number) => string; close: string; today: string; tomorrow: string; toMyDay: string
   meal: Record<PlanMeal, string>; join: string; and: string; saved: string; wait: string
+  ask: { title: string; one: string; oneHint: string; week: string; weekHint: string; which: string; show: string }; meals: string; everyKitchen: string
   usualTools: string; toolsBefore: string; myKitchen: string; askedOnce: string
   eat: string; diets: Record<Diet, string>; leave: string; nothing: string; choose: string; hides: Record<Allergen, [name: string, where: string]>; label: string; everything: string
   safety: string; notSaved: string; groups: Record<Safety, [name: string, answer: string]>; none: string; notHere: string; notMe: string
@@ -27,12 +28,12 @@ export type FlowWords = {
   cooking: (time: string, kcal: string) => string; toCome: (time: string, kcal: string) => string; allDone: string; eaten: string
   swap: string; log: string; undo: string; pot: (day: string, meal: string) => string; half: (meal: string) => string; closed: string
   another: string; insteadOf: (dish: string) => string; noOther: string; off: string; forMe: string; looking: string; simpler: string
-  settings: { cook: string; eat: string; who: string; recipes: string; recipesHint: string; guide: string; cards: string; away: string; bring: string; pause: string; pauseHint: string; three: string; week: string; end: string; endAsk: string; endText: string; keep: string; someone: string; leavesOut: string }
+  settings: { cook: string; eat: string; who: string; recipes: string; recipesHint: string; guide: string; cards: string; away: string; bring: string; pause: string; pauseHint: string; three: string; week: string; noWeek: string; noWeekHint: string; onlyMine: string; end: string; endAsk: string; endText: string; keep: string; someone: string; leavesOut: string }
   shop: { reach: string; fresh: string; both: string; aisles: Record<Aisle, string>; home: (foods: string) => string; cupboard: (foods: string) => string; always: (foods: string) => string; left: (count: number) => string; done: string; share: string; copied: string; empty: string }
   recipe: {
     title: string; hint: string; add: string; one: string; name: string; people: (count: number) => string; fewer: string; morePeople: string; foods: string; foodsHint: string; foodCount: (count: number) => string
     find: string; paste: string; pasteHint: string; pasteLabel: string; read: string; unknown: (line: string) => string; nobodyKnows: (line: string) => string; findIt: string; skip: string; guess: (line: string) => string; unsure: (line: string) => string; right: string; grams: (food: string) => string; takeOut: (food: string) => string
-    notAdded: string; noLabel: string; save: string; serve: string; served: (day: string, meal: string) => string; cannot: string; remove: string; removeAsk: string; removeText: string
+    notAdded: string; noLabel: string; save: string; serve: string; served: (day: string, meal: string) => string; cannot: string; remove: string; removeAsk: string; removeText: string; /** Without a week. */ removeMine: string
   }
   limits: {
     noDish: (day: string, meal: string) => string; moreKcal: (day: string) => string; lessKcal: (day: string) => string
@@ -45,6 +46,11 @@ export type FlowWords = {
 const en: FlowWords = {
   back: 'Back', next: 'Continue', step: (now, all) => `Step ${now} of ${all}`, close: 'Close', today: 'Today', tomorrow: 'Tomorrow', toMyDay: 'Back to my day',
   meal: { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snack', post_workout: 'After training' }, join: ', ', and: ' and ', saved: 'Logged', wait: 'One moment',
+  ask: {
+    title: 'What would you like to cook?', one: 'One meal', oneHint: 'Pick one dish and cook it once',
+    week: 'My whole week', weekHint: 'Every meal planned, and it goes on by itself', which: 'Which meal?', show: 'Show me the dishes',
+  },
+  meals: 'Your meals', everyKitchen: 'Every kitchen, for breakfast, lunch, dinner or a snack',
   usualTools: 'The usual things are ticked. Tap to change.', toolsBefore: 'This is what you told us last time. Tap to change.', myKitchen: "That's my kitchen", askedOnce: 'Asked once. You can change it under the plate.',
   eat: 'What do you eat?', diets: { everything: 'Everything', no_pork: 'No pork', pescatarian: 'Fish, but no meat', vegetarian: 'Vegetarian', vegan: 'Vegan' },
   leave: 'Is there anything you leave out?', nothing: 'Nothing', choose: 'Let me choose',
@@ -84,6 +90,7 @@ const en: FlowWords = {
   settings: {
     cook: 'How you cook', eat: 'What you eat', who: 'Who else eats dinner?', recipes: 'Your own recipes', recipesHint: 'Fitted to you like every other dish', guide: 'How the plan works', cards: 'The five quick cards',
     away: 'You swapped these away twice, so they stay away.', bring: 'Bring it back', pause: 'Take a break', pauseHint: 'Holidays, a wedding, a full fridge. The plan goes on by itself afterwards.', three: '3 days', week: '1 week',
+    noWeek: 'No full week?', noWeekHint: 'Then the app stops filling your days. What you chose yourself and your boxes stay.', onlyMine: 'Only what I choose',
     end: 'End this plan', endAsk: 'End this plan?', endText: 'Your answers, the coming days and your own recipes go with it. What you logged stays.', keep: 'Keep it', someone: 'Someone eats with me', leavesOut: 'without',
   },
   shop: {
@@ -97,7 +104,7 @@ const en: FlowWords = {
     unknown: (line) => `Not found: ${line}`, nobodyKnows: (line) => `We do not know what is in “${line}”. Find the food, or leave the line out if it is fine for you.`, findIt: 'Find the food', skip: 'Leave it out',
     guess: (line) => `We guessed the amount for "${line}". Change it if you know better.`, right: "That's right", unsure: (line) => `You wrote “${line}”. Check the food and the amount.`, grams: (food) => `Grams of ${food}`, takeOut: (food) => `Take out ${food}`,
     notAdded: 'This food could not be added. Check your connection and try again.', noLabel: 'This label is not complete, so the plan cannot weigh it.', save: 'Save', serve: 'Put it on the table', served: (day, meal) => `On the table: ${day}, ${meal}.`,
-    cannot: 'This does not fit into the plan now. It holds something you leave out, a food nobody has checked for allergens, or no meal of its kind is left this week.', remove: 'Delete', removeAsk: 'Delete this recipe?', removeText: 'Another dish takes its place in your week.',
+    cannot: 'This does not fit into the plan now. It holds something you leave out, a food nobody has checked for allergens, or no meal of its kind is left this week.', remove: 'Delete', removeAsk: 'Delete this recipe?', removeText: 'Another dish takes its place in your week.', removeMine: 'It leaves your meals too.',
   },
   limits: {
     noDish: (day, meal) => `${day}, ${meal}: no dish fits everything you told us.`, moreKcal: (day) => `${day}: a little more than your calories.`, lessKcal: (day) => `${day}: a little under your calories.`,
@@ -120,6 +127,11 @@ export const roCount = (count: number, one: string, many: string): string => cou
 const ro: FlowWords = {
   back: 'Înapoi', next: 'Continuă', step: (now, all) => `Pasul ${now} din ${all}`, close: 'Închide', today: 'Azi', tomorrow: 'Mâine', toMyDay: 'Înapoi la ziua mea',
   meal: { breakfast: 'Mic dejun', lunch: 'Prânz', dinner: 'Cină', snack: 'Gustare', post_workout: 'După antrenament' }, join: ', ', and: ' și ', saved: 'Notat', wait: 'O clipă',
+  ask: {
+    title: 'Ce ai vrea să gătești?', one: 'O singură masă', oneHint: 'Alegi un fel și îl gătești o dată',
+    week: 'Toată săptămâna mea', weekHint: 'Fiecare masă e planificată și merge mai departe singură', which: 'Care masă?', show: 'Arată-mi felurile',
+  },
+  meals: 'Mesele tale', everyKitchen: 'Fiecare bucătărie, pentru mic dejun, prânz, cină sau gustare',
   usualTools: 'Cele obișnuite sunt bifate. Atinge ca să schimbi.', toolsBefore: 'Asta ne-ai spus data trecută. Atinge ca să schimbi.', myKitchen: 'Asta e bucătăria mea', askedOnce: 'Te întrebăm o dată. Poți schimba sub farfurie.',
   eat: 'Ce mănânci?', diets: { everything: 'Orice', no_pork: 'Fără porc', pescatarian: 'Pește, dar fără carne', vegetarian: 'Vegetarian', vegan: 'Vegan' },
   leave: 'Lași ceva deoparte?', nothing: 'Nimic', choose: 'Vreau să aleg',
@@ -159,6 +171,7 @@ const ro: FlowWords = {
   settings: {
     cook: 'Cum gătești', eat: 'Ce mănânci', who: 'Cine mai mănâncă la cină?', recipes: 'Rețetele tale', recipesHint: 'Potrivite pentru tine ca orice altă mâncare', guide: 'Cum funcționează planul', cards: 'Cele cinci cartonașe',
     away: 'Le-ai schimbat de două ori, așa că nu mai apar.', bring: 'Adu înapoi', pause: 'Ia o pauză', pauseHint: 'Vacanță, o nuntă, frigiderul plin. După aceea planul merge singur mai departe.', three: '3 zile', week: 'O săptămână',
+    noWeek: 'Fără toată săptămâna?', noWeekHint: 'Atunci aplicația nu îți mai umple zilele. Ce ai ales tu și cutiile tale rămân.', onlyMine: 'Doar ce aleg eu',
     end: 'Încheie planul', endAsk: 'Închei planul?', endText: 'Răspunsurile tale, zilele care vin și rețetele tale dispar odată cu el. Ce ai notat rămâne.', keep: 'Îl păstrez', someone: 'Mai mănâncă cineva cu mine', leavesOut: 'fără',
   },
   shop: {
@@ -172,7 +185,7 @@ const ro: FlowWords = {
     unknown: (line) => `Negăsit: ${line}`, nobodyKnows: (line) => `Nu știm ce conține „${line}”. Caută alimentul sau scoate rândul, dacă pentru tine e în regulă.`, findIt: 'Caută alimentul', skip: 'Fără el',
     guess: (line) => `Am ghicit cantitatea pentru „${line}”. Schimb-o dacă știi mai bine.`, right: 'Așa e', unsure: (line) => `Ai scris „${line}”. Verifică alimentul și cantitatea.`, grams: (food) => `Grame de ${food}`, takeOut: (food) => `Scoate ${food}`,
     notAdded: 'Alimentul nu a putut fi adăugat. Verifică conexiunea și încearcă din nou.', noLabel: 'Eticheta nu este completă, așa că planul nu îl poate cântări.', save: 'Salvează', serve: 'Pune-o pe masă', served: (day, meal) => `Pe masă: ${day}, ${meal}.`,
-    cannot: 'Nu se potrivește acum în plan. Conține ceva ce lași deoparte, un aliment neverificat pentru alergeni, sau săptămâna asta nu mai e o masă de felul ei.', remove: 'Șterge', removeAsk: 'Ștergi rețeta?', removeText: 'Altă mâncare îi ia locul în săptămâna ta.',
+    cannot: 'Nu se potrivește acum în plan. Conține ceva ce lași deoparte, un aliment neverificat pentru alergeni, sau săptămâna asta nu mai e o masă de felul ei.', remove: 'Șterge', removeAsk: 'Ștergi rețeta?', removeText: 'Altă mâncare îi ia locul în săptămâna ta.', removeMine: 'Dispare și din mesele tale.',
   },
   limits: {
     noDish: (day, meal) => `${day}, ${meal}: nicio mâncare nu se potrivește cu tot ce ne-ai spus.`, moreKcal: (day) => `${day}: puțin peste caloriile tale.`, lessKcal: (day) => `${day}: puțin sub caloriile tale.`,
@@ -192,6 +205,11 @@ const ro: FlowWords = {
 const th: FlowWords = {
   back: 'ย้อนกลับ', next: 'ต่อไป', step: (now, all) => `ขั้นที่ ${now} จาก ${all}`, close: 'ปิด', today: 'วันนี้', tomorrow: 'พรุ่งนี้', toMyDay: 'กลับไปที่วันของฉัน',
   meal: { breakfast: 'มื้อเช้า', lunch: 'มื้อกลางวัน', dinner: 'มื้อเย็น', snack: 'ของว่าง', post_workout: 'มื้อหลังฝึก' }, join: ', ', and: ' และ', saved: 'บันทึกแล้ว', wait: 'สักครู่',
+  ask: {
+    title: 'อยากทำอะไรกิน?', one: 'มื้อเดียว', oneHint: 'เลือกหนึ่งเมนูแล้วทำครั้งเดียว',
+    week: 'ทั้งสัปดาห์ของฉัน', weekHint: 'วางแผนทุกมื้อ และต่อเนื่องไปเองโดยอัตโนมัติ', which: 'มื้อไหน?', show: 'ดูเมนูอาหาร',
+  },
+  meals: 'มื้ออาหารของคุณ', everyKitchen: 'ทุกครัว ทั้งมื้อเช้า กลางวัน เย็น และของว่าง',
   usualTools: 'เลือกของที่มักมีกันไว้ให้แล้ว แตะเพื่อเปลี่ยน', toolsBefore: 'นี่คือสิ่งที่คุณบอกเราครั้งก่อน แตะเพื่อเปลี่ยน', myKitchen: 'นี่คือครัวของฉัน', askedOnce: 'ถามครั้งเดียว เปลี่ยนได้ที่ใต้จาน',
   eat: 'คุณกินอะไรบ้าง', diets: { everything: 'กินได้ทุกอย่าง', no_pork: 'ไม่กินหมู', pescatarian: 'กินปลา ไม่กินเนื้อ', vegetarian: 'มังสวิรัติ', vegan: 'วีแกน' },
   leave: 'มีอะไรที่คุณไม่กินไหม', nothing: 'ไม่มี', choose: 'ขอเลือกเอง',
@@ -231,6 +249,7 @@ const th: FlowWords = {
   settings: {
     cook: 'วิธีที่คุณทำอาหาร', eat: 'สิ่งที่คุณกิน', who: 'มีใครกินมื้อเย็นด้วยไหม', recipes: 'สูตรของคุณเอง', recipesHint: 'ปรับให้พอดีกับคุณเหมือนจานอื่น', guide: 'แผนทำงานอย่างไร', cards: 'การ์ดสั้น ๆ ห้าใบ',
     away: 'คุณเปลี่ยนสิ่งเหล่านี้ออกสองครั้ง จึงไม่มาอีก', bring: 'เอากลับมา', pause: 'พักก่อน', pauseHint: 'ไปเที่ยว งานแต่ง หรือของเต็มตู้เย็น หลังจากนั้นแผนจะต่อเอง', three: '3 วัน', week: '1 สัปดาห์',
+    noWeek: 'ไม่เอาทั้งสัปดาห์?', noWeekHint: 'แอปจะหยุดเติมมื้ออาหารให้ เมนูที่คุณเลือกเองและกล่องอาหารจะยังอยู่', onlyMine: 'เฉพาะที่ฉันเลือก',
     end: 'จบแผนนี้', endAsk: 'จบแผนนี้ไหม', endText: 'คำตอบของคุณ วันข้างหน้า และสูตรของคุณจะหายไปด้วย สิ่งที่บันทึกไว้แล้วยังอยู่', keep: 'เก็บไว้', someone: 'มีคนกินกับฉัน', leavesOut: 'ไม่ใส่',
   },
   shop: {
@@ -244,7 +263,7 @@ const th: FlowWords = {
     unknown: (line) => `ไม่พบ: ${line}`, nobodyKnows: (line) => `เราไม่รู้ว่าใน “${line}” มีอะไรบ้าง ค้นหาอาหารนี้ หรือเอาบรรทัดนี้ออกถ้าคุณกินได้`, findIt: 'ค้นหาอาหารนี้', skip: 'ไม่ใส่',
     guess: (line) => `เราเดาปริมาณของ “${line}” แก้ได้ถ้าคุณรู้ดีกว่า`, right: 'ถูกต้องแล้ว', unsure: (line) => `คุณเขียนว่า “${line}” ตรวจดูอาหารและปริมาณอีกครั้ง`, grams: (food) => `${food} กี่กรัม`, takeOut: (food) => `เอา${food}ออก`,
     notAdded: 'เพิ่มอาหารนี้ไม่ได้ ตรวจการเชื่อมต่อแล้วลองอีกครั้ง', noLabel: 'ฉลากนี้ข้อมูลไม่ครบ แผนจึงคำนวณปริมาณไม่ได้', save: 'บันทึก', serve: 'ใส่ในสัปดาห์นี้', served: (day, meal) => `อยู่ในแผนแล้ว: ${day}, ${meal}`,
-    cannot: 'ตอนนี้ใส่ในแผนไม่ได้ อาจมีสิ่งที่คุณไม่กิน มีอาหารที่ยังไม่มีใครตรวจสารก่อภูมิแพ้ หรือสัปดาห์นี้ไม่มีมื้อแบบนี้เหลือแล้ว', remove: 'ลบ', removeAsk: 'ลบสูตรนี้ไหม', removeText: 'จานอื่นจะมาแทนในสัปดาห์ของคุณ',
+    cannot: 'ตอนนี้ใส่ในแผนไม่ได้ อาจมีสิ่งที่คุณไม่กิน มีอาหารที่ยังไม่มีใครตรวจสารก่อภูมิแพ้ หรือสัปดาห์นี้ไม่มีมื้อแบบนี้เหลือแล้ว', remove: 'ลบ', removeAsk: 'ลบสูตรนี้ไหม', removeText: 'จานอื่นจะมาแทนในสัปดาห์ของคุณ', removeMine: 'และจะหายไปจากมื้ออาหารของคุณด้วย',
   },
   limits: {
     noDish: (day, meal) => `${day}, ${meal}: ไม่มีจานที่ตรงกับทุกอย่างที่คุณบอกไว้`, moreKcal: (day) => `${day}: มากกว่าแคลอรีของคุณเล็กน้อย`, lessKcal: (day) => `${day}: น้อยกว่าแคลอรีของคุณเล็กน้อย`,

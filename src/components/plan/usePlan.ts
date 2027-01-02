@@ -2,14 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { accountAccessHasSponsoredAccess, clientPolicyForAccount } from '../../lib/coachAccess'
 import { planFacts, type KnownFacts } from '../../lib/cookbook/facts'
-import { answered, daysAhead, knowing, leavesAlone, wentOn, type Tending } from '../../lib/cookbook/flow'
+import { answered, daysAhead, knowing, leavesAlone, placed, remembered, wentOn, type Spot, type Tending } from '../../lib/cookbook/flow'
 import { habit } from '../../lib/cookbook/learn'
 import type { GaveWay } from '../../lib/cookbook/limits'
 import { answersOn, sameJSON } from '../../lib/cookbook/mergePlan'
 import { loadCooking } from '../../lib/cookbook/load'
 import { besideBoxes, withBoxes } from '../../lib/cookbook/prep'
-import { mealItems } from '../../lib/cookbook/serving'
-import type { Batch, Cookbook, MealPlan, PlanAnswers, PlanMeal } from '../../lib/cookbook/types'
+import { forTonight, mealItems } from '../../lib/cookbook/serving'
+import type { Batch, Cookbook, MealPlan, PlanAnswers, PlanMeal, PlannedDish } from '../../lib/cookbook/types'
 import { displayFoodName, foodNeedsPrivateMaterialization, isPlannedPrescriptionFood, rankFoods, type ComposerFoodItem, type FoodRecord } from '../../lib/food'
 import { useLanguage } from '../../lib/i18n'
 import { loggedKind, mealBlockIdempotencyKey, mealSlotForBlock } from '../../lib/mealBlocks'
@@ -17,6 +17,7 @@ import { usualMeals, type UsualMeal } from '../../lib/usualMeal'
 import { useStore } from '../../store/AppStore'
 import { useFoodStore } from '../../store/FoodStore'
 import type { LoggedDish } from './IngredientsSheet'
+import type { Diary } from './Library'
 import { loadKit, withReasons, type PlateKit } from './kit'
 import type { Finder } from './MissingFood'
 import { savePlanMark } from './planMarks'
@@ -51,6 +52,9 @@ export const inTheDay = ({ meals, entries }: Pick<ReturnType<typeof useFoodStore
   meals.find((each) => each.local_date === day && loggedKind(each) === meal && (each.display_name === name
     || foods.length > 0 && foods.every(({ row }) => entries.some((entry) => entry.meal_id === each.id && entry.food_id === row.id))))?.id ?? null
 
+/** Without a week the plan keeps the kitchens and the stop somebody last found a dish with. */
+const found = (plan: MealPlan, answers: Partial<PlanAnswers>): MealPlan => plan.answers.week === false ? { ...plan, answers: { ...plan.answers, ...answers } } : plan
+
 /** Of the page that is open. Going to another one is no reason to look at the plan again. */
 let tending: Tending & { owner: string | undefined } | null = null
 
@@ -75,10 +79,12 @@ export function usePlan() {
 
   const known = useFacts(kit?.book.foods)
 
+  /** Whether the app fills the days. Without it the plan holds only what the person chose. */
+  const hasWeek = running?.answers.week !== false
   /** What the person always has in a meal, which a week of boxes is not. The plan leaves that meal empty on purpose. */
-  const usual = useMemo(() => new Map((running && known?.facts.meals || []).filter(({ meal }) => habit(besideBoxes(running!, known!.facts.eaten ?? []), meal)).flatMap(({ meal }) =>
+  const usual = useMemo(() => new Map((running && hasWeek && known?.facts.meals || []).filter(({ meal }) => habit(besideBoxes(running!, known!.facts.eaten ?? []), meal)).flatMap(({ meal }) =>
     usualMeals({ kind: meal, date: known!.today, owner: owner ?? null, meals: food.meals, entries: food.entries, foods: new Map(food.foods.map((row) => [row.id, row])), preferences: food.preferences, limit: 1 })
-      .map((found): [PlanMeal, UsualMeal] => [meal, found]))), [running, known, owner, food.meals, food.entries, food.foods, food.preferences])
+      .map((found): [PlanMeal, UsualMeal] => [meal, found]))), [running, hasWeek, known, owner, food.meals, food.entries, food.foods, food.preferences])
 
   /** The plan with the boxes of a big pot in their meals. Whoever shows or logs a planned meal looks here, and nobody saves it. */
   const shown = useMemo(() => running && known && kit ? withBoxes(running, known.today, known.facts, kit.book) : running, [running, known, kit])
@@ -119,8 +125,11 @@ export function usePlan() {
   }
   /** No meals for this many days, or the end of a break with 0. */
   const takeBreak = (days: number) => rework((plan) => days ? think(book!, 'paused', plan, known!.today, days, known!.facts) : think(book!, 'resumed', plan, known!.today, known!.facts))
-  /** A big pot joins the plan, and with it the shopping list. */
-  const addPot = (batch: Batch) => rework((plan) => think(book!, 'withPot', plan, batch, known!.today, known!.facts))
+  /** A big pot joins the plan, and with it the shopping list. Whoever plans no week is never asked for their kitchens, so the plan
+   * remembers where this pot came from. */
+  const addPot = (batch: Batch, answers: Partial<PlanAnswers> = {}) => rework((plan) => think(book!, 'withPot', found(plan, answers), batch, known!.today, known!.facts))
+  /** A dish somebody chose stands in this meal, in place of what was there. */
+  const take = (dish: PlannedDish, spot: Spot, answers: Partial<PlanAnswers> = {}) => change((plan) => found(placed(remembered(plan, spot, dish, known!.facts, book!), spot, dish), answers))
 
   // The answers and the week they make are saved together. Until then `answering` holds them, and the old dishes are not shown.
   // Another tab may save its own answers meanwhile, so what is saved in the end is what was changed since `seen`.
@@ -168,8 +177,17 @@ export function usePlan() {
       .map((item) => ({ ...item, food: { ...item.food, name: displayFoodName(item.food, language) } }))
     return logItems(dish.meal, dish.name, items, day)
   }
+  /** What a hand changed on a dish the plan has for this meal is remembered when it is logged. */
+  const diary: Diary = {
+    find, onTakeOut: (id) => food.deleteMeal(id), isLogged: (id) => food.meals.some((each) => each.id === id),
+    onAdd: (dish, serving, day) => {
+      const spot = { day, meal: dish.meal }
+      if (running?.days[day]?.[dish.meal]?.dish === serving.dish.id) change((plan) => remembered(plan, spot, forTonight(serving), known!.facts, book!))
+      return log(dish, day)
+    },
+  }
   const logItems = async (meal: PlanMeal, name: string, items: ComposerFoodItem[], day: string): Promise<string> =>
     (await food.logMeal({ date: day, slot: mealSlotForBlock(meal), name, items, loggedAs: 'custom', idempotencyKey: mealBlockIdempotencyKey(crypto.randomUUID(), meal) })).id
-  return { owner, birthdate: data.profile?.birthdate, language, kit, known, failed, again: () => setTries(tries + 1), stored: mealPlan, running, shown, usual, gaveWay, begin: changeMealPlan, change, takeBreak, addPot, answer, answering, find, rowOf, log, logItems, food }
+  return { owner, birthdate: data.profile?.birthdate, language, kit, known, failed, again: () => setTries(tries + 1), stored: mealPlan, running, shown, hasWeek, usual, gaveWay, begin: changeMealPlan, change, takeBreak, addPot, take, answer, answering, find, rowOf, log, logItems, diary, food }
 }
 export type PlanDesk = ReturnType<typeof usePlan>

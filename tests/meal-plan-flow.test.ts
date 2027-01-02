@@ -194,6 +194,14 @@ test('whoever plans no week has only what they chose, for as long as they like',
   assert.ok(Object.values(stricter.days).every((day) => !Object.values(day).some((each) => !each.mine)), 'another answer fills nothing')
 })
 
+test('a meal that is taken out leaves the others, and its day when it was the last', () => {
+  const dish: PlannedDish = { dish: 'ME07', foods: [], way: 'tailored', mine: true }, tomorrow = addDays(today, 1)
+  const plan = { ...newPlan(goal), days: { [today]: { lunch: dish, dinner: dish }, [tomorrow]: { lunch: dish } } } as MealPlan
+  assert.deepEqual(flow.takenOut(plan, { day: today, meal: 'lunch' }).days, { [today]: { dinner: dish }, [tomorrow]: { lunch: dish } })
+  assert.deepEqual(flow.takenOut(plan, { day: tomorrow, meal: 'lunch' }).days, { [today]: { lunch: dish, dinner: dish } })
+  assert.deepEqual(flow.takenOut(plan, { day: tomorrow, meal: 'dinner' }).days, plan.days, 'nothing there, nothing changes')
+})
+
 test('the whole week comes around what was chosen, and goes again without it', () => {
   const one = flow.placed(made({ week: false }), { day: addDays(today, 1), meal: 'dinner' }, { ...plan.days[today].dinner!, mine: true })
   const whole = flow.answered(one, { week: true }, today, facts, book)

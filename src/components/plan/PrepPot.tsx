@@ -54,7 +54,7 @@ export function PrepPot({ desk, plan, batch, tables }: { desk: PlanDesk; plan: M
             <button type="button" className="main-button" onClick={() => { desk.change((now) => ({ ...now, batches: now.batches?.filter(({ id }) => id !== batch.id) })); navigate('/meal-plan', { replace: true }) }}>{words.dropIt}</button>
             <button type="button" className="main-button quiet" onClick={() => setAsks(false)}>{words.keepIt}</button>
           </>
-        )}><p>{words.dropText}</p></PlanSheet>
+        )}><p>{desk.hasWeek ? words.dropText : words.dropMine}</p></PlanSheet>
       )}
     </Room>
   )

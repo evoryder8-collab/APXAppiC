@@ -89,20 +89,19 @@ const FoundFood = ({ name, kcal, protein, words, onTake }: { name: string; kcal:
 
 /** "I don't have this": five foods that do the same work, anything the app can find or scan, or nothing at all. */
 export function MissingFood({ name, suggested, fits, words, kit, find, close, onTake, onLeaveOut, onClose }: {
-  name: string; suggested: string[]; fits: (key: string) => boolean; words: PlateWords; kit: PlateKit; find: Finder; close: string
+  name: string; suggested: string[]; fits: (key: string) => boolean; words: PlateWords; kit: PlateKit; find?: Finder; close: string
   onTake: (other: string | FoodRecord) => void; onLeaveOut: () => void; onClose: () => void
 }) {
+  const others = suggested.length > 0 && (
+    <>
+      <h3>{words.takeThese}</h3>
+      <ul className="rows">{suggested.map((key) => <FoundFood key={key} name={kit.names.foods[key] ?? key} {...kit.book.foods[key]} words={words} onTake={() => onTake(key)} />)}</ul>
+    </>
+  )
   return (
     <PlanSheet title={name} kicker={words.missing} close={close} back={close} onClose={onClose}
       footer={<button type="button" className="main-button quiet" onClick={onLeaveOut}>{words.leaveOut}</button>}>
-      <FoodSearch kit={kit} words={words} find={find} fits={fits} onTake={onTake}>
-        {suggested.length > 0 && (
-          <>
-            <h3>{words.takeThese}</h3>
-            <ul className="rows">{suggested.map((key) => <FoundFood key={key} name={kit.names.foods[key] ?? key} {...kit.book.foods[key]} words={words} onTake={() => onTake(key)} />)}</ul>
-          </>
-        )}
-      </FoodSearch>
+      {find ? <FoodSearch kit={kit} words={words} find={find} fits={fits} onTake={onTake}>{others}</FoodSearch> : others}
     </PlanSheet>
   )
 }

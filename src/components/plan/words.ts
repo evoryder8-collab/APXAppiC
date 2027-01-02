@@ -26,7 +26,7 @@ export type PlateWords = {
   /** A dish that lacks a tool, and one that another tool cooks. */
   needs: (tools: Appliance[]) => string; madeWith: (tool: Appliance, gone: Appliance[]) => string; sorted: string
   lacking: (tools: Appliance[]) => string; lackingText: string; anyway: string; haveNow: (count: number) => string
-  mains: string; breakfasts: string; snacks: string; allDishes: string
+  allDishes: string; chooseFrom: (count: number) => string; whichDay: string; nothingHere: string; moreChoices: string; built: string
   feel: string; moods: Record<Mood | 'any', string>; otherStop: (from: string, to: string) => string; noneLeft: string
   meals: PerMeal; yours: PerMeal; inYours: PerMeal; guests: PerMeal; ours: PerMeal
   add: (count: number, meal: PlanMeal) => string; addShare: (meal: PlanMeal) => string; takeOut: PerMeal; tonight: string; takeIt: string; notSaved: string
@@ -79,7 +79,8 @@ const en: PlateWords = {
   sorted: 'What you can cook with your tools comes first.',
   lacking: (tools) => `You said you have no ${list(tools.map((tool) => en.appliances[tool].toLowerCase()), ' or ')}`,
   lackingText: 'So this dish never lands in your week by itself. You can still pick it.', anyway: 'Pick it anyway', haveNow: (count) => count > 1 ? 'I have them now' : 'I have one now',
-  mains: 'Lunch and dinner', breakfasts: 'Breakfast', snacks: 'Snacks', allDishes: 'All dishes',
+  allDishes: 'All dishes', chooseFrom: (count) => `Choose from ${count} dishes`, whichDay: 'Which day?', moreChoices: 'Tap for more choices',
+  nothingHere: 'Nothing in this kitchen fits what you eat. Another kitchen has more.', built: 'Your week is built around what you chose.',
   feel: 'What do you feel like?', moods: { any: 'Surprise me', soup: 'Soup', fresh: 'Something fresh', grill: 'From the grill', hearty: 'Something hearty', sweet: 'Something sweet', savoury: 'Something savoury' },
   otherStop: (from, to) => `Nothing else fits at "${from}", so this one is from "${to}".`, noneLeft: 'That was the last one that fits. Another kitchen has more.',
   meals: { breakfast: 'breakfast', lunch: 'lunch', dinner: 'dinner', snack: 'your snack', post_workout: 'the meal after training' },
@@ -141,7 +142,8 @@ const ro: PlateWords = {
   sorted: 'Ce poți găti cu ce ai vine primul.',
   lacking: (tools) => `Ai spus că nu ai ${list(tools.map((tool) => ro.appliances[tool].toLocaleLowerCase('ro')), ' sau ')}`,
   lackingText: 'De aceea mâncarea asta nu ajunge singură în săptămâna ta. O poți alege oricum.', anyway: 'O aleg oricum', haveNow: () => 'Acum am',
-  mains: 'Prânz și cină', breakfasts: 'Mic dejun', snacks: 'Gustări', allDishes: 'Toate mâncărurile',
+  allDishes: 'Toate felurile', chooseFrom: (count) => `Feluri din care poți alege: ${count}`, whichDay: 'În ce zi?', moreChoices: 'Atinge pentru mai multe opțiuni',
+  nothingHere: 'Nimic din bucătăria asta nu se potrivește cu ce mănânci. Altă bucătărie are mai multe.', built: 'Săptămâna ta se construiește în jurul a ce ai ales.',
   feel: 'De ce ai poftă?', moods: { any: 'Surprinde-mă', soup: 'Supă', fresh: 'Ceva proaspăt', grill: 'De la grătar', hearty: 'Ceva sățios', sweet: 'Ceva dulce', savoury: 'Ceva sărat' },
   otherStop: (from, to) => `La „${from}” nu mai este nimic potrivit, așa că acesta este de la „${to}”.`, noneLeft: 'Acesta a fost ultimul potrivit. Altă bucătărie are mai multe.',
   meals: { breakfast: 'micul dejun', lunch: 'prânz', dinner: 'cină', snack: 'gustare', post_workout: 'masa de după antrenament' },
@@ -199,7 +201,8 @@ const th: PlateWords = {
   sorted: 'เมนูที่ทำได้ด้วยของที่คุณมีจะขึ้นก่อน',
   lacking: (tools) => `คุณบอกว่าไม่มี${list(tools.map((tool) => th.appliances[tool]), 'หรือ')}`,
   lackingText: 'จานนี้จึงไม่เข้ามาในสัปดาห์ของคุณเอง แต่คุณยังเลือกได้', anyway: 'เลือกจานนี้อยู่ดี', haveNow: () => 'ตอนนี้มีแล้ว',
-  mains: 'มื้อกลางวันและมื้อเย็น', breakfasts: 'มื้อเช้า', snacks: 'ของว่าง', allDishes: 'ทุกเมนู',
+  allDishes: 'เมนูทั้งหมด', chooseFrom: (count) => `เลือกจาก ${count} เมนู`, whichDay: 'วันไหน?', moreChoices: 'แตะเพื่อดูตัวเลือกเพิ่ม',
+  nothingHere: 'ครัวนี้ไม่มีเมนูที่เข้ากับสิ่งที่คุณกิน ลองดูครัวอื่น', built: 'สัปดาห์ของคุณจะจัดรอบเมนูที่คุณเลือกไว้',
   feel: 'วันนี้อยากกินอะไร', moods: { any: 'เลือกให้เลย', soup: 'ซุป', fresh: 'อะไรสดชื่น', grill: 'ของย่าง', hearty: 'อะไรอิ่ม ๆ', sweet: 'ของหวาน', savoury: 'ของคาว' },
   otherStop: (from, to) => `แบบ “${from}” ไม่มีจานที่เหมาะเหลือแล้ว จานนี้จึงมาจาก “${to}”`, noneLeft: 'จานนี้เป็นจานสุดท้ายที่เหมาะ ครัวอื่นยังมีอีก',
   meals: { breakfast: 'มื้อเช้า', lunch: 'มื้อกลางวัน', dinner: 'มื้อเย็น', snack: 'ของว่าง', post_workout: 'มื้อหลังฝึก' },

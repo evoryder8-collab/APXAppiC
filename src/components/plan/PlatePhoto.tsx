@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { photoAddress } from '../../lib/cookbook/load'
 import { ChevronRightIcon } from '../Icons'
 import { createSwap } from './swap'
@@ -8,7 +8,7 @@ import { ToolSign } from './Tools'
 export type PlateLine = { key: string; name: string; amount: string }
 
 /** The dinner. A dish without a photo says in large letters what is on it, because drawn food would be a promise nobody keeps. */
-export function PlatePhoto({ dish, photo, title, lacks, small, lines, near, stop = 0 }: {
+export function PlatePhoto({ dish, photo, title, lacks, small, lines, near, stop = 0, door }: {
   dish: string; photo?: string; title: string; lines: PlateLine[]
   /** The tool this dish needs and the person does not have, in words. It puts the yellow sign on the photo. */
   lacks?: string | null
@@ -18,6 +18,8 @@ export function PlatePhoto({ dish, photo, title, lacks, small, lines, near, stop
   near: string[]
   /** Where the slider stands. The new dinner comes in the way it moved. */
   stop?: number
+  /** What a tap on the photo opens. Nobody expects that of a picture, so until they know, the plate glows and `says` it. */
+  door?: { name: string; says?: string; onOpen: () => void }
 }) {
   const place = useRef<HTMLDivElement>(null), swap = useRef<ReturnType<typeof createSwap> | null>(null)
   useLayoutEffect(() => {
@@ -39,13 +41,21 @@ export function PlatePhoto({ dish, photo, title, lacks, small, lines, near, stop
     return () => watch.disconnect()
   }, [])
   const goUp = () => window.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+  const says = door?.says, [isSaying, setSaying] = useState(false), isCalm = useReducedMotion()
+  useEffect(() => {
+    if (!says) return
+    const timers = [window.setTimeout(() => setSaying(true), 700), window.setTimeout(() => setSaying(false), 6700)]
+    return () => { timers.forEach(window.clearTimeout); setSaying(false) }
+  }, [says])
   const soon = near.join()
   useEffect(() => {
     const timer = window.setTimeout(() => swap.current?.warm(soon ? soon.split(',') : []), 900)
     return () => window.clearTimeout(timer)
   }, [soon])
   return (<>
-    <div ref={plate} className="plate" data-photo={shows ? '' : undefined} role="img" aria-label={lacks ? `${title}. ${lacks}` : title}>
+    {/* With a door the button speaks, and the name of the dish stands below. */}
+    <div ref={plate} className="plate" data-photo={shows ? '' : undefined} {...!door && { role: 'img', 'aria-label': lacks ? `${title}. ${lacks}` : title }}>
+      {says && <i className="plate-glow" aria-hidden />}
       <img className="plate-whole plate-empty" src={photoAddress('plate.webp')} alt="" draggable={false} />
       <div ref={place} className="plate-place" />
       <AnimatePresence>
@@ -60,6 +70,10 @@ export function PlatePhoto({ dish, photo, title, lacks, small, lines, near, stop
         )}
       </AnimatePresence>
       {lacks && shows && <ToolSign />}
+      {door && <button type="button" className="plate-door" aria-label={door.name} aria-haspopup="dialog" onClick={door.onOpen} />}
+      <AnimatePresence>
+        {isSaying && <motion.span className="plate-says" aria-hidden initial={{ opacity: 0, scale: isCalm ? 1 : .8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: .35, ease: [.2, .8, .2, 1] }}>{says}</motion.span>}
+      </AnimatePresence>
     </div>
     <AnimatePresence>
       {isGone && small && (

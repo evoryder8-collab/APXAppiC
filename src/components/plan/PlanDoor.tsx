@@ -31,6 +31,7 @@ export function PlanDoor({ goal, place }: { goal: { kcal: number; protein_g: num
   return (
     <section className="plan-door" data-no-translate lang={language} aria-label={words.plan} style={{ '--a': warm, '--b': deep } as CSSProperties}>
       <h2>{words.day(say(goal.kcal), say(goal.protein_g))}</h2>
+      <p>{words.any}</p>
       <p>{mealPlan.allowed ? words.beta : words.paid}</p>
       <Link to="/meal-plan" className="door-go">{words.go}</Link>
       <button type="button" className="door-away" aria-label={words.away} onClick={() => { savePlanMark('card-away', owner, 'yes'); setIsAway(true) }}>×</button>

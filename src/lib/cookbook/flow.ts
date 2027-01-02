@@ -235,6 +235,12 @@ export const remembered = (plan: MealPlan, { day, meal }: Spot, now: PlannedDish
 export const placed = (plan: MealPlan, { day, meal }: Spot, to: PlannedDish): MealPlan =>
   ({ ...plan, days: { ...plan.days, [day]: { ...plan.days[day], [meal]: to } } })
 
+/** Nothing comes back for it in a plan without a week, which holds only what the person chose. */
+export function takenOut(plan: MealPlan, { day, meal }: Spot): MealPlan {
+  const { [meal]: _, ...meals } = plan.days[day] ?? {}, { [day]: __, ...days } = plan.days
+  return { ...plan, days: Object.keys(meals).length ? { ...days, [day]: meals } : days }
+}
+
 /** Another dish, because the person does not want this one. After the second time the plan stops offering it (learn.ts). */
 export function swapped(plan: MealPlan, spot: Spot, to: PlannedDish): MealPlan {
   const old = plan.days[spot.day]?.[spot.meal]?.dish, next = placed(plan, spot, to)

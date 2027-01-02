@@ -61,6 +61,17 @@ test('the app finds a dish that lasts, another one after that, and one for fewer
   assert.deepEqual(potDishes(plan, sunday, 'dinner', 6, [], facts, { ...book, dishes: [] }), { pick: null, dishes: [] })
 })
 
+test('a pot offers every dish of the chosen kitchens that lasts, and none of another kitchen', () => {
+  for (const kitchen of ['thai', 'japanese', 'italian', 'west-african']) for (const diet of ['everything', 'vegan'] as const) {
+    const now = start(), plan = { ...now, answers: { ...now.answers, kitchens: [kitchen], diet } } as MealPlan, table = setTable(plan, facts, book)
+    for (const meal of ['breakfast', 'lunch', 'dinner'] as const) for (const count of [3, 6]) {
+      const { pick, dishes } = potDishes(plan, sunday, meal, count, [], facts, book), all = [...dishes, ...pick ? [pick] : []]
+      assert.deepEqual(all.filter((id) => table.dish(id)!.kitchen !== kitchen), [], `${kitchen} ${diet} ${meal}`)
+      if (meal === 'dinner' && diet === 'everything') assert.ok(dishes.length >= 5, `${kitchen}: ${dishes.length}`)
+    }
+  }
+})
+
 test('what the page says of fridge and freezer is what the boxes do once the pot is cooked', () => {
   for (const meal of ['lunch', 'dinner'] as const) for (const guests of [[], [ana]]) {
     const plan = start({ guests }), id = potDishes(plan, sunday, meal, 6, [], facts, book).pick!, batch = potOf(plan, id, meal, 6, sunday)

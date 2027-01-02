@@ -21,6 +21,8 @@
 .flow-ends > * { pointer-events: auto; }
 .flow-ends .main-button { min-height: 54px; border-radius: 27px; font-size: 17px; }
 main:has(.flow-ends) { padding-bottom: 0; }
+/* a line above the button lies where the night still is thin */
+.flow-ends:has(> .small:first-child:not(:empty))::before { background: linear-gradient(transparent, rgb(10, 12, 17) 24%); }
 .flow-ends .small { margin-top: 6px !important; text-align: center; }
 .flow-ends:empty { display: none; }
 /* a clipped page would be the box that something sticky sticks to */
@@ -52,14 +54,32 @@ main:has(.plate-room) { overflow-x: clip; overflow-y: visible; }
 .picks.tall b { font-size: 18px; font-weight: 640; }
 .picks.tall span { color: var(--soft); font-size: 14px; }
 .picks.tall button[aria-pressed=true] span { color: rgba(13, 15, 19, .82); }
+/* what to cook: an answer, and right inside it for which meal */
+.wishes { display: grid; gap: 10px; margin-top: 20px; }
+.wish { border: 1px solid var(--line); border-top-color: rgba(255, 255, 255, .34); border-radius: 26px; background: rgba(255, 255, 255, .08); }
+.wish[data-on] { border-color: var(--tint); background: linear-gradient(160deg, color-mix(in oklab, var(--a) 26%, transparent), color-mix(in oklab, var(--b) 14%, transparent)); }
+.wish label { display: grid; grid-template-columns: 26px 1fr 26px; align-items: center; gap: 14px; min-height: 76px; padding: 12px 18px; cursor: pointer; }
+.wish b { display: block; font-size: 18px; font-weight: 660; line-height: 1.22; letter-spacing: -.012em; }
+.wish span span { display: block; margin-top: 2px; color: #cdd4de; font-size: 14.5px; line-height: 1.34; text-wrap: pretty; }
+.wish .basket { grid-area: 1 / 1; }
+.wish input { grid-area: 1 / 3; border-radius: 50% !important; }
+.wish [role=group] { padding: 0 18px 18px; }
+.wish [role=group] p { font-size: 15px; font-weight: 600; }
+.wish .picks { gap: 8px; margin-top: 9px; }
+.wish .picks button { min-height: 46px; padding: 5px 17px; }
+.wish-how { margin: 8px auto 0; }
+.ask-again { margin-top: 30px; padding-bottom: 20px; }
+.week.empty .ask-again { margin-top: 18px; padding-bottom: 6px; }
+.ask-again h2 { margin: 0; font-size: 26px; font-weight: 700; line-height: 1.14; letter-spacing: -.025em; text-wrap: balance; }
+.ask-again > .main-button { display: block; width: 100%; min-height: 54px; margin-top: 8px; border-radius: 27px; font-size: 17px; }
 .ticks { margin: 14px 0 0; padding: 0; list-style: none; }
 .ticks li { border-bottom: 1px solid var(--line); }
 .ticks label { display: grid; grid-template-columns: 26px 1fr; align-items: center; gap: 14px; min-height: 58px; padding: 9px 0; cursor: pointer; }
-.ticks input { appearance: none; display: grid; place-items: center; width: 26px; height: 26px; margin: 0; border: 1.5px solid rgba(255, 255, 255, .42); border-radius: 9px; background: rgba(0, 0, 0, .2); cursor: pointer; }
-.ticks input::before { content: ''; width: 13px; height: 7px; margin-top: -4px; border: solid #0d0f13; border-width: 0 0 2.6px 2.6px; rotate: -45deg; opacity: 0; }
-.ticks input:checked { border-color: rgba(255, 255, 255, .6); background: var(--go); }
-.ticks input:checked::before { opacity: 1; }
-@media (forced-colors: active) { .ticks input { appearance: auto; } }
+:is(.ticks, .wish) input { appearance: none; display: grid; place-items: center; width: 26px; height: 26px; margin: 0; border: 1.5px solid rgba(255, 255, 255, .42); border-radius: 9px; background: rgba(0, 0, 0, .2); cursor: pointer; }
+:is(.ticks, .wish) input::before { content: ''; width: 13px; height: 7px; margin-top: -4px; border: solid #0d0f13; border-width: 0 0 2.6px 2.6px; rotate: -45deg; opacity: 0; }
+:is(.ticks, .wish) input:checked { border-color: rgba(255, 255, 255, .6); background: var(--go); }
+:is(.ticks, .wish) input:checked::before { opacity: 1; }
+@media (forced-colors: active) { :is(.ticks, .wish) input { appearance: auto; } }
 .ticks b { display: block; font-size: 16px; font-weight: 620; }
 .ticks span span { color: var(--soft); font-size: 13.5px; }
 .answers { margin-top: 22px; }
@@ -77,18 +97,18 @@ main:has(.plate-room) { overflow-x: clip; overflow-y: visible; }
 .week h1 { margin: 0; }
 .made-again:empty { display: none; }
 /* what the person just left out may still stand in the old week */
-.making :is(.week-meal, .notes, .shop-row, .days) { visibility: hidden; }
+.making :is(.week-meal, .notes, .shop-row, .days, .ask-again) { visibility: hidden; }
 .notes { display: grid; margin-top: 10px; }
 .notes > * + * { border-top: 1px solid var(--line); }
 .break { display: grid; justify-items: start; gap: 12px; padding: 6px 0 14px; font-size: 17px; line-height: 1.35; }
 .went { display: flex; align-items: center; justify-content: space-between; }
 .shut { flex: none; width: 44px; height: 44px; color: var(--soft); font-size: 22px; }
-.shop-row { display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: 14px; min-height: 64px; margin-top: 14px; padding: 10px 16px; border: 1px solid var(--line); border-top-color: rgba(255, 255, 255, .34); border-radius: 22px; background: rgba(255, 255, 255, .08); }
+.shop-row { display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: 14px; width: 100%; min-height: 64px; margin-top: 14px; padding: 10px 16px; text-align: left; border: 1px solid var(--line); border-top-color: rgba(255, 255, 255, .34); border-radius: 22px; background: rgba(255, 255, 255, .08); }
 .shop-row b { display: block; font-size: 16.5px; font-weight: 640; }
 .shop-row span span { color: var(--soft); font-size: 13.5px; }
 .basket { width: 25px; height: 25px; color: var(--tint); }
 .days { margin: 10px 0 0; padding: 0; list-style: none; }
-.day-card { border-bottom: 1px solid var(--line); }
+.day-card { scroll-margin-top: 84px; border-bottom: 1px solid var(--line); }
 .day-card[data-open] { margin: 12px 0; padding: 0 16px; border: 1px solid var(--line); border-top-color: rgba(255, 255, 255, .34); border-radius: 26px; background: linear-gradient(180deg, rgba(255, 255, 255, .1), rgba(255, 255, 255, .035)); box-shadow: 0 18px 40px rgba(0, 0, 0, .32); }
 .day-card h2 { margin: 0; }
 .day-card h2 button { display: grid; grid-template-columns: 1fr auto 18px; align-items: center; column-gap: 12px; width: 100%; min-height: 70px; padding: 12px 0; text-align: left; }
@@ -99,6 +119,8 @@ main:has(.plate-room) { overflow-x: clip; overflow-y: visible; }
 .day-card[data-open] .day-arrow { rotate: -90deg; }
 .day-meals { margin: 0; padding: 0 0 12px; list-style: none; }
 .day-meals > li { border-top: 1px solid var(--line); }
+/* whoever just took a dish sees it with its photo */
+.meal-row { scroll-margin-block: 100px 300px; }
 .day-meals > li[data-over] { opacity: .66; }
 .meal-row { display: grid; grid-template-columns: 1fr auto; column-gap: 12px; width: 100%; min-height: 72px; padding: 11px 0; text-align: left; }
 .meal-row b { grid-column: 1; margin-top: 1px; font-size: 17px; font-weight: 620; line-height: 1.24; letter-spacing: -.012em; text-wrap: balance; }
@@ -203,6 +225,7 @@ main:has(.plate-room) { overflow-x: clip; overflow-y: visible; }
   .flow-room h1 { font-size: 44px; }
   .flow-room .tools { grid-template-columns: repeat(4, 1fr); }
   .plate-room.week { display: grid; align-content: start; grid-template-columns: 1fr 1.02fr; column-gap: 72px; width: min(100%, 1120px); }
+  .plate-room.week.empty { display: flex; width: min(100%, 560px); }
   .week-meal { position: sticky; top: 92px; }
   .week-meal .meal-detail { padding: 0; }
   .week-meal .plate { width: min(100%, 50dvh); margin: 0 auto 14px; }

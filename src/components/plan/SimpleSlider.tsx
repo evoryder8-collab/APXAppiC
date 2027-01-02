@@ -21,7 +21,8 @@ function glide(milliseconds: number, step: (part: number) => void): () => void {
 /** A number that rolls like a counter. A screen reader hears the slider instead. */
 export function Rolling({ value, unit = '' }: { value: number; unit?: string }) {
   const place = useRef<HTMLSpanElement>(null), shown = useRef(value)
-  useEffect(() => {
+  // A layout effect ends with the page itself. Any other one ends a frame later, when the number has no place left.
+  useLayoutEffect(() => {
     const from = shown.current
     return glide(420, (part) => {
       shown.current = from + (value - from) * part

@@ -82,3 +82,14 @@ export const BasketIcon = () => (
 export const PotIcon = () => (
   <svg className="basket" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M5 10.5h14V17a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3v-6.5ZM2.5 13H5m14 0h2.5M4 7.5h16M10.5 5h3" /></svg>
 )
+/** A knife and a fork. */
+export const MealIcon = () => (
+  <svg className="basket" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3m7 18V3c-2.4 1.2-3.5 4-3.5 8.5H17" /></svg>
+)
+export const WeekIcon = () => (
+  <svg className="basket" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 9.5h16M8 3v4m8-4v4M6 5h12a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Zm2 8.5h2m4 0h2m-8 3h2" /></svg>
+)
+/** Books on a shelf. */
+export const BooksIcon = () => (
+  <svg className="basket" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M4 20V5h4v15H4Zm4 0V8h4v12H8Zm5.2-10.6 3.8-1.2L20.6 19l-3.8 1.2-3.6-10.8ZM4 16h4m0-4.5h4" /></svg>
+)

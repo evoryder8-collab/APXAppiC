@@ -5,7 +5,7 @@ import { totals } from '../../lib/cookbook/plate'
 import { withBoxes } from '../../lib/cookbook/prep'
 import { foodRow, mealItems } from '../../lib/cookbook/serving'
 import { cookedAt } from '../../lib/cookbook/tools'
-import type { MealPlan, PlanMeal } from '../../lib/cookbook/types'
+import type { MealPlan, PlanMeal, PlannedDish, PlanReason } from '../../lib/cookbook/types'
 import { mealTotals, type ComposerFoodItem, type FoodRecord, type LoggedMeal } from '../../lib/food'
 import type { IntroLanguage } from '../../lib/introLanguage'
 import { dishName } from './dayWords'
@@ -58,3 +58,6 @@ export async function eveningFromPlan(plan: MealPlan, language: IntroLanguage, m
   const [book, names] = await Promise.all([loadCookbook(), loadWords(language)]), { today, facts } = boxFacts(data, meals, new Date())
   return eveningSays(plan, today, facts, knowing({ book, names, language }, plan, rows), language, mayCook ? planMark('not-again', data.profile?.user_id)?.split(' ') : plan.batches?.map(({ id }) => id))
 }
+
+/** Why a meal stands in the plan. "Tomorrow is as before" says nothing where no tomorrow is planned. */
+export const whyOf = ({ why = [] }: PlannedDish, { answers }: MealPlan): PlanReason[] => answers.week === false ? why.filter(({ kind }) => kind !== 'tonight_only') : why

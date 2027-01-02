@@ -13,7 +13,7 @@ import { GuideSheet } from './GuideSheet'
 import { PlatePhoto } from './PlatePhoto'
 import { Cautions, ReasonLine } from './ReasonLine'
 import { amount } from './say'
-import { plannedMeal, type ShownMeal } from './plannedMeal'
+import { plannedMeal, whyOf, type ShownMeal } from './plannedMeal'
 import { boxOf } from './prepView'
 import { PREP_WORDS } from './prepWords'
 import type { PlanDesk } from './usePlan'
@@ -44,7 +44,7 @@ export function mealFigures(meal: ShownMeal, { language, running }: PlanDesk): s
 
 /** Why this meal stands there, each reason one line that opens its page of the guide. */
 export function MealReasons({ meal, plan, desk: { kit, language }, onReason }: { meal: ShownMeal; plan: MealPlan; desk: PlanDesk; onReason: (topic: string) => void }) {
-  const words = FLOW_WORDS[language], again = againOn(plan, meal), lines = (meal.planned.why ?? []).flatMap((why) => kit!.reason(why) ?? [])
+  const words = FLOW_WORDS[language], again = againOn(plan, meal), lines = whyOf(meal.planned, plan).flatMap((why) => kit!.reason(why) ?? [])
   if (again) lines.unshift({ topic: 'cook_twice', text: words.pot(weekday(again.day, language), words.meal[again.meal].toLocaleLowerCase(language)) })
   const at = boxOf(meal.planned, plan), prep = PREP_WORDS[language], { fresh } = keeps({ id: meal.planned.dish, foods: meal.planned.foods }, kit!.book)
   return (

@@ -1,9 +1,10 @@
-import { alternatives, recommend } from '../../lib/cookbook/day.ts'
+import { recommend } from '../../lib/cookbook/day.ts'
 import { mayEat } from '../../lib/cookbook/eater.ts'
 import type { PlanFacts } from '../../lib/cookbook/goal.ts'
 import { inOrder } from '../../lib/cookbook/numbers.ts'
 import { asMeal, ate, cooked, forBoxes, keeps, next, notFor, PREP_MEALS, prepDays, state, stopsAt, type BoxAt, type BoxRef, type PrepMeal } from '../../lib/cookbook/prep.ts'
-import type { Table } from '../../lib/cookbook/table.ts'
+import { allFor } from '../../lib/cookbook/serving.ts'
+import { setTable, type Table } from '../../lib/cookbook/table.ts'
 import type { Batch, Box, Cookbook, CookbookDish, MealPlan, PlannedDish, PlanMeal } from '../../lib/cookbook/types.ts'
 
 /** What the screens of meal prep ask the rules in prep.ts, put together for one look at a page. */
@@ -16,6 +17,12 @@ export const ME = 'me'
 
 /** The meals of this person that boxes can be for. */
 export const prepMeals = ({ meals }: PlanFacts): PrepMeal[] => PREP_MEALS.filter((meal) => meals.some((each) => each.meal === meal))
+
+/** A page that opens on a dish opens with the kitchen it is from. Otherwise a tap on the slider would lead away from it. */
+export function homeOf(plan: MealPlan, id: string | null | undefined, facts: PlanFacts, book: Cookbook): string[] {
+  const { kitchens } = plan.answers, table = setTable(plan, facts, book), dish = id ? table.dish(id) : undefined
+  return !dish || dish.kitchen === 'own' || id!.startsWith('simple:') || kitchens.some((each) => table.isOf(dish, each)) ? kitchens : [dish.kitchen]
+}
 
 export type Reach = {
   /** 0 when the dish is nothing for boxes, or holds something the person leaves out. */
@@ -30,19 +37,18 @@ export function reach(dish: CookbookDish, meal: PrepMeal, { plan, facts, book, h
   return { most: count, ...(why && { why }), ...(why && why === by?.why && by.food && { food: by.food }) }
 }
 
-/** The dishes so many boxes can be made of, and the one the app takes: when nothing keeps for so many days, one for fewer. `seen` are
- * those it took before. A job of the worker, because it weighs them all. */
+/** The dishes of the chosen kitchens so many boxes can be made of, those near the slider's stop first, and the one the app takes: when
+ * nothing keeps for so many days, one for fewer. `seen` are those it took before. A job of the worker, because it weighs them all.
+ * The iPhone has the same in PrepModel.swift. */
 export function potDishes(plan: MealPlan, day: string, meal: PrepMeal, count: number, seen: readonly string[], facts: PlanFacts, book: Cookbook): { pick: string | null; dishes: string[] } {
-  const free = { ...plan, days: { ...plan.days, [day]: {} } } // what stands there now is offered like the others
-  const found = (boxes: number) => {
-    const fits = forBoxes(meal, boxes, plan, facts, book), dishes = alternatives(free, day, meal, facts, fits).filter(({ missing }) => !missing).map(({ planned }) => planned.dish)
-    return { dishes, pick: recommend(free, day, meal, undefined, seen, facts, fits, boxes).pick?.planned.dish ?? dishes.find((id) => !seen.includes(id)) ?? null }
-  }
-  const { dishes, pick } = found(count)
-  for (let boxes = count - 1, next = pick; ; boxes--) {
-    if (next || boxes < FEWEST) return { dishes, pick: next }
-    next = found(boxes).pick
-  }
+  const { kitchens, stop } = plan.answers, free = { ...plan, days: { ...plan.days, [day]: {} } } // what stands there now is offered like the others
+  // Weighing only the dishes of these kitchens finds the same ones many times faster. Pure takes its dishes from everywhere.
+  const near = kitchens.includes('pure') ? book : { ...book, dishes: book.dishes.filter(({ kitchen }) => kitchens.includes(kitchen)) }
+  const fits = (boxes: number) => forBoxes(meal, boxes, plan, facts, near), best = (boxes: number) => recommend(free, day, meal, undefined, seen, facts, fits(boxes), boxes).pick?.planned.dish
+  const dishes = allFor(setTable(plan, facts, fits(count)), meal).filter(({ missing }) => !missing).sort((a, b) => Math.abs(a.stop - stop) - Math.abs(b.stop - stop)).map(({ id }) => id)
+  let pick = best(count) ?? dishes.find((id) => !seen.includes(id))
+  for (let boxes = count - 1; !pick && boxes >= FEWEST; boxes--) pick = best(boxes)
+  return { pick: pick ?? null, dishes }
 }
 
 export const mineOf = ({ boxes }: Pick<Batch, 'boxes'>): Box[] => boxes.filter(({ of }) => of === ME)

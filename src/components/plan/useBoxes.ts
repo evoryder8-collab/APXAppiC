@@ -1,7 +1,7 @@
 import { loadCooking } from '../../lib/cookbook/load'
 import { batchOf, cooked, pot, putBack, type BoxAt, type Pot, type PrepMeal, type RunsLow } from '../../lib/cookbook/prep'
 import { setTable } from '../../lib/cookbook/table'
-import type { Batch, MealPlan, PlanMeal } from '../../lib/cookbook/types'
+import type { Batch, MealPlan, PlanAnswers, PlanMeal } from '../../lib/cookbook/types'
 import { openBell } from './cookBell'
 import { plannedMeal, type ShownMeal } from './plannedMeal'
 import { inPlan, mineOf, prepPage, reach } from './prepView'
@@ -29,10 +29,10 @@ export const logMeal = ({ kit, known, owner, running, log, change }: PlanDesk, {
   box && (() => change((plan) => putBack(plan, box))),
 ]
 
-/** A new pot joins the plan. Answers with its page. */
-export async function startPot(desk: PlanDesk, made: Pot, meal: PrepMeal, day: string, count: number): Promise<string> {
+/** A new pot joins the plan, and with it the answers it was found with. Answers with its page. */
+export async function startPot(desk: PlanDesk, made: Pot, meal: PrepMeal, day: string, count: number, answers?: Partial<PlanAnswers>): Promise<string> {
   const batch = batchOf(crypto.randomUUID(), made, meal, day, count)
-  await desk.addPot(batch)
+  await desk.addPot(batch, answers)
   return prepPage({ batch: batch.id })
 }
 

@@ -25,9 +25,11 @@ export type LoggedDish = { name: string; meal: PlanMeal; foods: { row: FoodRecor
 export type OpenedServing = Serving & { others?: Record<string, FoodRecord> }
 
 /** One dish, gram by gram. Everything in it can be changed, and "Fit the rest" moves what the person did not touch. */
-export function IngredientsSheet({ kit, words, table, start, day, meal, eats, guest, back, find, isAdded, onAdd, onTakeOut, isTonight, onTake, onTools, onWay, onReason, onClose }: {
-  kit: PlateKit; words: PlateWords; table: Table; start: OpenedServing; day: string; meal: PlanMeal; eats: Eats; guest: PlanFacts; back?: string; find: Finder
-  isAdded: boolean; onAdd: (dish: LoggedDish, serving: OpenedServing) => Promise<void>; onTakeOut: () => Promise<void>; isTonight?: boolean; onTake?: (dish: PlannedDish) => void
+export function IngredientsSheet({ kit, words, table, start, day, meal, eats, guest, back, find, isAdded = false, onAdd, onTakeOut, isTonight, onTake, onTools, onWay, onReason, onClose }: {
+  kit: PlateKit; words: PlateWords; table: Table; start: OpenedServing; day: string; meal: PlanMeal; eats: Eats; guest: PlanFacts; back?: string
+  /** The way into the day, and the search for other foods. Before the first plan there is neither: a dish can only be taken. */
+  find?: Finder; isAdded?: boolean; onAdd?: (dish: LoggedDish, serving: OpenedServing) => Promise<void>; onTakeOut?: () => Promise<void>
+  isTonight?: boolean; onTake?: (dish: PlannedDish) => void
   /** More tools at home than the person said. Only for a dish that is not in the plan yet. */
   onTools?: (has: Appliance[]) => void
   /** The way the plan goes on with. Not asked for a meal that is planned already. */
@@ -81,10 +83,13 @@ export function IngredientsSheet({ kit, words, table, start, day, meal, eats, gu
   const share: LoggedDish = { name: title, meal, foods: (now.pot?.mine ?? all).map(([key, grams]) => ({ row: others[key] ?? foodRow(key, now.book.foods[key], nameOf(key)), grams })) }
   const whole = eats === 'self' ? potOf(table.plan, { day, meal }, forTonight(now), table.facts, now.book) : { pot: forTonight(now), plates: eats === 'both' ? 2 : 1 }
   const add = () => save(async () => {
-    await onAdd(share, { ...now, others })
+    await onAdd!(share, { ...now, others })
     navigator.vibrate?.([10, 40, 14])
   })
 
+  // Another dish than the plan has for this meal is here to be chosen, so that comes first.
+  const canTake = onTake && !isAdded && !isNew, isChoice = canTake && table.plan.days[day]?.[meal]?.dish !== dish.id
+  const take = canTake && <button type="button" className={isChoice ? 'main-button' : 'main-button quiet'} onClick={() => onTake(forTonight(now, isTonight))}>{isTonight ? words.tonight : words.takeIt}</button>
   const row = ([key, grams]: [string, number]) => {
     const food = now.book.foods[key], name = nameOf(key), why = reasons.find((each) => each.kind === 'your_hand' && each.food === key), learned = why && kit.reason(why)
     return (
@@ -118,13 +123,14 @@ export function IngredientsSheet({ kit, words, table, start, day, meal, eats, gu
       footer={(
         <>
           {failed && <p className="failed" role="alert">{words.notSaved}</p>}
-          {eats !== 'guest' && (
-            <button ref={adds} type="button" className={isAdded ? 'main-button quiet' : 'main-button'} disabled={busy} onClick={() => isAdded ? void save(onTakeOut) : void add()}>
+          {isChoice && take}
+          {onAdd && eats !== 'guest' && (
+            <button ref={adds} type="button" className={isAdded || isChoice ? 'main-button quiet' : 'main-button'} disabled={busy} onClick={() => isAdded ? void save(onTakeOut!) : void add()}>
               {isAdded ? words.takeOut[meal] : now.pot ? words.addShare(meal) : words.add(all.length, meal)}
             </button>
           )}
-          {onTake && !isAdded && (isNew ? <p className="hint" role="status">{words.onlyDay}</p>
-            : <button type="button" className="main-button quiet" onClick={() => onTake(forTonight(now, isTonight))}>{isTonight ? words.tonight : words.takeIt}</button>)}
+          {!isChoice && take}
+          {onTake && !isAdded && isNew && <p className="hint" role="status">{words.onlyDay}</p>}
         </>
       )}>
       {cooked.missing && onTools && !isFine && !isAdded ? (
@@ -169,7 +175,7 @@ export function IngredientsSheet({ kit, words, table, start, day, meal, eats, gu
       <div role="status"><Cautions keys={table.cautions(all)} names={names} /></div>
       {(cooking.length > 0 || how) && !box && <h3>{words.cooking}</h3>}
       <div role="status">{raw.length > 0 && <Caution text={words.leftRaw(raw.map(nameOf))} />}</div>
-      {cooking.length > 0 && owner && !now.planned.from && <Link to={COOK_PAGE} className="main-button quiet cook-now" state={{ owner, meal: {
+      {cooking.length > 0 && onAdd && owner && !now.planned.from && <Link to={COOK_PAGE} className="main-button quiet cook-now" state={{ owner, meal: {
         day, meal, name: title, ...whole, appliances, logged: eats === 'guest' ? null : share,
         others: Object.fromEntries(all.filter(([key]) => others[key]).map(([key]) => [key, { food: now.book.foods[key], name: nameOf(key) }])),
       } } satisfies CookAsked}>{names.cook.now}<ChevronRightIcon className="link-arrow" /></Link>}

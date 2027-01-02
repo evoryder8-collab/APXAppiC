@@ -1,5 +1,5 @@
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
-import { Link, Navigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { isGrowing } from '../../lib/activity'
 import type { MealPlan } from '../../lib/cookbook/types'
 import { useStore } from '../../store/AppStore'
@@ -59,8 +59,14 @@ export function RunningPlan({ children }: { children: (desk: PlanDesk, plan: Mea
   return running ? children(desk, running) : <Navigate to="/meal-plan" replace />
 }
 
+/** Back to where the page was opened from, and to the plan for whoever came by its address. */
+export function useWayBack() {
+  const navigate = useNavigate()
+  return () => void (window.history.state?.idx > 0 ? navigate(-1) : navigate('/meal-plan', { replace: true }))
+}
+
 export const BackToWeek = ({ language }: { language: PlanDesk['language'] }) => (
-  <Link to="/meal-plan" className="round" aria-label={FLOW_WORDS[language].week}><ChevronLeftIcon className="round-icon" /></Link>
+  <Link to="/meal-plan" className="round" aria-label={FLOW_WORDS[language].plan}><ChevronLeftIcon className="round-icon" /></Link>
 )
 
 /** The way back to the week, and what this page is. */

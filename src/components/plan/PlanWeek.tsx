@@ -1,19 +1,20 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
-import { aheadOf, daysAhead, forTheShop, listStart, mealsOn, minutesOf, nextMeal, placed, remembered, startsAgain, type Spot } from '../../lib/cookbook/flow'
+import { Link, useNavigate } from 'react-router-dom'
+import { aheadOf, daysAhead, forTheShop, listStart, mealsOn, minutesOf, nextMain, nextMeal, placed, remembered, startsAgain, takenOut, type Spot } from '../../lib/cookbook/flow'
 import { isMain } from '../../lib/cookbook/limits'
 import { inOrder } from '../../lib/cookbook/numbers'
 import { totals } from '../../lib/cookbook/plate'
 import { forTonight, guestFacts, servePlanned } from '../../lib/cookbook/serving'
 import { openPacks } from '../../lib/cookbook/shopping'
 import { setTable } from '../../lib/cookbook/table'
-import type { MealPlan } from '../../lib/cookbook/types'
+import type { MealPlan, PlanMeal } from '../../lib/cookbook/types'
 import type { UsualMeal } from '../../lib/usualMeal'
 import { ChevronRightIcon, SlidersIcon } from '../Icons'
 import { count, dayName, dishName, figures, foodList, kitchenAmount, weekday } from './dayWords'
 import { FLOW_WORDS } from './flowWords'
 import { GuideCards } from './GuideCards'
 import { IngredientsSheet } from './IngredientsSheet'
+import { Library } from './Library'
 import { Tick, useLogged } from './Logged'
 import { isOver, MealCautions, mealFigures, MealPicture, MealReasons, mealsOfDay, PlanNotes, shownMeal, timeOf, useReason, usualSays } from './Meal'
 import { planMark, savePlanMark } from './planMarks'
@@ -23,9 +24,10 @@ import { PREP_WORDS } from './prepWords'
 import { ReasonLine } from './ReasonLine'
 import { Room } from './Room'
 import { SwapSheet } from './SwapSheet'
-import { BasketIcon, PotIcon, ToolLine } from './Tools'
+import { BasketIcon, BooksIcon, PotIcon, ToolLine } from './Tools'
 import { logMeal } from './useBoxes'
 import { inTheDay, type PlanDesk } from './usePlan'
+import { WhatToCook, wishPage, type Wish } from './WhatToCook'
 import { PLATE_WORDS } from './words'
 
 const DESK = '(min-width: 900px) and (min-height: 600px)'
@@ -36,18 +38,36 @@ const useDesk = () => useSyncExternalStore((tell) => {
 }, () => matchMedia(DESK).matches)
 
 const isAt = (a: Spot | null, b: Spot | null) => a?.day === b?.day && a?.meal === b?.meal
-type Sheet = { kind: 'foods' | 'swap'; spot: Spot } | { kind: 'settings' | 'cards' } | null
+type Sheet = { kind: 'foods' | 'swap'; spot: Spot } | { kind: 'settings' | 'cards' | 'library' } | null
 
 /** The plan day by day. Today stands open with its next meal, and everything else is one tap away. On a desk the open meal has
- * its own side of the table. */
+ * its own side of the table. Without a week it holds only what the person chose, and asks what comes next. */
 export function PlanWeek({ desk, plan: saved }: { desk: PlanDesk; plan: MealPlan }) {
-  const { kit, known, language, stored, gaveWay, owner } = desk, plan = desk.shown!, { today, facts } = known!, { book, names } = kit!, words = FLOW_WORDS[language]
+  const { kit, known, language, stored, hasWeek, gaveWay, owner } = desk, plan = desk.shown!, { today, facts } = known!, { book, names } = kit!, words = FLOW_WORDS[language]
   const wide = useDesk(), next = nextMeal(plan, today, facts)
   // While the plan is closed for this account, its first day stays open to read.
-  // Boxes may last longer than the days that are planned so far.
-  const last = daysAhead(saved, today).at(-1), ahead = daysAhead(plan, today).filter((day) => !last || day <= last), days = stored.allowed ? ahead : ahead.slice(0, 1)
-  // The days the person opened or closed by hand, against what the page does by itself.
-  const [turned, setTurned] = useState<ReadonlySet<string>>(new Set()), [chosen, setChosen] = useState<Spot | null | undefined>(undefined)
+  // Boxes may last longer than the days of a week that are planned so far.
+  const last = daysAhead(saved, today).at(-1), ahead = daysAhead(plan, today).filter((day) => !hasWeek || !last || day <= last), days = stored.allowed ? ahead : ahead.slice(0, 1)
+  /** The meal a dish was just taken for. It stands open and in sight, also when the plate for it was another page. */
+  const [landing, setLanding] = useState(() => { const [day, meal] = planMark('taken', owner)?.split(' ') ?? []; return day ? { day, meal: meal as PlanMeal } : null }), list = useRef<HTMLOListElement>(null), title = useRef<HTMLHeadingElement>(null)
+  // The days the person opened or closed by hand. By itself the page opens the first.
+  const [turned, setTurned] = useState<ReadonlyMap<string, boolean>>(new Map()), [chosen, setChosen] = useState<Spot | null | undefined>(undefined)
+  const isOpen = (day: string) => turned.get(day) ?? day === days[0], turn = (day: string, to: boolean) => setTurned((now) => new Map(now).set(day, to))
+  useEffect(() => {
+    if (!landing) return
+    savePlanMark('taken', owner!, null)
+    turn(landing.day, true)
+    setChosen(landing)
+  }, [landing, owner])
+  useEffect(() => {
+    const row = landing && chosen === landing && list.current?.querySelector<HTMLElement>('[data-picked]')
+    if (!row) return
+    // Either the page stays at its top, or the day comes up to the bar. A title half under the bar looks broken.
+    const { top, bottom } = row.getBoundingClientRect()
+    if (top < 100 || bottom > innerHeight - 300) { row.closest('.day-card')!.scrollIntoView(); row.scrollIntoView({ block: 'nearest' }) }
+    row.focus({ preventScroll: true })
+    setLanding(null)
+  }, [landing, chosen, plan])
   const first = next && days.includes(next.day) ? next : null, open = chosen === undefined || (chosen && !plan.days[chosen.day]?.[chosen.meal]) ? first : chosen
   const [sheet, setSheet] = useState<Sheet>(null), [guide, onReason] = useReason()
   const [read, setRead] = useState(false), wentTo = !read && planMark('goes-on', owner) === last ? last : null
@@ -55,21 +75,28 @@ export function PlanWeek({ desk, plan: saved }: { desk: PlanDesk; plan: MealPlan
   const meal = open && shownMeal(desk, plan, open)
   // The other phone took a break, or put a dish there that this page cannot show.
   if (sheet && 'spot' in sheet && !shownMeal(desk, plan, sheet.spot)) setSheet(null)
-  const turn = (day: string) => setTurned((now) => { const all = new Set(now); if (!all.delete(day)) all.add(day); return all })
+  const isWaitingForPot = plan.batches?.some(isWaiting), [wish, setWish] = useState<Wish | null>(null), navigate = useNavigate()
+  const question = !hasWeek && stored.allowed && (
+    <section className="ask-again">
+      <WhatToCook desk={desk} wish={wish} onWish={setWish} />
+      <button type="button" className="main-button" disabled={!wish} onClick={() => void navigate(wishPage(wish!, known!))}>{wish?.what === 'week' ? words.next : words.ask.show}</button>
+    </section>
+  )
 
   const detail = meal && open && (
     <MealDetail key={`${open.day} ${open.meal}`} desk={desk} plan={plan} spot={open} wide={wide} onReason={onReason}
-      onStay={() => setChosen(open)} onFoods={() => setSheet({ kind: 'foods', spot: open })} onSwap={() => setSheet({ kind: 'swap', spot: open })} />
+      onStay={() => setChosen(open)} onFoods={() => setSheet({ kind: 'foods', spot: open })} onSwap={() => setSheet({ kind: 'swap', spot: open })}
+      onTakeOut={() => { title.current?.focus({ preventScroll: true }); desk.change((now) => takenOut(now, open)) }} />
   )
   return (
-    <Room desk={desk} className={desk.answering ? 'week making' : 'week'}>
-      {wide && <section className="week-meal" aria-label={meal?.name}>{detail}</section>}
+    <Room desk={desk} className={`week${desk.answering ? ' making' : ''}${days.length ? '' : ' empty'}`}>
+      {wide && days.length > 0 && <section className="week-meal" aria-label={meal?.name}>{detail}</section>}
       <section className="week-days">
         <div className="week-top">
-          <h1>{words.week}</h1>
+          <h1 ref={title} tabIndex={-1}>{hasWeek ? words.week : words.meals}</h1>
           <button type="button" className="round" aria-label={words.plan} aria-haspopup="dialog" onClick={() => setSheet({ kind: 'settings' })}><SlidersIcon className="round-icon" /></button>
         </div>
-        <p className="lead made-again" role="status">{desk.answering && words.making}</p>
+        <p className="lead made-again" role="status">{desk.answering && (hasWeek ? words.making : PLATE_WORDS[language].setting)}</p>
         <div className="notes">
           {back && (
             <div className="break">
@@ -77,7 +104,7 @@ export function PlanWeek({ desk, plan: saved }: { desk: PlanDesk; plan: MealPlan
               <button type="button" className="main-button" onClick={() => void desk.takeBreak(0)}>{words.goOn}</button>
             </div>
           )}
-          {wentTo && (
+          {hasWeek && wentTo && (
             <div className="went">
               <ReasonLine topic="whole_week" text={words.wentOn(weekday(wentTo, language))} onOpen={onReason} />
               <button type="button" className="shut" aria-label={words.close} onClick={() => { savePlanMark('goes-on', owner!, null); setRead(true) }}>×</button>
@@ -86,7 +113,8 @@ export function PlanWeek({ desk, plan: saved }: { desk: PlanDesk; plan: MealPlan
           {tonight.map(({ dish, what, foods }) => <p key={dish} className="reason">{what === 'start' ? words.startTonight(dishName(dish, plan, names, words)) : words[what](foodList(foods, names, words))}</p>)}
           <PlanNotes desk={desk} gaveWay={gaveWay} onReason={onReason} />
         </div>
-        {stored.allowed && (
+        {!days.length && question}
+        {stored.allowed && (hasWeek || days.length > 0 || isWaitingForPot) && (
           <Link to="/meal-plan/shopping" className="shop-row">
             <BasketIcon />
             <span><b>{words.list}</b><span>{pack ? words.open(`${kitchenAmount(pack.food, pack.grams, book, names, language, PLATE_WORDS[language])} ${foodList([pack.food], names, words)}`)
@@ -95,17 +123,27 @@ export function PlanWeek({ desk, plan: saved }: { desk: PlanDesk; plan: MealPlan
           </Link>
         )}
         <PotRow desk={desk} plan={plan} />
-        <ol className="days">
+        {stored.allowed && (
+          <button type="button" className="shop-row" aria-haspopup="dialog" onClick={() => setSheet({ kind: 'library' })}>
+            <BooksIcon />
+            <span><b>{PLATE_WORDS[language].allDishes}</b><span>{words.everyKitchen}</span></span>
+            <ChevronRightIcon className="link-arrow" />
+          </button>
+        )}
+        <ol ref={list} className="days">
           {days.map((day) => (
-            <DayCard key={day} desk={desk} plan={plan} day={day} isOpen={(day === days[0]) !== turned.has(day)} open={open} onTurn={() => turn(day)}
+            <DayCard key={day} desk={desk} plan={plan} day={day} isOpen={isOpen(day)} open={open} onTurn={() => turn(day, !isOpen(day))}
               onReason={onReason}
               onPick={(spot) => setChosen(isAt(open, spot) && !wide ? null : spot)} detail={wide ? null : detail} />
           ))}
         </ol>
-        <p className="small">{stored.allowed ? last && words.until(weekday(last, language)) : words.closed}</p>
+        <p className="small">{!stored.allowed ? words.closed : hasWeek && last && words.until(weekday(last, language))}</p>
+        {days.length > 0 && question}
       </section>
       {sheet?.kind === 'swap' && <SwapSheet desk={desk} plan={plan} spot={sheet.spot} onClose={() => setSheet(null)} />}
       {sheet?.kind === 'foods' && <PlannedFoods desk={desk} plan={plan} spot={sheet.spot} onReason={onReason} onClose={() => setSheet(null)} />}
+      {sheet?.kind === 'library' && <Library kit={kit!} plan={plan} facts={facts} today={today} meal={nextMain(today, facts)} diary={desk.diary} onTools={(appliances) => void desk.answer({ appliances })}
+        onTake={(dish, spot, kitchens) => { desk.take(dish, spot, { kitchens }); setSheet(null); setLanding(spot) }} onReason={onReason} onClose={() => setSheet(null)} />}
       {sheet?.kind === 'settings' && <PlanSettings desk={desk} plan={saved} onReason={onReason} onCards={() => setSheet({ kind: 'cards' })} onClose={() => setSheet(null)} />}
       {sheet?.kind === 'cards' && <GuideCards desk={desk} plan={plan} onClose={() => setSheet(null)} onOpen={() => setSheet(null)} />}
       {guide}
@@ -114,10 +152,10 @@ export function PlanWeek({ desk, plan: saved }: { desk: PlanDesk; plan: MealPlan
 }
 
 /** The pot that waits to be cooked, or the way to one while no boxes are left. */
-function PotRow({ desk: { kit, known, language, stored }, plan }: { desk: PlanDesk; plan: MealPlan }) {
+function PotRow({ desk: { kit, known, language, stored, hasWeek }, plan }: { desk: PlanDesk; plan: MealPlan }) {
   const words = PREP_WORDS[language], flow = FLOW_WORDS[language], { today, facts } = known!, batches = plan.batches ?? []
   const pot = batches.filter(isWaiting).sort((a, b) => inOrder(a.day, b.day))[0], isFull = batches.some((batch) => mineOf(batch).some(({ gone }) => !gone))
-  if (!pot && (isFull || !stored.allowed || !prepMeals(facts).length)) return null
+  if (!pot && (isFull || !hasWeek || !stored.allowed || !prepMeals(facts).length)) return null // without a week the question leads to one
   return (
     <Link to={pot ? prepPage({ batch: pot.id }) : PREP_PAGE} className="shop-row">
       <PotIcon />
@@ -208,8 +246,8 @@ function UsualRow({ desk, usual, spot, isEaten, onReason }: { desk: PlanDesk; us
 }
 
 /** One meal, open: its picture, why it stands there, and what can be done with it. */
-function MealDetail({ desk, plan, spot, wide, onReason, onStay, onFoods, onSwap }: {
-  desk: PlanDesk; plan: MealPlan; spot: Spot; wide: boolean; onReason: (topic: string) => void; onStay: () => void; onFoods: () => void; onSwap: () => void
+function MealDetail({ desk, plan, spot, wide, onReason, onStay, onFoods, onSwap, onTakeOut }: {
+  desk: PlanDesk; plan: MealPlan; spot: Spot; wide: boolean; onReason: (topic: string) => void; onStay: () => void; onFoods: () => void; onSwap: () => void; onTakeOut: () => void
 }) {
   const { known, language } = desk, words = FLOW_WORDS[language], meal = shownMeal(desk, plan, spot)!, { today, facts } = known!, { isLogged, busy, button, log, line } = useLogged(desk)
   const isEaten = isLogged || facts.eaten?.some((each) => each.day === spot.day && each.meal === spot.meal)
@@ -226,6 +264,7 @@ function MealDetail({ desk, plan, spot, wide, onReason, onStay, onFoods, onSwap 
           log(...logMeal(desk, meal))
         }}>{words.log}</button>}
         {!isEaten && <button type="button" className="main-button quiet" aria-haspopup="dialog" onClick={onSwap}>{words.swap}</button>}
+        {!desk.hasWeek && !isOver(spot, desk) && !meal.planned.box && <button type="button" className="main-button quiet" onClick={onTakeOut}>{PREP_WORDS[language].dropIt}</button>}
       </div>
       {line}
     </div>

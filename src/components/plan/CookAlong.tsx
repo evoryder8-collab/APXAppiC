@@ -191,7 +191,7 @@ function Eaten({ desk, eaten: { view: { dish }, line, more }, onReason }: {
       {line && <p className="lead">{line}</p>}
       {more > 0 && <ReasonLine topic="stove_learns" text={words.taught(more)} onOpen={onReason} />}
       <Link to="/" className="main-button">{flow.toMyDay}</Link>
-      <Link to="/meal-plan" className="quiet-link">{flow.toWeek}</Link>
+      <Link to="/meal-plan" className="quiet-link">{desk.hasWeek ? flow.toWeek : flow.meals}</Link>
     </>
   )
 }

@@ -21,7 +21,7 @@ export type PrepWords = {
   freezeWell: (count: number) => string; keepToo: (count: number) => string; choose: string; none: string; noneText: string
   /** The pot that waits to be cooked. */
   fromOne: (meals: string, day: string) => string; onList: string; isCooked: string; isOff: string
-  notNow: string; drop: string; dropText: string; dropIt: string; keepIt: string
+  notNow: string; drop: string; dropText: string; /** Without a week. */ dropMine: string; dropIt: string; keepIt: string
   /** The cooked pot goes into its boxes. The name is the one of a guest, and may be empty. */
   fill: string; holds: (grams: string) => string; weigh: string; weighHint: string
   inBox: { one: string; mine: string; theirs: (name: string) => string }; ofPot: (where: string) => string; fresh: (foods: string) => string
@@ -63,7 +63,7 @@ const en: PrepWords = {
   freezeWell: (count) => `${count} more that ${count === 1 ? 'freezes' : 'freeze'} well`, keepToo: (count) => `${count} more that ${count === 1 ? 'keeps' : 'keep'} as long`, choose: 'Choose for me',
   none: 'No dish for a big pot here yet', noneText: 'A second kitchen under your plate opens more.',
   fromOne: (meals, day) => `${meals} from one pot: ${day}`, onList: 'The whole pot is on it', isCooked: "It's cooked", isOff: "Everything is off, it's cooked",
-  notNow: 'Not this one after all', drop: 'Take this pot out of the plan?', dropText: 'Its foods leave the shopping list, and other dishes come back into your week.', dropIt: 'Take it out', keepIt: 'Keep it',
+  notNow: 'Not this one after all', drop: 'Take this pot out of the plan?', dropText: 'Its foods leave the shopping list, and other dishes come back into your week.', dropMine: 'Its foods leave the shopping list.', dropIt: 'Take it out', keepIt: 'Keep it',
   fill: 'Fill the boxes', holds: (grams) => `Your pot holds ${grams}`, weigh: 'How much food is in the pot?', weighHint: 'In grams, without the pot. No scale? Leave it empty.',
   inBox: { one: 'in each box', mine: 'in each of yours', theirs: (name) => name ? `in each box for ${name}` : 'in each of the others' }, ofPot: (where) => `of the pot ${where}`,
   fresh: (foods) => `Not in the boxes, but fresh on the day: ${foods}.`,
@@ -107,7 +107,7 @@ const ro: PrepWords = {
   freezeWell: (count) => count === 1 ? 'Încă un fel care se congelează bine' : `Încă ${count} care se congelează bine`, keepToo: (count) => count === 1 ? 'Încă un fel care ține la fel' : `Încă ${count} care țin la fel`, choose: 'Alege pentru mine',
   none: 'Încă nu e niciun fel pentru o oală mare aici', noneText: 'O a doua bucătărie, sub farfurie, aduce mai multe.',
   fromOne: (meals, day) => `${meals} dintr-o oală: ${day}`, onList: 'Toată oala e pe ea', isCooked: 'E gătit', isOff: 'Totul e oprit, e gătit',
-  notNow: 'Până la urmă, nu asta', drop: 'Scoți oala asta din plan?', dropText: 'Alimentele ei ies de pe listă, iar în săptămâna ta revin alte feluri.', dropIt: 'Scoate-o', keepIt: 'Păstrează',
+  notNow: 'Până la urmă, nu asta', drop: 'Scoți oala asta din plan?', dropText: 'Alimentele ei ies de pe listă, iar în săptămâna ta revin alte feluri.', dropMine: 'Alimentele ei ies de pe listă.', dropIt: 'Scoate-o', keepIt: 'Păstrează',
   fill: 'Umple cutiile', holds: (grams) => `În oala ta sunt ${grams}`, weigh: 'Câtă mâncare e în oală?', weighHint: 'În grame, fără oală. Nu ai cântar? Lasă gol.',
   inBox: { one: 'în fiecare cutie', mine: 'în fiecare cutie a ta', theirs: (name) => name ? `în fiecare cutie pentru ${name}` : 'în fiecare dintre celelalte' }, ofPot: (where) => `din oală ${where}`,
   fresh: (foods) => `Nu în cutii, ci proaspăt în ziua aceea: ${foods}.`,
@@ -150,7 +150,7 @@ const th: PrepWords = {
   freezeWell: (count) => `อีก ${count} จานที่แช่แข็งได้ดี`, keepToo: (count) => `อีก ${count} จานที่เก็บได้นานเท่ากัน`, choose: 'เลือกให้ฉัน',
   none: 'ยังไม่มีจานสำหรับหม้อใหญ่ที่นี่', noneText: 'เพิ่มครัวที่สองใต้จาน แล้วจะมีให้เลือกมากขึ้น',
   fromOne: (meals, day) => `${meals}จากหม้อเดียว: ${day}`, onList: 'มีของสำหรับทั้งหม้อแล้ว', isCooked: 'ทำเสร็จแล้ว', isOff: 'ปิดเตาหมดแล้ว ทำเสร็จแล้ว',
-  notNow: 'ไม่เอาจานนี้แล้ว', drop: 'เอาหม้อนี้ออกจากแผนไหม', dropText: 'วัตถุดิบจะออกจากรายการซื้อของ และจานอื่นจะกลับมาในสัปดาห์ของคุณ', dropIt: 'เอาออก', keepIt: 'เก็บไว้',
+  notNow: 'ไม่เอาจานนี้แล้ว', drop: 'เอาหม้อนี้ออกจากแผนไหม', dropText: 'วัตถุดิบจะออกจากรายการซื้อของ และจานอื่นจะกลับมาในสัปดาห์ของคุณ', dropMine: 'วัตถุดิบจะออกจากรายการซื้อของ', dropIt: 'เอาออก', keepIt: 'เก็บไว้',
   fill: 'ใส่กล่อง', holds: (grams) => `ในหม้อมี ${grams}`, weigh: 'ในหม้อมีอาหารเท่าไร', weighHint: 'เป็นกรัม ไม่รวมหม้อ ไม่มีตาชั่งก็เว้นไว้ได้',
   inBox: { one: 'ต่อกล่อง', mine: 'ต่อกล่องของคุณ', theirs: (name) => name ? `ต่อกล่องของ ${name}` : 'ต่อกล่องของอีกคน' }, ofPot: (where) => `ของทั้งหม้อ ${where}`,
   fresh: (foods) => `ไม่ใส่ในกล่อง แต่เติมสดในวันที่กิน: ${foods}`,

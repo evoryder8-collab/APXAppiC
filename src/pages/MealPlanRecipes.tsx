@@ -61,7 +61,7 @@ function Recipes({ desk, plan }: { desk: PlanDesk; plan: MealPlan }) {
             <button type="button" className="main-button" onClick={() => setLeaving(null)}>{words.settings.keep}</button>
             <button type="button" className="main-button quiet" onClick={() => { desk.change((now) => withoutRecipe(now, leaving.id)); setLeaving(null) }}>{recipe.remove}</button>
           </>
-        )}><p>{recipe.removeText}</p></PlanSheet>
+        )}><p>{desk.hasWeek ? recipe.removeText : recipe.removeMine}</p></PlanSheet>
       )}
     </Room>
   )

@@ -35,7 +35,7 @@ export function PlanSettings({ desk, plan, onReason, onCards, onClose }: { desk:
         <li><button type="button" aria-haspopup="dialog" onClick={() => setPage('who')}><b>{words.who}</b><span>{eatAlong(answers.guests).length ? words.someone : all.justMe}</span></button></li>
         <li><Link to="/meal-plan/recipes"><b>{words.recipes}</b><span>{plan.recipes.length ? listed(plan.recipes.map(({ name }) => name), all) : words.recipesHint}</span></Link></li>
         <li><Link to="/guide"><b>{words.guide}</b></Link></li>
-        <li><button type="button" aria-haspopup="dialog" onClick={onCards}><b>{words.cards}</b></button></li>
+        {desk.hasWeek && <li><button type="button" aria-haspopup="dialog" onClick={onCards}><b>{words.cards}</b></button></li>}
       </ul>
       {(away.foods.length > 0 || away.dishes.length > 0) && (
         <section className="away">
@@ -46,12 +46,19 @@ export function PlanSettings({ desk, plan, onReason, onCards, onClose }: { desk:
           </ul>
         </section>
       )}
-      <h3>{words.pause}</h3>
-      <p className="hint">{words.pauseHint}</p>
-      <div className="choice">
-        <button type="button" onClick={() => rest(3)}>{words.three}</button>
-        <button type="button" onClick={() => rest(7)}>{words.week}</button>
-      </div>
+      {desk.hasWeek && (
+        <>
+          <h3>{words.pause}</h3>
+          <p className="hint">{words.pauseHint}</p>
+          <div className="choice">
+            <button type="button" onClick={() => rest(3)}>{words.three}</button>
+            <button type="button" onClick={() => rest(7)}>{words.week}</button>
+          </div>
+          <h3>{words.noWeek}</h3>
+          <p className="hint">{words.noWeekHint}</p>
+          <div className="choice"><button type="button" onClick={() => void desk.answer({ week: false }).then(onClose)}>{words.onlyMine}</button></div>
+        </>
+      )}
       <button type="button" className="quiet-link end-plan" aria-haspopup="dialog" onClick={() => setPage('end')}>{words.end}</button>
       {page === 'eat' && <Question title={words.eat} desk={desk} answers={answers} onClose={() => setPage(null)}>{(now, change) => <DietQuestion words={all} answers={now} onChange={change} />}</Question>}
       {page === 'who' && <Question title={words.who} desk={desk} answers={answers} onClose={() => setPage(null)}>{(now, change) => <GuestQuestion words={all} plate={PLATE_WORDS[language]} guests={now.guests} onChange={(guests) => change({ guests })} />}</Question>}
