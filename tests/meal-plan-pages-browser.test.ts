@@ -259,6 +259,15 @@ describe('the way into the meal plan, the week and its pages', () => {
     await sheet.last().getByRole('button', { name: plate.takeOut.breakfast }).waitFor()
     assert.equal(await sheet.last().getByRole('button', { name: /^Add all/ }).count(), 0)
     assert.deepEqual([...new Set(backend.writes.filter(({ table }) => table === 'log_structured_meal').map(({ body }) => (body as { p_meal: { local_date: string } }).p_meal.local_date))], [TODAY])
+    // Another dish, tapped while this one still goes away, opens and stays.
+    const second = await sheet.locator('.library b').nth(1).innerText()
+    await page.evaluate(() => {
+      const sheet = document.querySelectorAll('dialog')[1]
+      sheet.addEventListener('close', () => setTimeout(() => document.querySelectorAll<HTMLElement>('.library button')[1].click(), 50))
+      sheet.querySelector<HTMLElement>('button')!.click()
+    })
+    await page.waitForTimeout(1200)
+    assert.deepEqual(await page.locator('dialog').nth(1).getByRole('heading', { level: 2 }).allInnerTexts(), [second])
     assert.deepEqual(page.errors, [])
     await page.context().close()
   })
