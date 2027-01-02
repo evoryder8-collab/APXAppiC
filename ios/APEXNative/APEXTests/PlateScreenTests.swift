@@ -201,6 +201,7 @@ final class PlateScreenTests: XCTestCase {
         XCTAssertEqual(dinner.dish, model.row[1].id)
         XCTAssertEqual(dinner.mine, true, "The week keeps it")
         XCTAssertEqual(saved.last?.answers.stop, 2)
+        XCTAssertNil(model.wanted, "The same dish stands there now, and is not planned a second time")
         model.pick(model.row[2])
         XCTAssertEqual(model.wanted?.spot.day, PlanNumbers.addDays(wanted.spot.day, 1), "It takes no place of what is chosen already")
     }

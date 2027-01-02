@@ -9,17 +9,15 @@ import { keep, partsFrom, partsOf, seasoning, type Parts } from './simpleParts'
 
 /** The simple plate under every kitchen. What is on it and whether it is open stays in this browser, so the next kitchen and the
  * next evening start with it. Opened on a meal of the plan it is that meal. */
-export function useSimplePlate({ plan, facts, book, day, meal, isSingle, planned, stays }: {
+export function useSimplePlate({ plan, facts, book, day, meal, isSingle, planned }: {
   plan: MealPlan; facts: PlanFacts; book: Cookbook; day: string; meal: PlanMeal
   /** The plate is for this one meal. It opens on the dish that stands there, and nothing of it is remembered for the next plate. */
   isSingle: boolean; planned?: PlannedDish
-  /** The kitchens are still those the page was opened with. */
-  stays?: boolean
 }) {
   const owner = useStore().data.profile?.user_id, opened = planned && simpleChoice(planned.dish)
   const [isOn, setOn] = useState(() => isSingle ? !!opened : !!planMark('simple-on', owner))
   const [picked, setPicked] = useState(() => partsFrom(opened ? keep(opened) : planMark('simple', owner)))
-  const { stop } = plan.answers, home = opened && stays && !picked.isPlain ? opened.kitchen : plan.answers.kitchens[0], kitchen = seasoning(picked, home)
+  const { stop } = plan.answers, home = plan.answers.kitchens[0], kitchen = seasoning(picked, home)
   const can = useMemo(() => isOn ? simpleParts(plan, { kitchen, stop }, facts, book) : null, [isOn, plan, kitchen, stop, facts, book])
   const parts = useMemo(() => can && partsOf(picked, can), [can, picked])
   const offer = useMemo(() => parts && simplePlate(plan, day, meal, { ...parts, kitchen, stop }, facts, book), [parts, kitchen, stop, plan, day, meal, facts, book])

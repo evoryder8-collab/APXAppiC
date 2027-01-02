@@ -118,7 +118,7 @@ export function Plate({ kit, plan, facts, wants, today, day, meal, onAnswers, di
     return nearest.get(at) ?? null
   }, [planned, stays, table, day, meal, plan, facts, book, nearest, answers.kitchens])
   const planNow = useMemo(() => ({ ...plan, answers: { ...plan.answers, stop } }), [plan, stop])
-  const simple = useSimplePlate({ plan: planNow, facts, book, day, meal, isSingle: !!single, planned, stays }), isSimple = !!diary && simple.isOn
+  const simple = useSimplePlate({ plan: planNow, facts, book, day, meal, isSingle: !!single, planned }), isSimple = !!diary && simple.isOn
   const usual = useMemo(() => isSimple ? null : shownAt(stop), [isSimple, shownAt, stop])
   const dish = isSimple ? simple.offer ? table.dish(simple.offer.planned.dish) : undefined : picked ? table.dish(picked.dish.id) ?? picked.dish : usual?.dish
   const weighed = useCallback((each: CookbookDish, at: PlanMeal): Serving => {
@@ -163,7 +163,7 @@ export function Plate({ kit, plan, facts, wants, today, day, meal, onAnswers, di
 
   // What is taken here is for this meal, or for the next dinner when the plate is about all of them. Before the week is made that is
   // the next one nothing was chosen for.
-  const next = nextTime(facts.meals.some((each) => each.meal === 'dinner') ? 'dinner' : meal, today, facts)
+  const next = nextTime(meal, today, facts)
   const spot: Spot = single ? { day, meal } : diary ? next : nextFree(plan, next, dish?.id), isTonight = spot.day === today && spot.meal === 'dinner'
   const chosen = () => forTonight(single ? serving! : serve(table, dish!, spot.day, spot.meal), isTonight)
   const stands = plan.days[spot.day]?.[spot.meal]?.dish

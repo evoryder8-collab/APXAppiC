@@ -8,7 +8,7 @@ import { useWayBack, Waiting } from '../components/plan/Room'
 import { usePlan } from '../components/plan/usePlan'
 import { findDish } from '../lib/cookbook/dish'
 import { draftPlan } from '../lib/cookbook/facts'
-import { nextMain } from '../lib/cookbook/flow'
+import { mainOf } from '../lib/cookbook/flow'
 import type { MealPlan, PlanAnswers, PlanMeal } from '../lib/cookbook/types'
 
 /** The plate with this person's own target. `?day=2026-12-30&meal=dinner` opens it for one meal only: one that is planned, or in a
@@ -25,7 +25,7 @@ export function MealPlanPlate() {
   // A browser may bring this page back days later. Then it is no longer about that meal.
   const isFree = !!running && !hasWeek && /^\d{4}-\d\d-\d\d$/.test(day) && !!known && day >= known.today && known.facts.meals.some(({ meal }) => meal === asked), isSingle = !!planned || isFree
   const kitchens = useMemo(() => running && known && kit ? homeOf(running, planned?.dish, known.facts, kit.book) : [], [running, planned?.dish, known, kit])
-  // Only for this meal, so what is chosen here must not change the plan's own answers.
+  // Only for this meal, so what is chosen here does not change the plan's own answers before the dish is taken.
   const [tonight, setTonight] = useState<PlanAnswers | null>(null)
   const plan = useMemo(() => isSingle ? { ...running!, answers: tonight ?? { ...running!.answers, kitchens, stop: (planned && kit && findDish(planned.dish, [], kit.book)?.stop) ?? running!.answers.stop } }
     : running ? { ...running, answers: { ...running.answers, ...desk.answering } } : draft, [isSingle, planned, running, tonight, kitchens, desk.answering, draft, kit])
@@ -37,10 +37,7 @@ export function MealPlanPlate() {
     else setDraft((now) => now && { ...now, answers: { ...now.answers, ...change } })
   }
 
-  // The meal stays the same while the page is open, also once it was logged.
-  const [next, setNext] = useState<PlanMeal | null>(null)
-  useEffect(() => { if (known && !next) setNext(nextMain(known.today, known.facts)) }, [known, next])
-  const meal = isSingle ? asked : next
+  const meal = isSingle ? asked : known && mainOf(known.facts)
 
   if (!kit || !known || !plan || !meal) return <Waiting desk={desk} />
   return (

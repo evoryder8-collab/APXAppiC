@@ -27,7 +27,7 @@ export type OpenedServing = Serving & { others?: Record<string, FoodRecord> }
 /** One dish, gram by gram. Everything in it can be changed, and "Fit the rest" moves what the person did not touch. */
 export function IngredientsSheet({ kit, words, table, start, day, meal, eats, guest, back, find, isAdded = false, onAdd, onTakeOut, isTonight, onTake, onTools, onWay, onReason, onClose }: {
   kit: PlateKit; words: PlateWords; table: Table; start: OpenedServing; day: string; meal: PlanMeal; eats: Eats; guest: PlanFacts; back?: string
-  /** The way into the day, and the search for other foods. Before the first plan there is neither: a dish can only be taken. */
+  /** The way into the day, and the search for other foods. In the setup there is neither: a dish can only be taken. */
   find?: Finder; isAdded?: boolean; onAdd?: (dish: LoggedDish, serving: OpenedServing) => Promise<void>; onTakeOut?: () => Promise<void>
   isTonight?: boolean; onTake?: (dish: PlannedDish) => void
   /** More tools at home than the person said. Only for a dish that is not in the plan yet. */

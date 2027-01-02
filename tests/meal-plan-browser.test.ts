@@ -101,8 +101,8 @@ describe('the plate of the meal plan', () => {
     await sheet.getByRole('button', { name: words.fit }).click()
     assert.equal(await first.locator('output').innerText(), grams, 'what the hand set stays')
     const kcal = Number(await sheet.locator('.goals b').last().innerText())
-    await sheet.getByRole('button', { name: /^Add all \d+ foods to lunch$/ }).click()
-    await sheet.getByText(words.inYours.lunch, { exact: true }).waitFor()
+    await sheet.getByRole('button', { name: /^Add all \d+ foods to dinner$/ }).click()
+    await sheet.getByText(words.inYours.dinner, { exact: true }).waitFor()
     const { p_entries: entries } = backend.writes.find(({ table }) => table === 'log_structured_meal')!.body as unknown as { p_entries: { food_id: string; equivalent_amount: number; snapshot_kcal_100: number }[] }
     const key = Object.keys(names.foods).find((each) => names.foods[each] === name)!
     assert.deepEqual([entries[0].food_id, entries[0].equivalent_amount], [book.foods[key].id, Number.parseInt(grams)])
@@ -113,7 +113,7 @@ describe('the plate of the meal plan', () => {
     assert.match(await page.locator('.dish-facts').innerText(), new RegExp(`, ${kcal}\\skcal$`), 'the plate shows what was logged')
     await page.getByRole('button', { name: words.ingredients, exact: true }).click()
     assert.equal(await first.locator('output').innerText(), grams, 'and so does the sheet when it opens again')
-    await sheet.getByRole('button', { name: words.takeOut.lunch }).click()
+    await sheet.getByRole('button', { name: words.takeOut.dinner }).click()
     await sheet.getByRole('button', { name: /^Add all/ }).waitFor()
     await page.keyboard.press('Escape')
     await sheet.waitFor({ state: 'detached' })
@@ -248,6 +248,16 @@ describe('the plate of the meal plan', () => {
     await title(page, name)
     const planned = await weighed(), row = page.locator('.dish-row-photos label')
     assert.match(planned[0], new RegExp(`^${grams + 45}\\s`))
+    // The list of all dishes and the page of the dish say the same number.
+    await page.locator('.dish-row').getByRole('button', { name: words.allDishes }).click()
+    const stands = sheet.locator('.with-plate[aria-current]'), kcalOf = (text: string) => text.match(/(\d+)\skcal/)?.[1]
+    await stands.getByText(/kcal/).waitFor()
+    const listed = kcalOf(await stands.innerText())
+    await stands.click()
+    assert.equal(kcalOf(`${await sheet.last().locator('.goals b').last().innerText()} kcal`), listed)
+    await page.keyboard.press('Escape')
+    await page.keyboard.press('Escape')
+    await sheet.first().waitFor({ state: 'detached' })
     await page.getByRole('button', { name: words.addKitchen, exact: true }).click()
     await page.getByRole('button', { name: 'Italian', exact: true }).click()
     await row.filter({ hasNotText: name }).first().click()

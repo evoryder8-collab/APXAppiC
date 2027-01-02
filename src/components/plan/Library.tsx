@@ -21,7 +21,8 @@ import { PLATE_WORDS } from './words'
 /** The way into the day. */
 export type Diary = { find: Finder; onAdd: (dish: LoggedDish, serving: OpenedServing, day: string) => Promise<string>; onTakeOut: (id: string) => Promise<void>; isLogged: (id: string) => boolean }
 
-/** "All dishes": the whole cookbook for one meal of one day. The kitchens tapped here are only for looking. Names, minutes and scores
+/** "All dishes": the whole cookbook for one meal of one day. The kitchens tapped here are for looking. Only
+ * a plan without a week goes on with them once a dish was taken. Names, minutes and scores
  * stand there at once, and the plates are weighed a few at a time so that scrolling never waits for them. */
 export function Library({ kit, plan, facts, today, meal: asked, day: wanted = null, first, diary, onTake, onTools, onReason, onClose }: {
   kit: PlateKit; plan: MealPlan; facts: PlanFacts; today: string
@@ -39,6 +40,8 @@ export function Library({ kit, plan, facts, today, meal: asked, day: wanted = nu
   const table = useMemo(() => setTable({ ...plan, answers: { ...plan.answers, kitchens } }, facts, book), [plan, kitchens, facts, book])
   const dishes = useMemo(() => allFor(table, meal), [table, meal]), stops: Stop[] = first === undefined ? [0, 1, 2, 3] : [first, ...([0, 1, 2, 3] as Stop[]).filter((stop) => stop !== first)]
   const there = plan.days[day]?.[meal]
+  /** The dish that stands there keeps the grams of the plan. */
+  const weigh = (dish: CookbookDish) => there?.dish === dish.id && !there.from ? servePlanned(table, dish, there, day, meal) : serve(table, dish, day, meal)
 
   const [weighed, setWeighed] = useState<ReadonlyMap<string, Goal>>(new Map())
   useEffect(() => {
@@ -46,17 +49,17 @@ export function Library({ kit, plan, facts, today, meal: asked, day: wanted = nu
     let timer = 0
     const some = () => {
       const began = performance.now()
-      while (done.size < order.length && performance.now() - began < 8) done.set(order[done.size].id, serve(table, order[done.size], day, meal).totals)
+      while (done.size < order.length && performance.now() - began < 8) done.set(order[done.size].id, weigh(order[done.size]).totals)
       setWeighed(new Map(done))
       if (done.size < order.length) timer = window.setTimeout(some, 16)
     }
     timer = window.setTimeout(some, 0)
     return () => window.clearTimeout(timer)
-  }, [dishes, table, day, meal]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [dishes, table, day, meal, there]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const [open, setOpen] = useState<OpenedServing | null>(null), [added, setAdded] = useState<Record<string, { id: string; serving: OpenedServing }>>({})
   const mark = (dish: string) => `${day} ${meal} ${dish}`, inDay = (dish: string) => { const now = added[mark(dish)]; return now && diary?.isLogged(now.id) ? now : undefined }
-  const show = (dish: CookbookDish) => setOpen(inDay(dish.id)?.serving ?? (there?.dish === dish.id && !there.from ? servePlanned(table, dish, there, day, meal) : serve(table, dish, day, meal)))
+  const show = (dish: CookbookDish) => setOpen(inDay(dish.id)?.serving ?? weigh(dish))
   return (
     <>
       <PlanSheet title={words.allDishes} close={words.close} onClose={onClose}>

@@ -223,7 +223,7 @@ enum MealPlanFlow {
         return nil
     }
 
-    /// The next lunch or dinner of today, or the last one when both are over. For whoever has no plan yet.
+    /// The next main meal of today, a breakfast too, or the last one when all are over. What a question is set to, for the person to change.
     static func nextMain(_ today: String, _ facts: PlanFacts) -> String {
         let mains = PlanGoal.inTime(facts).map(\.meal).filter { PlanLimits.isMain($0, facts.enabled) }
         return mains.first { PlanGoal.stillToCome(today, $0, facts) } ?? mains.last ?? "dinner"

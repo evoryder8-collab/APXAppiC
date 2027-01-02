@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
-import { inPlan, isWaiting, mineOf, placesNow, placesOf, potDishes, prepMeals, reach, uncooked } from '../src/components/plan/prepView.ts'
+import { homeOf, inPlan, isWaiting, mineOf, placesNow, placesOf, potDishes, prepMeals, reach, uncooked } from '../src/components/plan/prepView.ts'
 import { cookView } from '../src/components/plan/cookView.ts'
 import type { Cooking } from '../src/lib/cookbook/cookSteps.ts'
 import { mayEat } from '../src/lib/cookbook/eater.ts'
@@ -33,6 +33,11 @@ test('the slider goes as far as the freezer, the fridge or a week of meat allow,
   }
   assert.deepEqual([...ends].sort(), ['freezer', 'meat'])
   assert.equal(reach(book.dishes.find(({ meal }) => meal === 'breakfast')!, 'dinner', table).most, 0, 'a breakfast is no dinner')
+})
+
+test('a page opens with the kitchen of its dish, for a simple plate the one it is seasoned with', () => {
+  const plan = start({ kitchens: ['italian', 'greek'] }), home = (id?: string) => homeOf(plan, id, facts, book)
+  assert.deepEqual([home(), home('simple:chicken:rice:salad:plain:1'), home('simple:chicken:rice:salad:thai:1')], [plan.answers.kitchens, plan.answers.kitchens, ['thai']])
 })
 
 test('a dish with something the person leaves out is nothing for boxes, however it was asked for', () => {

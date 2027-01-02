@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { draftPlan } from '../../lib/cookbook/facts'
-import { daysAhead, nextMain, placed, remembered } from '../../lib/cookbook/flow'
+import { daysAhead, mainOf, placed, remembered } from '../../lib/cookbook/flow'
 import { eatAlong } from '../../lib/cookbook/guest'
 import { mergePlan } from '../../lib/cookbook/mergePlan'
 import { lastTools } from '../../lib/cookbook/planStore'
@@ -33,7 +33,6 @@ export function PlanSetup({ desk, running, onMake }: { desk: PlanDesk; running?:
   const draft = useMemo(() => running ? mergePlan(before, mine, running, kit!.book) : mine, [before, mine, running, kit])
   const [wish, setWish] = useState<Wish | null>(running ? { what: 'week' } : null), all: Step[] = running ? ['plate'] : stepsTo(wish)
   const change = (answers: Partial<PlanAnswers>) => setMine((now) => ({ ...now, answers: { ...now.answers, ...answers } }))
-  const [meal] = useState(() => nextMain(known!.today, known!.facts))
   // Whoever had a plan before finds their old tools ticked, unless they were quicker.
   const [knew, setKnew] = useState(false), touched = useRef(false)
   useEffect(() => {
@@ -91,7 +90,7 @@ export function PlanSetup({ desk, running, onMake }: { desk: PlanDesk; running?:
         </Room>
       )}
       {step === 'plate' && (
-        <Plate kit={kit!} plan={draft} facts={known!.facts} wants={known!.wants} today={known!.today} day={known!.today} meal={meal} onAnswers={change}
+        <Plate kit={kit!} plan={draft} facts={known!.facts} wants={known!.wants} today={known!.today} day={known!.today} meal={mainOf(known!.facts)} onAnswers={change}
           onTake={(dish, spot) => setMine((now) => placed(remembered(now, spot, dish, known!.facts, kit!.book), spot, dish))}
           footer={(stop: Stop, tapped) => {
             const days = tapped ? placed(draft, tapped.spot, tapped.dish).days : draft.days

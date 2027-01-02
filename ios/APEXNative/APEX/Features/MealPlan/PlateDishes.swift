@@ -7,6 +7,8 @@ struct PlateLibrary: View {
     @State private var model: PlateModel
     @State private var weighed: [String: PlanPlate.Totals] = [:]
     @State private var opened: Cookbook.Dish?
+    /// The day they asked for. Without one it is the next time the chosen meal is eaten.
+    @State private var wanted: String?
     let plan: MealPlan
     let say: PlateSay
     /// The stop on the slider this was opened from. Its dishes come first.
@@ -20,6 +22,7 @@ struct PlateLibrary: View {
          save: @escaping (MealPlan) -> Void, log: @escaping PlateView.Log, done: @escaping () -> Void) {
         (self.plan, say, self.first, self.save, self.log, self.done) = (plan, PlateSay(words: words), first, save, log, done)
         _model = State(initialValue: PlateModel(.single(day: spot.day, meal: spot.meal), plan, facts, book, today: today, kitchens: kitchens ?? plan.answers.kitchens, save: save))
+        _wanted = State(initialValue: spot.day > MealPlanFlow.nextTime(spot.meal, today, facts).day ? spot.day : nil)
     }
 
     private var stops: [Int] { first.map { first in [first] + (0...3).filter { $0 != first } } ?? Array(0...3) }
@@ -77,8 +80,8 @@ struct PlateLibrary: View {
                 ForEach(PlanGoal.inTime(model.facts).map(\.meal), id: \.self) { meal in
                     Button(language.text(MealBlocks.label(for: meal))) {
                         // A meal that is over today is looked for tomorrow.
-                        let next = MealPlanFlow.nextTime(meal, model.today, model.facts)
-                        model.turn(to: model.day == model.today ? next : .init(day: model.day, meal: meal))
+                        let next = MealPlanFlow.nextTime(meal, model.today, model.facts).day
+                        model.turn(to: .init(day: max(next, wanted ?? next), meal: meal))
                     }
                     .buttonStyle(PlateChip(isChosen: meal == model.meal))
                     .accessibilityAddTraits(meal == model.meal ? .isSelected : [])
@@ -90,7 +93,10 @@ struct PlateLibrary: View {
                 Text(language.text("Which day?")).font(APEXFont.body(15, weight: .medium, cap: 30)).foregroundStyle(PlateColor.soft)
                 Menu {
                     ForEach(days, id: \.self) { day in
-                        Button { model.turn(to: .init(day: day, meal: model.meal)) } label: {
+                        Button {
+                            wanted = day
+                            model.turn(to: .init(day: day, meal: model.meal))
+                        } label: {
                             if day == model.day { Label(name(day), systemImage: "checkmark") } else { Text(name(day)) }
                         }
                     }
@@ -109,7 +115,7 @@ struct PlateLibrary: View {
 
     private var days: [String] {
         let start = MealPlanFlow.nextTime(model.meal, model.today, model.facts).day
-        return (0..<7).map { PlanNumbers.addDays(start, $0) }
+        return Set((0..<7).map { PlanNumbers.addDays(model.today, $0) }.filter { $0 >= start } + [model.day]).sorted()
     }
 
     private func name(_ day: String) -> String { MealPlanNames.day(day, today: model.today) }

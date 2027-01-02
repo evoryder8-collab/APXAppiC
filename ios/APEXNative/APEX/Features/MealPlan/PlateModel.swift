@@ -305,7 +305,10 @@ final class PlateModel {
     var wanted: (spot: MealPlanFlow.Spot, dish: MealPlan.Dish)? {
         guard purpose == .setUp, let picked, picked.isOwn else { return nil }
         var day = MealPlanFlow.nextTime(meal, today, facts).day
-        while plan.days[day]?[meal] != nil { day = PlanNumbers.addDays(day, 1) }
+        while let there = plan.days[day]?[meal] {
+            if there.dish == picked.dinner.serving.dish.id { return nil } // it stands there already
+            day = PlanNumbers.addDays(day, 1)
+        }
         return (.init(day: day, meal: meal), picked.dinner.serving.chosen(isTonight: false))
     }
 

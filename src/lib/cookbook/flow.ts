@@ -191,7 +191,11 @@ export function nextMeal(plan: MealPlan, today: string, facts: PlanFacts, onlyMa
   return null
 }
 
-/** The next lunch or dinner of today, or the last one when both are over. For whoever has no plan yet. */
+/** The meal a plate is about when it is about all of them: the dinner, or else the lunch. The same at every hour. */
+export const mainOf = ({ meals }: PlanFacts): PlanMeal =>
+  (['dinner', 'lunch'] as const).find((main) => meals.some(({ meal }) => meal === main)) ?? meals[0]?.meal ?? 'dinner'
+
+/** The next main meal of today, a breakfast too, or the last one when all are over. What a question is set to, for the person to change. */
 export function nextMain(today: string, facts: PlanFacts): PlanMeal {
   const on = facts.meals.map((each) => each.meal), mains = inTime(facts).map((each) => each.meal).filter((meal) => isMain(meal, on))
   return mains.find((meal) => stillToCome(today, meal, facts)) ?? mains.at(-1) ?? 'dinner'

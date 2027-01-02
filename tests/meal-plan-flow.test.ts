@@ -36,6 +36,12 @@ test('a new plan starts with the next meal and has seven days, and tending it ag
   assert.deepEqual(flow.nextMeal(plan, today, { ...facts, eaten: [eaten(today, 'dinner', [])] }, true), { day: addDays(today, 1), meal: 'breakfast' })
 })
 
+test('a plate for all meals is about the dinner, before breakfast too', () => {
+  const early = { ...facts, now: '07:00' }, without = (...gone: string[]) => ({ ...early, meals: early.meals.filter(({ meal }) => !gone.includes(meal)) })
+  assert.deepEqual([flow.nextMain(today, early), flow.mainOf(early)], ['breakfast', 'dinner'])
+  assert.deepEqual([flow.mainOf(without('dinner')), flow.mainOf(without('dinner', 'lunch'))], ['lunch', 'breakfast'])
+})
+
 test('with fewer than three days left the plan goes on by itself, and the days that stand stay as they are', () => {
   for (const [later, goesOn] of [[3, false], [4, true], [9, true]] as const) {
     const day = addDays(today, later), next = flow.tended(plan, day, { ...facts, now: '06:00' }, book).plan

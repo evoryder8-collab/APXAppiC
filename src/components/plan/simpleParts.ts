@@ -4,7 +4,7 @@ import type { SimpleChoice } from '../../lib/cookbook/simple.ts'
 export type Parts = Pick<SimpleChoice, 'protein' | 'side' | 'green'> & { /** Salt, pepper and lemon in every kitchen. */ isPlain: boolean }
 /** Nothing there is processed, and its own seasoning is rosemary and lemon already. */
 export const PURE = 'pure'
-const PLAIN = 'plain'
+export const PLAIN = 'plain'
 
 /** Reads what `keep` wrote, or the parts of a plate in the plan. */
 export const partsFrom = (kept: string | null): Partial<Parts> => {

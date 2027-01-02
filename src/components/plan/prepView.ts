@@ -4,8 +4,10 @@ import type { PlanFacts } from '../../lib/cookbook/goal.ts'
 import { inOrder } from '../../lib/cookbook/numbers.ts'
 import { asMeal, ate, cooked, forBoxes, keeps, next, notFor, PREP_MEALS, prepDays, state, stopsAt, type BoxAt, type BoxRef, type PrepMeal } from '../../lib/cookbook/prep.ts'
 import { allFor } from '../../lib/cookbook/serving.ts'
+import { simpleChoice } from '../../lib/cookbook/simple.ts'
 import { setTable, type Table } from '../../lib/cookbook/table.ts'
 import type { Batch, Box, Cookbook, CookbookDish, MealPlan, PlannedDish, PlanMeal } from '../../lib/cookbook/types.ts'
+import { PLAIN } from './simpleParts.ts'
 
 /** What the screens of meal prep ask the rules in prep.ts, put together for one look at a page. */
 
@@ -20,8 +22,10 @@ export const prepMeals = ({ meals }: PlanFacts): PrepMeal[] => PREP_MEALS.filter
 
 /** A page that opens on a dish opens with the kitchen it is from. Otherwise a tap on the slider would lead away from it. */
 export function homeOf(plan: MealPlan, id: string | null | undefined, facts: PlanFacts, book: Cookbook): string[] {
-  const { kitchens } = plan.answers, table = setTable(plan, facts, book), dish = id ? table.dish(id) : undefined
-  return !dish || dish.kitchen === 'own' || id!.startsWith('simple:') || kitchens.some((each) => table.isOf(dish, each)) ? kitchens : [dish.kitchen]
+  const { kitchens } = plan.answers, seasoned = id ? simpleChoice(id)?.kitchen : undefined
+  if (seasoned) return seasoned === PLAIN ? kitchens : [seasoned]
+  const table = setTable(plan, facts, book), dish = id ? table.dish(id) : undefined
+  return !dish || dish.kitchen === 'own' || kitchens.some((each) => table.isOf(dish, each)) ? kitchens : [dish.kitchen]
 }
 
 export type Reach = {
